@@ -131,3 +131,12 @@ Cả hai đều kết luận **chưa mở khóa làm ấm**. Phản biện: "m�
 **Đánh giá:** tin làm ấm do plugin tự gửi vào phiên Claude Code chạy bằng **gói đăng ký** (Pro/Max, theo Consumer Terms) rất có thể là "truy cập bằng phương tiện tự động" bị cấm ở mục 3(7). Ngoại lệ chỉ có hai: dùng **API key** (khi đó theo Commercial Terms, chưa đọc), hoặc Anthropic cho phép rõ ràng. Đây **không phải vùng xám nữa** mà là rủi ro điều khoản cụ thể. Anh Dũng quyết.
 
 **Chưa kiểm:** tài khoản Claude của các phiên Claude Code trong Orca là gói đăng ký hay API key (bản ghi Orca có trường `accountHome`, `launchedAccount`; chưa đọc).
+
+**Anh Dũng quyết (15/12/2026, khoảng 17:00, Thủy Còi chuyển nguyên văn):**
+
+> "Giữ làm ấm tự động, đây không phải dùng bot để spam đâu mà sợ. tôi cũng không dùng bot làm việc xấu (kiểu phá rối người khác)."
+
+- Đã báo anh: mục 3(7) không xét mục đích.
+- Rủi ro là tài khoản Claude của anh bị hạn chế; không ảnh hưởng người khác.
+- Anh nắm rủi ro và giữ quyết định. Làm tiếp các điều kiện mở khóa còn lại.
+- Khóa `LAM_AM_MO` vẫn đóng cho tới khi các điều kiện đó xong và anh duyệt lần cuối.
