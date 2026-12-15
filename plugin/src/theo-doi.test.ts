@@ -1,0 +1,169 @@
+// Phép kiểm GĐ2: danh bạ agent, ghép tệp, đọc tăng dần, thanh trạng thái. Host giả, thư mục tạm,
+// dữ liệu tự dựng.
+import { promises as fs } from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
+import { assert, mockHost, mountWorker, test } from 'orca/testing'
+import { BO_SAU_DONE, TheoDoi, thanhTrangThai, type HostGoi } from './theo-doi'
+import type { Goc } from './tim-tep'
+import * as main from './worker'
+
+const BI_MAT = 'TIEU-DE-BI-MAT cau hoi dau tien'
+const NOW = Date.parse('2026-12-15T05:00:00Z')
+const j = (o: unknown) => JSON.stringify(o) + '\n'
+const claude = (req: string, phutTruoc: number, doc: number, ghi = 0) =>
+  j({
+    type: 'assistant',
+    requestId: req,
+    timestamp: new Date(NOW - phutTruoc * 60_000).toISOString(),
+    message: {
+      model: 'claude-x',
+      usage: { input_tokens: 2, cache_read_input_tokens: doc, cache_creation_input_tokens: ghi, cache_creation: { ephemeral_1h_input_tokens: ghi }, output_tokens: 5 }
+    }
+  })
+
+async function taoGoc() {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'td-'))
+  const goc: Goc = { home: path.join(base, 'home'), appData: path.join(base, 'appdata') }
+  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
+  await fs.mkdir(cl, { recursive: true })
+  await fs.writeFile(path.join(cl, 'claude-am.jsonl'), claude('r1', 30, 0, 1000) + claude('r2', 10, 1000, 50))
+  await fs.writeFile(path.join(cl, 'claude-sap-nguoi.jsonl'), claude('r1', 50, 900, 100))
+  await fs.writeFile(path.join(cl, 'claude-nguoi.jsonl'), claude('r1', 90, 900, 100))
+  const cx = path.join(goc.home, '.codex', 'sessions', '2026', '12', '15')
+  await fs.mkdir(cx, { recursive: true })
+  await fs.writeFile(
+    path.join(cx, 'rollout-2026-12-15T00-00-00-codex-1.jsonl'),
+    j({
+      type: 'event_msg',
+      timestamp: new Date(NOW - 60_000).toISOString(),
+      payload: { type: 'token_count', info: { total_token_usage: { total_tokens: 10 }, last_token_usage: { input_tokens: 100, cached_input_tokens: 80, output_tokens: 3 }, model_context_window: 1000 } }
+    })
+  )
+  const ag = path.join(goc.home, '.gemini', 'antigravity', 'brain', 'agy-0', '.system_generated', 'logs')
+  await fs.mkdir(ag, { recursive: true })
+  await fs.writeFile(path.join(ag, 'transcript.jsonl'), j({ step_index: 0, type: 'USER_INPUT', created_at: '2026-12-15T04:00:00Z' }))
+  return goc
+}
+
+type A = { agent: string | null; state: string; sessionId?: string | null; terminalId: string | null; stateStartedAt: number; title?: string }
+function hostGia(dsTheoWs: Record<string, A[]>, wsLa: { id: string; name: string; hostId: string | null }[]) {
+  const goi: string[] = []
+  const h: HostGoi & { goi: string[]; ds: Record<string, A[]> } = {
+    goi,
+    ds: dsTheoWs,
+    async call(m: string, p?: any) {
+      goi.push(m)
+      if (m === 'workspace.list') return { workspaces: wsLa, truncated: false }
+      if (m === 'agents.list') return { agents: h.ds[p.workspaceId] ?? [] }
+      throw new Error('không có ' + m)
+    }
+  }
+  return h
+}
+const ag = (agent: string | null, sessionId: string | null, state = 'done', title = BI_MAT): A => ({
+  agent,
+  sessionId,
+  state,
+  terminalId: null,
+  stateStartedAt: NOW - 60_000,
+  title
+})
+
+test('ghép đúng ba loại agent, báo đúng các tình trạng, không lộ tiêu đề', async () => {
+  const goc = await taoGoc()
+  const host = hostGia(
+    {
+      w1: [
+        ag('claude', 'claude-am'),
+        ag('claude', 'claude-sap-nguoi', 'waiting'),
+        ag('claude', 'claude-nguoi'),
+        ag('codex', 'codex-1'),
+        ag('antigravity', 'agy-0'),
+        ag('claude', null),
+        ag('grok', 'g-1')
+      ],
+      w2: [ag('claude', 'tu-xa')]
+    },
+    [
+      { id: 'w1', name: 'du-an', hostId: 'local' },
+      { id: 'w2', name: 'may-xa', hostId: 'ssh:may' }
+    ]
+  )
+  const td = new TheoDoi(host, goc, () => NOW)
+  await td.lamMoi()
+  const ds = td.tom()
+  const theo = (id: string | null, agent?: string) => ds.find((d) => d.sessionId === id && (!agent || d.agent === agent))!
+  assert.equal(theo('claude-am').cache?.kind, 'warm')
+  assert.equal(theo('claude-am').nguCanh, 1052)
+  assert.equal(theo('claude-am').soBuoc, 2)
+  assert.equal(theo('claude-sap-nguoi').cache?.kind, 'low')
+  assert.equal(theo('claude-nguoi').cache?.kind, 'cold')
+  assert.equal(theo('codex-1').cache, undefined) // Codex không đếm ngược
+  assert.equal(theo('codex-1').nguCanh, 100)
+  assert.equal(theo('codex-1').cuaSo, 1000)
+  assert.equal(theo('agy-0').tinhTrang, 'khong-co-du-lieu')
+  assert.equal(theo(null, 'claude').tinhTrang, 'chua-nhan-ra')
+  assert.equal(theo('g-1').tinhTrang, 'khong-ho-tro')
+  assert.equal(ds.some((d) => d.sessionId === 'tu-xa'), false) // workspace SSH bỏ qua
+  assert.equal(ds[0].sessionId, 'claude-sap-nguoi') // phiên cần chú ý lên đầu
+  const t = thanhTrangThai(ds)
+  assert.equal(t.text, '1 ấm · 1 sắp nguội · 1 nguội · 3 khác · 1 chưa nhận ra')
+  assert.equal(t.tone, 'warning')
+  assert.ok(!JSON.stringify(ds).includes('TIEU-DE') && !t.tooltip.includes('TIEU-DE'), 'lộ tiêu đề phiên')
+})
+
+test('đọc tăng dần: lượt mới được thêm; tệp bị ghi lại thì dựng lại', async () => {
+  const goc = await taoGoc()
+  const host = hostGia({ w1: [ag('claude', 'claude-am')] }, [{ id: 'w1', name: 'du-an', hostId: null }])
+  const td = new TheoDoi(host, goc, () => NOW)
+  await td.lamMoi()
+  const f = path.join(goc.home, '.claude', 'projects', 'D--du-an', 'claude-am.jsonl')
+  await fs.appendFile(f, claude('r3', 1, 2000, 10))
+  await td.lamMoi()
+  assert.equal(td.tom()[0].soBuoc, 3)
+  assert.equal(td.tom()[0].nguCanh, 2012)
+  await fs.writeFile(f, claude('x1', 1, 5, 0) + claude('x2', 1, 6, 0) + claude('x3', 1, 7, 0) + claude('x4', 1, 8, 0))
+  await td.lamMoi()
+  assert.equal(td.tom()[0].soBuoc, 4)
+})
+
+test('phiên biến khỏi danh bạ, hay done quá 2 giờ, thì thôi theo dõi; sự kiện đổi trạng thái ngay', async () => {
+  const goc = await taoGoc()
+  let bay = NOW
+  const host = hostGia({ w1: [ag('claude', 'claude-am', 'working'), ag('claude', 'claude-nguoi')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
+  const td = new TheoDoi(host, goc, () => bay)
+  await td.lamMoi()
+  assert.equal(td.tom().length, 2)
+  assert.equal(td.suKien({ sessionId: 'claude-am', state: 'waiting', receivedAt: bay }), true)
+  assert.equal(td.tom().find((d) => d.sessionId === 'claude-am')!.trangThai, 'waiting')
+  assert.equal(td.suKien({ sessionId: 'la', state: 'done', receivedAt: bay }), false)
+  host.ds.w1 = [ag('claude', 'claude-nguoi')]
+  bay = NOW + BO_SAU_DONE + 120_000
+  await td.lamMoi()
+  assert.equal(td.tom().length, 0)
+})
+
+test('thanh trạng thái khi không có agent', () => {
+  assert.equal(thanhTrangThai([]).text, 'Không có agent')
+})
+
+test('worker: cập nhật thanh trạng thái khi khởi động và khi có sự kiện; không gọi quyền ngoài khai báo', async () => {
+  const host = mockHost({
+    results: {
+      'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'du-an', path: 'p', branch: null, hostId: 'local' }], truncated: false },
+      'agents.list': { agents: [{ terminalId: null, title: BI_MAT, agent: 'claude', state: 'done', stateStartedAt: Date.now(), sessionId: null }] }
+    }
+  })
+  const w = await mountWorker(main, { host })
+  try {
+  await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'p', state: 'working', receivedAt: 1 })
+  const capNhat = w.host.callsOf('statusBar.update')
+  assert.ok(capNhat.length >= 1)
+  assert.equal((capNhat.at(-1) as any).params?.text ?? (capNhat.at(-1) as any).text ?? (capNhat.at(-1) as any)[0]?.text, '1 chưa nhận ra')
+  assert.ok(!JSON.stringify(capNhat).includes('TIEU-DE'))
+  assert.deepEqual(w.refusals, [])
+  } finally {
+    await w.deactivate()
+  }
+})
