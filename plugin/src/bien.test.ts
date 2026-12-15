@@ -126,3 +126,15 @@ test('máy kiểm riêng tư: chuỗi ở gốc, và chữ có khoảng trắng 
   assert.ok(kiemRiengTu({ model: 'đây là câu hỏi của anh' }).length > 0)
   assert.deepEqual(kiemRiengTu({ model: 'claude-opus-5-5', timestamp: '2026-12-15T00:00:01Z', n: 3 }), [])
 })
+
+test('Claude: lượt trả lời tin [phien-cache] được gắn cờ làm ấm; tin thật thì không', () => {
+  const u = (text: string, t: string) => j({ type: 'user', timestamp: t, message: { role: 'user', content: text } })
+  const t =
+    u('[phien-cache] Tin tự động', '2026-12-15T00:00:00Z') +
+    claudeDong({ req: 'r1', t: '2026-12-15T00:00:01Z' }) +
+    j({ type: 'user', timestamp: '2026-12-15T00:00:02Z', message: { content: [{ type: 'tool_result', content: 'x' }] } }) +
+    claudeDong({ req: 'r2', t: '2026-12-15T00:00:03Z' }) +
+    u('câu hỏi thật', '2026-12-15T00:00:30Z') +
+    claudeDong({ req: 'r3', t: '2026-12-15T00:00:31Z' })
+  assert.deepEqual(docClaude(t).buoc.map((b) => !!b.lamAm), [true, true, false])
+})

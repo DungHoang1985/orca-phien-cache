@@ -14,6 +14,8 @@ export function docClaude(text: string): KetQuaDoc {
   const khongReq: Buoc[] = []
   let soDong = 0
   let dongHong = 0
+  /** Tin người dùng gần nhất có phải tin làm ấm của plugin không (chỉ xét tiền tố). */
+  let sauLamAm = false
   for (const d of cacDong(text)) {
     if ('hong' in d) {
       dongHong++
@@ -21,6 +23,13 @@ export function docClaude(text: string): KetQuaDoc {
     }
     soDong++
     const o = d.o
+    if (o?.type === 'user' && o.isSidechain !== true) {
+      const c = o.message?.content
+      const dau = typeof c === 'string' ? c : Array.isArray(c) ? (c.find((x: any) => x?.type === 'text')?.text ?? null) : null
+      // Tin có chữ (không phải kết quả công cụ) thì quyết định lượt sau là làm ấm hay tin thật.
+      if (typeof dau === 'string') sauLamAm = dau.startsWith('[phien-cache]')
+      continue
+    }
     if (o?.type !== 'assistant' || o.isSidechain === true) continue
     const u = o.message?.usage
     if (!u || typeof u.input_tokens !== 'number') continue
@@ -43,7 +52,8 @@ export function docClaude(text: string): KetQuaDoc {
       ttl: g1h > 0 ? '1h' : g5m > 0 ? '5m' : undefined,
       ra: so(u.output_tokens),
       ngu: moi + doc + ghi,
-      khoa: typeof o.requestId === 'string' ? o.requestId : undefined
+      khoa: typeof o.requestId === 'string' ? o.requestId : undefined,
+      ...(sauLamAm ? { lamAm: true } : {})
     }
     if (typeof o.requestId === 'string') {
       theoReq.delete(o.requestId) // giữ thứ tự theo lần xuất hiện cuối

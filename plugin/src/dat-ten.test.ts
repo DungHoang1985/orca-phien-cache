@@ -92,3 +92,23 @@ test('worker: phiên chat mới mà tệp nhật ký có sau sự kiện vẫn �
     await w.deactivate()
   }
 })
+
+test('hai phiên mới cùng lúc không lấy trùng số thứ tự', async () => {
+  const kho = khoGia({ [KHOA_BAT_LUC]: GIO - 1 })
+  const dt = new DatTen(kho, async () => (await new Promise((r) => setTimeout(r, 5)), true), () => GIO)
+  const [a, b] = await Promise.all([dt.xet(ID1, await tep(GIO), 'du-an'), dt.xet(ID2, await tep(GIO), 'du-an')])
+  assert.deepEqual([a, b].sort(), ['du-an #1 · 15/12', 'du-an #2 · 15/12'])
+})
+
+test('đường orca.exe: biến môi trường lạ thì không dùng', async () => {
+  const { duongOrca } = await import('./dat-ten')
+  const cu = process.env.ORCA_CLI_COMMAND
+  try {
+    process.env.ORCA_CLI_COMMAND = 'C:\\tam\\khac.exe'
+    assert.ok(duongOrca().toLowerCase().endsWith('orca.exe'))
+    assert.ok(!duongOrca().includes('khac.exe'))
+  } finally {
+    if (cu === undefined) delete process.env.ORCA_CLI_COMMAND
+    else process.env.ORCA_CLI_COMMAND = cu
+  }
+})

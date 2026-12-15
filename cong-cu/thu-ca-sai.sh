@@ -102,5 +102,9 @@ ca "Làm ấm khi agent đang chờ anh" src/lam-am.ts "if (v.trangThai !== 'don
 ca "Mặc định bật làm ấm" src/lam-am.ts "if (!v.bat) return khong('chưa bật')" ""
 ca "Gửi lần thứ ba" src/lam-am.ts "export const MOC_GUI = [55 * PHUT, 110 * PHUT]" "export const MOC_GUI = [55 * PHUT, 110 * PHUT, 165 * PHUT]"
 ca "Làm ấm khi cache đã nguội" src/lam-am.ts "if (v.cacheKind !== 'warm' && v.cacheKind !== 'low') return khong('cache đã nguội hoặc chưa rõ: không làm ấm')" ""
-ca "Coi lượt làm ấm là tin thật" src/lam-am.ts "const laLamAm = daGui.some((g) => t >= g && t - g <= CUA_SO_TRA_LOI)" "const laLamAm = false"
+ca "Coi lượt làm ấm là tin thật" src/lam-am.ts "for (let i = buoc.length - 1; i >= 0; i--) if (!buoc[i].lamAm) return buoc[i].at" "for (let i = buoc.length - 1; i >= 0; i--) return buoc[i].at"
+ca "Bộ đọc không gắn cờ lượt làm ấm" src/adapters/claude.ts "if (typeof dau === 'string') sauLamAm = dau.startsWith('[phien-cache]')" ""
+ca "Coi tin thật ngay sau làm ấm là làm ấm" src/adapters/claude.ts "if (typeof dau === 'string') sauLamAm = dau.startsWith('[phien-cache]')" "if (typeof dau === 'string' && dau.startsWith('[phien-cache]')) sauLamAm = true"
+ca "Đặt tên hai phiên song song không nối tiếp" src/dat-ten.ts "    const viec = this.hang.then(() => this.xetMot(idOrca, tep, duAn))" "    const viec = this.xetMot(idOrca, tep, duAn)"
+ca "Tin đường dẫn orca lạ từ biến môi trường" src/dat-ten.ts "path.basename(bien).toLowerCase() === 'orca.exe' ? bien : macDinh" "true ? (bien || macDinh) : macDinh"
 exit $hong

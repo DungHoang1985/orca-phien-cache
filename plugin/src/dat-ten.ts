@@ -62,9 +62,12 @@ export async function gioDauTep(file: string): Promise<number | undefined> {
 
 /** Đường tới orca.exe: biến Orca cấp, rồi chỗ cài mặc định. */
 export function duongOrca(): string {
-  if (process.env.ORCA_CLI_COMMAND) return process.env.ORCA_CLI_COMMAND
   const la = process.env.LOCALAPPDATA ?? path.join(process.env.USERPROFILE ?? '', 'AppData', 'Local')
-  return path.join(la, 'Programs', 'orca', 'resources', 'bin', 'orca.exe')
+  const macDinh = path.join(la, 'Programs', 'orca', 'resources', 'bin', 'orca.exe')
+  // Biến môi trường chỉ được nhận khi trỏ đúng tệp tên orca.exe (Codex review: không dùng đường
+  // dẫn chương trình chưa kiểm). Không thì dùng chỗ cài mặc định.
+  const bien = process.env.ORCA_CLI_COMMAND
+  return bien && path.isAbsolute(bien) && path.basename(bien).toLowerCase() === 'orca.exe' ? bien : macDinh
 }
 
 export type ChayDoiTen = (idOrca: string, ten: string) => Promise<boolean>
@@ -78,6 +81,8 @@ export const doiTenThat: ChayDoiTen = (idOrca, ten) =>
 
 export class DatTen {
   private dangXuLy = new Set<string>()
+  /** Mọi lần xét chạy nối tiếp: hai phiên mới cùng lúc không được lấy trùng số thứ tự. */
+  private hang: Promise<unknown> = Promise.resolve()
 
   constructor(
     private kho: Kho,
@@ -105,7 +110,13 @@ export class DatTen {
    * Xét một phiên. `tep` là tệp nhật ký (đã ghép bằng sessionId), `duAn` tên dự án của workspace.
    * Trả tên đã đặt, hoặc null nếu không đặt.
    */
-  async xet(idOrca: string, tep: string | null, duAn: string): Promise<string | null> {
+  xet(idOrca: string, tep: string | null, duAn: string): Promise<string | null> {
+    const viec = this.hang.then(() => this.xetMot(idOrca, tep, duAn))
+    this.hang = viec.catch(() => {})
+    return viec
+  }
+
+  private async xetMot(idOrca: string, tep: string | null, duAn: string): Promise<string | null> {
     if (!tep || this.dangXuLy.has(idOrca)) return null
     this.dangXuLy.add(idOrca)
     try {

@@ -11,7 +11,7 @@ const v = (o: Partial<DauVao>): DauVao => ({
   now: T0 + 55 * PHUT,
   cacheKind: 'low',
   ttl: '1h',
-  buocLuc: [T0 - 10 * PHUT, T0],
+  buoc: [{ at: T0 - 10 * PHUT }, { at: T0 }],
   daGui: [],
   ...o
 })
@@ -42,13 +42,13 @@ test('chưa yên 60 giây, chế độ 5 phút, cache đã nguội: không gửi
 
 test('tua giờ giả 3 giờ nghỉ: đúng 2 tin được gửi, rồi tự tắt', () => {
   const daGui: number[] = []
-  const buocLuc = [T0]
+  const buoc: { at: number; lamAm?: boolean }[] = [{ at: T0 }]
   let tat = false
   for (let t = T0; t <= T0 + 180 * PHUT; t += PHUT) {
-    const k = keHoach(v({ now: t, doiLuc: T0, daGui, buocLuc, cacheKind: 'warm' }))
+    const k = keHoach(v({ now: t, doiLuc: T0, daGui, buoc, cacheKind: 'warm' }))
     if (k.gui) {
       daGui.push(t)
-      buocLuc.push(t + 5_000) // lượt trả lời làm ấm
+      buoc.push({ at: t + 5_000, lamAm: true }) // lượt trả lời làm ấm
     }
     if (k.tat) {
       tat = true
@@ -64,7 +64,14 @@ test('tua giờ giả 3 giờ nghỉ: đúng 2 tin được gửi, rồi tự t�
 test('có tin thật mới thì đếm lại từ đầu', () => {
   const daGui = [T0 + 55 * PHUT, T0 + 110 * PHUT]
   const tinThat = T0 + 120 * PHUT
-  const buocLuc = [T0, T0 + 55 * PHUT + 4_000, T0 + 110 * PHUT + 4_000, tinThat]
-  assert.equal(keHoach(v({ now: tinThat + 54 * PHUT, doiLuc: tinThat, daGui, buocLuc, cacheKind: 'warm' })).gui, false)
-  assert.equal(keHoach(v({ now: tinThat + 55 * PHUT, doiLuc: tinThat, daGui, buocLuc, cacheKind: 'low' })).gui, true)
+  const buoc = [{ at: T0 }, { at: T0 + 55 * PHUT + 4_000, lamAm: true }, { at: T0 + 110 * PHUT + 4_000, lamAm: true }, { at: tinThat }]
+  assert.equal(keHoach(v({ now: tinThat + 54 * PHUT, doiLuc: tinThat, daGui, buoc, cacheKind: 'warm' })).gui, false)
+  assert.equal(keHoach(v({ now: tinThat + 55 * PHUT, doiLuc: tinThat, daGui, buoc, cacheKind: 'low' })).gui, true)
+})
+
+test('tin thật của anh đến ngay sau tin làm ấm (trong 1 phút) vẫn được tính là tin thật', () => {
+  const daGui = [T0 + 55 * PHUT]
+  const buoc = [{ at: T0 }, { at: T0 + 55 * PHUT + 4_000, lamAm: true }, { at: T0 + 55 * PHUT + 50_000 }]
+  // Tin thật lúc 55:50 → mốc mới; ở phút 56 chưa được gửi lại.
+  assert.equal(keHoach(v({ now: T0 + 56 * PHUT, doiLuc: T0 + 55 * PHUT + 50_000, daGui, buoc, cacheKind: 'warm' })).gui, false)
 })

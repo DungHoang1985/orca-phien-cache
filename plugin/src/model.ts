@@ -32,6 +32,11 @@ export type Buoc = {
   ngu: number
   /** Cửa sổ ngữ cảnh, nếu nhật ký cho biết (Codex). */
   cuaSo?: number
+  /**
+   * Lượt trả lời một tin làm ấm: tin người dùng ngay trước nó bắt đầu bằng `[phien-cache]`.
+   * Chỉ là cờ đúng/sai rút từ tiền tố; không giữ chữ của tin.
+   */
+  lamAm?: boolean
   /** Khóa khử trùng qua nhiều lần đọc: Claude requestId; Codex giờ + số; Antigravity step_index + giờ. */
   khoa?: string
 }

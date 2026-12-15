@@ -77,3 +77,36 @@ Mỗi loại một phiên thử, một lần đo, ngày 15/12/2026. Mỗi lần 
 
 - Các tab thử trong workspace `thu-lam-am`: Claude A, B, C; Codex; Antigravity.
 - Phiên C còn một câu hỏi chưa trả lời, với một tin làm ấm nằm trong hàng đợi.
+
+## Phản biện (Sonnet, chỉ đọc) và Codex review, khoảng 16:10–16:20
+
+Cả hai đều kết luận **chưa mở khóa làm ấm**. Phản biện: "mở có điều kiện". Codex: "chưa mở khóa".
+
+**Đã sửa ngay, có phép kiểm và ca cố ý sai:**
+
+| Điểm | Mức | Ai nêu | Xử lý |
+|---|---|---|---|
+| Nhận diện lượt làm ấm theo "bước trong 3 phút sau lúc gửi" có thể nhận nhầm tin thật đến ngay sau | nặng | cả hai | Bộ đọc Claude gắn cờ `lamAm` khi tin người dùng ngay trước bắt đầu bằng `[phien-cache]`. Chỉ lấy cờ đúng/sai, không giữ chữ. Kiểm trên nhật ký thật phiên A và C: lượt làm ấm đều đúng, tin thật đều sai |
+| Hai phiên mới cùng lúc có thể bị đặt trùng số thứ tự | vừa | Codex | Mọi lần xét đặt tên chạy nối tiếp |
+| `ORCA_CLI_COMMAND` dùng làm đường chương trình mà không kiểm | nhẹ | Codex | Chỉ nhận khi là đường tuyệt đối tới tệp `orca.exe`; không thì dùng chỗ cài mặc định |
+
+**Ghi nhận lại kết luận GĐ5a** (sửa cho đúng mức):
+- **Phép thử 3:** mới thấy Orca giữ tin trong hàng đợi. **Chưa biết** khi câu hỏi được trả lời thì tin trong hàng đợi được xử lý thế nào. Phiên C vẫn giữ nguyên trạng thái đó để quan sát. → **Đạt có điều kiện.**
+- **Phép thử 4:** chưa quan sát được trạng thái `blocked` trên Orca. Phép thử này sinh ra để kiểm giả định của chính mã, nên "đạt phía plugin" **chưa đủ**. → **Chưa đạt.**
+- **Phép thử 2:** 10 lần trên phiên thử nhỏ (khoảng 50K), có `CLAUDE.md` thử. **Chưa đại diện** phiên thật 300–600K, `CLAUDE.md` khác, hay phiên dừng giữa việc dở.
+- **Phép thử 5, 6:** một cặp phiên, một lần đo. "Rẻ hơn khoảng 10 lần" là **ước tính trên phiên nhỏ**, phải đo lại ở lần chạy thật đầu tiên.
+- **Phép thử 7:** chỉ chứng minh "mặc định tắt". Chưa đo phiên điều phối đang chờ worker ở trạng thái nào.
+
+**Điều kiện trước khi mở khóa** (gộp từ hai bản review):
+1. Phép thử 2 trên **phiên lớn** (300K trở lên), ít nhất 10 lần, gồm ca "vừa dừng giữa việc".
+2. Phép thử 4 trên Orca thật, nếu tạo được hộp xin quyền. Không tạo được thì ghi rõ giới hạn và anh quyết.
+3. Đo một **phiên điều phối** đang chờ worker: trạng thái là gì. Trên giao diện bật ghi rõ "không bật cho phiên điều phối".
+4. Quan sát tin làm ấm nằm trong hàng đợi của phiên C sau khi câu hỏi được trả lời.
+5. **Nối vào worker** với ba lớp:
+   - đọc lại trạng thái ngay trước khi gửi;
+   - sau khi gửi, trạng thái thành `waiting`/`blocked` thì tự tắt;
+   - lưu `daGui` và cờ tự tắt trong storage, ghi nhật ký mọi lần gửi (chỉ giờ và mã).
+6. **Máy kiểm `CLAUDE.md`** của dự án có dòng quy tắc `[phien-cache]` thì mới cho bật phiên đó. Thêm dòng này vào dự án thật thì anh duyệt từng dự án.
+7. Đưa luật cũ của mục 6 vào `keHoach`: ngưỡng ngữ cảnh; trượt cache hay lỗi 3 lần thì tự tắt; vừa nén hội thoại hay đổi model thì không làm ấm.
+8. Lần chạy thật đầu tiên có giám sát: một phiên do anh chọn, một ngày, anh xem trực tiếp.
+9. Kiểm lại điều khoản sử dụng về gõ tin tự động. Chưa kiểm lại từ 02/12/2026.

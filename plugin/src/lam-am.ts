@@ -22,8 +22,6 @@ export const MOC_GUI = [55 * PHUT, 110 * PHUT]
 /** Lần thứ ba (không gửi, tự tắt). */
 export const MOC_TAT = 165 * PHUT
 export const YEN_TOI_THIEU = 60_000
-/** Một bước bắt đầu trong khoảng này sau lúc gửi tin làm ấm thì coi là lượt trả lời làm ấm. */
-export const CUA_SO_TRA_LOI = 3 * PHUT
 
 export type TrangThai = 'working' | 'blocked' | 'waiting' | 'done'
 
@@ -37,21 +35,21 @@ export type DauVao = {
   /** Loại cache hiện tại (cacheNow): chỉ 'warm' và 'low' là còn sống. */
   cacheKind?: string
   ttl?: '5m' | '1h'
-  /** Giờ các bước gọi model (cũ → mới). */
-  buocLuc: number[]
+  /** Các bước gọi model (cũ → mới): giờ, và có phải lượt trả lời tin làm ấm không. */
+  buoc: { at: number; lamAm?: boolean }[]
   /** Giờ plugin đã gửi tin làm ấm cho phiên này. */
   daGui: number[]
 }
 
 export type KeHoach = { gui: boolean; tat: boolean; lyDo: string }
 
-/** Tin thật cuối: bước mới nhất KHÔNG phải lượt trả lời một tin làm ấm. */
-export function tinThatCuoi(buocLuc: number[], daGui: number[]): number | undefined {
-  for (let i = buocLuc.length - 1; i >= 0; i--) {
-    const t = buocLuc[i]
-    const laLamAm = daGui.some((g) => t >= g && t - g <= CUA_SO_TRA_LOI)
-    if (!laLamAm) return t
-  }
+/**
+ * Tin thật cuối: bước mới nhất KHÔNG phải lượt trả lời tin làm ấm. Nhận diện theo tiền tố
+ * `[phien-cache]` của tin người dùng ngay trước (bộ đọc Claude gắn cờ `lamAm`), không theo cửa sổ
+ * giờ: phản biện và Codex review chỉ ra cửa sổ 3 phút nhận nhầm tin thật đến ngay sau.
+ */
+export function tinThatCuoi(buoc: { at: number; lamAm?: boolean }[]): number | undefined {
+  for (let i = buoc.length - 1; i >= 0; i--) if (!buoc[i].lamAm) return buoc[i].at
   return undefined
 }
 
@@ -62,7 +60,7 @@ export function keHoach(v: DauVao): KeHoach {
   if (v.trangThai !== 'done') return khong(`agent đang ${v.trangThai}`)
   if (v.now - v.doiLuc < YEN_TOI_THIEU) return khong('agent chưa yên đủ 60 giây')
   if (v.ttl !== '1h') return khong('chỉ làm ấm chế độ cache 1 giờ')
-  const that = tinThatCuoi(v.buocLuc, v.daGui)
+  const that = tinThatCuoi(v.buoc)
   if (that === undefined) return khong('chưa có tin thật')
   const n = v.daGui.filter((g) => g > that).length
   const nghi = v.now - that
