@@ -6,6 +6,7 @@ import glob
 import json
 import os
 import sys
+sys.stdout.reconfigure(encoding="utf-8")
 
 H = os.path.expanduser('~')
 A = os.environ.get('APPDATA', '')
@@ -63,7 +64,7 @@ def buoc(agent, f):
                 continue
             out[('n', n)] = (o.get('created_at'), o['input_tokens'] + o.get('cache_read_tokens', 0))
     v = sorted(out.values(), key=lambda x: x[0])[-200:]
-    return len(v), (v[-1][1] if v else None)
+    return len(v), (v[-1][1] if v else None), len(open(f, 'rb').read()) > 2 * 1024 * 1024
 
 
 khop = lech = 0
@@ -72,9 +73,11 @@ for r in ds:
         print(f"{r['agent']:<12} {str(r.get('sessionId'))[:8]:<9} {r['tinhTrang']}")
         continue
     f = tep(r['agent'], r['sessionId'])
-    n, ngu = buoc(r['agent'], f) if f else (None, None)
-    ok = n == r['soBuoc'] and ngu == r.get('nguCanh')
+    n, ngu, lon = buoc(r['agent'], f) if f else (None, None, False)
+    # Tệp > 2 MiB: Python chỉ thấy 2 MiB cuối của tệp HIỆN TẠI, còn worker giữ cả các bước đã đọc
+    # từ lần đầu (tối đa 200). Khi đó chỉ đòi worker có ít nhất bằng số bước Python thấy.
+    ok = ngu == r.get('nguCanh') and n is not None and (r['soBuoc'] >= n if lon else n == r['soBuoc'])
     khop += ok
     lech += not ok
-    print(f"{r['agent']:<12} {r['sessionId'][:8]:<9} worker: {r['soBuoc']} bước, ngữ cảnh {r.get('nguCanh')} | python: {n} bước, ngữ cảnh {ngu} | {'KHỚP' if ok else 'LỆCH'}")
+    print(f"{r['agent']:<12} {r['sessionId'][:8]:<9} worker: {r['soBuoc']} bước, ngữ cảnh {r.get('nguCanh')} | python: {n} bước, ngữ cảnh {ngu} | {'KHỚP' if ok else 'LỆCH'}{' (tệp > 2 MiB: so ≥)' if lon else ''}")
 print(f'khớp {khop}, lệch {lech}')

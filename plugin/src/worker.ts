@@ -21,9 +21,10 @@ export default function activate(orca: OrcaWorkerApi): void {
       const t = thanhTrangThai(td.tom())
       const chu = JSON.stringify(t)
       if (chu !== chuCu) {
+        const doiChu = !chuCu || JSON.parse(chuCu).text !== t.text
         chuCu = chu
         await orca.host.call('statusBar.update', { id: ID_THANH, text: t.text, tone: t.tone, tooltip: t.tooltip })
-        orca.log(`[thanh] ${t.text}`)
+        if (doiChu) orca.log(`[thanh] ${t.text}`) // chỉ ghi khi chữ đổi, không ghi mỗi lần lời nhắc đếm phút
       }
     } catch (e) {
       orca.log(`[loi] ${String((e as { code?: string }).code ?? (e as Error)?.message ?? e).slice(0, 120)}`)
