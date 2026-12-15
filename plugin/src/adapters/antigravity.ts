@@ -4,6 +4,8 @@
 // Đo ngày 15/12/2026 trên 1.088 tệp thật:
 // - Mỗi dòng là một bước, trường phẳng: `model`, `input_tokens`, `cache_read_tokens`,
 //   `output_tokens`, `created_at`. Bước có số là `PLANNER_RESPONSE` và `CHECKPOINT`.
+// - GIẢ ĐỊNH CHƯA KIỂM: `CHECKPOINT` (201 so với 47.880 PLANNER_RESPONSE) là một lần gọi model thật,
+//   nên được tính như một bước.
 // - `input_tokens` KHÔNG gồm phần đọc cache: ở 44.539/45.025 bước có đọc cache, phần đọc
 //   lớn hơn input.
 // - Nhiều tệp không có bước nào có số token: ghi "không có dữ liệu", không ghi 0.
@@ -33,7 +35,8 @@ export function docAntigravity(text: string): KetQuaDoc {
       doc,
       ghi: 0,
       ra: so(o.output_tokens),
-      ngu: moi + doc
+      ngu: moi + doc,
+      khoa: `${o.step_index}|${o.created_at}`
     })
   }
   return { buoc, soDong, dongHong, khongCoSo: soDong > 0 && buoc.length === 0 }

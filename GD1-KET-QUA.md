@@ -1,15 +1,19 @@
 # GĐ1: kết quả
 
-Viết: 15/12/2026, khoảng 11:30. Người làm: Claude (Opus 5.5) trong Orca 1.4.310. Nhánh `gd1-bo-doc`, nối tiếp nhánh `gd0-tham-do`.
+Viết: 15/12/2026, khoảng 11:30; sửa sau phản biện và Codex review lúc khoảng 11:38. Người làm: Claude (Opus 5.5) trong Orca 1.4.310. Nhánh `gd1-bo-doc`, nối tiếp nhánh `gd0-tham-do`.
 Phiên sau: đọc trang này và `GD1-DO-TRUOC.md`, chạy lại phép kiểm trước khi làm tiếp.
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration` (khi gọi Codex review).
 
 ## Tóm tắt
 
-**Đạt tiêu chí "Xong khi" của GĐ1** (kế hoạch mục 7), trên mẫu nhật ký thật đã làm sạch của cả ba agent:
-- đúng số token, tỷ lệ cache và ngữ cảnh, so với đáp án tính độc lập bằng Python;
-- 8/8 ca cố ý sai đều làm phép kiểm trượt.
+**Đạt tiêu chí "Xong khi" của GĐ1** (kế hoạch mục 7), với giới hạn nói rõ dưới đây. Mẫu là nhật ký thật đã làm sạch, **mỗi loại agent chỉ một phiên**.
+- **Số token, tỷ lệ cache, ngữ cảnh:** bộ đọc TypeScript cho cùng số với đáp án Python.
+  - Đáp án Python **độc lập về cách cài, không độc lập về quy tắc**: cùng người viết, cùng các giả định đã đo.
+  - Nên nó bắt được lỗi cài đặt, không bắt được giả định sai.
+  - Các giả định chưa kiểm được ghi ở mục "Giới hạn".
+- **Ca cố ý sai:** 22/22 làm phép kiểm trượt (lúc đầu 8 ca; thêm 14 ca sau review). Mỗi ca chạy trên bản sao tạm.
+- **Phép kiểm:** 25/25 đạt.
 
 | Việc | Ở đâu |
 |---|---|
@@ -43,10 +47,10 @@ Chỗ dễ đếm sai, đã có phép kiểm chặn:
 
 ## Phép kiểm
 
-- `orca plugin test plugin`: **16/16 đạt** (15/12/2026 khoảng 11:25).
+- `orca plugin test plugin`: **25/25 đạt** (15/12/2026 khoảng 11:37), gồm `bo-doc.test.ts` (mẫu thật) và `bien.test.ts` (ca biên tự dựng).
 - `orca plugin validate plugin` và `orca plugin check plugin`: hợp lệ.
 - Kiểm kiểu (`tsc` strict): đạt. Ca cố ý sai (gán chuỗi cho số) trượt.
-- `bash cong-cu/thu-ca-sai.sh plugin`: **8/8 ca cố ý sai trượt đúng**:
+- `bash cong-cu/thu-ca-sai.sh plugin`: **22/22 ca cố ý sai trượt đúng**. 8 ca đầu:
 
 | # | Ca cố ý sai |
 |---|---|
@@ -71,7 +75,7 @@ Chỗ dễ đếm sai, đã có phép kiểm chặn:
 | 6 | Màu cột `Box` | GĐ3 |
 | 7 | Không xin `history:read` | **Đạt**: plugin hiện không xin quyền nào |
 | 8 | Kiểm cấu trúc CSDL nội bộ | Không áp dụng: không dùng CSDL |
-| 9 | Đếm Codex theo dạng đã xác minh, bỏ `token_count` lặp | **Đạt** |
+| 9 | Đếm Codex theo dạng đã xác minh, bỏ `token_count` lặp | **Có phép kiểm trên dữ liệu tự dựng.** Trên 90 sự kiện thật **chưa gặp bản lặp nào**, nên chưa quan sát được trên dữ liệu thật |
 
 ## Giới hạn, việc để GĐ2
 
@@ -82,6 +86,45 @@ Chỗ dễ đếm sai, đã có phép kiểm chặn:
 - Lõi `logic.ts` còn nguyên phần luật làm ấm; chỉ dùng ở GĐ5.
 - Ba tab thử trong workspace `gd1-bo-doc` vẫn mở.
 
-## Phản biện
+## Phản biện (Sonnet, chỉ đọc) và Codex review PR #2, khoảng 11:30–11:33
 
-Ghi ở mục dưới sau khi có kết quả.
+Cả hai đều kết luận: trang lúc đầu nói quá tay, và có lỗi biên chưa phủ. Đã xử lý như sau.
+
+**Lỗi thật, đã sửa, có phép kiểm và ca cố ý sai:**
+
+| Lỗi | Ai bắt |
+|---|---|
+| Đọc tăng dần cắt giữa ký tự UTF-8 nhiều byte thì lệch vị trí. Nay mọi phép tính vị trí làm trên byte | Codex, mức nặng |
+| Tệp bị ghi lại cùng cỡ hoặc lớn hơn không nhận ra. Nay so thêm 32 byte ngay trước vị trí đã nhớ | Codex |
+| Codex bỏ nhầm bước cùng tổng cộng dồn mà số từng lượt khác. Nay so cả hai | Codex |
+| Codex và Antigravity không có khóa, nên đọc lại rồi gộp sẽ nhân đôi bước. Nay có khóa | Phản biện |
+| Đáp án Python gộp nhầm các dòng Claude thiếu `requestId` | Codex |
+| Máy kiểm riêng tư bỏ sót chuỗi ở gốc, và cho qua chữ tự do trong các trường kỹ thuật. Nay chuỗi ở trường kỹ thuật không được có khoảng trắng và dài tối đa 80 ký tự | Codex |
+
+**Ca cố ý sai bổ sung**, theo danh sách phản biện nêu:
+- Codex: bỏ bản lặp; chặn phần đọc cache không vượt đầu vào; cửa sổ ngữ cảnh;
+- Claude: bỏ dòng `<synthetic>`; nhãn cache 1h/5m; sắp xếp theo giờ;
+- Antigravity: `input` không gồm phần đọc cache;
+- gộp bước: thay bản cùng khóa; giới hạn 200 bước;
+- đọc tăng dần: UTF-8; ghi lại;
+- máy kiểm riêng tư: hai ca.
+
+**Đã đo, giả định đúng** (phản biện đo trên 150 phiên Claude, 1.088 tệp Antigravity, 20 tệp Codex):
+- 0/21.703 `requestId` có số khác nhau giữa các dòng;
+- mọi dòng Claude đều có giờ;
+- Codex: `cached ≤ input` ở mọi dòng;
+- 28 dòng lỗi API của Claude đều mang model `<synthetic>`, nên đã bị bỏ. Tôi đo lại, không phải lỗi.
+
+**Giả định CHƯA kiểm, ghi rõ trong mã:**
+- Codex: `cache_write_input_tokens` có nằm trong `input_tokens` không (mọi sự kiện thật bằng 0);
+- Antigravity: `CHECKPOINT` (201 so với 47.880 bước) có phải một lần gọi model thật không;
+- Claude: tổng chưa đối chiếu với số của Anthropic (`/cost`).
+
+**Quyết định thiết kế**, theo phản biện mục 5: khử trùng Claude **theo từng phiên**.
+- Có 31 `requestId` xuất hiện ở nhiều tệp, do phiên resume hoặc fork chép lại lịch sử.
+- Plugin hiện số từng phiên, nên không đếm đôi.
+- Nếu sau này cộng nhiều phiên, phải khử chéo tệp.
+
+**Việc của GĐ2** (worker):
+- khi `docLai` thì đặt lại `NhoCodex` và thay toàn bộ bước;
+- `/clear` thật vẫn chưa đo được.

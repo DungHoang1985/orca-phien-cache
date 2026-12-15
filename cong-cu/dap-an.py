@@ -35,6 +35,7 @@ def tom(buoc):
 
 def claude(tep):
     theo = {}
+    dem = 0
     for o in dong(tep):
         if o.get('type') != 'assistant' or o.get('isSidechain') is True:
             continue
@@ -43,7 +44,8 @@ def claude(tep):
         if not u or not isinstance(u.get('input_tokens'), (int, float)) or m.get('model') == '<synthetic>':
             continue
         moi, doc, ghi = u.get('input_tokens', 0), u.get('cache_read_input_tokens', 0), u.get('cache_creation_input_tokens', 0)
-        k = o.get('requestId') or ('khong-req', len(theo))
+        dem += 1
+        k = o.get('requestId') or ('khong-req', dem)
         theo.pop(k, None)
         theo[k] = (moi, doc, ghi, u.get('output_tokens', 0), moi + doc + ghi, o.get('timestamp'))
     return tom(sorted(theo.values(), key=lambda b: b[5]))
@@ -60,10 +62,10 @@ def codex(tep):
         if not last:
             continue
         tong = (info.get('total_token_usage') or {}).get('total_tokens')
-        if tong is not None:
-            if tong == truoc:
-                continue
-            truoc = tong
+        dau = (tong, json.dumps(last, sort_keys=True))
+        if tong is not None and dau == truoc:
+            continue
+        truoc = dau
         vao = last.get('input_tokens', 0)
         doc = min(last.get('cached_input_tokens', 0), vao)
         ghi = last.get('cache_write_input_tokens', 0)

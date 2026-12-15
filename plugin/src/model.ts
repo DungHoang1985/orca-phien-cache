@@ -32,7 +32,7 @@ export type Buoc = {
   ngu: number
   /** Cửa sổ ngữ cảnh, nếu nhật ký cho biết (Codex). */
   cuaSo?: number
-  /** Khóa khử trùng qua nhiều lần đọc (Claude: requestId). */
+  /** Khóa khử trùng qua nhiều lần đọc: Claude requestId; Codex giờ + số; Antigravity step_index + giờ. */
   khoa?: string
 }
 
