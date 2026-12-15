@@ -1,0 +1,69 @@
+// Phép kiểm tự đặt tên phiên (3A). Kho giả trong bộ nhớ, lệnh đổi tên giả, tệp nhật ký tạm.
+import { promises as fs } from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
+import { assert, test } from 'orca/testing'
+import { DatTen, idChat, KHOA_BAT_LUC, tenPhien, type Kho } from './dat-ten'
+
+const khoGia = (dau: Record<string, unknown> = {}): Kho & { du: Record<string, unknown> } => {
+  const du: Record<string, unknown> = { ...dau }
+  return { du, get: async (k) => du[k] ?? null, set: async (k, v) => void (du[k] = v) }
+}
+const GIO = Date.parse('2026-12-15T06:00:00Z')
+async function tep(gio: number): Promise<string> {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dt-'))
+  const f = path.join(dir, 'a.jsonl')
+  await fs.writeFile(f, JSON.stringify({ type: 'user', timestamp: new Date(gio).toISOString() }) + '\n')
+  return f
+}
+const ID1 = '11111111-1111-1111-1111-111111111111'
+const ID2 = '22222222-2222-2222-2222-222222222222'
+const ID3 = '33333333-3333-3333-3333-333333333333'
+
+test('nhận id chat từ paneKey; pane terminal thì không', () => {
+  assert.equal(idChat(`structured-agent-session-${ID1}:18bd1c6b-3815-4c88-a79c-8ccc0ae99003`), ID1)
+  assert.equal(idChat('tab-1:pane-1'), null)
+  assert.equal(idChat(undefined), null)
+})
+
+test('tên: dự án, số thứ tự, ngày/tháng', () => {
+  assert.equal(tenPhien('orca-phien-cache', 3, Date.parse('2026-12-15T06:00:00Z')), 'orca-phien-cache #3 · 15/12')
+})
+
+test('phiên mới sau mốc: đánh số theo dự án trong ngày; mỗi phiên một lần; sang ngày đếm lại', async () => {
+  let bay = GIO
+  const kho = khoGia({ [KHOA_BAT_LUC]: GIO - 60_000 })
+  const da: string[] = []
+  const dt = new DatTen(kho, async (_id, ten) => (da.push(ten), true), () => bay)
+  assert.equal(await dt.xet(ID1, await tep(GIO), 'du-an'), 'du-an #1 · 15/12')
+  assert.equal(await dt.xet(ID2, await tep(GIO), 'du-an'), 'du-an #2 · 15/12')
+  assert.equal(await dt.xet(ID3, await tep(GIO), 'khac'), 'khac #1 · 15/12')
+  assert.equal(await dt.xet(ID1, await tep(GIO), 'du-an'), null) // đã đặt rồi
+  bay = GIO + 24 * 3_600_000
+  assert.equal(await dt.xet('44444444-4444-4444-4444-444444444444', await tep(bay), 'du-an'), 'du-an #1 · 16/12')
+  assert.equal(da.length, 4)
+})
+
+test('phiên có lượt đầu trước lúc bật tính năng thì không đổi tên', async () => {
+  const kho = khoGia({ [KHOA_BAT_LUC]: GIO })
+  let goi = 0
+  const dt = new DatTen(kho, async () => (goi++, true), () => GIO + 1000)
+  assert.equal(await dt.xet(ID1, await tep(GIO - 3_600_000), 'du-an'), null)
+  assert.equal(goi, 0)
+})
+
+test('đổi tên lỗi thì không tính số, lần sau thử lại', async () => {
+  const kho = khoGia({ [KHOA_BAT_LUC]: GIO - 1 })
+  let lan = 0
+  const dt = new DatTen(kho, async () => ++lan > 1, () => GIO)
+  const f = await tep(GIO)
+  assert.equal(await dt.xet(ID1, f, 'du-an'), null)
+  assert.equal(await dt.xet(ID1, f, 'du-an'), 'du-an #1 · 15/12')
+})
+
+test('lần đầu bật: ghi mốc là lúc bật, không phải 0', async () => {
+  const kho = khoGia()
+  const dt = new DatTen(kho, async () => true, () => GIO)
+  assert.equal(await dt.damBaoMoc(), GIO)
+  assert.equal(kho.du[KHOA_BAT_LUC], GIO)
+})

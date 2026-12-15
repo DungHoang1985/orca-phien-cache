@@ -28,6 +28,8 @@ type Muc = {
   sessionId: string | null
   workspaceId: string
   tenWs: string
+  /** Tên dự án (project của workspace; không có thì tên workspace): dùng để đặt tên phiên. */
+  duAn?: string
   /** Workspace ở máy khác hay trong WSL: không đọc được nhật ký. */
   xa?: boolean
   trangThai: TrangThai
@@ -106,7 +108,7 @@ export class TheoDoi {
 
   private async lamMoiThat(): Promise<void> {
     const ws = (await this.host.call('workspace.list', {})) as {
-      workspaces: { id: string; name: string; hostId: string | null; path?: string }[]
+      workspaces: { id: string; name: string; hostId: string | null; path?: string; project?: string | null }[]
     }
     const thay = new Set<string>()
     /** Workspace hỏi agents.list được: chỉ xóa mục của các workspace này (lỗi một phần không xóa). */
@@ -129,6 +131,7 @@ export class TheoDoi {
         thay.add(khoa)
         const cu = this.muc.get(khoa)
         if (cu) {
+          cu.duAn = w.project || w.name
           cu.trangThai = a.state
           cu.doiLuc = a.stateStartedAt
           cu.tenWs = w.name
@@ -139,6 +142,7 @@ export class TheoDoi {
             sessionId: a.sessionId ?? null,
             workspaceId: w.id,
             tenWs: w.name,
+            duAn: w.project || w.name,
             xa,
             trangThai: a.state,
             doiLuc: a.stateStartedAt,
@@ -201,6 +205,13 @@ export class TheoDoi {
       m.buoc = []
       m.nho = {}
     }
+  }
+
+  /** Tệp nhật ký và tên dự án của một phiên (để đặt tên phiên). */
+  thongTin(sessionId: string): { tep: string | null; duAn: string } | null {
+    const m = this.muc.get(`s:${sessionId}`)
+    if (!m || m.xa) return null
+    return { tep: m.file ?? null, duAn: m.duAn ?? m.tenWs }
   }
 
   /** Chi tiết một phiên cho bảng: dòng tóm tắt, "Nên làm gì", các bước gần nhất. */
