@@ -9,3 +9,7 @@
 {"thu": 2, "lan": 8, "guiDuoc": true, "soLuot": 1, "chiLaDau": true, "coGoiCongCu": false, "luot": [{"moi": 4, "doc": 51680, "ghi": 50, "ra": 3}], "gio": "2026-12-15 13:20:08"}
 {"thu": 2, "lan": 9, "guiDuoc": true, "soLuot": 1, "chiLaDau": true, "coGoiCongCu": false, "luot": [{"moi": 4, "doc": 51730, "ghi": 50, "ra": 3}], "gio": "2026-12-15 13:20:15"}
 {"thu": 2, "lan": 10, "guiDuoc": true, "soLuot": 1, "chiLaDau": true, "coGoiCongCu": false, "luot": [{"moi": 4, "doc": 51780, "ghi": 50, "ra": 3}], "gio": "2026-12-15 13:20:22"}
+{"thu": "5/6", "su": "lam-am-A", "guiDuoc": true, "luot": [{"cong": false, "luc": "2026-12-15T07:13:55.996Z", "moi": 4, "doc": 24784, "ghi": 26597, "ra": 3, "chiLaDau": true, "coChu": true}], "tyLeDungLai": [0.4823], "gio": "2026-12-15 14:14:00"}
+{"thu": 5, "su": "tin-that-A", "guiDuoc": true, "luot": [{"cong": false, "luc": "2026-12-15T07:24:52.335Z", "moi": 4, "doc": 51381, "ghi": 47, "ra": 4, "chiLaDau": false, "coChu": true}], "tyLeDungLai": [0.999], "gio": "2026-12-15 14:24:56"}
+{"thu": 5, "su": "tin-that-B", "guiDuoc": true, "luot": [{"cong": false, "luc": "2026-12-15T07:25:03.205Z", "moi": 4, "doc": 24784, "ghi": 26594, "ra": 4, "chiLaDau": false, "coChu": true}], "tyLeDungLai": [0.4823], "gio": "2026-12-15 14:25:07"}
+{"thu": 5, "su": "xong", "gio": "2026-12-15 14:25:07"}
