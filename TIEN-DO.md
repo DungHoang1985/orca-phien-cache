@@ -1,6 +1,6 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 15/12/2026 11:40.
+Cập nhật: 15/12/2026 12:32.
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
@@ -28,6 +28,22 @@ Anh Dũng chọn A lúc khoảng 11:18.
   - kiểm kiểu strict đạt (`cong-cu/kiem-kieu`).
 - **Phản biện và Codex review:** đã xử lý, ghi ở `GD1-KET-QUA.md`.
 
+### GĐ2 (nhánh `gd2-worker`, PR nháp #3, base `gd1-bo-doc`)
+
+Đạt có điều kiện, xem `GD2-KET-QUA.md`.
+- Plugin `local.phien-cache` **đang nạp thật** trong Orca; anh Dũng duyệt quyền lúc 12:18.
+- **Đối chiếu chặt với Python:** khớp bằng đúng cả Claude (3/3) và một phiên Codex.
+- **Kiểm:**
+  - phép kiểm 33/33;
+  - ca cố ý sai 34/34;
+  - kiểm kiểu đạt.
+- **Phản biện và Codex review:** đã xử lý. Một điểm của Codex không làm theo, có lý do ghi trong trang kết quả.
+- **Kiểm lại bất cứ lúc nào:**
+
+  ```
+  orca plugin dev request plugin phien.ds --json | python -I cong-cu/doi-chieu-gd2.py
+  ```
+
 ## Chưa kiểm
 
 - `/clear` thật của Claude: phải bấm trên giao diện.
@@ -48,7 +64,7 @@ Ba tab thử (Codex, Antigravity, Claude) trong workspace `gd1-bo-doc`. CLI khô
 
 ## Bước tiếp
 
-Chờ anh Dũng quyết sang GĐ2:
+Chờ anh Dũng quyết sang GĐ3 (bảng tổng + bảng chi tiết). Việc cũ của GĐ2, đã xong:
 - worker chạy thật: danh bạ agent, ghép bằng `sessionId`, đọc tăng dần, thanh trạng thái;
 - GĐ2 cần xin quyền `agent:read`, `workspace:read`, `storage:own`, nên phải có anh duyệt.
 

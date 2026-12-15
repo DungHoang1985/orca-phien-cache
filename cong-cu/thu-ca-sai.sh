@@ -52,4 +52,23 @@ ca "Đọc tăng dần tính vị trí theo chuỗi (lỗi UTF-8)" src/doc-tang.
 ca "Không nhận ra tệp bị ghi lại cùng/lớn cỡ" src/doc-tang.ts "if (moc.toString('base64') !== truoc.moc) docLai = true" ""
 ca "Máy kiểm riêng tư bỏ qua chuỗi ở gốc" src/kiem-rieng-tu.ts "if (duong === '\$') loi.push('chuỗi ở gốc \$')" ""
 ca "Máy kiểm riêng tư nhận chữ có khoảng trắng" src/kiem-rieng-tu.ts "else if (!CHUOI_KY_THUAT.test(x))" "else if (false)"
+# GĐ2: worker
+ca "Theo dõi cả workspace SSH" src/theo-doi.ts "if (w.hostId && w.hostId !== 'local') continue" ""
+ca "Không bỏ phiên done quá 2 giờ" src/theo-doi.ts "const quaLau = m.trangThai === 'done' && bay - m.doiLuc > BO_SAU_DONE" "const quaLau = false"
+ca "Lộ tiêu đề phiên" src/theo-doi.ts "            tenWs: w.name," "            tenWs: w.name + String((a as any).title ?? ''),"
+ca "Tệp ghi lại mà không dựng lại số" src/theo-doi.ts "      if (r.docLai) {
+        m.buoc = []" "      if (false) {
+        m.buoc = []"
+ca "Không xếp phiên cần chú ý lên đầu" src/theo-doi.ts "return out.sort((a, b) => diem(b) - diem(a))" "return out"
+ca "Sự kiện không đổi trạng thái" src/theo-doi.ts "    m.trangThai = p.state
+    // Cùng" "    // Cùng"
+ca "Sai chữ thanh trạng thái" src/theo-doi.ts "if (sapNguoi) phan.push(\`\${sapNguoi} sắp nguội\`)" ""
+# GĐ2, sau phản biện và Codex review
+ca "Không làm mới lại khi có yêu cầu giữa chừng" src/theo-doi.ts "      this.ban = true
+      return this.dangLamMoi" "      return this.dangLamMoi"
+ca "agents.list lỗi thì xóa phiên của workspace đó" src/theo-doi.ts "if ((wsDaHoi.has(m.workspaceId) && !thay.has(khoa)) || quaLau)" "if (!thay.has(khoa) || quaLau)"
+ca "Tệp biến mất mà vẫn giữ số cũ" src/theo-doi.ts "      m.viTri = undefined
+      m.buoc = []" "      m.viTri = undefined"
+ca "Quét lại thư mục mỗi chu kỳ" src/theo-doi.ts "if (m.file === null && m.timLuc !== undefined && bay - m.timLuc < TIM_LAI_MS) return" ""
+ca "Cảnh báo cả khi agent đang chạy" src/theo-doi.ts "if (d.trangThai !== 'working') canhBao = true" "canhBao = true"
 exit $hong
