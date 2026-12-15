@@ -1,6 +1,6 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 15/12/2026 11:40.
+Cập nhật: 15/12/2026, khoảng 12:00.
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
@@ -27,6 +27,25 @@ Anh Dũng chọn A lúc khoảng 11:18.
   - ca cố ý sai 22/22 trượt đúng (`bash cong-cu/thu-ca-sai.sh plugin`);
   - kiểm kiểu strict đạt (`cong-cu/kiem-kieu`).
 - **Phản biện và Codex review:** đã xử lý, ghi ở `GD1-KET-QUA.md`.
+
+### GĐ2 (nhánh `gd2-worker`, đang làm)
+
+Anh Dũng chọn A.
+- **Worker** (`plugin/src/theo-doi.ts`, `worker.ts`):
+  - danh bạ agent mọi workspace trên máy, bỏ qua SSH;
+  - ghép bằng `sessionId`, đọc tăng dần mỗi 20 giây và khi có sự kiện;
+  - thanh trạng thái;
+  - thôi theo phiên `done` quá 2 giờ.
+- **Kiểm:**
+  - phép kiểm 29/29;
+  - ca cố ý sai 29/29 trượt;
+  - kiểm kiểu đạt.
+- **Đang chờ:** anh Dũng duyệt quyền để nạp thật. Mã duyệt `ap1-d0406345cab7a34d3b07ef9471b8cff8`; quyền xin: `agent:read`, `workspace:read`, thanh trạng thái, sự kiện `agent.status.changed`.
+- **Sau khi nạp:** đối chiếu bằng lệnh sau, rồi phản biện và Codex review:
+
+  ```
+  orca plugin dev request plugin phien.ds --json | python -I cong-cu/doi-chieu-gd2.py
+  ```
 
 ## Chưa kiểm
 
