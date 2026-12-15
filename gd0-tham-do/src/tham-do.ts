@@ -109,7 +109,11 @@ export async function docDuoi(file: string, max: number): Promise<string> {
     const buf = Buffer.alloc(size - start)
     await fh.read(buf, 0, buf.length, start)
     let text = buf.toString('utf8')
-    if (start > 0) text = text.slice(text.indexOf('\n') + 1)
+    if (start > 0) {
+      // Không có dấu xuống dòng nào trong đoạn đọc: cả đoạn là một dòng bị cắt, bỏ hết.
+      const nl = text.indexOf('\n')
+      text = nl >= 0 ? text.slice(nl + 1) : ''
+    }
     const lastNl = text.lastIndexOf('\n')
     return lastNl >= 0 ? text.slice(0, lastNl + 1) : ''
   } finally {
@@ -196,8 +200,10 @@ export async function timTepNhatKy(kind: AgentKind, nativeId: string, r: Roots):
       ['codexSessions', g.codexSessions, 4],
       ['codexRuntimeHome', g.codexRuntimeHome, 7]
     ] as const) {
-      const hit = await timTheoDuoi(root, `-${nativeId}.jsonl`, depth)
-      if (hit) return { file: hit, noi }
+      const hits: string[] = []
+      await timTheoDuoi(root, `-${nativeId}.jsonl`, depth, hits)
+      if (hits.length === 1) return { file: hits[0], noi }
+      if (hits.length > 1) return null // nhập nhằng: không đoán
     }
     return null
   }
@@ -230,25 +236,18 @@ export async function timTepNhatKy(kind: AgentKind, nativeId: string, r: Roots):
   return null
 }
 
-async function timTheoDuoi(dir: string, suffix: string, depth: number): Promise<string | null> {
+async function timTheoDuoi(dir: string, suffix: string, depth: number, hits: string[]): Promise<void> {
   let ents
   try {
     ents = await fs.readdir(dir, { withFileTypes: true })
   } catch {
-    return null
+    return
   }
   for (const e of ents) {
     const p = path.join(dir, e.name)
-    if (e.isFile() && e.name.endsWith(suffix)) return p
+    if (e.isFile() && e.name.endsWith(suffix)) hits.push(p)
+    else if (e.isDirectory() && depth > 1) await timTheoDuoi(p, suffix, depth - 1, hits)
   }
-  if (depth <= 1) return null
-  for (const e of ents) {
-    if (e.isDirectory()) {
-      const hit = await timTheoDuoi(path.join(dir, e.name), suffix, depth - 1)
-      if (hit) return hit
-    }
-  }
-  return null
 }
 
 // ---------- đếm bước có số token (chỉ số đếm) ----------

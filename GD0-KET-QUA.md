@@ -1,6 +1,6 @@
 # GĐ0: kết quả thử nghiệm các điểm chưa chắc
 
-Viết: 15/12/2026, khoảng 10:45. Cập nhật sau khi nạp thật: 15/12/2026 10:53. Người làm: Claude (Opus 5.5) trong Orca 1.4.310.
+Viết: 15/12/2026, khoảng 10:45. Cập nhật sau khi nạp thật: 15/12/2026 10:54. Giờ ghi trong trang lấy theo đồng hồ máy; các mốc trước 10:49 là ước lượng. Người làm: Claude (Opus 5.5) trong Orca 1.4.310.
 Phiên sau: đọc trang này, rồi **đo lại trạng thái thật** trước khi làm tiếp (số liệu dưới đây là ảnh chụp lúc đo).
 
 Kỹ năng nên gọi: `orca-plugin-authoring` (`orca skills get orca-plugin-authoring`), `orca-cli`.
@@ -34,12 +34,13 @@ Các mục bên dưới giữ nguyên số đo ngoài Orca lúc đầu (10:41–
   - **Sự cố riêng tư 2:** một lần chép **toàn bộ** CSDL Orca vào `%TEMP%`, gồm cả các bảng `journal_*` chứa hội thoại, để xem cấu trúc.
     - Bản chép đã xóa ngay sau đó.
     - Các lần sau đọc trực tiếp ở chế độ chỉ đọc (`mode=ro`), chỉ lấy loại agent, id gốc, chuỗi id và giờ cập nhật.
-- Phép kiểm: `orca plugin test gd0-tham-do`, 6/6 đạt (15/12/2026 khoảng 10:56). Ba ca cố ý sai đều trượt như mong muốn:
+- Phép kiểm: `orca plugin test gd0-tham-do`, 7/7 đạt (15/12/2026 10:54). Ba ca cố ý sai đều trượt như mong muốn:
   - worker để lộ tiêu đề phiên → phép kiểm riêng tư trượt;
   - đếm `requestId` sai → phép kiểm đếm trượt;
   - bỏ kiểm id gốc và khớp theo hậu tố trần → phép kiểm id lạ trượt;
   - gộp nhầm các agent không có `sessionId` lẫn terminal → phép kiểm gộp trượt;
-  - ghép phiên `done` theo lịch sử phiên → phép kiểm ghép sai trượt.
+  - ghép phiên `done` theo lịch sử phiên → phép kiểm ghép sai trượt;
+  - giữ dòng bị cắt khi đọc đuôi, hoặc chọn bừa một trong hai tệp Codex trùng id → phép kiểm trượt (chạy trên bản sao tạm).
 - Giới hạn của phép kiểm:
   - phép kiểm worker gọi `docCsdlOrca` trên CSDL thật của máy, chỉ đọc, với id giả;
   - phép kiểm riêng tư mới kiểm tiêu đề, chưa kiểm các trường `content`, `thinking`, `text`. Việc này để GĐ1.
@@ -142,7 +143,8 @@ Nếu được, mở thêm một phiên Codex thử để đo Codex khi đang ch
   - Hướng ưu tiên: vẽ biểu đồ bằng `Box` theo phần trăm, `Progress`, `Table`.
   - **Giữ đường lui bảng `.html`** cho tới khi thấy `Box` vẽ đúng độ rộng trên Orca thật.
   - Đánh đổi: không vẽ được đường cong mảnh (sparkline). Cột chồng, thanh đồng hồ và ô màu thì vẽ được.
-- **Chưa có:** ảnh bảng vẽ thật trong Orca.
+- **Cập nhật 10:51:** đã có ảnh bảng thật, xem mục "Bản nạp thật" (c). Đoạn dưới đây là tình trạng lúc đầu.
+- **Lúc đầu chưa có:** ảnh bảng vẽ thật trong Orca.
   - `plugin shot` bảng thật cần mở bảng ở thanh bên phải Orca của anh.
   - Chế độ `--scenario` thì cần cửa sổ Orca đang ẩn, và không vẽ ảnh.
   - Theo quy tắc không chiếm màn hình, tôi chưa làm, đang chờ anh cho phép.
@@ -225,7 +227,7 @@ Hướng cho GĐ2:
 - nền theo tông (`success`, `warning`, `danger`) là màu nhạt, độ tương phản thấp trên nền tối;
 - cần thử viền theo tông, hoặc `Progress`, và chụp cả nền sáng. Chụp nền sáng cần cửa sổ Orca đang ẩn.
 
-## Phản biện vòng 2 (15/12/2026 khoảng 10:55)
+## Phản biện vòng 2 (15/12/2026 khoảng 10:52)
 
 Tác tử Sonnet chỉ đọc, đã đọc trang, mã và ảnh chụp. Kết luận: (a) và (c) đạt có căn cứ; (b) "đạt một phần" là đúng mức. Đã xử lý:
 - **Nặng:** trang nói đã bỏ đường lịch sử nhưng mã vẫn dùng → đã bỏ khỏi mã, có phép kiểm.
@@ -243,13 +245,35 @@ Tác tử Sonnet chỉ đọc, đã đọc trang, mã và ảnh chụp. Kết lu
 3. Phép kiểm riêng tư quét thêm các trường `content`, `thinking`, `text`. Phép kiểm không được đụng CSDL thật của máy.
 4. Khử trùng `requestId` thật và bỏ dòng `isSidechain`. Đếm Antigravity theo dạng dòng thật.
 5. Kết quả đo ở phiên `done` không có `sessionId` hiện "chưa nhận ra".
+7. Plugin thật **không xin `history:read`** nếu không thật cần, vì đường ghép theo lịch sử đã bỏ. Quyền này lại cho đọc tiêu đề phiên.
+8. Nếu dùng CSDL nội bộ của Orca: kiểm bảng và cột có tồn tại không trước khi đọc; sai thì lỗi mềm, hiện "chưa nhận ra".
+9. Đếm Codex chỉ theo dạng đã xác minh, và khử trùng sự kiện `token_count`.
 6. Màu cột `Box`: tìm cách đậm hơn, chụp cả nền sáng (GĐ3).
 
-## Việc làm tiếp (theo thứ tự)
+## Codex review PR #1 (15/12/2026 khoảng 10:53)
 
-1. Codex review PR #1 (anh đã cho phép, 3A): đang chạy.
-2. Gỡ plugin thăm dò: `orca plugin dev unload gd0-tham-do`.
-3. Anh quyết sang GĐ1.
+Một worker Codex (model `gpt-6-luna`) review chỉ đọc qua Orca.
+
+Kết luận của Codex: chưa duyệt được, vì phép kiểm trượt 5/6.
+- **Nguyên nhân:** Codex chạy kiểm đúng lúc tôi đang tạm cài lỗi vào thư mục dùng chung để thử ca cố ý sai.
+- Trên commit `d366c93` phép kiểm đạt 6/6.
+- **Chặn lặp lại:** từ nay ca cố ý sai chạy trên bản sao tạm, không sửa thư mục dùng chung.
+
+| Điểm Codex nêu | Xử lý |
+|---|---|
+| Codex: id trùng ở nhiều tệp thì lấy tệp đầu tiên | Đã sửa: nhiều tệp thì không đoán. Có phép kiểm, ca cố ý sai đã trượt |
+| `docDuoi`: đoạn đọc không có dấu xuống dòng thì giữ lại dòng bị cắt | Đã sửa: trả rỗng. Có phép kiểm |
+| Đếm Antigravity và Codex quá rộng | Đưa vào điều kiện GĐ1 (mục 4, 9) |
+| Mục (c) chỗ trước nói "chưa có ảnh", chỗ sau có ảnh | Đã ghi chú thời điểm cập nhật. Ảnh nằm trong `.orca/` nên không có trong Git |
+| `history:read` thừa khi đã bỏ đường lịch sử | Điều kiện GĐ1 (mục 7) |
+| CSDL nội bộ phụ thuộc cấu trúc bảng | Điều kiện GĐ1 (mục 8) |
+
+Sau khi sửa: phép kiểm 7/7 đạt.
+
+## Việc làm tiếp
+
+1. Plugin thăm dò đã gỡ khỏi Orca (`orca plugin dev unload`), lúc 10:54 ngày 15/12/2026.
+2. Anh quyết sang GĐ1. Điều kiện bắt buộc ghi ở mục trên.
 
 ## Phản biện vòng 1 (15/12/2026 khoảng 10:47)
 

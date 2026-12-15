@@ -1,49 +1,39 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 15/12/2026, khoảng 11:00.
+Cập nhật: 15/12/2026 10:55.
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`).
 
-Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`.
+Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
-## Đã làm (15/12/2026, nhánh `gd0-tham-do`)
+## Đã làm: GĐ0 (nhánh `gd0-tham-do`, PR nháp #1)
 
-**Plugin thăm dò `gd0-tham-do/`** (`local.phien-cache-gd0`):
-- quyền xin: `agent:read`, `workspace:read`, `history:read`;
-- phép kiểm 4/4 đạt, có 3 ca cố ý sai đã trượt.
+Anh Dũng duyệt quyền plugin thăm dò lúc 10:49 (1A). Đo trên bản nạp thật:
+- **(a) Đạt.** Worker đọc được tệp ngoài thư mục plugin; có `node:sqlite`.
+- **(b) Đạt một phần, chỉ cho Claude.**
+  - `agents.list` trong plugin trả thẳng id gốc; Claude 3/3 tìm được tệp.
+  - 3/6 agent `done` không có id, nên hiện "chưa nhận ra".
+  - Codex và Antigravity đang chạy: chưa có mẫu.
+  - Đường ghép theo lịch sử phiên ghép sai một ca, nên đã bỏ.
+- **(c) Đạt.** Ảnh thật: vẽ biểu đồ bằng `Box` được; Orca không nhận SVG. Màu tông nhạt, khó đọc.
+- **(d)** Lõi tính toán của phien-cache dùng lại được phần lớn (ước lượng do đọc mã).
 
-**Đo ngoài Orca bằng cùng mã** (kết quả ở `GD0-KET-QUA.md`):
-- đọc được 8/8 nơi chứa nhật ký;
-- tìm ra bảng ghép id phiên Orca → id gốc trong CSDL nội bộ của Orca;
-- Claude: 7/8 phiên xác minh là đúng tệp đang ghi;
-- Antigravity và Codex: chưa xác minh là đúng tệp.
-
-**Bảng components** (đo bằng `plugin check`, trên host giả):
-- SVG bị từ chối;
-- PNG trong plugin và cột bằng `Box` được nhận.
-
-**Phản biện vòng 1:** đã làm, đã sửa trang và mã theo các điểm nặng.
-
-**Folder đã nạp:** `gd0-tham-do` đã có trong danh sách Development folders của Orca, trạng thái `pending`. Chưa duyệt nên chưa chạy gì.
+Kiểm và phản biện:
+- Phản biện 2 vòng (Sonnet, chỉ đọc) và Codex review: đã xử lý, ghi trong `GD0-KET-QUA.md`.
+- Phép kiểm 7/7 đạt; mỗi phép kiểm mới có ca cố ý sai đã trượt.
+- Plugin thăm dò đã gỡ khỏi Orca lúc 10:54.
 
 ## Chưa kiểm
 
-- Toàn bộ (a), (b), (c) trên bản nạp thật: chờ anh Dũng duyệt quyền.
-- `node:sqlite` trong worker của Orca.
-- `agents.list` trong worker có trả `sessionId` cho agent dạng chat không.
-- Đường dự phòng `agent.listSessions`.
-- Codex đang chạy.
-- Ảnh bảng thật.
-- Codex review PR: chưa gọi. Quy tắc GĐ0 ghi "không gửi tin vào agent nào", nên chờ anh xác nhận việc mở Codex để review có được làm không.
+- Codex và Antigravity khi đang chạy.
+- Claude sau `/clear` hoặc sau resume.
+- Phép kiểm riêng tư quét các trường `content`, `thinking`, `text`.
+
+Đây là các điều kiện bắt buộc của GĐ1, ghi đầy đủ ở `GD0-KET-QUA.md`.
+
+## Bài học
+
+Ca cố ý sai sửa thẳng vào thư mục dùng chung, nên Codex chạy kiểm đúng lúc đó và thấy trượt. Đã chặn: từ nay ca cố ý sai chạy trên bản sao tạm.
 
 ## Bước tiếp
 
-1. Anh duyệt, chạy:
-
-   ```
-   orca plugin dev load gd0-tham-do --json --approve ap1-0f8d4d7ce832bcb43dfec157e69fecb9
-   ```
-
-   Rồi chạy `orca plugin dev request gd0-tham-do gd0.a` và `gd0.b`.
-2. Ghi số đo vào `GD0-KET-QUA.md`. Phản biện vòng 2.
-3. Gỡ plugin thăm dò: `orca plugin dev unload gd0-tham-do`.
-4. Báo anh quyết sang GĐ1.
+Chờ anh Dũng quyết sang GĐ1. Không gộp PR #1 vào `main` khi anh chưa duyệt.

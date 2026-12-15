@@ -122,3 +122,14 @@ test('phiên done không có sessionId không bị gán vào tệp của phiên 
   assert.equal(out.rows[0].tep, null)
   await w.deactivate()
 })
+
+test('đuôi tệp chỉ có một dòng dài bị cắt thì trả rỗng; id Codex trùng ở hai tệp thì không đoán', async () => {
+  const r = await taoGoc()
+  const dai = path.join(r.home, 'dai.jsonl')
+  await fs.writeFile(dai, 'x'.repeat(5000) + '\n')
+  assert.equal(await docDuoi(dai, 100), '')
+  const khac = path.join(r.home, '.codex', 'sessions', '2026', '12', '14')
+  await fs.mkdir(khac, { recursive: true })
+  await fs.writeFile(path.join(khac, 'rollout-x-native-2.jsonl'), '{}\n')
+  assert.equal(await timTepNhatKy('codex', 'native-2', r), null)
+})
