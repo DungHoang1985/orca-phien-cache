@@ -74,7 +74,9 @@ ca "Cảnh báo cả khi agent đang chạy" src/theo-doi.ts "if (d.trangThai !=
 # GĐ3: bảng
 ca "Bảng đếm cả phiên đang chạy là cần chú ý" src/panel.tsx "(d.cache?.kind === 'low' && d.trangThai !== 'working')" "(d.cache?.kind === 'low')"
 ca "Bảng ghi Codex là chưa rõ hạn" src/panel.tsx "{ chu: 'hạn cache không rõ', tone: 'neutral' }" "{ chu: 'chưa rõ hạn', tone: 'neutral' }"
-ca "Bảng cho mở chi tiết phiên không đọc được" src/panel.tsx "disabled={!coChiTiet}" "disabled={false}"
+ca "Bảng cho mở chi tiết phiên không đọc được" src/panel.tsx "        {coChiTiet ? (
+          <Button" "        {true ? (
+          <Button"
 ca "Nút Trang tổng không quay về" src/panel.tsx "  set(chonAtom, null)
   set(chiTietAtom, null)" "  set(chiTietAtom, null)"
 ca "Bảng bỏ mất tình trạng không theo dõi được" src/panel.tsx "'khong-theo-doi-duoc': 'Không theo dõi được (máy khác/WSL)'" "'khong-theo-doi-duoc': ''"

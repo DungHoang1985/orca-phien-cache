@@ -13,8 +13,6 @@ import {
   Heading,
   Button,
   KeyValue,
-  List,
-  ListItem,
   plugin,
   read,
   RelativeTime,
@@ -145,14 +143,23 @@ function DongPhien(props: { d: DongTom }) {
   const coChiTiet = d.tinhTrang === 'theo-doi' && !!d.sessionId
   const moTa = d.tinhTrang !== 'theo-doi' ? TINH_TRANG[d.tinhTrang] : nguCanhChu(d)
   const nen = nenLamNgan(d)
+  // Mỗi phiên một ô có viền, cách nhau (góp ý anh Dũng 15/12/2026: không chia ô thì rối mắt).
+  // Phiên cần chú ý có viền màu cảnh báo.
   return (
-    <ListItem
-      title={`${ten(d.agent)} · ${d.workspace}`}
-      description={moTa}
-      icon="agent"
-      disabled={!coChiTiet}
-      onPress={coChiTiet ? () => moChiTiet(d.sessionId!) : undefined}
-    >
+    <Box border={canChuY(d) ? 'warning' : true} radius="md" padding="sm" gap="xs">
+      <Row justify="between" align="center" gap="xs">
+        <Text weight="semibold" truncate>{`${ten(d.agent)} · ${d.workspace}`}</Text>
+        {coChiTiet ? (
+          <Button key={`ct-${d.sessionId}`} variant="ghost" size="xs" onPress={() => moChiTiet(d.sessionId!)}>
+            Chi tiết ›
+          </Button>
+        ) : null}
+      </Row>
+      {moTa ? (
+        <Text size="xs" muted>
+          {moTa}
+        </Text>
+      ) : null}
       <Row gap="xs" wrap>
         <Badge tone={tt.tone}>{tt.chu}</Badge>
         {nc ? <Badge tone={nc.tone}>{nc.chu}</Badge> : null}
@@ -168,7 +175,7 @@ function DongPhien(props: { d: DongTom }) {
           {`→ ${nen}`}
         </Text>
       ) : null}
-    </ListItem>
+    </Box>
   )
 }
 
@@ -195,11 +202,11 @@ function TrangTong() {
           {chuY.map((d) => `${ten(d.agent)} · ${d.workspace}`).join(', ')}
         </Callout>
       ) : null}
-      <List label="Các phiên">
+      <Stack gap="sm">
         {ds.map((d, i) => (
           <DongPhien key={d.sessionId ?? `i${i}`} d={d} />
         ))}
-      </List>
+      </Stack>
       <Text size="xs" muted>
         Chỉ Claude cho biết chắc cache còn bao lâu. Codex và Antigravity không công bố hạn cache, nên bảng chỉ đo phần trăm dùng lại. Chi phí ($) chưa tính ở bản này: cần bảng giá theo model.
       </Text>

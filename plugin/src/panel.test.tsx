@@ -49,7 +49,7 @@ test('trang tổng: phiên cần chú ý, nhãn cache, các tình trạng không
 
 test('bấm một phiên thì mở chi tiết, bấm "Trang tổng" thì quay về', async () => {
   panel = await mount(panelModule, { host: mockHost({ requests: { 'phien.ds': ds, 'phien.chiTiet': chiTiet } }) })
-  await panel.press({ type: 'ListItem', text: /phap-ly/ })
+  await panel.press({ testId: 'ct-s-sap' })
   assert.ok(panel.find({ type: 'Heading', text: 'Claude · phap-ly' }))
   assert.ok(panel.summary().some((x) => x.includes('Cache sắp nguội')))
   assert.ok(panel.find({ type: 'Heading', text: '2 bước gần nhất' }))
@@ -59,9 +59,9 @@ test('bấm một phiên thì mở chi tiết, bấm "Trang tổng" thì quay v�
 
 test('phiên không đọc được nhật ký thì không mở chi tiết được', async () => {
   panel = await mount(panelModule, { host: mockHost({ requests: { 'phien.ds': ds } }) })
-  const item = panel.find({ type: 'ListItem', text: /may-xa/ }) as { props?: { disabled?: boolean } } | null
-  assert.ok(item)
-  assert.equal(JSON.stringify(panel.tree()).includes('"disabled":true'), true)
+  assert.ok(panel.find({ text: /may-xa/ }))
+  assert.equal(panel.find({ testId: 'ct-x' }), null) // phiên không đọc được: không có nút Chi tiết
+  assert.ok(panel.find({ testId: 'ct-s-sap' }))
 })
 
 test('không có agent và worker lỗi', async () => {
