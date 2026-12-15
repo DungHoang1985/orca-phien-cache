@@ -1,0 +1,15 @@
+{
+  "manifestVersion": 2,
+  "id": "phien-cache",
+  "name": "Phiên & cache",
+  "version": "0.1.0",
+  "description": "Theo dõi cache, ngữ cảnh và chi phí của mọi agent đang chạy trong Orca (Claude Code, Codex, Antigravity). Chỉ đọc nhật ký, không dùng mạng.",
+  "engines": {
+    "orca": ">=1.4.246"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {},
+  "capabilities": []
+}

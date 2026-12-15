@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Chạy các ca cố ý sai của GĐ1, mỗi ca trên một BẢN SAO TẠM của plugin (không sửa thư mục dùng
+# chung, bài học GĐ0). Mỗi ca phải làm `orca plugin test` trượt; ca nào vẫn đạt là phép kiểm hở.
+# Dùng: bash cong-cu/thu-ca-sai.sh plugin
+set -u
+GOC="$1"
+hong=0
+ca() { # ca <tên> <tệp> <python-replace: cũ> <mới>
+  local ten="$1" tep="$2" cu="$3" moi="$4"
+  local T
+  T=$(mktemp -d)
+  cp -r "$GOC/." "$T/"
+  python -I - "$T/$tep" "$cu" "$moi" <<'PY'
+import sys
+p, cu, moi = sys.argv[1], sys.argv[2], sys.argv[3]
+s = open(p, encoding='utf-8').read()
+assert cu in s, 'không thấy đoạn cần đổi: ' + cu[:60]
+open(p, 'w', encoding='utf-8').write(s.replace(cu, moi, 1))
+PY
+  if orca plugin test "$T" --json >/dev/null 2>&1; then
+    echo "HỞ  : $ten (phép kiểm vẫn đạt)"; hong=1
+  else
+    echo "TRƯỢT đúng: $ten"
+  fi
+  case "$T" in /tmp/*|*/Temp/*|*/tmp.*) rm -r -- "$T" ;; esac
+}
+ca "Claude không khử trùng requestId" src/adapters/claude.ts "theoReq.set(o.requestId, b)" "theoReq.set(o.requestId + Math.random(), b)"
+ca "Claude tính cả agent con" src/adapters/claude.ts "o.isSidechain === true" "false"
+ca "Nhận dòng ghi dở" src/model.ts "const end = text.lastIndexOf('\n')" "const end = text.length"
+ca "Antigravity không có số mà coi là 0" src/adapters/antigravity.ts "khongCoSo: soDong > 0 && buoc.length === 0" "khongCoSo: false"
+ca "Codex dùng số cộng dồn" src/adapters/codex.ts "const last = p.info?.last_token_usage" "const last = p.info?.total_token_usage"
+ca "Codex không trừ phần đọc cache" src/adapters/codex.ts "const moi = vao - doc" "const moi = vao"
+ca "Mẫu còn sót nội dung" mau/codex.jsonl '{"type":"session_meta"' '{"content":"bí mật","type":"session_meta"'
+# Hai lớp chặn trùng nhau (so cỡ, và so 32 byte trước vị trí): bỏ một lớp thì lớp kia vẫn bắt, nên ca này bỏ cả hai.
+ca "Không phát hiện tệp bị cắt ngắn" src/doc-tang.ts "let docLai = !truoc || size < truoc.offset
+    if (!docLai && truoc) {" "let docLai = !truoc
+    if (false) {"
+ca "Codex không bỏ bản lặp" src/adapters/codex.ts "if (typeof tong === 'number' && dau === tongTruoc) continue" ""
+ca "Codex bỏ cả bước cùng tổng mà số khác" src/adapters/codex.ts "const dau = \`\${typeof tong === 'number' ? tong : '?'}|\${JSON.stringify(last)}\`" "const dau = String(tong)"
+ca "Codex không chặn đọc cache lớn hơn đầu vào" src/adapters/codex.ts "Math.min(so(last.cached_input_tokens), vao)" "so(last.cached_input_tokens)"
+ca "Claude tính dòng <synthetic>" src/adapters/claude.ts "if (model === '<synthetic>') continue" ""
+ca "Claude sai loại cache" src/adapters/claude.ts "ttl: g1h > 0 ? '1h' : g5m > 0 ? '5m' : undefined" "ttl: g1h > 0 ? '5m' : g5m > 0 ? '1h' : undefined"
+ca "Không sắp theo giờ" src/adapters/claude.ts ".sort((a, b) => a.at - b.at)" ""
+ca "Antigravity coi input đã gồm cache" src/adapters/antigravity.ts "ngu: moi + doc," "ngu: moi,"
+ca "Gộp không thay bản cùng khóa" src/model.ts "const giu = khoaMoi.size ? cu.filter((b) => !b.khoa || !khoaMoi.has(b.khoa)) : cu" "const giu = cu"
+ca "Không giới hạn 200 bước" src/model.ts "return buoc.length > n ? buoc.slice(-n) : buoc" "return buoc"
+ca "Codex mất cửa sổ ngữ cảnh" src/adapters/codex.ts "cuaSo: so(p.info?.model_context_window) || undefined," "cuaSo: undefined,"
+ca "Đọc tăng dần tính vị trí theo chuỗi (lỗi UTF-8)" src/doc-tang.ts "      buf = nl < 0 ? Buffer.alloc(0) : buf.subarray(nl + 1)
+      start = nl < 0 ? size : start + nl + 1" "      const s = buf.toString('utf8'); const i = s.indexOf('\\n')
+      buf = i < 0 ? Buffer.alloc(0) : Buffer.from(s.slice(i + 1))
+      start = i < 0 ? size : start + Buffer.byteLength(s.slice(0, i + 1))"
+ca "Không nhận ra tệp bị ghi lại cùng/lớn cỡ" src/doc-tang.ts "if (moc.toString('base64') !== truoc.moc) docLai = true" ""
+ca "Máy kiểm riêng tư bỏ qua chuỗi ở gốc" src/kiem-rieng-tu.ts "if (duong === '\$') loi.push('chuỗi ở gốc \$')" ""
+ca "Máy kiểm riêng tư nhận chữ có khoảng trắng" src/kiem-rieng-tu.ts "else if (!CHUOI_KY_THUAT.test(x))" "else if (false)"
+exit $hong

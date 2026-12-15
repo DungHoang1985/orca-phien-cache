@@ -1,0 +1,35 @@
+{
+ "claude.jsonl": {
+  "soBuoc": 42,
+  "moi": 92,
+  "doc": 10278553,
+  "ghi": 72424,
+  "ra": 44976,
+  "nguCuoi": 283205,
+  "tyLeTrung": 0.992994
+ },
+ "claude-agent-con.jsonl": {
+  "soBuoc": 0
+ },
+ "codex.jsonl": {
+  "soBuoc": 35,
+  "moi": 102855,
+  "doc": 2298368,
+  "ghi": 0,
+  "ra": 21396,
+  "nguCuoi": 106388,
+  "tyLeTrung": 0.957166
+ },
+ "antigravity.jsonl": {
+  "soBuoc": 49,
+  "moi": 252369,
+  "doc": 4964989,
+  "ghi": 0,
+  "ra": 62168,
+  "nguCuoi": 212890,
+  "tyLeTrung": 0.951629
+ },
+ "antigravity-khong-so.jsonl": {
+  "soBuoc": 0
+ }
+}

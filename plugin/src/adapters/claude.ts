@@ -1,0 +1,55 @@
+// Bộ đọc Claude Code: ~\.claude\projects\<dự án>\<sessionId>.jsonl
+//
+// Đo ngày 15/12/2026:
+// - Một lời đáp ghi nhiều dòng `assistant` cùng `requestId` (mỗi khối nội dung một dòng), cùng
+//   số `usage`. Cộng thẳng sẽ đếm lặp (một tệp thật: 28 dòng nhưng 12 requestId). Khử trùng theo
+//   requestId, giữ dòng sau cùng.
+// - Agent con ghi `isSidechain: true`: không tính vào phiên chính.
+// - Claude chat trong Orca ghi cache loại 1 giờ (`cache_creation.ephemeral_1h_input_tokens`).
+// - `input_tokens` KHÔNG gồm phần đọc cache.
+import { cacDong, gio, so, type Buoc, type KetQuaDoc } from '../model'
+
+export function docClaude(text: string): KetQuaDoc {
+  const theoReq = new Map<string, Buoc>()
+  const khongReq: Buoc[] = []
+  let soDong = 0
+  let dongHong = 0
+  for (const d of cacDong(text)) {
+    if ('hong' in d) {
+      dongHong++
+      continue
+    }
+    soDong++
+    const o = d.o
+    if (o?.type !== 'assistant' || o.isSidechain === true) continue
+    const u = o.message?.usage
+    if (!u || typeof u.input_tokens !== 'number') continue
+    const model = typeof o.message?.model === 'string' ? o.message.model : undefined
+    if (model === '<synthetic>') continue // dòng do app tự sinh, không gọi model
+    const at = gio(o.timestamp)
+    if (at === undefined) continue
+    const c = u.cache_creation ?? {}
+    const g1h = so(c.ephemeral_1h_input_tokens)
+    const g5m = so(c.ephemeral_5m_input_tokens)
+    const moi = so(u.input_tokens)
+    const doc = so(u.cache_read_input_tokens)
+    const ghi = so(u.cache_creation_input_tokens)
+    const b: Buoc = {
+      at,
+      model,
+      moi,
+      doc,
+      ghi,
+      ttl: g1h > 0 ? '1h' : g5m > 0 ? '5m' : undefined,
+      ra: so(u.output_tokens),
+      ngu: moi + doc + ghi,
+      khoa: typeof o.requestId === 'string' ? o.requestId : undefined
+    }
+    if (typeof o.requestId === 'string') {
+      theoReq.delete(o.requestId) // giữ thứ tự theo lần xuất hiện cuối
+      theoReq.set(o.requestId, b)
+    } else khongReq.push(b)
+  }
+  const buoc = [...theoReq.values(), ...khongReq].sort((a, b) => a.at - b.at)
+  return { buoc, soDong, dongHong, khongCoSo: false }
+}

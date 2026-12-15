@@ -1,39 +1,55 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 15/12/2026 10:55.
-Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`).
+Cập nhật: 15/12/2026 11:40.
+Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
-## Đã làm: GĐ0 (nhánh `gd0-tham-do`, PR nháp #1)
+## Đã làm
 
-Anh Dũng duyệt quyền plugin thăm dò lúc 10:49 (1A). Đo trên bản nạp thật:
-- **(a) Đạt.** Worker đọc được tệp ngoài thư mục plugin; có `node:sqlite`.
-- **(b) Đạt một phần, chỉ cho Claude.**
-  - `agents.list` trong plugin trả thẳng id gốc; Claude 3/3 tìm được tệp.
-  - 3/6 agent `done` không có id, nên hiện "chưa nhận ra".
-  - Codex và Antigravity đang chạy: chưa có mẫu.
-  - Đường ghép theo lịch sử phiên ghép sai một ca, nên đã bỏ.
-- **(c) Đạt.** Ảnh thật: vẽ biểu đồ bằng `Box` được; Orca không nhận SVG. Màu tông nhạt, khó đọc.
-- **(d)** Lõi tính toán của phien-cache dùng lại được phần lớn (ước lượng do đọc mã).
+### GĐ0 (nhánh `gd0-tham-do`, PR nháp #1)
 
-Kiểm và phản biện:
-- Phản biện 2 vòng (Sonnet, chỉ đọc) và Codex review: đã xử lý, ghi trong `GD0-KET-QUA.md`.
-- Phép kiểm 7/7 đạt; mỗi phép kiểm mới có ca cố ý sai đã trượt.
-- Plugin thăm dò đã gỡ khỏi Orca lúc 10:54.
+Xong, xem `GD0-KET-QUA.md`. Plugin thăm dò đã gỡ khỏi Orca.
+
+### GĐ1 (nhánh `gd1-bo-doc`, PR nháp #2, base `gd0-tham-do`)
+
+Anh Dũng chọn A lúc khoảng 11:18.
+
+- **Đo trước trên phiên thử** (`GD1-DO-TRUOC.md`):
+  - Codex và Antigravity: plugin thấy thẳng id gốc, đúng tệp đang ghi;
+  - Claude chat trong Orca dùng cache loại 1 giờ.
+- **Plugin thật `plugin/`** (mã `phien-cache`):
+  - mô hình chung, ba bộ đọc, đọc tăng dần;
+  - lõi tính toán chép từ phien-cache 0.6.0;
+  - máy kiểm riêng tư; mẫu nhật ký thật đã làm sạch và đáp án Python.
+- **Kiểm:**
+  - phép kiểm 25/25 đạt;
+  - ca cố ý sai 22/22 trượt đúng (`bash cong-cu/thu-ca-sai.sh plugin`);
+  - kiểm kiểu strict đạt (`cong-cu/kiem-kieu`).
+- **Phản biện và Codex review:** đã xử lý, ghi ở `GD1-KET-QUA.md`.
 
 ## Chưa kiểm
 
-- Codex và Antigravity khi đang chạy.
-- Claude sau `/clear` hoặc sau resume.
-- Phép kiểm riêng tư quét các trường `content`, `thinking`, `text`.
+- `/clear` thật của Claude: phải bấm trên giao diện.
+- Codex: `cache_write` có nằm trong `input` không.
+- Antigravity: `CHECKPOINT` có phải một lần gọi model thật không.
+- Claude: tổng chưa đối chiếu với `/cost`.
+- `isPaused` (vừa nén hội thoại hay đổi model) chưa suy từ nhật ký.
+- Chưa có bảng giá theo model.
 
-Đây là các điều kiện bắt buộc của GĐ1, ghi đầy đủ ở `GD0-KET-QUA.md`.
+## Còn mở trong Orca
 
-## Bài học
+Ba tab thử (Codex, Antigravity, Claude) trong workspace `gd1-bo-doc`. CLI không có lệnh đóng tab chat.
 
-Ca cố ý sai sửa thẳng vào thư mục dùng chung, nên Codex chạy kiểm đúng lúc đó và thấy trượt. Đã chặn: từ nay ca cố ý sai chạy trên bản sao tạm.
+## Bài học (đã chặn bằng máy)
+
+- Ca cố ý sai sửa thẳng thư mục dùng chung làm reviewer chạy kiểm ra kết quả sai. Đã chặn: `cong-cu/thu-ca-sai.sh` luôn chạy trên bản sao tạm.
+- Phép kiểm "đạt ngay lần đầu" chưa chứng minh gì. Mỗi nhánh mã quan trọng phải có ca cố ý sai trong `thu-ca-sai.sh`.
 
 ## Bước tiếp
 
-Chờ anh Dũng quyết sang GĐ1. Không gộp PR #1 vào `main` khi anh chưa duyệt.
+Chờ anh Dũng quyết sang GĐ2:
+- worker chạy thật: danh bạ agent, ghép bằng `sessionId`, đọc tăng dần, thanh trạng thái;
+- GĐ2 cần xin quyền `agent:read`, `workspace:read`, `storage:own`, nên phải có anh duyệt.
+
+Không gộp PR #1, #2 vào `main` khi anh chưa duyệt.
