@@ -1,6 +1,6 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 15/12/2026 13:12.
+Cập nhật: 15/12/2026 tối.
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
@@ -79,6 +79,8 @@ Anh Dũng chọn A lúc khoảng 11:18.
 ## Còn mở trong Orca
 
 Ba tab thử (Codex, Antigravity, Claude) trong workspace `gd1-bo-doc`. CLI không có lệnh đóng tab chat.
+
+15/12 tối, anh Dũng cho dọn: đã xóa `du-lieu-lon.txt` trong workspace `thu-lam-am`. Mười tab chat thử ở `thu-lam-am` (đều đã dừng) chưa đóng được: CLI Orca không có lệnh đóng tab chat; chỉ đóng được nếu anh bấm tay hoặc gỡ cả workspace (`orca worktree rm`, nhánh vẫn giữ). Các tệp quy tắc thử `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` (chưa commit) vẫn để nguyên.
 
 ## Bài học (đã chặn bằng máy)
 
