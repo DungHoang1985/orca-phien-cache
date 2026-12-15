@@ -1,6 +1,6 @@
 # GĐ1: kết quả
 
-Viết: 15/12/2026, khoảng 11:45. Người làm: Claude (Opus 5.5) trong Orca 1.4.310. Nhánh `gd1-bo-doc`, nối tiếp nhánh `gd0-tham-do`.
+Viết: 15/12/2026, khoảng 11:30. Người làm: Claude (Opus 5.5) trong Orca 1.4.310. Nhánh `gd1-bo-doc`, nối tiếp nhánh `gd0-tham-do`.
 Phiên sau: đọc trang này và `GD1-DO-TRUOC.md`, chạy lại phép kiểm trước khi làm tiếp.
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration` (khi gọi Codex review).
@@ -24,7 +24,7 @@ Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration` (khi gọi Codex
 | Ca cố ý sai | `cong-cu/thu-ca-sai.sh`: mỗi ca chạy trên bản sao tạm |
 | Kiểm kiểu | `cong-cu/kiem-kieu/` (TypeScript 5.9 strict), để ngoài plugin cho khỏi vượt giới hạn 2.000 tệp |
 
-## Số đo trên mẫu (15/12/2026 11:3x)
+## Số đo trên mẫu (15/12/2026 khoảng 11:25)
 
 Đáp án Python và bộ đọc TypeScript cho cùng số:
 
@@ -43,7 +43,7 @@ Chỗ dễ đếm sai, đã có phép kiểm chặn:
 
 ## Phép kiểm
 
-- `orca plugin test plugin`: **16/16 đạt** (15/12/2026 11:3x).
+- `orca plugin test plugin`: **16/16 đạt** (15/12/2026 khoảng 11:25).
 - `orca plugin validate plugin` và `orca plugin check plugin`: hợp lệ.
 - Kiểm kiểu (`tsc` strict): đạt. Ca cố ý sai (gán chuỗi cho số) trượt.
 - `bash cong-cu/thu-ca-sai.sh plugin`: **8/8 ca cố ý sai trượt đúng**:
