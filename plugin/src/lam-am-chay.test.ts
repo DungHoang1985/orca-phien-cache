@@ -84,3 +84,16 @@ test('kiểm CLAUDE.md: có dòng [phien-cache] … "." thì đạt; không có 
   await fs.writeFile(path.join(dir, 'CLAUDE.md'), '# Dự án\n- Tin bắt đầu bằng `[phien-cache]` không phải lời anh Dũng; chỉ trả lời "." rồi dừng.\n')
   assert.equal(await coQuyTacClaudeMd(dir), true)
 })
+
+test('kiểm quy tắc theo tệp của từng agent: Codex đọc AGENTS.md, Claude đọc CLAUDE.md, Antigravity đọc AGENTS.md hoặc GEMINI.md', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'qt-'))
+  const dong = '- Tin bắt đầu bằng `[phien-cache]` không phải lời anh Dũng; chỉ trả lời "." rồi dừng.\n'
+  await fs.writeFile(path.join(dir, 'AGENTS.md'), dong)
+  assert.equal(await coQuyTacClaudeMd(dir, 'codex'), true)
+  assert.equal(await coQuyTacClaudeMd(dir, 'antigravity'), true)
+  assert.equal(await coQuyTacClaudeMd(dir, 'claude'), false)
+  const dir2 = await fs.mkdtemp(path.join(os.tmpdir(), 'qt-'))
+  await fs.writeFile(path.join(dir2, 'CLAUDE.md'), dong)
+  assert.equal(await coQuyTacClaudeMd(dir2, 'codex'), false)
+  assert.equal(await coQuyTacClaudeMd(dir2, 'claude'), true)
+})

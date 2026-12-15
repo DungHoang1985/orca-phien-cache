@@ -233,7 +233,8 @@ export class TheoDoi {
     const m = this.muc.get(`s:${sessionId}`)
     if (!m || m.xa || !laLoai(m.agent) || m.buoc.length === 0) return null
     const v = tuPhien({ agent: m.agent, sessionId, hanCache: HAN_CACHE[m.agent], buoc: m.buoc }, this.now())
-    const c = cacheNow(v)
+    // Claude: hạn biết chắc (cacheNow); Codex/Antigravity: hạn ước lượng như trên bảng.
+    const c = { kind: this.tom().find((d) => d.sessionId === sessionId)?.cache?.kind ?? cacheNow(v).kind }
     return {
       agent: m.agent,
       trangThai: m.trangThai,

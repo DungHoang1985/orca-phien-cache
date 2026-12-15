@@ -18,9 +18,28 @@ export const TIN_LAM_AM = '[phien-cache] Tin tự động, không phải anh Dũ
 export const LAM_AM_MO = false
 
 export const PHUT = 60_000
-export const MOC_GUI = [55 * PHUT, 110 * PHUT]
-/** Lần thứ ba (không gửi, tự tắt). */
-export const MOC_TAT = 165 * PHUT
+/** Giữ ấm tối đa bấy lâu nghỉ liên tiếp (kế hoạch mục 10: 2 giờ). */
+export const GIU_TOI_DA = 120 * PHUT
+/** Làm ấm trước hạn cache bấy lâu. */
+export const TRUOC_HAN = 2 * PHUT
+
+/**
+ * Hạn cache dùng để lập lịch làm ấm, theo loại agent (anh Dũng quyết 15/12/2026):
+ * Claude 1 giờ (biết chắc từ nhật ký); Codex 30 phút (ước lượng, làm ấm ở phút 28);
+ * Antigravity theo kết quả đo phút 55 (xem HAN_LAM_AM_ANTIGRAVITY).
+ */
+export const HAN_LAM_AM: Record<string, number> = { claude: 57 * PHUT, codex: 30 * PHUT, antigravity: 30 * PHUT }
+
+/** Lịch làm ấm: các mốc (tính từ tin thật cuối) và mốc tự tắt. Claude: 55, 110, tắt 165. */
+export function lich(agent: string): { moc: number[]; tat: number } {
+  const chuKy = (HAN_LAM_AM[agent] ?? 0) - TRUOC_HAN
+  if (chuKy <= 0) return { moc: [], tat: 0 }
+  const n = Math.max(1, Math.floor(GIU_TOI_DA / chuKy))
+  return { moc: Array.from({ length: n }, (_, i) => (i + 1) * chuKy), tat: (n + 1) * chuKy }
+}
+export const MOC_GUI = lich('claude').moc
+/** Lần làm ấm thứ ba của Claude (không gửi, tự tắt). */
+export const MOC_TAT = lich('claude').tat
 export const YEN_TOI_THIEU = 60_000
 /** Ngữ cảnh nhỏ hơn bấy nhiêu token thì không đáng làm ấm (luật cũ mục 6: ngưỡng ngữ cảnh). */
 export const NGU_TOI_THIEU = 20_000
@@ -68,10 +87,11 @@ export function tinThatCuoi(buoc: { at: number; lamAm?: boolean }[]): number | u
 export function keHoach(v: DauVao): KeHoach {
   const khong = (lyDo: string): KeHoach => ({ gui: false, tat: false, lyDo })
   if (!v.bat) return khong('chưa bật')
-  if (v.agent !== 'claude') return khong('chỉ làm ấm Claude')
+  if (!(v.agent in HAN_LAM_AM)) return khong('loại agent này không làm ấm')
   if (v.trangThai !== 'done') return khong(`agent đang ${v.trangThai}`)
   if (v.now - v.doiLuc < YEN_TOI_THIEU) return khong('agent chưa yên đủ 60 giây')
-  if (v.ttl !== '1h') return khong('chỉ làm ấm chế độ cache 1 giờ')
+  // Claude: chỉ chế độ cache 1 giờ (đọc từ nhật ký). Codex, Antigravity: hạn ước lượng, không có ttl.
+  if (v.agent === 'claude' && v.ttl !== '1h') return khong('chỉ làm ấm chế độ cache 1 giờ')
   // Lượt làm ấm trượt cache 3 lần (tính từ trước tới nay của phiên) thì tự tắt.
   const truot = v.buoc.filter((b) => b.lamAm && tyLeDoc(b) < TY_LE_TRUNG_LAM_AM).length
   if (truot >= SO_LAN_TRUOT_TAT) return { gui: false, tat: true, lyDo: `làm ấm trượt cache ${truot} lần: tự tắt` }
@@ -83,12 +103,13 @@ export function keHoach(v: DauVao): KeHoach {
   if (cuoiThat.moi !== undefined && ngu < NGU_TOI_THIEU) return khong('ngữ cảnh nhỏ, không đáng làm ấm')
   const truocThat = cacThat.at(-2)
   if (truocThat?.model && cuoiThat.model && truocThat.model !== cuoiThat.model) return khong('vừa đổi model: không làm ấm')
+  const { moc, tat } = lich(v.agent)
   const n = v.daGui.filter((g) => g > that).length
   const nghi = v.now - that
-  if (n >= MOC_GUI.length) {
-    return nghi >= MOC_TAT ? { gui: false, tat: true, lyDo: 'đã làm ấm đủ 2 lần mà không có tin thật: tự tắt' } : khong('đã làm ấm đủ 2 lần')
+  if (n >= moc.length) {
+    return nghi >= tat ? { gui: false, tat: true, lyDo: `đã làm ấm đủ ${moc.length} lần (2 giờ nghỉ) mà không có tin thật: tự tắt` } : khong(`đã làm ấm đủ ${moc.length} lần`)
   }
-  if (nghi < MOC_GUI[n]) return khong(`chưa tới phút ${MOC_GUI[n] / PHUT}`)
+  if (nghi < moc[n]) return khong(`chưa tới phút ${moc[n] / PHUT}`)
   if (v.cacheKind !== 'warm' && v.cacheKind !== 'low') return khong('cache đã nguội hoặc chưa rõ: không làm ấm')
   return { gui: true, tat: false, lyDo: `làm ấm lần ${n + 1}` }
 }

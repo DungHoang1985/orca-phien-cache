@@ -1,0 +1,20 @@
+{"agent": "codex", "lan": 1, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["message"], "token": {"vao": 14213, "doc": 14174, "ra": 5}, "gio": "2026-12-15 16:49:08"}
+{"agent": "antigravity", "lan": 1, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["PLANNER_RESPONSE", "USER_INPUT"], "token": {"vao": 21057, "doc": 0, "ra": 74}, "gio": "2026-12-15 16:49:09"}
+{"agent": "codex", "lan": 2, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["message", "reasoning"], "token": {"vao": 14249, "doc": 14210, "ra": 18}, "gio": "2026-12-15 16:49:21"}
+{"agent": "antigravity", "lan": 2, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["PLANNER_RESPONSE", "USER_INPUT"], "token": {"vao": 2218, "doc": 19008, "ra": 22}, "gio": "2026-12-15 16:49:21"}
+{"agent": "codex", "lan": 3, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["message"], "token": {"vao": 14298, "doc": 14246, "ra": 5}, "gio": "2026-12-15 16:49:33"}
+{"agent": "antigravity", "lan": 3, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["PLANNER_RESPONSE", "USER_INPUT"], "token": {"vao": 2166, "doc": 19177, "ra": 18}, "gio": "2026-12-15 16:49:33"}
+{"agent": "codex", "lan": 4, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["message"], "token": {"vao": 14334, "doc": 14295, "ra": 5}, "gio": "2026-12-15 16:49:45"}
+{"agent": "antigravity", "lan": 4, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["PLANNER_RESPONSE", "USER_INPUT"], "token": {"vao": 2162, "doc": 19294, "ra": 18}, "gio": "2026-12-15 16:49:45"}
+{"agent": "codex", "lan": 5, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["message"], "token": {"vao": 14370, "doc": 14331, "ra": 5}, "gio": "2026-12-15 16:49:57"}
+{"agent": "antigravity", "lan": 5, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["PLANNER_RESPONSE", "USER_INPUT"], "token": {"vao": 2162, "doc": 19407, "ra": 18}, "gio": "2026-12-15 16:49:57"}
+{"agent": "codex", "lan": 6, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["message"], "token": {"vao": 14406, "doc": 14367, "ra": 5}, "gio": "2026-12-15 16:50:09"}
+{"agent": "antigravity", "lan": 6, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["PLANNER_RESPONSE", "USER_INPUT"], "token": {"vao": 2162, "doc": 19520, "ra": 18}, "gio": "2026-12-15 16:50:09"}
+{"agent": "codex", "lan": 7, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["message", "reasoning"], "token": {"vao": 14442, "doc": 14403, "ra": 22}, "gio": "2026-12-15 16:50:21"}
+{"agent": "antigravity", "lan": 7, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["PLANNER_RESPONSE", "USER_INPUT"], "token": {"vao": 2162, "doc": 19633, "ra": 18}, "gio": "2026-12-15 16:50:21"}
+{"agent": "codex", "lan": 8, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["message"], "token": {"vao": 14495, "doc": 14439, "ra": 5}, "gio": "2026-12-15 16:50:33"}
+{"agent": "antigravity", "lan": 8, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["PLANNER_RESPONSE", "USER_INPUT"], "token": {"vao": 2162, "doc": 19746, "ra": 18}, "gio": "2026-12-15 16:50:34"}
+{"agent": "codex", "lan": 9, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["message"], "token": {"vao": 14531, "doc": 14492, "ra": 5}, "gio": "2026-12-15 16:50:45"}
+{"agent": "antigravity", "lan": 9, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["PLANNER_RESPONSE", "USER_INPUT"], "token": {"vao": 2162, "doc": 19859, "ra": 18}, "gio": "2026-12-15 16:50:46"}
+{"agent": "codex", "lan": 10, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["message"], "token": {"vao": 14567, "doc": 14528, "ra": 5}, "gio": "2026-12-15 16:50:57"}
+{"agent": "antigravity", "lan": 10, "guiDuoc": true, "chiLaDau": true, "coGoiCongCu": false, "loaiBuoc": ["PLANNER_RESPONSE", "USER_INPUT"], "token": {"vao": 2162, "doc": 19972, "ra": 18}, "gio": "2026-12-15 16:50:58"}

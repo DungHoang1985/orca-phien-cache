@@ -138,3 +138,18 @@ test('Claude: lượt trả lời tin [phien-cache] được gắn cờ làm ấ
     claudeDong({ req: 'r3', t: '2026-12-15T00:00:31Z' })
   assert.deepEqual(docClaude(t).buoc.map((b) => !!b.lamAm), [true, true, false])
 })
+
+test('Codex và Antigravity: lượt trả lời tin [phien-cache] được gắn cờ làm ấm; khối hướng dẫn tự chèn và tin thật thì không', () => {
+  const cu = (text: string, t: string) => j({ type: 'response_item', timestamp: t, payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } })
+  const cx =
+    cu('# AGENTS.md có nhắc [phien-cache] ở giữa', '2026-12-15T00:00:00Z') +
+    cu('[phien-cache] Tin tự động', '2026-12-15T00:00:01Z') +
+    codexDong('2026-12-15T00:00:02Z', 100, 50, 10) +
+    cu('câu hỏi thật', '2026-12-15T00:00:03Z') +
+    codexDong('2026-12-15T00:00:04Z', 200, 60, 10)
+  assert.deepEqual(docCodex(cx).buoc.map((b) => !!b.lamAm), [true, false])
+  const ui = (content: string, i: number) => j({ step_index: i, type: 'USER_INPUT', created_at: `2026-12-15T00:00:0${i}Z`, content })
+  const pr = (i: number) => j({ step_index: i, type: 'PLANNER_RESPONSE', created_at: `2026-12-15T00:00:0${i}Z`, input_tokens: 3, cache_read_tokens: 4 })
+  const ag = ui('<USER_REQUEST>\n[phien-cache] Tin tự động\n</USER_REQUEST>', 1) + pr(2) + ui('<USER_REQUEST>\ncâu hỏi thật\n</USER_REQUEST>', 3) + pr(4)
+  assert.deepEqual(docAntigravity(ag).buoc.map((b) => !!b.lamAm), [true, false])
+})

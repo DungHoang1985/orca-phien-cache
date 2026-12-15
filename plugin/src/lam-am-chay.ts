@@ -35,20 +35,26 @@ export type PhuThuoc = {
   /** Trạng thái agent hỏi mới từ Orca ngay lúc này (agents.list). */
   trangThaiMoi: (workspaceId: string, sessionId: string) => Promise<TrangThai | null>
   gui: (idOrca: string) => Promise<{ ok: boolean; ma?: string }>
-  coQuyTac: (duongWs: string | undefined) => Promise<boolean>
+  coQuyTac: (duongWs: string | undefined, agent: string) => Promise<boolean>
   hen: (fn: () => void, ms: number) => void
   log: (s: string) => void
 }
 
-/** CLAUDE.md ở gốc workspace có dòng nói về `[phien-cache]` không. */
-export async function coQuyTacClaudeMd(duongWs: string | undefined): Promise<boolean> {
+/** Tệp quy tắc mà từng loại agent đọc (Claude: CLAUDE.md; Codex: AGENTS.md; Antigravity: AGENTS.md hoặc GEMINI.md). */
+export const TEP_QUY_TAC: Record<string, string[]> = { claude: ['CLAUDE.md'], codex: ['AGENTS.md'], antigravity: ['AGENTS.md', 'GEMINI.md'] }
+
+/** Tệp quy tắc ở gốc workspace có dòng nói về `[phien-cache]` … "." không. */
+export async function coQuyTacClaudeMd(duongWs: string | undefined, agent = 'claude'): Promise<boolean> {
   if (!duongWs) return false
-  try {
-    const t = await fs.readFile(path.join(duongWs, 'CLAUDE.md'), 'utf8')
-    return t.split('\n').some((l) => l.includes('[phien-cache]') && l.includes('"."'))
-  } catch {
-    return false
+  for (const ten of TEP_QUY_TAC[agent] ?? []) {
+    try {
+      const t = await fs.readFile(path.join(duongWs, ten), 'utf8')
+      if (t.split('\n').some((l) => l.includes('[phien-cache]') && l.includes('"."'))) return true
+    } catch {
+      /* không có tệp: xét tệp sau */
+    }
   }
+  return false
 }
 
 export class LamAm {
@@ -84,8 +90,9 @@ export class LamAm {
     }
     if (!this.p.mo) return { ok: false, lyDo: 'Làm ấm đang khóa: chờ anh Dũng duyệt kết quả GĐ5a.' }
     const dl = this.p.duLieu(sessionId)
-    if (!dl || dl.agent !== 'claude') return { ok: false, lyDo: 'Chỉ làm ấm được phiên Claude đang theo dõi.' }
-    if (!(await this.p.coQuyTac(dl.duongWs))) return { ok: false, lyDo: 'CLAUDE.md của dự án chưa có dòng quy tắc [phien-cache].' }
+    if (!dl || !(dl.agent in TEP_QUY_TAC)) return { ok: false, lyDo: 'Chỉ làm ấm được phiên Claude, Codex, Antigravity đang theo dõi.' }
+    if (!(await this.p.coQuyTac(dl.duongWs, dl.agent)))
+      return { ok: false, lyDo: `${TEP_QUY_TAC[dl.agent].join(' hoặc ')} của dự án chưa có dòng quy tắc [phien-cache].` }
     t[sessionId] = { bat: true, daGui: t[sessionId]?.daGui ?? [] }
     await this.luu(t)
     return { ok: true }
@@ -117,8 +124,8 @@ export class LamAm {
           continue
         }
         // Lớp 1: quy tắc trong CLAUDE.md vẫn còn.
-        if (!(await this.p.coQuyTac(dl.duongWs))) {
-          Object.assign(tt, { bat: false, tatLyDo: 'CLAUDE.md thiếu dòng quy tắc [phien-cache]', tatLuc: now })
+        if (!(await this.p.coQuyTac(dl.duongWs, dl.agent))) {
+          Object.assign(tt, { bat: false, tatLyDo: 'tệp quy tắc của dự án thiếu dòng [phien-cache]', tatLuc: now })
           doi = true
           continue
         }

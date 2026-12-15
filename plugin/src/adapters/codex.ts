@@ -13,7 +13,7 @@
 import { cacDong, gio, so, type Buoc, type KetQuaDoc } from '../model'
 
 /** Nhớ giữa các lần đọc tăng dần: model đang dùng và tổng cộng dồn lần trước. */
-export type NhoCodex = { model?: string; tongTruoc?: string }
+export type NhoCodex = { model?: string; tongTruoc?: string; sauLamAm?: boolean }
 
 export function docCodex(text: string, nho: NhoCodex = {}): KetQuaDoc {
   const buoc: Buoc[] = []
@@ -21,6 +21,8 @@ export function docCodex(text: string, nho: NhoCodex = {}): KetQuaDoc {
   let tongTruoc = nho.tongTruoc
   let soDong = 0
   let dongHong = 0
+  /** Tin người dùng gần nhất có phải tin làm ấm không (chỉ xét tiền tố, không giữ chữ). */
+  let sauLamAm = nho.sauLamAm ?? false
   for (const d of cacDong(text)) {
     if ('hong' in d) {
       dongHong++
@@ -29,6 +31,12 @@ export function docCodex(text: string, nho: NhoCodex = {}): KetQuaDoc {
     soDong++
     const o = d.o
     const p = o?.payload
+    if (o?.type === 'response_item' && p?.type === 'message' && p?.role === 'user') {
+      const t = (p.content ?? []).find((c: any) => c?.type === 'input_text')?.text
+      // Bỏ qua khối ngữ cảnh môi trường Codex tự chèn; chỉ tin thật của người dùng quyết định.
+      if (typeof t === 'string' && !t.startsWith('<')) sauLamAm = t.startsWith('[phien-cache]')
+      continue
+    }
     if (o?.type === 'turn_context' && typeof p?.model === 'string') {
       model = p.model
       continue
@@ -57,10 +65,12 @@ export function docCodex(text: string, nho: NhoCodex = {}): KetQuaDoc {
       ra: so(last.output_tokens),
       ngu: vao + ghi,
       cuaSo: so(p.info?.model_context_window) || undefined,
+      ...(sauLamAm ? { lamAm: true } : {}),
       khoa: `${o.timestamp}|${dau}`
     })
   }
   nho.model = model
   nho.tongTruoc = tongTruoc
+  nho.sauLamAm = sauLamAm
   return { buoc, soDong, dongHong, khongCoSo: false }
 }

@@ -24,9 +24,9 @@ test('khóa tổng còn đóng cho tới khi anh Dũng duyệt GĐ5a', () => {
   assert.equal(LAM_AM_MO, false)
 })
 
-test('phép thử 7: mặc định tắt; chỉ Claude', () => {
+test('phép thử 7: mặc định tắt; loại agent không hỗ trợ thì không làm ấm', () => {
   assert.equal(keHoach(v({ bat: false })).gui, false)
-  assert.equal(keHoach(v({ agent: 'codex' })).gui, false)
+  assert.equal(keHoach(v({ agent: 'grok' })).gui, false)
   assert.equal(keHoach(v({})).gui, true)
 })
 
@@ -84,4 +84,17 @@ test('luật cũ mục 6: ngữ cảnh nhỏ, vừa đổi model, làm ấm trư
   const truot = { lamAm: true, moi: 4, doc: 20_000, ghi: 30_000 }
   const k = keHoach(v({ buoc: [{ at: T0 - 300_000, ...lon }, { at: T0 - 200_000, ...truot }, { at: T0 - 100_000, ...truot }, { at: T0 - 50_000, ...truot }, { at: T0, ...lon }] }))
   assert.equal(k.tat, true)
+})
+
+test('lịch theo loại agent: Claude 55/110 tắt 165; Codex 28/56/84/112 tắt 140', async () => {
+  const { lich } = await import('./lam-am')
+  assert.deepEqual(lich('claude').moc.map((x) => x / PHUT), [55, 110])
+  assert.equal(lich('claude').tat / PHUT, 165)
+  assert.deepEqual(lich('codex').moc.map((x) => x / PHUT), [28, 56, 84, 112])
+  assert.equal(lich('codex').tat / PHUT, 140)
+})
+
+test('Codex: làm ấm ở phút 28 dù không có ttl; chưa tới phút 28 thì chưa', () => {
+  assert.equal(keHoach(v({ agent: 'codex', ttl: undefined, now: T0 + 27 * PHUT, doiLuc: T0 })).gui, false)
+  assert.equal(keHoach(v({ agent: 'codex', ttl: undefined, now: T0 + 28 * PHUT, doiLuc: T0 })).gui, true)
 })

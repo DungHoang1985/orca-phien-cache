@@ -100,7 +100,7 @@ ca "Đổi một chữ trong câu làm ấm" src/lam-am.ts "không yêu cầu g�
 ca "Mở khóa làm ấm trước khi anh duyệt" src/lam-am.ts "export const LAM_AM_MO = false" "export const LAM_AM_MO = true"
 ca "Làm ấm khi agent đang chờ anh" src/lam-am.ts "if (v.trangThai !== 'done') return khong(\`agent đang \${v.trangThai}\`)" ""
 ca "Mặc định bật làm ấm" src/lam-am.ts "if (!v.bat) return khong('chưa bật')" ""
-ca "Gửi lần thứ ba" src/lam-am.ts "export const MOC_GUI = [55 * PHUT, 110 * PHUT]" "export const MOC_GUI = [55 * PHUT, 110 * PHUT, 165 * PHUT]"
+ca "Gửi lần thứ ba (giữ ấm quá 2 giờ)" src/lam-am.ts "export const GIU_TOI_DA = 120 * PHUT" "export const GIU_TOI_DA = 180 * PHUT"
 ca "Làm ấm khi cache đã nguội" src/lam-am.ts "if (v.cacheKind !== 'warm' && v.cacheKind !== 'low') return khong('cache đã nguội hoặc chưa rõ: không làm ấm')" ""
 ca "Coi lượt làm ấm là tin thật" src/lam-am.ts "for (let i = buoc.length - 1; i >= 0; i--) if (!buoc[i].lamAm) return buoc[i].at" "for (let i = buoc.length - 1; i >= 0; i--) return buoc[i].at"
 ca "Bộ đọc không gắn cờ lượt làm ấm" src/adapters/claude.ts "if (typeof dau === 'string') sauLamAm = dau.startsWith('[phien-cache]')" ""
@@ -118,9 +118,14 @@ ca "Trượt 3 lần mà không tự tắt" src/lam-am.ts "if (truot >= SO_LAN_T
 ca "Khóa tổng đóng mà vẫn gửi" src/lam-am-chay.ts "        if (!this.p.mo) {" "        if (false) {"
 ca "Không hỏi lại trạng thái trước khi gửi" src/lam-am-chay.ts "        if (moi !== 'done') continue" ""
 ca "Không tự tắt khi agent chờ anh sau tin làm ấm" src/lam-am-chay.ts "    if (tt === 'waiting' || tt === 'blocked') {" "    if (false) {"
-ca "Thiếu quy tắc CLAUDE.md mà vẫn gửi" src/lam-am-chay.ts "        if (!(await this.p.coQuyTac(dl.duongWs))) {
+ca "Thiếu quy tắc trong tệp dự án mà vẫn gửi" src/lam-am-chay.ts "        if (!(await this.p.coQuyTac(dl.duongWs, dl.agent))) {
           Object.assign" "        if (false) {
           Object.assign"
 ca "Không ghi lần gửi trước khi gửi" src/lam-am-chay.ts "        tt.daGui = [...tt.daGui, now].slice(-50)" ""
 ca "Bảng cho bật làm ấm khi đang khóa" src/lam-am-chay.ts "    if (!this.p.mo) return { ok: false, lyDo:" "    if (false) return { ok: false, lyDo:"
+# Làm ấm Codex/Antigravity
+ca "Codex không gắn cờ lượt làm ấm" src/adapters/codex.ts "if (typeof t === 'string' && !t.startsWith('<')) sauLamAm = t.startsWith('[phien-cache]')" ""
+ca "Antigravity không nhận tin làm ấm bọc trong thẻ" src/adapters/antigravity.ts " || c.includes('\\n[phien-cache]')" ""
+ca "Lịch Codex sai (làm ấm muộn ở phút 55)" src/lam-am.ts "codex: 30 * PHUT," "codex: 57 * PHUT,"
+ca "Kiểm quy tắc Codex trong CLAUDE.md thay vì AGENTS.md" src/lam-am-chay.ts "codex: ['AGENTS.md']" "codex: ['CLAUDE.md']"
 exit $hong

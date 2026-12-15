@@ -16,6 +16,8 @@ export function docAntigravity(text: string): KetQuaDoc {
   const buoc: Buoc[] = []
   let soDong = 0
   let dongHong = 0
+  /** Bước USER_INPUT gần nhất có phải tin làm ấm không (chỉ xét tiền tố). */
+  let sauLamAm = false
   for (const d of cacDong(text)) {
     if ('hong' in d) {
       dongHong++
@@ -23,6 +25,11 @@ export function docAntigravity(text: string): KetQuaDoc {
     }
     soDong++
     const o = d.o
+    if (o?.type === 'USER_INPUT') {
+      const c = typeof o.content === 'string' ? o.content : ''
+      sauLamAm = c.trimStart().startsWith('[phien-cache]') || c.includes('\n[phien-cache]')
+      continue
+    }
     if (typeof o?.input_tokens !== 'number') continue
     const at = gio(o.created_at)
     if (at === undefined) continue
@@ -36,7 +43,8 @@ export function docAntigravity(text: string): KetQuaDoc {
       ghi: 0,
       ra: so(o.output_tokens),
       ngu: moi + doc,
-      khoa: `${o.step_index}|${o.created_at}`
+      khoa: `${o.step_index}|${o.created_at}`,
+      ...(sauLamAm ? { lamAm: true } : {})
     })
   }
   return { buoc, soDong, dongHong, khongCoSo: soDong > 0 && buoc.length === 0 }
