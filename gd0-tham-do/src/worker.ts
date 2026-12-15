@@ -94,8 +94,10 @@ async function thamDoGhep(orca: OrcaWorkerApi) {
     let tep: { noi: string; kichThuoc: number; duoiRong: boolean; dem: ReturnType<typeof demBuoc> } | null = null
     // Đường "id thẳng": đo trên bản nạp thật 15/12/2026, sessionId của agents.list là id gốc.
     const thangNative = a.sessionId && ID_HOP_LE.test(a.sessionId) ? a.sessionId : null
-    const native = thangNative ?? dbNative ?? histNative
-    const duong = thangNative ? 'thang' : dbNative ? 'csdl' : histNative ? 'lichSu' : null
+    // Đường lịch sử chỉ để chẩn đoán, KHÔNG dùng để ghép: đo 15/12/2026 nó ghép sai một phiên
+    // `done` vào tệp của phiên khác đang chạy cùng workspace.
+    const native = thangNative ?? dbNative
+    const duong = thangNative ? 'thang' : dbNative ? 'csdl' : null
     if (laKind(a.kind) && native) {
       const loc = await timTepNhatKy(a.kind, native, roots)
       if (loc) {
@@ -125,7 +127,7 @@ async function thamDoGhep(orca: OrcaWorkerApi) {
     const k = r.kind ?? 'khac'
     tong[k] ??= { soPhien: 0, coIdGoc: 0, timThayTep: 0 }
     tong[k].soPhien++
-    if (r.db || r.hist) tong[k].coIdGoc++
+    if (r.duong) tong[k].coIdGoc++
     if (r.tep) tong[k].timThayTep++
   }
   return {

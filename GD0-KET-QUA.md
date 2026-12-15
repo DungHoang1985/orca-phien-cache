@@ -11,8 +11,8 @@ Anh Dũng đã duyệt quyền (1A) lúc 10:49 ngày 15/12/2026. Ba điểm (a),
 
 | Điểm | Trên bản nạp thật (15/12/2026 10:49–10:51) | Kết luận |
 |---|---|---|
-| (a) Worker đọc tệp ngoài thư mục plugin | Worker Orca (Node 24.23.0) đọc được 8/8 nơi, kể cả đuôi một tệp `.jsonl`; `node:sqlite` có sẵn | **Đạt.** Không cần phương án B |
-| (b) Bộ ghép phiên Orca → tệp nhật ký | `agents.list` trong worker trả **thẳng id gốc**. 3/3 agent có `sessionId` tìm đúng tệp, và khớp với lịch sử phiên. 3/6 agent (đều `done`) không có `sessionId` | **Đạt một phần.** Đường "id thẳng" dùng được. Phiên `done` không có id thì hiện "chưa nhận ra". Codex và Antigravity đang chạy chưa đo |
+| (a) Worker đọc tệp ngoài thư mục plugin | Worker Orca (Node 24.23.0) liệt kê được 8/8 nơi, đọc được nội dung tệp Claude (đuôi `.jsonl`) và tệp Antigravity; `node:sqlite` có sẵn | **Đạt.** Không cần phương án B. Chưa đọc tệp Codex trong worker, vì không có phiên Codex nào |
+| (b) Bộ ghép phiên Orca → tệp nhật ký | Với Claude, `agents.list` trong worker trả **thẳng id gốc**. 3/3 agent Claude có `sessionId` đều có tệp đúng tên; 1/3 xác minh độc lập là tệp đang ghi. 3/6 agent (đều `done`) không có `sessionId`. Theo loại, phiên **đang chạy**: Claude 2/2, Codex và Antigravity **0 mẫu** | **Đạt một phần, chỉ cho Claude.** Phiên không có id thì hiện "chưa nhận ra". Codex và Antigravity phải đo trước khi viết bộ đọc của hai loại này |
 | (c) Bảng components vẽ hình | Ảnh thật: PNG hiện đúng; cột chồng bằng `Box` đúng tỷ lệ. SVG bị từ chối (đo bằng `plugin check`) | **Đạt**, vẽ bằng `Box`, không cần bảng `.html`. Lưu ý: màu tông nhạt, khó đọc trên nền tối |
 | (d) Mã phien-cache dùng lại | Lõi tính toán dùng lại được phần lớn. Phần vẽ SVG và phần gắn vào app phải viết lại | Ước lượng do đọc mã |
 
@@ -34,11 +34,12 @@ Các mục bên dưới giữ nguyên số đo ngoài Orca lúc đầu (10:41–
   - **Sự cố riêng tư 2:** một lần chép **toàn bộ** CSDL Orca vào `%TEMP%`, gồm cả các bảng `journal_*` chứa hội thoại, để xem cấu trúc.
     - Bản chép đã xóa ngay sau đó.
     - Các lần sau đọc trực tiếp ở chế độ chỉ đọc (`mode=ro`), chỉ lấy loại agent, id gốc, chuỗi id và giờ cập nhật.
-- Phép kiểm: `orca plugin test gd0-tham-do`, 5/5 đạt (15/12/2026 10:52). Ba ca cố ý sai đều trượt như mong muốn:
+- Phép kiểm: `orca plugin test gd0-tham-do`, 6/6 đạt (15/12/2026 khoảng 10:56). Ba ca cố ý sai đều trượt như mong muốn:
   - worker để lộ tiêu đề phiên → phép kiểm riêng tư trượt;
   - đếm `requestId` sai → phép kiểm đếm trượt;
   - bỏ kiểm id gốc và khớp theo hậu tố trần → phép kiểm id lạ trượt;
-  - gộp nhầm các agent không có `sessionId` lẫn terminal → phép kiểm gộp trượt.
+  - gộp nhầm các agent không có `sessionId` lẫn terminal → phép kiểm gộp trượt;
+  - ghép phiên `done` theo lịch sử phiên → phép kiểm ghép sai trượt.
 - Giới hạn của phép kiểm:
   - phép kiểm worker gọi `docCsdlOrca` trên CSDL thật của máy, chỉ đọc, với id giả;
   - phép kiểm riêng tư mới kiểm tiêu đề, chưa kiểm các trường `content`, `thinking`, `text`. Việc này để GĐ1.
@@ -181,7 +182,10 @@ Nạp bằng `orca plugin dev load gd0-tham-do --approve ap1-0f8d…`, có anh D
 - 16 workspace, không workspace nào lỗi;
 - 6 agent; lịch sử phiên có 200 bản ghi, 3 phiên đang chạy.
 
-**Phát hiện:** trong API của plugin, `sessionId` của `agents.list` **là id gốc** của agent, không phải id Orca như CLI `orca agent list` trả.
+**Phát hiện, mới chứng minh cho Claude với 3 mẫu:** trong API của plugin, `sessionId` của `agents.list` **là id gốc** của agent, không phải id Orca như CLI `orca agent list` trả.
+- Chưa có mẫu Codex hay Antigravity.
+- Chưa có mẫu nào sau `/clear` hay resume, nên chưa phân biệt được "luôn là id gốc mới nhất" với "tình cờ trùng".
+- "Trùng lịch sử phiên" không phải xác minh độc lập, vì lịch sử cũng do Orca cấp. Chỉ phiên của chính tôi được xác minh độc lập.
 - Ví dụ phiên này: plugin thấy `f7d35caa`, đúng tên tệp nhật ký đang ghi.
 - Vì vậy đường CSDL nội bộ không tìm thấy dòng nào (0 dòng): CSDL tra theo id Orca.
 - Bộ ghép **không cần CSDL nội bộ** khi agent có `sessionId`.
@@ -196,7 +200,9 @@ Nạp bằng `orca plugin dev load gd0-tham-do --approve ap1-0f8d…`, có anh D
 | Antigravity | done | **không** | không ghép |
 
 **Lỗi nặng bắt được ở bản nạp thật:**
-1. **Đường dự phòng "lịch sử phiên" ghép sai.** Lịch sử phiên chỉ có một phiên Claude đang chạy trong workspace, nên đường này gán một phiên `done` khác vào chính tệp đó. **Bỏ đường này**, đúng nguyên tắc "không chắc thì không đoán".
+1. **Đường dự phòng "lịch sử phiên" ghép sai.** Lịch sử phiên chỉ có một phiên Claude đang chạy trong workspace, nên đường này gán một phiên `done` khác vào chính tệp đó.
+   - **Đã bỏ khỏi mã** (sau phản biện vòng 2): đường này chỉ còn là cột chẩn đoán.
+   - Có phép kiểm chặn, kèm ca cố ý sai đã trượt.
 2. **Lỗi gộp:** agent không có cả `sessionId` lẫn terminal bị gộp làm một, nên lúc đầu chỉ thấy 4/6 agent. Đã sửa, có phép kiểm và ca cố ý sai.
 
 **Chưa đo:**
@@ -219,13 +225,31 @@ Hướng cho GĐ2:
 - nền theo tông (`success`, `warning`, `danger`) là màu nhạt, độ tương phản thấp trên nền tối;
 - cần thử viền theo tông, hoặc `Progress`, và chụp cả nền sáng. Chụp nền sáng cần cửa sổ Orca đang ẩn.
 
+## Phản biện vòng 2 (15/12/2026 khoảng 10:55)
+
+Tác tử Sonnet chỉ đọc, đã đọc trang, mã và ảnh chụp. Kết luận: (a) và (c) đạt có căn cứ; (b) "đạt một phần" là đúng mức. Đã xử lý:
+- **Nặng:** trang nói đã bỏ đường lịch sử nhưng mã vẫn dùng → đã bỏ khỏi mã, có phép kiểm.
+- **Nặng:** kết luận "id thẳng" được viết chung cho mọi agent, trong khi mới có 3 mẫu Claude → đã sửa chữ.
+- **Nặng:** chưa nêu tỷ lệ theo loại agent → đã ghi vào bảng tóm tắt.
+- **Vừa, nhẹ:** ghi vào điều kiện của GĐ1, ở mục dưới.
+
+## Điều kiện bắt buộc khi vào GĐ1
+
+1. Đo Codex và Antigravity **đang chạy**, trên một phiên thử riêng:
+   - `sessionId` có phải id gốc không;
+   - tệp nhật ký có đúng là tệp đang ghi không.
+   Làm việc này trước khi viết bộ đọc cho hai loại agent đó.
+2. Đo một phiên Claude sau `/clear` hoặc sau resume: `sessionId` có đổi theo id mới không.
+3. Phép kiểm riêng tư quét thêm các trường `content`, `thinking`, `text`. Phép kiểm không được đụng CSDL thật của máy.
+4. Khử trùng `requestId` thật và bỏ dòng `isSidechain`. Đếm Antigravity theo dạng dòng thật.
+5. Kết quả đo ở phiên `done` không có `sessionId` hiện "chưa nhận ra".
+6. Màu cột `Box`: tìm cách đậm hơn, chụp cả nền sáng (GĐ3).
+
 ## Việc làm tiếp (theo thứ tự)
 
-1. Codex review PR #1 (anh đã cho phép, 3A).
-2. Tác tử phản biện đọc lại phần "Bản nạp thật".
-3. Gỡ plugin thăm dò: `orca plugin dev unload gd0-tham-do`.
-4. Anh quyết sang GĐ1.
-   - Trong GĐ1 nên đo thêm Codex và Antigravity khi đang chạy, dùng một phiên thử riêng.
+1. Codex review PR #1 (anh đã cho phép, 3A): đang chạy.
+2. Gỡ plugin thăm dò: `orca plugin dev unload gd0-tham-do`.
+3. Anh quyết sang GĐ1.
 
 ## Phản biện vòng 1 (15/12/2026 khoảng 10:47)
 

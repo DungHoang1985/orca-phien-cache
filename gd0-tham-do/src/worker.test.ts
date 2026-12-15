@@ -100,3 +100,25 @@ test('agent không có sessionId lẫn terminal thì không bị gộp làm mộ
   assert.equal(out.soAgentKhongTrung, 2)
   await w.deactivate()
 })
+
+test('phiên done không có sessionId không bị gán vào tệp của phiên khác cùng workspace', async () => {
+  const host = mockHost({
+    results: {
+      'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'n', path: 'p', branch: null, hostId: 'local' }], truncated: false },
+      'agents.list': {
+        agents: [{ terminalId: null, title: 'x', agent: 'claude', state: 'done', stateStartedAt: 0, sessionId: null }]
+      },
+      'agent.listSessions': {
+        sessions: [
+          { sessionId: 'phien-khac-dang-chay', agent: 'claude', title: 't', workspaceId: 'w1', hostId: 'local', branch: null, createdAt: 0, updatedAt: 0, messageCount: 1, totalTokens: 1, running: true }
+        ],
+        truncated: false
+      }
+    }
+  })
+  const w = await mountWorker(main, { host })
+  const out = (await w.request('gd0.b')) as { rows: { duong: string | null; tep: unknown }[] }
+  assert.equal(out.rows[0].duong, null)
+  assert.equal(out.rows[0].tep, null)
+  await w.deactivate()
+})
