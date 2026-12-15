@@ -84,7 +84,9 @@ export class LamAm {
   private async sua(sid: string, f: (tt: TrangLamAm) => TrangLamAm): Promise<TrangLamAm> {
     const t = await this.trang()
     t[sid] = f(t[sid] ?? { bat: false, daGui: [] })
-    await this.p.kho.set(KHOA_LAM_AM, t)
+    // Storage của Orca chỉ nhận JSON thuần: trường `undefined` bị từ chối (invalid_params). Lỗi
+    // này chỉ lộ ra khi thử trên plugin thật ngày 15/12/2026; storage giả nay cũng từ chối.
+    await this.p.kho.set(KHOA_LAM_AM, JSON.parse(JSON.stringify(t)))
     return t[sid]
   }
 

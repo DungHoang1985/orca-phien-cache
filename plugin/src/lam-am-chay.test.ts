@@ -7,6 +7,8 @@ import { PHUT } from './lam-am'
 import { coQuyTacClaudeMd, KHOA_ID_ORCA, KHOA_LAM_AM, LamAm, type DuLieuPhien, type PhuThuoc, type TrangLamAm } from './lam-am-chay'
 
 const T0 = Date.parse('2026-12-15T07:00:00Z')
+const hasUndef = (v: unknown): boolean =>
+  v === undefined || (Array.isArray(v) ? v.some(hasUndef) : !!v && typeof v === 'object' && Object.values(v).some(hasUndef))
 const lon = { moi: 10, doc: 50_000, ghi: 100, model: 'm1' }
 
 function dung(o: Partial<PhuThuoc> & { trangThaiTruocGui?: string; trangThaiSauGui?: string; dl?: Partial<DuLieuPhien> } = {}) {
@@ -21,7 +23,14 @@ function dung(o: Partial<PhuThuoc> & { trangThaiTruocGui?: string; trangThaiSauG
   const la = new LamAm({
     mo: true,
     now: () => T0 + 56 * PHUT,
-    kho: { get: async (k) => du[k] ?? null, set: async (k, v) => void (du[k] = JSON.parse(JSON.stringify(v))) },
+    kho: {
+      get: async (k) => du[k] ?? null,
+      // Như Orca: giá trị phải là JSON thuần; có `undefined` thì từ chối.
+      set: async (k, v) => {
+        if (JSON.stringify(v) !== JSON.stringify(JSON.parse(JSON.stringify(v))) || /undefined/.test(String(Object.values(v as object))) || hasUndef(v)) throw Object.assign(new Error('invalid_params'), { code: 'invalid_params' })
+        du[k] = JSON.parse(JSON.stringify(v))
+      }
+    },
     duLieu: () => ({
       agent: 'claude', trangThai: 'done', doiLuc: T0, workspaceId: 'w1', tenWs: 'du-an', duongWs: 'x',
       buoc: [{ at: T0 - PHUT, ...lon }, { at: T0, ...lon }], cacheKind: 'low', ttl: '1h', ...(o.dl ?? {})
@@ -123,8 +132,8 @@ test('anh bấm tắt đúng lúc đang xét: không gửi, và lệnh tắt kh�
   assert.equal((du[KHOA_LAM_AM] as any).s1.bat, false)
 })
 
-test('chỉ mở cho Claude: không bật được và không gửi cho Codex', async () => {
-  const { la, daGui } = dung({ dl: { agent: 'codex', ttl: undefined } })
+test('loại agent chưa mở (không nằm trong danh sách): không bật được và không gửi', async () => {
+  const { la, daGui } = dung({ dl: { agent: 'grok', ttl: undefined } })
   assert.equal((await la.dat('s1', true)).ok, false)
   await la.xet()
   assert.equal(daGui.length, 0)
@@ -135,4 +144,20 @@ test('Claude: một lần làm ấm trượt cache là tự tắt', async () => 
   const truot = { lamAm: true, moi: 4, doc: 20_000, ghi: 30_000 }
   const k = keHoach({ bat: true, agent: 'claude', trangThai: 'done', doiLuc: T0, now: T0 + 56 * PHUT, cacheKind: 'low', ttl: '1h', buoc: [{ at: T0 - 60_000, ...lon }, { at: T0 - 30_000, ...truot }, { at: T0, ...lon }], daGui: [T0 - 35_000] })
   assert.equal(k.tat, true)
+})
+
+test('Antigravity: lượt làm ấm dùng lại 89% không bị coi là trượt (ngưỡng 0,8)', async () => {
+  const { keHoach } = await import('./lam-am')
+  const agy = { lamAm: true, moi: 2_162, doc: 19_000, ghi: 0 } // khoảng 89,8%, như số đo thật
+  const k = keHoach({ bat: true, agent: 'antigravity', trangThai: 'done', doiLuc: T0, now: T0 + 30 * PHUT, cacheKind: 'low', buoc: [{ at: T0 - 60_000, moi: 2_000, doc: 19_000, ghi: 0 }, { at: T0 - 30_000, ...agy }, { at: T0, moi: 2_000, doc: 19_000, ghi: 0 }], daGui: [T0 - 35_000] })
+  assert.equal(k.tat, false)
+  assert.equal(k.gui, true)
+})
+
+test('bật lại sau khi đã tự tắt: ghi storage được (không có trường undefined)', async () => {
+  const { la, du } = dung()
+  ;(du[KHOA_LAM_AM] as any).s1 = { bat: false, daGui: [], tatLyDo: 'x', tatLuc: 1 }
+  assert.deepEqual(await la.dat('s1', true), { ok: true })
+  assert.equal((du[KHOA_LAM_AM] as any).s1.bat, true)
+  assert.equal('tatLyDo' in (du[KHOA_LAM_AM] as any).s1, false)
 })

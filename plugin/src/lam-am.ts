@@ -46,8 +46,11 @@ export const MOC_TAT = lich('claude').tat
 export const YEN_TOI_THIEU = 60_000
 /** Ngữ cảnh nhỏ hơn bấy nhiêu token thì không đáng làm ấm (luật cũ mục 6: ngưỡng ngữ cảnh). */
 export const NGU_TOI_THIEU = 20_000
-/** Lượt làm ấm đọc cache dưới tỷ lệ này là trượt; trượt 3 lần thì tự tắt (luật cũ mục 6). */
-export const TY_LE_TRUNG_LAM_AM = 0.9
+/**
+ * Lượt làm ấm đọc cache dưới tỷ lệ này là trượt (luật cũ mục 6). Theo loại agent, theo số đo
+ * 15/12/2026: Claude 99,9%, Codex 99,7%; Antigravity chỉ khoảng 90% (phần đầu không cache), nên ngưỡng 0,8.
+ */
+export const TY_LE_TRUNG_LAM_AM: Record<string, number> = { claude: 0.9, codex: 0.9, antigravity: 0.8 }
 /** Trượt bấy nhiêu lần thì tự tắt. Claude đo được 99,9% nên 1 lần trượt đã là bất thường (phản biện). */
 export const SO_LAN_TRUOT_TAT: Record<string, number> = { claude: 1, codex: 3, antigravity: 3 }
 /**
@@ -56,10 +59,10 @@ export const SO_LAN_TRUOT_TAT: Record<string, number> = { claude: 1, codex: 3, a
  */
 export const TRAN_MOI_LAN_BAT = 4
 /**
- * Loại agent được mở làm ấm. Lần chạy giám sát đầu chỉ Claude (anh Dũng chọn 3A; hai bản review
- * khuyên Codex/Antigravity giữ khóa tới khi đo thêm hạn cache).
+ * Loại agent được mở làm ấm. Ngày 15/12/2026 anh Dũng giao "hoàn thiện mã cho đến khi thành công
+ * rồi mở khóa": mở cả ba để thử trọn vòng trên phiên thử; giữ danh sách này để có thể khóa riêng.
  */
-export const LOAI_DUOC_MO = ['claude']
+export const LOAI_DUOC_MO = ['claude', 'codex', 'antigravity']
 
 export type TrangThai = 'working' | 'blocked' | 'waiting' | 'done'
 
@@ -111,7 +114,8 @@ export function keHoach(v: DauVao): KeHoach {
   // Claude: chỉ chế độ cache 1 giờ (đọc từ nhật ký). Codex, Antigravity: hạn ước lượng, không có ttl.
   if (v.agent === 'claude' && v.ttl !== '1h') return khong('chỉ làm ấm chế độ cache 1 giờ')
   // Lượt làm ấm trượt cache 3 lần (tính từ trước tới nay của phiên) thì tự tắt.
-  const truot = v.buoc.filter((b) => b.lamAm && tyLeDoc(b) < TY_LE_TRUNG_LAM_AM).length
+  const nguong = TY_LE_TRUNG_LAM_AM[v.agent] ?? 0.9
+  const truot = v.buoc.filter((b) => b.lamAm && tyLeDoc(b) < nguong).length
   if (truot >= (SO_LAN_TRUOT_TAT[v.agent] ?? 1)) return { gui: false, tat: true, lyDo: `làm ấm trượt cache ${truot} lần: tự tắt` }
   const that = tinThatCuoi(v.buoc)
   if (that === undefined) return khong('chưa có tin thật')

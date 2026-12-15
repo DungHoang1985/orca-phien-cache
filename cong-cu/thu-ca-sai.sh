@@ -97,7 +97,7 @@ ca "Danh sách chờ đặt tên không lưu storage" src/worker.ts "      choDa
       await luuCho()" "      choDatTen.set(p.sessionId, id)"
 # Làm ấm (luật)
 ca "Đổi một chữ trong câu làm ấm" src/lam-am.ts "không yêu cầu gì. Chỉ trả lời" "không yêu cầu gì, Chỉ trả lời"
-ca "Mở làm ấm cho Codex khi chưa duyệt" src/lam-am.ts "export const LOAI_DUOC_MO = ['claude']" "export const LOAI_DUOC_MO = ['claude', 'codex']"
+ca "Antigravity dùng ngưỡng trượt của Claude" src/lam-am.ts "antigravity: 0.8 }" "antigravity: 0.9 }"
 ca "Làm ấm khi agent đang chờ anh" src/lam-am.ts "if (v.trangThai !== 'done') return khong(\`agent đang \${v.trangThai}\`)" ""
 ca "Mặc định bật làm ấm" src/lam-am.ts "if (!v.bat) return khong('chưa bật')" ""
 ca "Gửi lần thứ ba (giữ ấm quá 2 giờ)" src/lam-am.ts "export const GIU_TOI_DA = 120 * PHUT" "export const GIU_TOI_DA = 180 * PHUT"
@@ -133,4 +133,5 @@ ca "Không có trần cứng mỗi lần bật" src/lam-am.ts "  if (v.batLuc !=
 ca "Không đọc lại công tắc trước khi gửi" src/lam-am-chay.ts "        if (!(await this.trang())[sid]?.bat) continue" ""
 ca "Claude trượt cache mà không tắt ngay" src/lam-am.ts "{ claude: 1, codex: 3, antigravity: 3 }" "{ claude: 3, codex: 3, antigravity: 3 }"
 ca "Bảng cho bật cả loại chưa mở" src/lam-am-chay.ts "    if (dl && !LOAI_DUOC_MO.includes(dl.agent)) return" "    if (false) return"
+ca "Ghi storage có trường undefined (Orca từ chối)" src/lam-am-chay.ts "    await this.p.kho.set(KHOA_LAM_AM, JSON.parse(JSON.stringify(t)))" "    await this.p.kho.set(KHOA_LAM_AM, t)"
 exit $hong

@@ -23,7 +23,7 @@ test('câu làm ấm trùng từng ký tự với kế hoạch mục 10', () => 
 test('khóa tổng: đã mở sau khi anh Dũng duyệt, nhưng lần đầu chỉ cho Claude', async () => {
   const { LOAI_DUOC_MO } = await import('./lam-am')
   assert.equal(LAM_AM_MO, true)
-  assert.deepEqual(LOAI_DUOC_MO, ['claude'])
+  assert.deepEqual(LOAI_DUOC_MO, ['claude', 'codex', 'antigravity'])
 })
 
 test('phép thử 7: mặc định tắt; loại agent không hỗ trợ thì không làm ấm', () => {
