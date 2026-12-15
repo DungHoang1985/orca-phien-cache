@@ -14,11 +14,19 @@ let hen: ReturnType<typeof setInterval> | undefined
 export default function activate(orca: OrcaWorkerApi): void {
   const td = new TheoDoi(orca.host as any, gocMacDinh(), Date.now, (s) => orca.log(s))
   let chuCu = ''
+  let dsCu = ''
 
   const capNhat = async () => {
     try {
       await td.lamMoi()
-      const t = thanhTrangThai(td.tom())
+      const ds = td.tom()
+      // Báo các bảng đang mở khi danh sách đổi (bảng không tự hỏi lại theo giờ).
+      const dsChu = JSON.stringify(ds.map(({ cache, ...d }) => ({ ...d, cache: cache && { kind: cache.kind, hetLuc: cache.hetLuc } })))
+      if (dsChu !== dsCu) {
+        dsCu = dsChu
+        orca.panels.post('phien.doi', { luc: Date.now() })
+      }
+      const t = thanhTrangThai(ds)
       const chu = JSON.stringify(t)
       if (chu !== chuCu) {
         const doiChu = !chuCu || JSON.parse(chuCu).text !== t.text
@@ -38,6 +46,10 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('phien.ds', async () => {
     await td.lamMoi()
     return JSON.parse(JSON.stringify(td.tom()))
+  })
+  orca.panels.handle('phien.chiTiet', async ({ sessionId }) => {
+    await td.lamMoi()
+    return JSON.parse(JSON.stringify(td.chiTiet(sessionId)))
   })
   void capNhat()
   hen = setInterval(() => void capNhat(), CHU_KY_MS)

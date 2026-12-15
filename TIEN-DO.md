@@ -1,6 +1,6 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 15/12/2026 12:32.
+Cập nhật: 15/12/2026 13:12.
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
@@ -43,6 +43,13 @@ Anh Dũng chọn A lúc khoảng 11:18.
   ```
   orca plugin dev request plugin phien.ds --json | python -I cong-cu/doi-chieu-gd2.py
   ```
+
+### GĐ3 (nhánh `gd3-bang`)
+
+- Bảng trang tổng và trang chi tiết đã xong, sửa theo phản biện và Codex review.
+- Phép kiểm 40/40; ca cố ý sai 43/43.
+- Ảnh 10 trạng thái chụp lúc 13:01, trước khi sửa. Bảng thật chụp lại lúc 13:11, sau khi sửa.
+- **Chờ anh Dũng duyệt bảng.** Xem `GD3-KET-QUA.md`.
 
 ## Chưa kiểm
 
