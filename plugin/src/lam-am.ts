@@ -115,7 +115,9 @@ export function keHoach(v: DauVao): KeHoach {
   if (v.agent === 'claude' && v.ttl !== '1h') return khong('chỉ làm ấm chế độ cache 1 giờ')
   // Lượt làm ấm trượt cache 3 lần (tính từ trước tới nay của phiên) thì tự tắt.
   const nguong = TY_LE_TRUNG_LAM_AM[v.agent] ?? 0.9
-  const truot = v.buoc.filter((b) => b.lamAm && tyLeDoc(b) < nguong).length
+  // Chỉ đếm lượt làm ấm từ lúc anh bật lần này: lượt trượt cũ (trước khi bật) không tính.
+  // Lỗi này lộ ra khi thử trọn vòng 15/12/2026: phiên thử tự tắt ngay vì một lần trượt hồi chiều.
+  const truot = v.buoc.filter((b) => b.lamAm && (v.batLuc === undefined || b.at >= v.batLuc) && tyLeDoc(b) < nguong).length
   if (truot >= (SO_LAN_TRUOT_TAT[v.agent] ?? 1)) return { gui: false, tat: true, lyDo: `làm ấm trượt cache ${truot} lần: tự tắt` }
   const that = tinThatCuoi(v.buoc)
   if (that === undefined) return khong('chưa có tin thật')

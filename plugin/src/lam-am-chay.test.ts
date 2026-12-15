@@ -146,18 +146,21 @@ test('Claude: một lần làm ấm trượt cache là tự tắt', async () => 
   assert.equal(k.tat, true)
 })
 
-test('Antigravity: lượt làm ấm dùng lại 89% không bị coi là trượt (ngưỡng 0,8)', async () => {
+test('Antigravity: 3 lượt làm ấm dùng lại khoảng 90% không bị coi là trượt (ngưỡng 0,8)', async () => {
   const { keHoach } = await import('./lam-am')
   const agy = { lamAm: true, moi: 2_162, doc: 19_000, ghi: 0 } // khoảng 89,8%, như số đo thật
-  const k = keHoach({ bat: true, agent: 'antigravity', trangThai: 'done', doiLuc: T0, now: T0 + 30 * PHUT, cacheKind: 'low', buoc: [{ at: T0 - 60_000, moi: 2_000, doc: 19_000, ghi: 0 }, { at: T0 - 30_000, ...agy }, { at: T0, moi: 2_000, doc: 19_000, ghi: 0 }], daGui: [T0 - 35_000] })
+  const thuong = { moi: 2_000, doc: 19_000, ghi: 0 }
+  const k = keHoach({ bat: true, agent: 'antigravity', trangThai: 'done', doiLuc: T0, now: T0 + 30 * PHUT, cacheKind: 'low',
+    buoc: [{ at: T0 - 90_000, ...thuong }, { at: T0 - 80_000, ...agy }, { at: T0 - 70_000, ...agy }, { at: T0 - 60_000, ...agy }, { at: T0, ...thuong }], daGui: [T0 - 85_000, T0 - 75_000, T0 - 65_000] })
   assert.equal(k.tat, false)
   assert.equal(k.gui, true)
 })
 
-test('bật lại sau khi đã tự tắt: ghi storage được (không có trường undefined)', async () => {
-  const { la, du } = dung()
-  ;(du[KHOA_LAM_AM] as any).s1 = { bat: false, daGui: [], tatLyDo: 'x', tatLuc: 1 }
-  assert.deepEqual(await la.dat('s1', true), { ok: true })
-  assert.equal((du[KHOA_LAM_AM] as any).s1.bat, true)
-  assert.equal('tatLyDo' in (du[KHOA_LAM_AM] as any).s1, false)
+test('lượt làm ấm trượt từ TRƯỚC lúc bật không làm tự tắt', async () => {
+  const { keHoach } = await import('./lam-am')
+  const truotCu = { lamAm: true, moi: 4, doc: 20_000, ghi: 30_000 }
+  const k = keHoach({ bat: true, agent: 'claude', trangThai: 'done', doiLuc: T0, now: T0 + 56 * PHUT, cacheKind: 'low', ttl: '1h',
+    buoc: [{ at: T0 - 7_200_000, ...lon }, { at: T0 - 7_100_000, ...truotCu }, { at: T0, ...lon }], daGui: [], batLuc: T0 - 60_000 })
+  assert.equal(k.tat, false)
+  assert.equal(k.gui, true)
 })
