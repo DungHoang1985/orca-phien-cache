@@ -74,3 +74,10 @@ test('worker không trả tiêu đề phiên ra ngoài', async () => {
   assert.deepEqual(w.refusals, [])
   await w.deactivate()
 })
+
+test('id gốc lạ (có ..) bị từ chối, không ghép theo hậu tố trần', async () => {
+  const r = await taoGoc()
+  assert.equal(await timTepNhatKy('claude', '../D--du-an/native-1', r), null)
+  // "ve-2" là hậu tố của "native-2" nhưng không phải id: không được khớp.
+  assert.equal(await timTepNhatKy('codex', 've-2', r), null)
+})

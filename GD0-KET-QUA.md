@@ -1,0 +1,205 @@
+# GĐ0: kết quả thử nghiệm các điểm chưa chắc
+
+Viết: 15/12/2026, khoảng 10:45. Người làm: Claude (Opus 5.5) trong Orca 1.4.310.
+Phiên sau: đọc trang này, rồi **đo lại trạng thái thật** trước khi làm tiếp (số liệu dưới đây là ảnh chụp lúc đo).
+
+Kỹ năng nên gọi: `orca-plugin-authoring` (`orca skills get orca-plugin-authoring`), `orca-cli`.
+
+## Tóm tắt
+
+**GĐ0 chưa xong, chưa điểm nào được coi là đạt.** Bước nạp thật (`plugin dev load`) cần anh Dũng duyệt quyền. Dưới đây chỉ là số đo ngoài Orca và bằng `plugin check`, dùng để định hướng. Có một phát hiện làm đổi thiết kế bộ ghép.
+
+| Điểm | Kết quả hiện có | Trên bản nạp thật |
+|---|---|---|
+| (a) Worker đọc tệp ngoài thư mục plugin | Chưa kết luận. Cùng mã chạy bằng Node ngoài Orca đọc được 8/8 nơi | **Chưa đo**, chờ duyệt |
+| (b) Bộ ghép phiên Orca → tệp nhật ký | Chưa kết luận. Claude: 7/8 phiên xác minh được là đúng tệp đang ghi. Antigravity, Codex: chỉ biết id có tệp, chưa xác minh đúng tệp | **Chưa đo**, chờ duyệt |
+| (c) Bảng components vẽ hình | Trên host giả: **SVG bị từ chối** (tệp lẫn data URL); PNG trong plugin và cột `Box` theo % được nhận, không cảnh báo. Chưa thấy vẽ thật | **Chưa có ảnh thật** |
+| (d) Mã phien-cache dùng lại | Lõi tính toán dùng lại được phần lớn. Phần vẽ SVG và phần gắn vào app phải viết lại | Không cần nạp |
+
+## Cách đo
+
+- Plugin thăm dò: thư mục `gd0-tham-do/` (mã `local.phien-cache-gd0`), nhánh `gd0-tham-do`.
+  - Lõi thăm dò thuần Node: `src/tham-do.ts`.
+  - Worker: `src/worker.ts`, hai lệnh `gd0.a` và `gd0.b`, gọi bằng `orca plugin dev request`.
+- Chạy ngoài Orca cùng lõi đó: `cong-cu/gd0-chay-ngoai.mts`. Đầu vào là danh sách id/loại agent lấy từ `orca agent list`, đã lọc bỏ nội dung.
+- **Riêng tư:**
+  - mọi kết quả chỉ gồm số đếm, cờ và id rút gọn 8 ký tự;
+  - không đọc tiêu đề phiên, không ghi nội dung hội thoại vào tệp nào.
+  - **Sự cố riêng tư 1** (khoảng 10:35): lệnh `orca agent list` in đoạn đầu tin nhắn cuối của 6 agent ra phiên làm việc này.
+    - Đoạn đó không ghi vào tệp nào của dự án.
+    - Nhưng nó **có nằm trong nhật ký `.jsonl` của chính phiên Claude này**, ở `~\.claude\projects\D--orca-phien-cache\`.
+    - Các lệnh sau đều lọc trường trước khi in.
+  - **Sự cố riêng tư 2:** một lần chép **toàn bộ** CSDL Orca vào `%TEMP%`, gồm cả các bảng `journal_*` chứa hội thoại, để xem cấu trúc.
+    - Bản chép đã xóa ngay sau đó.
+    - Các lần sau đọc trực tiếp ở chế độ chỉ đọc (`mode=ro`), chỉ lấy loại agent, id gốc, chuỗi id và giờ cập nhật.
+- Phép kiểm: `orca plugin test gd0-tham-do`, 4/4 đạt (15/12/2026 khoảng 10:55). Ba ca cố ý sai đều trượt như mong muốn:
+  - worker để lộ tiêu đề phiên → phép kiểm riêng tư trượt;
+  - đếm `requestId` sai → phép kiểm đếm trượt;
+  - bỏ kiểm id gốc và khớp theo hậu tố trần → phép kiểm id lạ trượt.
+- Giới hạn của phép kiểm:
+  - phép kiểm worker gọi `docCsdlOrca` trên CSDL thật của máy, chỉ đọc, với id giả;
+  - phép kiểm riêng tư mới kiểm tiêu đề, chưa kiểm các trường `content`, `thinking`, `text`. Việc này để GĐ1.
+
+## (a) Worker đọc tệp ngoài thư mục plugin
+
+- **Ngoài Orca** (Node 24.22.3, 15/12/2026 10:41), đọc được cả 8 nơi:
+
+  | Nơi | Số mục |
+  |---|---|
+  | `~\.claude\projects` | 865, đọc được đuôi một tệp `.jsonl` |
+  | `~\.codex\sessions` | 1 |
+  | `%APPDATA%\orca\codex-runtime-home` | 3 |
+  | `~\.gemini\antigravity\brain` | 803 |
+  | `antigravity-cli\brain` | 284 |
+  | `antigravity-ide\brain` | 3 |
+  | `%APPDATA%\orca\agy-sessions` | 6 |
+  | CSDL Orca `agent-session-domain.db` | (tệp, mở được) |
+
+- **Bằng chứng gián tiếp, không phải số đo:** khi xin duyệt, Orca tự mô tả quyền `trusted-worker` là "chạy mã trong một tiến trình Node.js riêng trên máy, với quyền truy cập của tài khoản người dùng".
+- **Chưa đo:** bản nạp thật, và `node:sqlite` có sẵn trong worker của Orca không.
+- **Làm tiếp:** sau khi anh duyệt, chạy `orca plugin dev request gd0-tham-do gd0.a`, ghi kết quả.
+  - Đạt → giữ phương án chính.
+  - Không đạt → phương án B (mục 4 kế hoạch), hỏi anh.
+
+## (b) Bộ ghép phiên Orca → tệp nhật ký
+
+### Phát hiện (đổi thiết kế)
+
+Orca tự giữ bảng ghép trong CSDL nội bộ:
+- tệp `%APPDATA%\orca\agent-session-domain.db`, bảng `agent_session_records`;
+- cột `adopted_native_id` là id gốc của agent: tên tệp nhật ký Claude, id thread Codex, id `brain` của Antigravity.
+
+Kiểm trên chính phiên này:
+- id phiên Orca `e756837f…` → id gốc `f7d35caa…`;
+- đúng là tệp nhật ký đang ghi của phiên này.
+
+Như phản biện ngày 15/12 đã đoán, id Orca **khác** tên tệp. Với CSDL thì **không phải đoán**.
+
+### Số đo ngoài Orca (15/12/2026 10:41–10:58)
+
+Bước 1: id gốc có tệp nhật ký không.
+
+| Tập phiên | Claude | Antigravity | Codex |
+|---|---|---|---|
+| Phiên đang mở trong Orca (6) | 5/5 có tệp | 1/1 có tệp | không có phiên nào đang mở |
+| Mọi bản ghi trong CSDL (22) | 8/13 có tệp | 4/6 có tệp | 3/3 có tệp |
+
+- **Claude, 5 bản ghi không có tệp:** không có id gốc, chuỗi id rỗng, chưa có lượt nào. Hợp lý là phiên mở ra nhưng chưa nhắn.
+- **Antigravity, 2 bản ghi không có tệp:** có id gốc, có thư mục `brain` và tệp `conversations\<id>.db`, nhưng không có `transcript.jsonl`; CSDL ghi chưa có lượt nào. Nguyên nhân **chưa xác minh**, có thể Antigravity ghi ở chỗ khác.
+
+Bước 2: tệp tìm được có đúng là tệp đang ghi không. Phản biện chỉ ra bước 1 tự chứng minh: id lấy từ CSDL rồi tìm tệp đúng tên id đó. Nên đối chiếu thêm hai thứ:
+- id gốc có phải id cuối của chuỗi `providerHandleChain` không, vì chuỗi dài khi `/clear` hoặc resume;
+- giờ sửa tệp so với giờ cập nhật `updatedAt` của Orca.
+
+| Loại | Id gốc = id cuối chuỗi | Giờ sửa tệp so với `updatedAt` | Kết luận |
+|---|---|---|---|
+| Claude (8 có tệp) | 8/8. Kể cả các chuỗi dài 2, 3, 4, vì trong mỗi chuỗi chỉ có một id | 7/8 lệch ≤ 5 giây. Phiên `b67de5d3` (đang chạy) lệch 23 phút | 7/8 **xác minh là đúng tệp**; 1 chưa giải thích được |
+| Antigravity (4 có tệp) | 4/4. Một chuỗi có 2 id khác nhau, id gốc là id cuối | lệch 12 đến 33 phút (tệp cũ hơn) | **Chưa xác minh**. Có thể `updatedAt` tính cả việc khác ngoài lượt |
+| Codex (3 có tệp) | Chuỗi dùng trường khác, không so được | lệch từ −70 phút đến +10 giờ | **Chưa xác minh**. Có thể phiên còn chạy tiếp ngoài Orca |
+
+Thêm hai điểm:
+- **Chỉ một phiên được đối chiếu tuyệt đối:** phiên của chính tôi, `e756837f` → `f7d35caa`, đúng tệp đang ghi.
+- **Đọc được số token** từ 256 KB cuối tệp ở cả 6 phiên đang mở. Một tệp Claude có 28 dòng có `usage` nhưng chỉ 12 `requestId` khác nhau, đúng lỗi đếm lặp mà kế hoạch đã cảnh báo.
+  - Mã thăm dò mới **đếm** số `requestId` khác nhau. Khử trùng thật và bỏ dòng `isSidechain` là việc của GĐ1.
+  - Đếm bước Antigravity mới tìm trường `input_tokens` ở bất kỳ đâu trong dòng; chưa đối chiếu với dạng thật. Cũng để GĐ1.
+
+### Rủi ro
+
+- CSDL là **chỗ nội bộ, không công bố** của Orca. Orca nâng bản có thể đổi tên bảng hay cột.
+- Cần ba thứ đi kèm:
+  1. Đường dự phòng chính thức: `agent.listSessions` (quyền `history:read`), có `sessionId`, `workspaceId`, `running`. Ghép khi trong một workspace chỉ có đúng một phiên cùng loại đang chạy. Đường này **chưa đo**, chờ bản nạp thật.
+  2. Phép kiểm "CSDL vẫn đúng dạng" chạy mỗi lần worker khởi động. Sai dạng thì hiện "chưa nhận ra", không đoán.
+  3. Chỉ mở CSDL ở chế độ chỉ đọc, và không bao giờ đọc cột `record_json` hay các bảng `journal_*`, vì chúng chứa nội dung hội thoại.
+- Codex: chưa có phiên nào đang chạy để đo trực tiếp. Chỉ mới kiểm trên 3 bản ghi cũ.
+
+### Làm tiếp
+
+Sau khi anh duyệt, chạy `gd0.b` trên bản nạp thật và ghi:
+- `agents.list` trong worker có trả `sessionId` của agent dạng chat không;
+- đường CSDL và đường `listSessions` có khớp nhau không;
+- tỷ lệ ghép cho từng loại agent.
+
+Nếu được, mở thêm một phiên Codex thử để đo Codex khi đang chạy.
+
+## (c) Bảng components vẽ hình
+
+Đo bằng `orca plugin check` (máy tự dựng bảng trên host giả của Orca), 15/12/2026 10:3x:
+
+| Thử | Kết quả |
+|---|---|
+| `Image src="assets/thu.svg"` | **Bị từ chối**: "ignored invalid src", hiện ô giữ chỗ |
+| `Image` với `data:image/svg+xml` | **Bị từ chối**, như trên |
+| `Image src="./assets/thu.png"` | Bị từ chối, vì có `./` ở đầu |
+| `Image src="assets/thu.png"` | **Được**, không cảnh báo |
+| Cột chồng bằng `Box` lồng nhau, `width="70%"`, `background="success"` | **Được**, không cảnh báo |
+
+- **Kết luận dự kiến**, chưa chắc vì `plugin check` chạy trên host giả:
+  - Không dùng được SVG như bản Claude desktop (`charts.ts` sinh chuỗi SVG).
+  - Hướng ưu tiên: vẽ biểu đồ bằng `Box` theo phần trăm, `Progress`, `Table`.
+  - **Giữ đường lui bảng `.html`** cho tới khi thấy `Box` vẽ đúng độ rộng trên Orca thật.
+  - Đánh đổi: không vẽ được đường cong mảnh (sparkline). Cột chồng, thanh đồng hồ và ô màu thì vẽ được.
+- **Chưa có:** ảnh bảng vẽ thật trong Orca.
+  - `plugin shot` bảng thật cần mở bảng ở thanh bên phải Orca của anh.
+  - Chế độ `--scenario` thì cần cửa sổ Orca đang ẩn, và không vẽ ảnh.
+  - Theo quy tắc không chiếm màn hình, tôi chưa làm, đang chờ anh cho phép.
+
+## (d) Mã phien-cache dùng lại được phần nào
+
+Chỉ đọc `C:\Users\Admin\.claude\mods\phien-cache\`, không sửa.
+
+| Tệp | Dùng lại | Ghi chú |
+|---|---|---|
+| `hooks/logic.ts` (175 dòng) | **Phần lớn**, nhưng phần lớn tệp là luật làm ấm (`INTERVAL`, `plan`, `warmBlock`, `isTrusted`), chỉ cần cho GĐ5 | Hàm thuần, chỉ dựa vào kiểu `View`/`Step`. Phải ánh xạ sang dạng chung `Phien`: `cache.ttl` lấy từ `ephemeral_5m/1h`; `lastRealAt` lấy từ giờ bước cuối; `isPaused` (vừa nén hội thoại) và cửa sổ ngữ cảnh theo model phải tự suy từ nhật ký |
+| `hooks/insights.ts` (267 dòng) | **Phần lớn** | `cacheNow`, `ctxLevel`, `hitNow`, `nextCost`, `insights` dùng được. `unitPrice` hiện dựa vào `usd` do app Claude desktop báo; Orca không có số này, phải thay bằng bảng giá theo model (đã có trong kế hoạch). Thông điệp phải tách theo loại agent: Codex không đếm ngược, Antigravity không làm ấm |
+| `hooks/charts.ts` (317 dòng) | Chỉ các hàm định dạng `k`, `usd`, `dec`, `split`, `widths` | Các hàm vẽ (`heat`, `meter`, `segments`, `spark`, `costColumns`, `columns`) sinh SVG, mà Orca không nhận (mục c). Viết lại bằng `Box` |
+| `hooks/pane.tsx` (785 dòng) | Chỉ bố cục và câu chữ | Dùng giao diện riêng của Claude desktop; viết lại bằng components của Orca |
+| `hooks/register.tsx` (350 dòng) | Không | Gắn với sự kiện của app Claude desktop. Phần này trong Orca là worker + bộ đọc |
+| `hooks/titles.ts`, `hooks/cuon.ts` | Không | Đặt tên phiên và giữ chỗ cuộn là việc riêng của Claude desktop |
+| `tests/*.ts` (52 phép kiểm) | Chuyển phần kiểm `logic`/`insights` | Viết lại phần dựng `View` |
+
+Đây là **ước lượng do đọc mã**, chưa thử biên dịch. `insights.ts` nhập `k`, `usd` từ `charts.ts`, nên phải tách các hàm định dạng ra một tệp riêng.
+
+## Việc làm tiếp (theo thứ tự)
+
+1. **Anh Dũng duyệt quyền** cho plugin thăm dò. Không duyệt thì GĐ0 dừng ở đây. Danh sách quyền:
+   - chạy mã Node riêng (`trusted-worker`);
+   - `agent:read`: biết agent nào chạy và trạng thái;
+   - `workspace:read`: tên, nhánh, đường dẫn workspace;
+   - `history:read`: danh sách phiên cũ kèm tiêu đề và số token. Plugin **không** lấy tiêu đề ra ngoài.
+2. Chạy `gd0.a`, `gd0.b` trên bản nạp thật. Ghi kết quả vào trang này, kèm giờ đo.
+   - Tìm hiểu vì sao phiên `b67de5d3` lệch 23 phút.
+   - Xác minh tệp Antigravity và Codex có đúng là tệp đang ghi không: theo dõi giờ sửa tệp lúc agent vừa xong một lượt.
+3. (Nếu anh cho phép) chụp bảng thật bằng `plugin shot`, xem PNG và cột `Box` có vẽ đúng không.
+4. Gỡ plugin thăm dò: `orca plugin dev unload gd0-tham-do`.
+5. Tác tử phản biện đọc lại trang đã đủ số đo. Codex review PR. Báo anh quyết sang GĐ1.
+
+## Phản biện vòng 1 (15/12/2026 khoảng 10:50)
+
+Tác tử Sonnet chỉ đọc, không thấy lập luận của tôi, tự đo lại trên máy (chỉ đọc). Kết luận của tác tử: trang trung thực về những gì chưa đo, nhưng **chưa đủ để báo "đạt"**. Có 4 điểm nặng, 10 vừa, 2 nhẹ.
+
+**Điểm nặng, đã sửa trong trang:**
+
+| Điểm | Đã xử lý thế nào |
+|---|---|
+| Tỷ lệ 15/15 tự chứng minh | Thêm bước 2: đối chiếu id cuối chuỗi và giờ sửa tệp. Kết quả: Claude 7/8 xác minh, Antigravity và Codex chưa |
+| Bảng tóm tắt ghi "Đạt" khi chưa nạp thật | Đổi thành "Chưa kết luận" |
+| Coi lời mô tả quyền của Orca là bằng chứng | Ghi là bằng chứng gián tiếp |
+| Kết luận (c) quá tay | Ghi "dự kiến", giữ đường lui `.html` |
+| Mục phản biện treo | Ghi kết quả vào đây |
+
+**Lỗi mã, đã sửa và có phép kiểm, kèm ca cố ý sai đã trượt:**
+- khớp tệp Codex theo hậu tố trần → nay phải đúng `-<id>.jsonl`;
+- id gốc nối thẳng vào đường dẫn → nay kiểm bằng mẫu id, có `..` là từ chối;
+- tệp Claude: trước lấy tệp đầu tiên tìm thấy, nay lấy tệp mới nhất;
+- đuôi tệp không có dòng nguyên vẹn → báo riêng `duoiRong`;
+- worker bỏ qua workspace không có terminal, nên có thể sót agent dạng chat → đã bỏ điều kiện này.
+
+**Ghi nhận, để GĐ1 hoặc chờ bản nạp thật:**
+- khử trùng `requestId` thật và bỏ dòng `isSidechain`;
+- dạng thật của dòng Antigravity;
+- tên loại agent ở `agent.listSessions` có khớp `agents.list` không;
+- phép kiểm riêng tư quét thêm các trường `content`, `thinking`, `text`;
+- phép kiểm không đụng CSDL thật;
+- Codex đang chạy.
+
+**Sự cố riêng tư:** phần "Cách đo" đã sửa lại cho đúng, ghi rõ nội dung lỡ in ra có nằm trong nhật ký của phiên này.

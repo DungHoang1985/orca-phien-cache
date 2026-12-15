@@ -46,7 +46,6 @@ async function thamDoGhep(orca: OrcaWorkerApi) {
   let wsLoi = 0
   for (const w of ws?.workspaces ?? []) {
     if (w.hostId && w.hostId !== 'local') continue
-    if (w.status && w.status.terminalCount === 0) continue
     wsDaHoi++
     try {
       const r = (await (orca.host.call as any)('agents.list', { workspaceId: w.id })) as {
@@ -90,14 +89,14 @@ async function thamDoGhep(orca: OrcaWorkerApi) {
     const ungVien = running.filter((s) => s.agent === a.kind && s.workspaceId === a.workspaceId)
     const histNative = ungVien.length === 1 ? ungVien[0].sessionId : null
     const dbNative = a.sessionId ? dbMap.get(a.sessionId)?.nativeId ?? null : null
-    let tep: { noi: string; kichThuoc: number; dem: ReturnType<typeof demBuoc> } | null = null
+    let tep: { noi: string; kichThuoc: number; duoiRong: boolean; dem: ReturnType<typeof demBuoc> } | null = null
     const native = dbNative ?? histNative
     if (laKind(a.kind) && native) {
       const loc = await timTepNhatKy(a.kind, native, roots)
       if (loc) {
         const { size } = await (await import('node:fs')).promises.stat(loc.file)
         const text = await docDuoi(loc.file, 256 * 1024)
-        tep = { noi: loc.noi, kichThuoc: size, dem: demBuoc(a.kind, text) }
+        tep = { noi: loc.noi, kichThuoc: size, duoiRong: text.length === 0, dem: demBuoc(a.kind, text) }
       }
     }
     rows.push({

@@ -164,27 +164,31 @@ export async function docCsdlOrca(dbPath: string, orcaIds: string[]): Promise<Db
 
 export type LogLocation = { file: string; noi: string } | null
 
+/** Id gốc phải là chữ, số, gạch nối: chặn `..` hay dấu phân cách đường dẫn. */
+export const ID_HOP_LE = /^[A-Za-z0-9][A-Za-z0-9-]{3,80}$/
+
 export async function timTepNhatKy(kind: AgentKind, nativeId: string, r: Roots): Promise<LogLocation> {
+  if (!ID_HOP_LE.test(nativeId)) return null
   const g = cacGoc(r)
   if (kind === 'claude') {
     // Tài khoản Claude do Orca quản lý có thể ghi ở chỗ khác: chưa biết, để GĐ1 nếu gặp.
-    for (const [noi, root] of [['claudeProjects', g.claudeProjects]] as const) {
-      let dirs: string[] = []
+    let best: { file: string; noi: string; m: number } | null = null
+    let dirs: string[] = []
+    try {
+      dirs = await fs.readdir(g.claudeProjects)
+    } catch {
+      return null
+    }
+    for (const d of dirs) {
+      const p = path.join(g.claudeProjects, d, nativeId + '.jsonl')
       try {
-        dirs = await fs.readdir(root)
+        const st = await fs.stat(p)
+        if (!best || st.mtimeMs > best.m) best = { file: p, noi: 'claudeProjects', m: st.mtimeMs }
       } catch {
-        continue
-      }
-      for (const d of dirs) {
-        const p = path.join(root, d, nativeId + '.jsonl')
-        try {
-          await fs.access(p)
-          return { file: p, noi }
-        } catch {
-          /* tiếp */
-        }
+        /* tiếp */
       }
     }
+    if (best) return { file: best.file, noi: best.noi }
     return null
   }
   if (kind === 'codex') {
@@ -192,7 +196,7 @@ export async function timTepNhatKy(kind: AgentKind, nativeId: string, r: Roots):
       ['codexSessions', g.codexSessions, 4],
       ['codexRuntimeHome', g.codexRuntimeHome, 7]
     ] as const) {
-      const hit = await timTheoDuoi(root, `${nativeId}.jsonl`, depth)
+      const hit = await timTheoDuoi(root, `-${nativeId}.jsonl`, depth)
       if (hit) return { file: hit, noi }
     }
     return null
