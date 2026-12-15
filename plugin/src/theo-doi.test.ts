@@ -105,10 +105,10 @@ test('ghép đúng ba loại agent, báo đúng các tình trạng, không lộ 
   assert.equal(theo('agy-0').tinhTrang, 'khong-co-du-lieu')
   assert.equal(theo(null, 'claude').tinhTrang, 'chua-nhan-ra')
   assert.equal(theo('g-1').tinhTrang, 'khong-ho-tro')
-  assert.equal(ds.some((d) => d.sessionId === 'tu-xa'), false) // workspace SSH bỏ qua
+  assert.equal(theo('tu-xa').tinhTrang, 'khong-theo-doi-duoc') // workspace SSH: không đọc tệp
   assert.equal(ds[0].sessionId, 'claude-sap-nguoi') // phiên cần chú ý lên đầu
   const t = thanhTrangThai(ds)
-  assert.equal(t.text, '1 ấm · 1 sắp nguội · 1 nguội · 1 khác · 2 chưa có số · 1 chưa nhận ra')
+  assert.equal(t.text, '1 ấm · 1 sắp nguội · 1 nguội · 1 khác · 3 chưa có số · 1 chưa nhận ra')
   assert.equal(t.tone, 'warning')
   assert.ok(!JSON.stringify(ds).includes('TIEU-DE') && !t.tooltip.includes('TIEU-DE'), 'lộ tiêu đề phiên')
 })

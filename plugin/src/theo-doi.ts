@@ -7,7 +7,7 @@ import { docAntigravity } from './adapters/antigravity'
 import { docClaude } from './adapters/claude'
 import { docCodex, type NhoCodex } from './adapters/codex'
 import { k } from './core/dinh-dang'
-import { cacheNow, ctxLevel, hitNow } from './core/insights'
+import { cacheNow, ctxLevel, hitNow, insights, type Insight } from './core/insights'
 import { tuPhien } from './core/tu-phien'
 import { docTang, type ViTri } from './doc-tang'
 import { gopBuoc, HAN_CACHE, type Buoc, type LoaiAgent } from './model'
@@ -28,6 +28,8 @@ type Muc = {
   sessionId: string | null
   workspaceId: string
   tenWs: string
+  /** Workspace ở máy khác hay trong WSL: không đọc được nhật ký. */
+  xa?: boolean
   trangThai: TrangThai
   doiLuc: number
   // phần đọc tệp
@@ -45,7 +47,7 @@ type Muc = {
 export const TIM_LAI_MS = 2 * 60_000
 const LOI_TAM = new Set(['EBUSY', 'EPERM', 'EACCES', 'EAGAIN', 'EMFILE'])
 
-export type TinhTrang = 'theo-doi' | 'chua-nhan-ra' | 'khong-ho-tro' | 'khong-co-du-lieu' | 'chua-co-buoc'
+export type TinhTrang = 'theo-doi' | 'chua-nhan-ra' | 'khong-ho-tro' | 'khong-co-du-lieu' | 'chua-co-buoc' | 'khong-theo-doi-duoc'
 
 export type DongTom = {
   agent: string
@@ -64,6 +66,10 @@ export type DongTom = {
   /** Giờ của bước cũ nhất worker đang giữ: để đối chiếu đúng phạm vi. */
   buocDauLuc?: number
 }
+
+export const SO_BUOC_CHI_TIET = 30
+
+export type ChiTiet = { dong: DongTom; nenLam: Insight[]; buoc: Omit<Buoc, 'khoa'>[] }
 
 export class TheoDoi {
   private muc = new Map<string, Muc>()
@@ -100,13 +106,15 @@ export class TheoDoi {
 
   private async lamMoiThat(): Promise<void> {
     const ws = (await this.host.call('workspace.list', {})) as {
-      workspaces: { id: string; name: string; hostId: string | null }[]
+      workspaces: { id: string; name: string; hostId: string | null; path?: string }[]
     }
     const thay = new Set<string>()
     /** Workspace hỏi agents.list được: chỉ xóa mục của các workspace này (lỗi một phần không xóa). */
     const wsDaHoi = new Set<string>()
     for (const w of ws.workspaces) {
-      if (w.hostId && w.hostId !== 'local') continue // SSH/runtime: nhật ký không ở máy này
+      // SSH/runtime, hay thư mục trong WSL: nhật ký không nằm trên ổ Windows. Vẫn liệt kê agent để
+      // bảng hiện "không theo dõi được", nhưng không đọc tệp (kế hoạch mục 3).
+      const xa = (!!w.hostId && w.hostId !== 'local') || /^(\\\\|\/\/)wsl(\.localhost|\$)[\\/]/i.test(w.path ?? '')
       let ds: { agent: string | null; state: TrangThai; sessionId?: string | null; terminalId: string | null; stateStartedAt: number }[]
       try {
         ds = (await this.host.call('agents.list', { workspaceId: w.id })).agents
@@ -131,6 +139,7 @@ export class TheoDoi {
             sessionId: a.sessionId ?? null,
             workspaceId: w.id,
             tenWs: w.name,
+            xa,
             trangThai: a.state,
             doiLuc: a.stateStartedAt,
             nho: {},
@@ -160,7 +169,7 @@ export class TheoDoi {
   }
 
   private async docMuc(m: Muc): Promise<void> {
-    if (!laLoai(m.agent) || !m.sessionId) return
+    if (!laLoai(m.agent) || !m.sessionId || m.xa) return
     try {
       if (m.file === undefined || m.file === null) {
         // Chưa tìm thấy tệp: không quét lại thư mục mỗi chu kỳ, chỉ sau TIM_LAI_MS.
@@ -194,6 +203,21 @@ export class TheoDoi {
     }
   }
 
+  /** Chi tiết một phiên cho bảng: dòng tóm tắt, "Nên làm gì", các bước gần nhất. */
+  chiTiet(sessionId: string): ChiTiet | null {
+    const m = this.muc.get(`s:${sessionId}`)
+    if (!m) return null
+    const dong = this.tom().find((d) => d.sessionId === sessionId)!
+    let nenLam: Insight[] = []
+    if (dong.tinhTrang === 'theo-doi' && laLoai(m.agent)) {
+      const v = tuPhien({ agent: m.agent, sessionId, hanCache: HAN_CACHE[m.agent], buoc: m.buoc }, this.now())
+      // Lời khuyên làm ấm (action 'warm') bỏ: làm ấm chưa có trong Orca (GĐ5). Codex/Antigravity
+      // không có hạn cache biết chắc nên bỏ các lời khuyên về đồng hồ cache.
+      nenLam = insights(v).filter((x) => x.action !== 'warm')
+    }
+    return { dong, nenLam, buoc: m.buoc.slice(-SO_BUOC_CHI_TIET).map(({ khoa: _k, ...b }) => b) }
+  }
+
   tom(): DongTom[] {
     const bay = this.now()
     const out: DongTom[] = []
@@ -206,7 +230,8 @@ export class TheoDoi {
         tinhTrang: 'theo-doi',
         soBuoc: m.buoc.length
       }
-      if (!laLoai(m.agent)) d.tinhTrang = 'khong-ho-tro'
+      if (m.xa) d.tinhTrang = 'khong-theo-doi-duoc'
+      else if (!laLoai(m.agent)) d.tinhTrang = 'khong-ho-tro'
       else if (!m.sessionId || !m.file) d.tinhTrang = 'chua-nhan-ra'
       else if (m.khongCoSo) d.tinhTrang = 'khong-co-du-lieu'
       else if (m.buoc.length === 0) d.tinhTrang = 'chua-co-buoc'
@@ -268,6 +293,7 @@ export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' |
   const dong = ds.map((d) => {
     const ten = `${TEN[d.agent] ?? d.agent} · ${d.workspace}`
     if (d.tinhTrang === 'chua-nhan-ra') return `${ten}: chưa nhận ra nhật ký`
+    if (d.tinhTrang === 'khong-theo-doi-duoc') return `${ten}: không theo dõi được (máy khác hoặc WSL)`
     if (d.tinhTrang === 'khong-ho-tro') return `${ten}: chưa hỗ trợ loại agent này`
     if (d.tinhTrang === 'khong-co-du-lieu') return `${ten}: nhật ký không có số token`
     if (d.tinhTrang === 'chua-co-buoc') return `${ten}: chưa có lượt nào`

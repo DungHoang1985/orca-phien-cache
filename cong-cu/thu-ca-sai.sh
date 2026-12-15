@@ -53,7 +53,7 @@ ca "Không nhận ra tệp bị ghi lại cùng/lớn cỡ" src/doc-tang.ts "if 
 ca "Máy kiểm riêng tư bỏ qua chuỗi ở gốc" src/kiem-rieng-tu.ts "if (duong === '\$') loi.push('chuỗi ở gốc \$')" ""
 ca "Máy kiểm riêng tư nhận chữ có khoảng trắng" src/kiem-rieng-tu.ts "else if (!CHUOI_KY_THUAT.test(x))" "else if (false)"
 # GĐ2: worker
-ca "Theo dõi cả workspace SSH" src/theo-doi.ts "if (w.hostId && w.hostId !== 'local') continue" ""
+ca "Coi workspace SSH như trên máy" src/theo-doi.ts "const xa = (!!w.hostId && w.hostId !== 'local') ||" "const xa = false &&"
 ca "Không bỏ phiên done quá 2 giờ" src/theo-doi.ts "const quaLau = m.trangThai === 'done' && bay - m.doiLuc > BO_SAU_DONE" "const quaLau = false"
 ca "Lộ tiêu đề phiên" src/theo-doi.ts "            tenWs: w.name," "            tenWs: w.name + String((a as any).title ?? ''),"
 ca "Tệp ghi lại mà không dựng lại số" src/theo-doi.ts "      if (r.docLai) {
@@ -71,4 +71,11 @@ ca "Tệp biến mất mà vẫn giữ số cũ" src/theo-doi.ts "      m.viTri 
       m.buoc = []" "      m.viTri = undefined"
 ca "Quét lại thư mục mỗi chu kỳ" src/theo-doi.ts "if (m.file === null && m.timLuc !== undefined && bay - m.timLuc < TIM_LAI_MS) return" ""
 ca "Cảnh báo cả khi agent đang chạy" src/theo-doi.ts "if (d.trangThai !== 'working') canhBao = true" "canhBao = true"
+# GĐ3: bảng
+ca "Bảng đếm cả phiên đang chạy là cần chú ý" src/panel.tsx "(d.cache?.kind === 'low' && d.trangThai !== 'working')" "(d.cache?.kind === 'low')"
+ca "Bảng ghi Codex là chưa rõ hạn" src/panel.tsx "{ chu: 'không đếm ngược', tone: 'neutral' }" "{ chu: 'chưa rõ hạn', tone: 'neutral' }"
+ca "Bảng cho mở chi tiết phiên không đọc được" src/panel.tsx "disabled={!coChiTiet}" "disabled={false}"
+ca "Nút Trang tổng không quay về" src/panel.tsx "  set(chonAtom, null)
+  set(chiTietAtom, null)" "  set(chiTietAtom, null)"
+ca "Bảng bỏ mất tình trạng không theo dõi được" src/panel.tsx "'khong-theo-doi-duoc': 'Không theo dõi được: phiên chạy ở máy khác hoặc trong WSL'" "'khong-theo-doi-duoc': ''"
 exit $hong
