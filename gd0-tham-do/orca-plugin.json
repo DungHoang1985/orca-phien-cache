@@ -1,0 +1,35 @@
+{
+  "manifestVersion": 2,
+  "id": "phien-cache-gd0",
+  "name": "Phiên & cache GĐ0",
+  "version": "0.1.0",
+  "description": "Plugin thăm dò GĐ0 của Phiên & cache: chỉ đọc, không giao diện thật.",
+  "engines": {
+    "orca": ">=1.4.259"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "phien-cache-gd0",
+        "title": "Phiên & cache GĐ0",
+        "icon": "gauge",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "history:read"
+    }
+  ]
+}
