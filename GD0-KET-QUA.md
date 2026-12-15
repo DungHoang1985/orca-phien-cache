@@ -11,7 +11,7 @@ Anh Dũng đã duyệt quyền (1A) lúc 10:49 ngày 15/12/2026. Ba điểm (a),
 
 | Điểm | Trên bản nạp thật (15/12/2026 10:49–10:51) | Kết luận |
 |---|---|---|
-| (a) Worker đọc tệp ngoài thư mục plugin | Worker Orca (Node 24.23.0) liệt kê được 8/8 nơi, đọc được nội dung tệp Claude (đuôi `.jsonl`) và tệp Antigravity; `node:sqlite` có sẵn | **Đạt.** Không cần phương án B. Chưa đọc tệp Codex trong worker, vì không có phiên Codex nào |
+| (a) Worker đọc tệp ngoài thư mục plugin | Worker Orca (Node 24.23.0) liệt kê được 8/8 nơi, đọc được nội dung tệp Claude (đuôi `.jsonl`); `node:sqlite` có sẵn | **Đạt.** Không cần phương án B. Trong worker mới đọc nội dung tệp Claude; tệp Codex và Antigravity mới liệt kê thư mục, vì không có phiên nào ghép được để đọc |
 | (b) Bộ ghép phiên Orca → tệp nhật ký | Với Claude, `agents.list` trong worker trả **thẳng id gốc**. 3/3 agent Claude có `sessionId` đều có tệp đúng tên; 1/3 xác minh độc lập là tệp đang ghi. 3/6 agent (đều `done`) không có `sessionId`. Theo loại, phiên **đang chạy**: Claude 2/2, Codex và Antigravity **0 mẫu** | **Đạt một phần, chỉ cho Claude.** Phiên không có id thì hiện "chưa nhận ra". Codex và Antigravity phải đo trước khi viết bộ đọc của hai loại này |
 | (c) Bảng components vẽ hình | Ảnh thật: PNG hiện đúng; cột chồng bằng `Box` đúng tỷ lệ. SVG bị từ chối (đo bằng `plugin check`) | **Đạt**, vẽ bằng `Box`, không cần bảng `.html`. Lưu ý: màu tông nhạt, khó đọc trên nền tối |
 | (d) Mã phien-cache dùng lại | Lõi tính toán dùng lại được phần lớn. Phần vẽ SVG và phần gắn vào app phải viết lại | Ước lượng do đọc mã |
