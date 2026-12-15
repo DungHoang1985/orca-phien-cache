@@ -14,8 +14,11 @@
 /** Câu cố định, trùng từng ký tự với kế hoạch mục 10. Phép kiểm máy so từng ký tự. */
 export const TIN_LAM_AM = '[phien-cache] Tin tự động, không phải anh Dũng, không yêu cầu gì. Chỉ trả lời "."'
 
-/** Khóa tổng: chưa được gửi thật cho tới khi anh Dũng duyệt kết quả GĐ5a. */
-export const LAM_AM_MO = false
+/**
+ * Khóa tổng. Mở ngày 15/12/2026 sau khi anh Dũng duyệt (2A, 3A) và đã sửa theo hai bản review
+ * (trần cứng, đua ghi đè). Chỉ loại trong LOAI_DUOC_MO, chỉ phiên anh tự bật.
+ */
+export const LAM_AM_MO = true
 
 export const PHUT = 60_000
 /** Giữ ấm tối đa bấy lâu nghỉ liên tiếp (kế hoạch mục 10: 2 giờ). */
@@ -45,7 +48,18 @@ export const YEN_TOI_THIEU = 60_000
 export const NGU_TOI_THIEU = 20_000
 /** Lượt làm ấm đọc cache dưới tỷ lệ này là trượt; trượt 3 lần thì tự tắt (luật cũ mục 6). */
 export const TY_LE_TRUNG_LAM_AM = 0.9
-export const SO_LAN_TRUOT_TAT = 3
+/** Trượt bấy nhiêu lần thì tự tắt. Claude đo được 99,9% nên 1 lần trượt đã là bất thường (phản biện). */
+export const SO_LAN_TRUOT_TAT: Record<string, number> = { claude: 1, codex: 3, antigravity: 3 }
+/**
+ * Trần cứng: mỗi lần anh bật, gửi tối đa bấy nhiêu tin, tính từ lúc bật (không theo "tin thật").
+ * Chặn gửi mãi nếu việc nhận diện lượt làm ấm hỏng (phản biện trước mở khóa, điểm 4).
+ */
+export const TRAN_MOI_LAN_BAT = 4
+/**
+ * Loại agent được mở làm ấm. Lần chạy giám sát đầu chỉ Claude (anh Dũng chọn 3A; hai bản review
+ * khuyên Codex/Antigravity giữ khóa tới khi đo thêm hạn cache).
+ */
+export const LOAI_DUOC_MO = ['claude']
 
 export type TrangThai = 'working' | 'blocked' | 'waiting' | 'done'
 
@@ -63,6 +77,8 @@ export type DauVao = {
   buoc: BuocLamAm[]
   /** Giờ plugin đã gửi tin làm ấm cho phiên này. */
   daGui: number[]
+  /** Giờ anh bật làm ấm lần gần nhất (để tính trần cứng). Vắng thì không áp trần. */
+  batLuc?: number
 }
 
 export type BuocLamAm = { at: number; lamAm?: boolean; moi?: number; doc?: number; ghi?: number; model?: string }
@@ -88,13 +104,15 @@ export function keHoach(v: DauVao): KeHoach {
   const khong = (lyDo: string): KeHoach => ({ gui: false, tat: false, lyDo })
   if (!v.bat) return khong('chưa bật')
   if (!(v.agent in HAN_LAM_AM)) return khong('loại agent này không làm ấm')
+  if (v.batLuc !== undefined && v.daGui.filter((g) => g >= v.batLuc!).length >= TRAN_MOI_LAN_BAT)
+    return { gui: false, tat: true, lyDo: `đã gửi đủ ${TRAN_MOI_LAN_BAT} tin kể từ lúc bật: tự tắt` }
   if (v.trangThai !== 'done') return khong(`agent đang ${v.trangThai}`)
   if (v.now - v.doiLuc < YEN_TOI_THIEU) return khong('agent chưa yên đủ 60 giây')
   // Claude: chỉ chế độ cache 1 giờ (đọc từ nhật ký). Codex, Antigravity: hạn ước lượng, không có ttl.
   if (v.agent === 'claude' && v.ttl !== '1h') return khong('chỉ làm ấm chế độ cache 1 giờ')
   // Lượt làm ấm trượt cache 3 lần (tính từ trước tới nay của phiên) thì tự tắt.
   const truot = v.buoc.filter((b) => b.lamAm && tyLeDoc(b) < TY_LE_TRUNG_LAM_AM).length
-  if (truot >= SO_LAN_TRUOT_TAT) return { gui: false, tat: true, lyDo: `làm ấm trượt cache ${truot} lần: tự tắt` }
+  if (truot >= (SO_LAN_TRUOT_TAT[v.agent] ?? 1)) return { gui: false, tat: true, lyDo: `làm ấm trượt cache ${truot} lần: tự tắt` }
   const that = tinThatCuoi(v.buoc)
   if (that === undefined) return khong('chưa có tin thật')
   const cacThat = v.buoc.filter((b) => !b.lamAm)

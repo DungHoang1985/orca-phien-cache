@@ -7,13 +7,23 @@
 // Khóa tổng: `mo` (= LAM_AM_MO) false thì KHÔNG BAO GIỜ gửi, chỉ ghi "đến lượt nhưng đang khóa".
 import { promises as fs } from 'node:fs'
 import * as path from 'node:path'
-import { keHoach, type BuocLamAm, type TrangThai } from './lam-am'
+import { keHoach, lich, LOAI_DUOC_MO, TIN_LAM_AM, type BuocLamAm, type TrangThai } from './lam-am'
 
 export const KHOA_LAM_AM = 'lamAm.phien'
 export const KHOA_ID_ORCA = 'lamAm.idOrca'
 export const KIEM_SAU_GUI_MS = 30_000
+/** Câu sẽ gửi (hiện trên bảng cho anh thấy). */
+export const CAU_GUI = TIN_LAM_AM
 
-export type TrangLamAm = { bat: boolean; daGui: number[]; tatLyDo?: string; tatLuc?: number }
+export type TrangLamAm = {
+  bat: boolean
+  daGui: number[]
+  batLuc?: number
+  tatLyDo?: string
+  tatLuc?: number
+  /** Kết quả lần gửi gần nhất: giờ và ok / mã lỗi. */
+  cuoi?: { luc: number; ok: boolean; ma?: string }
+}
 
 export type DuLieuPhien = {
   agent: string
@@ -67,8 +77,15 @@ export class LamAm {
     return ((await this.p.kho.get(KHOA_LAM_AM)) as Record<string, TrangLamAm> | null) ?? {}
   }
 
-  private async luu(t: Record<string, TrangLamAm>): Promise<void> {
+  /**
+   * Sửa đúng một phiên: đọc lại storage ngay lúc ghi, chỉ đổi khóa của phiên đó. Không ghi đè cả
+   * bảng bằng bản sao cũ (phản biện: anh bấm tắt đúng lúc đang xét thì lệnh tắt bị mất).
+   */
+  private async sua(sid: string, f: (tt: TrangLamAm) => TrangLamAm): Promise<TrangLamAm> {
+    const t = await this.trang()
+    t[sid] = f(t[sid] ?? { bat: false, daGui: [] })
     await this.p.kho.set(KHOA_LAM_AM, t)
+    return t[sid]
   }
 
   /** Nhớ id Orca (để gửi bằng `orca agent send`) của một phiên, lấy từ paneKey của sự kiện. */
@@ -82,19 +99,17 @@ export class LamAm {
 
   /** Bật/tắt làm ấm một phiên (từ bảng). Trả lý do nếu không bật được. */
   async dat(sessionId: string, bat: boolean): Promise<{ ok: boolean; lyDo?: string }> {
-    const t = await this.trang()
     if (!bat) {
-      t[sessionId] = { ...(t[sessionId] ?? { daGui: [] }), bat: false }
-      await this.luu(t)
+      await this.sua(sessionId, (tt) => ({ ...tt, bat: false }))
       return { ok: true }
     }
     if (!this.p.mo) return { ok: false, lyDo: 'Làm ấm đang khóa: chờ anh Dũng duyệt kết quả GĐ5a.' }
     const dl = this.p.duLieu(sessionId)
+    if (dl && !LOAI_DUOC_MO.includes(dl.agent)) return { ok: false, lyDo: `Làm ấm ${dl.agent} chưa mở: lần đầu chỉ Claude.` }
     if (!dl || !(dl.agent in TEP_QUY_TAC)) return { ok: false, lyDo: 'Chỉ làm ấm được phiên Claude, Codex, Antigravity đang theo dõi.' }
     if (!(await this.p.coQuyTac(dl.duongWs, dl.agent)))
       return { ok: false, lyDo: `${TEP_QUY_TAC[dl.agent].join(' hoặc ')} của dự án chưa có dòng quy tắc [phien-cache].` }
-    t[sessionId] = { bat: true, daGui: t[sessionId]?.daGui ?? [] }
-    await this.luu(t)
+    await this.sua(sessionId, (tt) => ({ ...tt, bat: true, batLuc: this.p.now(), tatLyDo: undefined, tatLuc: undefined }))
     return { ok: true }
   }
 
@@ -103,30 +118,28 @@ export class LamAm {
     if (this.dangChay) return
     this.dangChay = true
     try {
-      const t = await this.trang()
-      let doi = false
-      for (const [sid, tt] of Object.entries(t)) {
-        if (!tt.bat) continue
+      const t0 = await this.trang()
+      for (const sid of Object.keys(t0)) {
+        if (!t0[sid].bat) continue
         const dl = this.p.duLieu(sid)
         if (!dl) continue
         const now = this.p.now()
-        const k = keHoach({ bat: true, agent: dl.agent, trangThai: dl.trangThai, doiLuc: dl.doiLuc, now, cacheKind: dl.cacheKind, ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui })
+        const tt = t0[sid]
+        const k = keHoach({ bat: true, agent: dl.agent, trangThai: dl.trangThai, doiLuc: dl.doiLuc, now, cacheKind: dl.cacheKind, ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc })
         if (k.tat) {
-          Object.assign(tt, { bat: false, tatLyDo: k.lyDo, tatLuc: now })
-          doi = true
+          await this.sua(sid, (x) => ({ ...x, bat: false, tatLyDo: k.lyDo, tatLuc: now }))
           this.p.log(`[lamAm] tự tắt ${dl.tenWs}`)
           continue
         }
         if (!k.gui) continue
-        if (!this.p.mo) {
+        if (!this.p.mo || !LOAI_DUOC_MO.includes(dl.agent)) {
           if (!this.daBaoKhoa.has(sid)) this.p.log(`[lamAm] đến lượt ${dl.tenWs} nhưng đang khóa`)
           this.daBaoKhoa.add(sid)
           continue
         }
-        // Lớp 1: quy tắc trong CLAUDE.md vẫn còn.
+        // Lớp 1: quy tắc trong tệp dự án vẫn còn.
         if (!(await this.p.coQuyTac(dl.duongWs, dl.agent))) {
-          Object.assign(tt, { bat: false, tatLyDo: 'tệp quy tắc của dự án thiếu dòng [phien-cache]', tatLuc: now })
-          doi = true
+          await this.sua(sid, (x) => ({ ...x, bat: false, tatLyDo: 'tệp quy tắc của dự án thiếu dòng [phien-cache]', tatLuc: now }))
           continue
         }
         // Lớp 2: hỏi lại trạng thái ngay trước khi gửi.
@@ -135,26 +148,37 @@ export class LamAm {
         const ids = ((await this.p.kho.get(KHOA_ID_ORCA)) as Record<string, string> | null) ?? {}
         const idOrca = ids[sid]
         if (!idOrca) continue
+        // Đọc lại công tắc ngay trước khi gửi: anh vừa tắt trong lúc đang xét thì không gửi.
+        if (!(await this.trang())[sid]?.bat) continue
         // Ghi lần gửi TRƯỚC khi gửi: worker chết giữa chừng thì không gửi lặp.
-        tt.daGui = [...tt.daGui, now].slice(-50)
-        await this.luu(t)
+        await this.sua(sid, (x) => ({ ...x, daGui: [...x.daGui, now].slice(-50) }))
         const r = await this.p.gui(idOrca)
+        await this.sua(sid, (x) => ({ ...x, cuoi: { luc: now, ok: r.ok, ma: r.ma } }))
         this.p.log(`[lamAm] gửi ${dl.tenWs}: ${r.ok ? 'ok' : `loi ${r.ma ?? ''}`}`)
         // Lớp 3: kiểm lại sau khi gửi.
         this.p.hen(() => void this.kiemSauGui(sid, dl.workspaceId, dl.tenWs), KIEM_SAU_GUI_MS)
       }
-      if (doi) await this.luu(t)
     } finally {
       this.dangChay = false
     }
   }
 
+  /** Giờ dự kiến gửi lần tới (để hiện trên bảng); undefined nếu không có. */
+  lanToi(sid: string, tt: TrangLamAm | undefined): number | undefined {
+    if (!tt?.bat) return undefined
+    const dl = this.p.duLieu(sid)
+    if (!dl) return undefined
+    const that = [...dl.buoc].reverse().find((b) => !b.lamAm)?.at
+    if (that === undefined) return undefined
+    const { moc } = lich(dl.agent)
+    const n = tt.daGui.filter((g) => g > that).length
+    return n < moc.length ? that + moc[n] : undefined
+  }
+
   async kiemSauGui(sid: string, workspaceId: string, tenWs: string): Promise<void> {
     const tt = await this.p.trangThaiMoi(workspaceId, sid)
     if (tt === 'waiting' || tt === 'blocked') {
-      const t = await this.trang()
-      if (t[sid]) Object.assign(t[sid], { bat: false, tatLyDo: `sau khi làm ấm, agent chuyển sang ${tt}`, tatLuc: this.p.now() })
-      await this.luu(t)
+      await this.sua(sid, (x) => ({ ...x, bat: false, tatLyDo: `sau khi làm ấm, agent chuyển sang ${tt}`, tatLuc: this.p.now() }))
       this.p.log(`[lamAm] tự tắt ${tenWs}: agent ${tt} sau tin làm ấm`)
     }
   }

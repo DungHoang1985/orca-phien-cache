@@ -7,7 +7,7 @@ import { TheoDoi, thanhTrangThai, TOOLTIP_TOI_DA } from './theo-doi'
 import { gocMacDinh } from './tim-tep'
 import { DatTen, doiTenThat, idChat } from './dat-ten'
 import { guiLamAm, LAM_AM_MO } from './lam-am'
-import { coQuyTacClaudeMd, LamAm } from './lam-am-chay'
+import { CAU_GUI, coQuyTacClaudeMd, LamAm } from './lam-am-chay'
 
 export const ID_THANH = 'phien-cache'
 export const CHU_KY_MS = 20_000
@@ -145,7 +145,15 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('lamAm.dat', async ({ sessionId, bat }) => lamAm.dat(sessionId, bat))
   orca.panels.handle('lamAm.xem', async ({ sessionId }) => {
     const t = (await lamAm.trang())[sessionId]
-    return { khoa: !LAM_AM_MO, bat: !!t?.bat, soLanGui: t?.daGui.length ?? 0, tatLyDo: t?.tatLyDo ?? null }
+    return {
+      khoa: !LAM_AM_MO,
+      bat: !!t?.bat,
+      soLanGui: t?.daGui.length ?? 0,
+      tatLyDo: t?.tatLyDo ?? null,
+      lanToi: lamAm.lanToi(sessionId, t) ?? null,
+      cuoi: t?.cuoi ?? null,
+      cau: CAU_GUI
+    }
   })
   orca.panels.handle('phien.ds', async () => {
     await td.lamMoi()

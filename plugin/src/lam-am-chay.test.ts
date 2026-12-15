@@ -97,3 +97,42 @@ test('kiểm quy tắc theo tệp của từng agent: Codex đọc AGENTS.md, Cl
   assert.equal(await coQuyTacClaudeMd(dir2, 'codex'), false)
   assert.equal(await coQuyTacClaudeMd(dir2, 'claude'), true)
 })
+
+test('trần cứng: mỗi lần bật tối đa 4 tin, kể cả khi bộ đọc không nhận ra lượt làm ấm', async () => {
+  // Bộ đọc hỏng: các lượt làm ấm không có cờ lamAm → luật tưởng là tin thật, đếm lại từ đầu.
+  const { keHoach, TRAN_MOI_LAN_BAT } = await import('./lam-am')
+  const daGui = [T0, T0 + 55 * PHUT, T0 + 110 * PHUT, T0 + 165 * PHUT]
+  const buoc = [{ at: T0 - 60_000, ...lon }, ...daGui.map((g) => ({ at: g + 5_000, ...lon }))]
+  const k = keHoach({ bat: true, agent: 'claude', trangThai: 'done', doiLuc: T0, now: T0 + 230 * PHUT, cacheKind: 'low', ttl: '1h', buoc, daGui, batLuc: T0 - 1 })
+  assert.equal(TRAN_MOI_LAN_BAT, 4)
+  assert.equal(k.gui, false)
+  assert.equal(k.tat, true)
+})
+
+test('anh bấm tắt đúng lúc đang xét: không gửi, và lệnh tắt không bị ghi đè', async () => {
+  let laRef: LamAm | undefined
+  const { la, du, daGui } = dung({
+    trangThaiMoi: async () => {
+      await laRef!.dat('s1', false) // anh tắt xen giữa lúc xet() đang chờ
+      return 'done'
+    }
+  })
+  laRef = la
+  await la.xet()
+  assert.equal(daGui.length, 0)
+  assert.equal((du[KHOA_LAM_AM] as any).s1.bat, false)
+})
+
+test('chỉ mở cho Claude: không bật được và không gửi cho Codex', async () => {
+  const { la, daGui } = dung({ dl: { agent: 'codex', ttl: undefined } })
+  assert.equal((await la.dat('s1', true)).ok, false)
+  await la.xet()
+  assert.equal(daGui.length, 0)
+})
+
+test('Claude: một lần làm ấm trượt cache là tự tắt', async () => {
+  const { keHoach } = await import('./lam-am')
+  const truot = { lamAm: true, moi: 4, doc: 20_000, ghi: 30_000 }
+  const k = keHoach({ bat: true, agent: 'claude', trangThai: 'done', doiLuc: T0, now: T0 + 56 * PHUT, cacheKind: 'low', ttl: '1h', buoc: [{ at: T0 - 60_000, ...lon }, { at: T0 - 30_000, ...truot }, { at: T0, ...lon }], daGui: [T0 - 35_000] })
+  assert.equal(k.tat, true)
+})

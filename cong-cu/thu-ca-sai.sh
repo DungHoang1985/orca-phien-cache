@@ -97,7 +97,7 @@ ca "Danh sách chờ đặt tên không lưu storage" src/worker.ts "      choDa
       await luuCho()" "      choDatTen.set(p.sessionId, id)"
 # Làm ấm (luật)
 ca "Đổi một chữ trong câu làm ấm" src/lam-am.ts "không yêu cầu gì. Chỉ trả lời" "không yêu cầu gì, Chỉ trả lời"
-ca "Mở khóa làm ấm trước khi anh duyệt" src/lam-am.ts "export const LAM_AM_MO = false" "export const LAM_AM_MO = true"
+ca "Mở làm ấm cho Codex khi chưa duyệt" src/lam-am.ts "export const LOAI_DUOC_MO = ['claude']" "export const LOAI_DUOC_MO = ['claude', 'codex']"
 ca "Làm ấm khi agent đang chờ anh" src/lam-am.ts "if (v.trangThai !== 'done') return khong(\`agent đang \${v.trangThai}\`)" ""
 ca "Mặc định bật làm ấm" src/lam-am.ts "if (!v.bat) return khong('chưa bật')" ""
 ca "Gửi lần thứ ba (giữ ấm quá 2 giờ)" src/lam-am.ts "export const GIU_TOI_DA = 120 * PHUT" "export const GIU_TOI_DA = 180 * PHUT"
@@ -113,19 +113,24 @@ ca "Không báo sắp nguội với hạn ước lượng" src/theo-doi.ts "con 
 # Làm ấm: luật cũ mục 6
 ca "Làm ấm cả ngữ cảnh nhỏ" src/lam-am.ts "if (cuoiThat.moi !== undefined && ngu < NGU_TOI_THIEU) return khong('ngữ cảnh nhỏ, không đáng làm ấm')" ""
 ca "Làm ấm khi vừa đổi model" src/lam-am.ts "if (truocThat?.model && cuoiThat.model && truocThat.model !== cuoiThat.model) return khong('vừa đổi model: không làm ấm')" ""
-ca "Trượt 3 lần mà không tự tắt" src/lam-am.ts "if (truot >= SO_LAN_TRUOT_TAT) return" "if (false) return"
+ca "Trượt cache mà không tự tắt" src/lam-am.ts "if (truot >= (SO_LAN_TRUOT_TAT[v.agent] ?? 1)) return" "if (false) return"
 # Làm ấm: phần chạy
-ca "Khóa tổng đóng mà vẫn gửi" src/lam-am-chay.ts "        if (!this.p.mo) {" "        if (false) {"
+ca "Khóa tổng đóng mà vẫn gửi" src/lam-am-chay.ts "        if (!this.p.mo || !LOAI_DUOC_MO.includes(dl.agent)) {" "        if (false) {"
 ca "Không hỏi lại trạng thái trước khi gửi" src/lam-am-chay.ts "        if (moi !== 'done') continue" ""
 ca "Không tự tắt khi agent chờ anh sau tin làm ấm" src/lam-am-chay.ts "    if (tt === 'waiting' || tt === 'blocked') {" "    if (false) {"
 ca "Thiếu quy tắc trong tệp dự án mà vẫn gửi" src/lam-am-chay.ts "        if (!(await this.p.coQuyTac(dl.duongWs, dl.agent))) {
-          Object.assign" "        if (false) {
-          Object.assign"
-ca "Không ghi lần gửi trước khi gửi" src/lam-am-chay.ts "        tt.daGui = [...tt.daGui, now].slice(-50)" ""
+          await this.sua(" "        if (false) {
+          await this.sua("
+ca "Không ghi lần gửi trước khi gửi" src/lam-am-chay.ts "        await this.sua(sid, (x) => ({ ...x, daGui: [...x.daGui, now].slice(-50) }))" ""
 ca "Bảng cho bật làm ấm khi đang khóa" src/lam-am-chay.ts "    if (!this.p.mo) return { ok: false, lyDo:" "    if (false) return { ok: false, lyDo:"
 # Làm ấm Codex/Antigravity
 ca "Codex không gắn cờ lượt làm ấm" src/adapters/codex.ts "if (typeof t === 'string' && !t.startsWith('<')) sauLamAm = t.startsWith('[phien-cache]')" ""
 ca "Antigravity không nhận tin làm ấm bọc trong thẻ" src/adapters/antigravity.ts " || c.includes('\\n[phien-cache]')" ""
 ca "Lịch Codex sai (làm ấm muộn ở phút 55)" src/lam-am.ts "codex: 30 * PHUT," "codex: 57 * PHUT,"
 ca "Kiểm quy tắc Codex trong CLAUDE.md thay vì AGENTS.md" src/lam-am-chay.ts "codex: ['AGENTS.md']" "codex: ['CLAUDE.md']"
+# Sửa theo review trước mở khóa
+ca "Không có trần cứng mỗi lần bật" src/lam-am.ts "  if (v.batLuc !== undefined && v.daGui.filter((g) => g >= v.batLuc!).length >= TRAN_MOI_LAN_BAT)" "  if (false)"
+ca "Không đọc lại công tắc trước khi gửi" src/lam-am-chay.ts "        if (!(await this.trang())[sid]?.bat) continue" ""
+ca "Claude trượt cache mà không tắt ngay" src/lam-am.ts "{ claude: 1, codex: 3, antigravity: 3 }" "{ claude: 3, codex: 3, antigravity: 3 }"
+ca "Bảng cho bật cả loại chưa mở" src/lam-am-chay.ts "    if (dl && !LOAI_DUOC_MO.includes(dl.agent)) return" "    if (false) return"
 exit $hong

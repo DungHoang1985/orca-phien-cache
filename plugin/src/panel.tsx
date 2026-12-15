@@ -27,6 +27,7 @@ import {
 } from 'orca'
 import { k } from './core/dinh-dang'
 import { GIA_DOC_CACHE } from './model'
+import { LOAI_DUOC_MO } from './lam-am'
 import './protocol'
 import type { ChiTiet, DongTom } from './theo-doi'
 
@@ -37,7 +38,16 @@ export const dsAtom = atom<DongTom[] | null>(null)
 export const chonAtom = atom<string | null>('chon', null, { persist: 'plugin' })
 export const chiTietAtom = atom<ChiTiet | null | 'dang-tai'>(null)
 const loiAtom = atom<string | null>(null)
-type LamAmXem = { khoa: boolean; bat: boolean; soLanGui: number; tatLyDo: string | null; loi?: string }
+type LamAmXem = {
+  khoa: boolean
+  bat: boolean
+  soLanGui: number
+  tatLyDo: string | null
+  lanToi: number | null
+  cuoi: { luc: number; ok: boolean; ma?: string } | null
+  cau: string
+  loi?: string
+}
 const lamAmAtom = atom<LamAmXem | null>(null)
 
 async function taiLamAm(id: string): Promise<void> {
@@ -328,7 +338,7 @@ function TrangChiTiet(props: { id: string }) {
         </Callout>
       ))}
       <KeyValue items={items} />
-      {d.agent === 'claude' ? <OLamAm id={props.id} /> : null}
+      {LOAI_DUOC_MO.includes(d.agent) ? <OLamAm id={props.id} /> : null}
       <Heading level={3}>{`${ct.buoc.length} bước gần nhất`}</Heading>
       <Row gap="sm" wrap>
         <ChuThich tone="success" chu="đọc lại từ cache (rẻ)" />
@@ -360,10 +370,21 @@ function OLamAm(props: { id: string }) {
         </Text>
       ) : (
         <Text size="xs" muted>
-          Gửi tin làm ấm ở phút 55 và 110 sau tin thật cuối, chỉ khi agent đã xong lượt; tự tắt sau 2 giờ nghỉ. Không bật cho phiên điều phối.
+          Plugin tự gửi một tin vào phiên này ở phút 55 và 110 sau tin thật cuối, chỉ khi agent đã xong lượt; tin thành một lượt trong hội thoại. Tối đa 4 tin mỗi lần bật; tự tắt sau 2 giờ nghỉ hay khi cache trượt. Không bật cho phiên điều phối.
         </Text>
       )}
+      <Text size="xs" muted>{`Câu gửi: ${x.cau}`}</Text>
+      {x.bat && x.lanToi ? (
+        <Text size="xs">
+          Lần gửi tới <RelativeTime at={x.lanToi} />
+        </Text>
+      ) : null}
       {x.soLanGui > 0 ? <Text size="xs">{`Đã làm ấm ${x.soLanGui} lần.`}</Text> : null}
+      {x.cuoi ? (
+        <Text size="xs" tone={x.cuoi.ok ? undefined : 'danger'}>
+          Lần gần nhất <RelativeTime at={x.cuoi.luc} />: {x.cuoi.ok ? 'gửi được' : `lỗi ${x.cuoi.ma ?? ''}`}
+        </Text>
+      ) : null}
       {x.tatLyDo ? <Text size="xs" tone="warning">{`Đã tự tắt: ${x.tatLyDo}`}</Text> : null}
       {x.loi ? <Text size="xs" tone="danger">{x.loi}</Text> : null}
     </Box>
