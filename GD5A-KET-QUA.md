@@ -110,3 +110,24 @@ Cả hai đều kết luận **chưa mở khóa làm ấm**. Phản biện: "m�
 7. Đưa luật cũ của mục 6 vào `keHoach`: ngưỡng ngữ cảnh; trượt cache hay lỗi 3 lần thì tự tắt; vừa nén hội thoại hay đổi model thì không làm ấm.
 8. Lần chạy thật đầu tiên có giám sát: một phiên do anh chọn, một ngày, anh xem trực tiếp.
 9. Kiểm lại điều khoản sử dụng về gõ tin tự động. Chưa kiểm lại từ 02/12/2026.
+
+## Điều kiện 9: điều khoản sử dụng (kiểm ngày 15/12/2026, khoảng 16:45)
+
+Đã đọc thẳng hai trang của Anthropic.
+
+**[Consumer Terms](https://www.anthropic.com/legal/consumer-terms)**, hiệu lực từ 08/10/2025, mục 3 khoản 7. Cấm:
+
+> "Except when you are accessing our Services via an Anthropic API Key or where we otherwise explicitly permit it, to access the Services through automated or non-human means, whether through a bot, script, or otherwise."
+
+**[Usage Policy](https://www.anthropic.com/legal/aup)**, hiệu lực từ 08/12/2026:
+- áp dụng cả cho Claude Code;
+- không có điều riêng về tin tự động gửi vào phiên Claude Code;
+- cấm "Resell, proxy, or otherwise provide access to Claude through unauthorized means, including services that route requests through consumer subscriptions…". Plugin không bán lại hay làm proxy, nên điều này không áp vào.
+
+**Tài liệu Claude Code** ([prompt caching](https://code.claude.com/docs/en/prompt-caching)):
+- không nói gì về tin giữ ấm gửi từ ngoài;
+- khi còn trong hạn mức gói, Claude Code dùng cache 1 giờ; khi đã dùng tín dụng thêm thì về 5 phút.
+
+**Đánh giá:** tin làm ấm do plugin tự gửi vào phiên Claude Code chạy bằng **gói đăng ký** (Pro/Max, theo Consumer Terms) rất có thể là "truy cập bằng phương tiện tự động" bị cấm ở mục 3(7). Ngoại lệ chỉ có hai: dùng **API key** (khi đó theo Commercial Terms, chưa đọc), hoặc Anthropic cho phép rõ ràng. Đây **không phải vùng xám nữa** mà là rủi ro điều khoản cụ thể. Anh Dũng quyết.
+
+**Chưa kiểm:** tài khoản Claude của các phiên Claude Code trong Orca là gói đăng ký hay API key (bản ghi Orca có trường `accountHome`, `launchedAccount`; chưa đọc).
