@@ -73,3 +73,21 @@ export function keHoach(v: DauVao): KeHoach {
   if (v.cacheKind !== 'warm' && v.cacheKind !== 'low') return khong('cache đã nguội hoặc chưa rõ: không làm ấm')
   return { gui: true, tat: false, lyDo: `làm ấm lần ${n + 1}` }
 }
+
+// ---------- gửi ----------
+import { execFile } from 'node:child_process'
+import { duongOrca } from './dat-ten'
+
+/**
+ * Gửi đúng câu TIN_LAM_AM vào một phiên chat (id Orca) bằng `orca agent send`: plugin không có lệnh
+ * gửi tin vào agent chat (GĐ5a phép thử 1); anh Dũng duyệt cách worker tự chạy `orca` (1A, 3A).
+ * Không bao giờ gửi chuỗi khác.
+ */
+export function guiLamAm(idOrca: string): Promise<{ ok: boolean; ma?: string }> {
+  return new Promise((xong) => {
+    execFile(duongOrca(), ['agent', 'send', idOrca, TIN_LAM_AM, '--json'], { timeout: 30_000, windowsHide: true }, (loi, out) => {
+      if (loi) return xong({ ok: false, ma: String((loi as { code?: unknown }).code ?? 'loi') })
+      xong({ ok: /"ok"\s*:\s*true/.test(String(out)) })
+    })
+  })
+}
