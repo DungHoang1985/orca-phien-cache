@@ -188,11 +188,22 @@ Các điểm vừa và nhẹ đã đưa vào mục 2 đến mục 7:
 
 ### Tin làm ấm: nội dung cố định, rõ ràng (ý của anh Dũng)
 
-Tin làm ấm luôn là đúng một câu cố định, không thay đổi, để agent không hiểu nhầm:
+Tin làm ấm luôn là đúng một câu cố định, ngắn, không thay đổi, để agent không hiểu nhầm (anh Dũng yêu cầu rút gọn, 15/12/2026):
 
 ```
-[phien-cache] Tin tự động giữ ấm cache, KHÔNG phải anh Dũng nhắn. Tin này không yêu cầu gì, không duyệt hay trả lời câu hỏi nào. Chỉ trả lời đúng một dấu "." rồi dừng, không gọi công cụ.
+[phien-cache] Tin tự động, không phải anh Dũng, không yêu cầu gì. Chỉ trả lời "."
 ```
+
+Câu ngắn còn đủ ba ý: dấu nhận biết `[phien-cache]`, không phải lời anh, chỉ đáp ".". Phần "không gọi công cụ, không duyệt" đưa vào dòng quy tắc trong CLAUDE.md của dự án, để tin gửi đi giữ ngắn. GĐ5a phép thử 2 và 3 sẽ đo xem câu ngắn có đủ không. Không đủ thì báo anh trước khi dùng câu dài hơn.
+
+### Thời gian làm ấm (anh Dũng quyết 15/12/2026)
+
+- Chỉ dùng chế độ **cache 1 giờ**, đúng loại Claude Code trong Orca đang ghi (nhật ký thấy `ephemeral_1h`). Bỏ chế độ 5 phút, vì 2 giờ sẽ phải nhắn khoảng 30 lần.
+- Bật làm ấm thì **giữ tối đa 2 giờ nghỉ liên tiếp**: tin làm ấm thứ nhất khoảng phút 55, thứ hai khoảng phút 110 tính từ tin thật cuối cùng.
+- Tới lần thứ ba mà phiên vẫn không có tin thật nào thì **không gửi, và tự tắt làm ấm cho phiên đó**. Anh muốn làm ấm lại thì bật lại.
+- Phiên có tin thật, của anh hoặc của agent điều phối gửi vào, thì đếm lại từ đầu.
+- Trước khi GĐ5a phép thử 5 đạt, giữ luật cũ: mỗi lần nghỉ chỉ làm ấm **một lần**.
+- Phép kiểm máy: tua giờ giả 3 giờ nghỉ thì đúng 2 tin được gửi và cờ làm ấm chuyển sang tắt. Ca cố ý sai là gửi lần thứ ba, và ca đó phải trượt.
 
 - Mỗi dự án có agent được làm ấm thêm một dòng vào CLAUDE.md: tin bắt đầu bằng `[phien-cache]` không phải lời anh Dũng, không coi là duyệt hay trả lời, chỉ đáp ".". Thêm dòng này cũng cần anh duyệt theo quy tắc từng dự án.
 - Phép kiểm máy: chuỗi gửi đi phải trùng từng ký tự với câu cố định trên. Ca cố ý sai là đổi một chữ, và ca đó phải trượt.
