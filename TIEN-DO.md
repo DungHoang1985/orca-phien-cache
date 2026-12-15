@@ -51,6 +51,22 @@ Anh Dũng chọn A lúc khoảng 11:18.
 - Ảnh 10 trạng thái chụp lúc 13:01, trước khi sửa. Bảng thật chụp lại lúc 13:11, sau khi sửa.
 - **Chờ anh Dũng duyệt bảng.** Xem `GD3-KET-QUA.md`.
 
+### GĐ4/GĐ5 (nhánh `gd4-dat-ten-lam-am`), cập nhật 15/12/2026 19:17
+
+- **Tự đặt tên phiên chat mới** `<dự án> #n · dd/mm`: chạy thật.
+- **Hạn ước lượng** Codex và Antigravity: 30 phút.
+- **Giá đọc lại cache:** Claude 0,1; Codex 0,1; Antigravity 0,05.
+- **Làm ấm đã MỞ cho Claude, Codex, Antigravity** sau khi thử trọn vòng đạt (`GD5A-KET-QUA.md`):
+  - Claude: phút 55, 110;
+  - Codex và Antigravity: phút 28, 56, 84, 112;
+  - tối đa 4 tin mỗi lần bật; tự tắt sau 2 giờ nghỉ hay khi trượt cache;
+  - chỉ phiên có dòng quy tắc `[phien-cache]` trong tệp quy tắc dự án.
+- **ha-tang-antigravity:** có `CLAUDE.md` và `AGENTS.md` mục 7 ở `main`, đã đẩy GitHub (`ec25e2d`).
+- **Còn hở:**
+  - ca agent đang dừng giữa việc;
+  - hộp xin quyền trên Orca thật;
+  - mã chưa tự nhận ra phiên điều phối.
+
 ## Chưa kiểm
 
 - `/clear` thật của Claude: phải bấm trên giao diện.

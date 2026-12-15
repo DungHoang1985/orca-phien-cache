@@ -247,8 +247,16 @@ Cách làm:
 | Antigravity | 18:04:17 (phút 28) | có | không | 89,2% |
 | Antigravity | 18:32:38 (phút 56) | có | không | 89,9% |
 | Claude | 18:31:44 (phút 55) | có | không | 93,3% |
-| Codex | 19:12:36 dự kiến (phút 28, sau khi tăng ngữ cảnh lên 27K) | | | |
+| Antigravity | 19:00:22 (phút 84) | | | (lần 3, đúng lịch) |
+| Codex | 19:12:43 (phút 28, sau khi tăng ngữ cảnh lên 27K) | có | không | 99,86% |
 
 Mỗi lần đúng một tin. Trạng thái làm ấm, số lần gửi và kết quả lần gần nhất lưu trong storage, hiện trên bảng.
 
 **Phiên điều phối** (phiên này), đo 17:22–18:02: Orca luôn báo `working`, kể cả lúc phiên này nghỉ chờ. Nhưng suốt khoảng đó phiên này luôn có tác vụ chạy nền, nên **chưa tách được** "đang chờ worker" khỏi "có tác vụ nền". Vẫn dặn: không bật cho phiên điều phối.
+
+**Kết luận thử trọn vòng (19:17):**
+- **Cả ba loại agent đạt.** Plugin tự gửi đúng mốc. Agent trả "." và không gọi công cụ. Cache được dùng lại: Claude 93%, Codex 99,9%, Antigravity 89–90%.
+- Làm ấm **mở cho cả ba loại**: `LAM_AM_MO = true`, `LOAI_DUOC_MO = ['claude', 'codex', 'antigravity']`.
+- Làm ấm chỉ gửi vào phiên anh tự bật trên bảng.
+- Đã tắt làm ấm cho 3 phiên thử lúc 19:17.
+- **Kiểm:** phép kiểm 79/79, ca cố ý sai 83/83, kiểm kiểu đạt.

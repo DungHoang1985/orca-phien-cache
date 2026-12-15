@@ -134,4 +134,5 @@ ca "Không đọc lại công tắc trước khi gửi" src/lam-am-chay.ts "    
 ca "Claude trượt cache mà không tắt ngay" src/lam-am.ts "{ claude: 1, codex: 3, antigravity: 3 }" "{ claude: 3, codex: 3, antigravity: 3 }"
 ca "Ghi storage có trường undefined (Orca từ chối)" src/lam-am-chay.ts "    await this.p.kho.set(KHOA_LAM_AM, JSON.parse(JSON.stringify(t)))" "    await this.p.kho.set(KHOA_LAM_AM, t)"
 ca "Đếm cả lượt trượt trước lúc bật" src/lam-am.ts "(v.batLuc === undefined || b.at >= v.batLuc) && " ""
+ca "Bảng báo giờ gửi dù luật sẽ chặn" src/lam-am-chay.ts "    return k.gui ? { luc } : { lyDoKhong: k.lyDo }" "    return { luc }"
 exit $hong
