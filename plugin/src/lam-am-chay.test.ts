@@ -164,3 +164,12 @@ test('lượt làm ấm trượt từ TRƯỚC lúc bật không làm tự tắt
   assert.equal(k.tat, false)
   assert.equal(k.gui, true)
 })
+
+test('bảng: phiên ngữ cảnh nhỏ thì báo lý do sẽ không gửi, không báo giờ gửi', async () => {
+  const { la, du } = dung({ dl: { buoc: [{ at: T0, moi: 10, doc: 5_000, ghi: 0 }] } })
+  const r = la.lanToi('s1', (du[KHOA_LAM_AM] as any).s1)
+  assert.equal(r.luc, undefined)
+  assert.ok(/ngữ cảnh nhỏ/.test(r.lyDoKhong ?? ''))
+  const { la: la2, du: du2 } = dung()
+  assert.ok(la2.lanToi('s1', (du2[KHOA_LAM_AM] as any).s1).luc)
+})

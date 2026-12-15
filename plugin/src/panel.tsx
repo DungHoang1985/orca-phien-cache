@@ -44,6 +44,7 @@ type LamAmXem = {
   soLanGui: number
   tatLyDo: string | null
   lanToi: number | null
+  lyDoKhong: string | null
   cuoi: { luc: number; ok: boolean; ma?: string } | null
   cau: string
   loi?: string
@@ -379,6 +380,7 @@ function OLamAm(props: { id: string }) {
           Lần gửi tới <RelativeTime at={x.lanToi} />
         </Text>
       ) : null}
+      {x.bat && x.lyDoKhong ? <Text size="xs" tone="warning">{`Sẽ không gửi: ${x.lyDoKhong}`}</Text> : null}
       {x.soLanGui > 0 ? <Text size="xs">{`Đã làm ấm ${x.soLanGui} lần.`}</Text> : null}
       {x.cuoi ? (
         <Text size="xs" tone={x.cuoi.ok ? undefined : 'danger'}>

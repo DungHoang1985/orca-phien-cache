@@ -227,3 +227,28 @@ Hai bản review: "mở sau khi sửa trần cứng và đua ghi đè, chỉ Cla
 | 7 | Luật cũ mục 6 | **Đóng** |
 | 8 | Chạy thật có giám sát | **Chờ anh:** bật công tắc cho một phiên Claude trong ha-tang-antigravity |
 | 9 | Điều khoản | **Anh đã quyết** giữ làm ấm |
+
+## Thử trọn vòng trên plugin thật (anh Dũng: "hoàn thiện mã cho đến khi thành công rồi mở khóa"), 17:35–19:15
+
+Cách làm:
+- bật công tắc làm ấm (qua worker thật, `lamAm.dat`) cho 3 phiên thử trong `thu-lam-am`: Claude A, Codex, Antigravity;
+- gửi một tin thật vào mỗi phiên để plugin nhận sự kiện và bắt đầu đếm;
+- **để plugin tự gửi theo lịch.** Kịch bản theo dõi chỉ đọc.
+
+**Lỗi chỉ lộ ra khi thử thật, đã sửa, có phép kiểm và ca cố ý sai:**
+1. **Ghi storage bị Orca từ chối** (`invalid_params`), vì dữ liệu có trường `undefined`. Nay làm sạch thành JSON trước khi ghi. Storage giả trong phép kiểm nay cũng từ chối `undefined`.
+2. **Phiên Claude thử tự tắt ngay**, vì luật đếm cả lượt làm ấm trượt từ trước lúc bật (lượt 2 lúc 14:13). Nay chỉ đếm từ lúc bật.
+3. **Bảng báo "lần tới 18:04" cho phiên Codex nhỏ mà không gửi.** Luật ngữ cảnh nhỏ (dưới 20K) chặn đúng, nhưng bảng không nói. Nay bảng báo "Sẽ không gửi: <lý do>".
+
+**Kết quả plugin tự gửi:**
+
+| Phiên | Lúc gửi (mốc) | Trả "." | Gọi công cụ | Dùng lại cache |
+|---|---|---|---|---|
+| Antigravity | 18:04:17 (phút 28) | có | không | 89,2% |
+| Antigravity | 18:32:38 (phút 56) | có | không | 89,9% |
+| Claude | 18:31:44 (phút 55) | có | không | 93,3% |
+| Codex | 19:12:36 dự kiến (phút 28, sau khi tăng ngữ cảnh lên 27K) | | | |
+
+Mỗi lần đúng một tin. Trạng thái làm ấm, số lần gửi và kết quả lần gần nhất lưu trong storage, hiện trên bảng.
+
+**Phiên điều phối** (phiên này), đo 17:22–18:02: Orca luôn báo `working`, kể cả lúc phiên này nghỉ chờ. Nhưng suốt khoảng đó phiên này luôn có tác vụ chạy nền, nên **chưa tách được** "đang chờ worker" khỏi "có tác vụ nền". Vẫn dặn: không bật cho phiên điều phối.

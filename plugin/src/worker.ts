@@ -150,7 +150,8 @@ export default function activate(orca: OrcaWorkerApi): void {
       bat: !!t?.bat,
       soLanGui: t?.daGui.length ?? 0,
       tatLyDo: t?.tatLyDo ?? null,
-      lanToi: lamAm.lanToi(sessionId, t) ?? null,
+      lanToi: lamAm.lanToi(sessionId, t).luc ?? null,
+      lyDoKhong: lamAm.lanToi(sessionId, t).lyDoKhong ?? null,
       cuoi: t?.cuoi ?? null,
       cau: CAU_GUI
     }

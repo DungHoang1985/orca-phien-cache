@@ -165,16 +165,23 @@ export class LamAm {
     }
   }
 
-  /** Giờ dự kiến gửi lần tới (để hiện trên bảng); undefined nếu không có. */
-  lanToi(sid: string, tt: TrangLamAm | undefined): number | undefined {
-    if (!tt?.bat) return undefined
+  /**
+   * Lần gửi tới (để hiện trên bảng): giờ, hoặc lý do sẽ KHÔNG gửi dù tới giờ (ví dụ ngữ cảnh nhỏ).
+   * Thử trọn vòng 15/12/2026: bảng báo "lần tới 18:04" cho phiên Codex nhỏ mà không gửi, gây hiểu lầm.
+   */
+  lanToi(sid: string, tt: TrangLamAm | undefined): { luc?: number; lyDoKhong?: string } {
+    if (!tt?.bat) return {}
     const dl = this.p.duLieu(sid)
-    if (!dl) return undefined
+    if (!dl) return { lyDoKhong: 'chưa đọc được phiên này' }
     const that = [...dl.buoc].reverse().find((b) => !b.lamAm)?.at
-    if (that === undefined) return undefined
+    if (that === undefined) return { lyDoKhong: 'chưa có tin thật' }
     const { moc } = lich(dl.agent)
     const n = tt.daGui.filter((g) => g > that).length
-    return n < moc.length ? that + moc[n] : undefined
+    if (n >= moc.length) return {}
+    const luc = that + moc[n]
+    // Thử luật ở đúng giờ đó, giả như agent đã xong lượt và cache còn: lý do tĩnh thì báo trước.
+    const k = keHoach({ bat: true, agent: dl.agent, trangThai: 'done', doiLuc: 0, now: luc, cacheKind: 'low', ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc })
+    return k.gui ? { luc } : { lyDoKhong: k.lyDo }
   }
 
   async kiemSauGui(sid: string, workspaceId: string, tenWs: string): Promise<void> {

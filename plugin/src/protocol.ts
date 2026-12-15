@@ -17,6 +17,7 @@ declare module 'orca' {
         soLanGui: number
         tatLyDo: string | null
         lanToi: number | null
+        lyDoKhong: string | null
         cuoi: { luc: number; ok: boolean; ma?: string } | null
         cau: string
       }
