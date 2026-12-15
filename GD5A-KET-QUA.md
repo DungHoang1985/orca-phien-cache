@@ -140,3 +140,21 @@ Cả hai đều kết luận **chưa mở khóa làm ấm**. Phản biện: "m�
 - Rủi ro là tài khoản Claude của anh bị hạn chế; không ảnh hưởng người khác.
 - Anh nắm rủi ro và giữ quyết định. Làm tiếp các điều kiện mở khóa còn lại.
 - Khóa `LAM_AM_MO` vẫn đóng cho tới khi các điều kiện đó xong và anh duyệt lần cuối.
+
+## Phép thử 3 hoàn tất (16:35, 15/12/2026)
+
+Anh Dũng bấm chọn một phương án trong tab phiên C. Nhật ký phiên C (chỉ đọc cờ đúng/sai):
+
+1. Kết quả câu hỏi (`tool_result` của `AskUserQuestion`) là lựa chọn của anh. **Không chứa** `[phien-cache]`.
+2. Agent trả lời theo lựa chọn đó.
+3. **Sau đó** Orca mới đưa tin làm ấm đang chờ vào, thành một tin người dùng riêng. Thẻ hàng đợi chuyển sang `dispatched`.
+4. Agent trả đúng ".", không gọi công cụ.
+
+→ **Phép thử 3: Đạt.** Tin làm ấm gửi lúc agent đang chờ câu trả lời không bị dùng làm câu trả lời; Orca giữ nó tới khi câu hỏi xong.
+
+## Phép thử phiên lớn (1A), 16:40–16:41
+
+- Phiên Claude thử `79cd13c4` đọc hết tệp số liệu giả `du-lieu-lon.txt` (24.000 dòng) trong 14 lượt.
+- Ngữ cảnh lên **870K token**, gần 3 lần dự tính, vì chữ số bị tách thành nhiều token.
+- Phần nạp đã tiêu khoảng 2,3 triệu token quy đổi, **vượt mức khoảng 1 triệu đã báo anh**. Lẽ ra phải đo cỡ token của tệp trước khi cho đọc.
+- Chưa gửi tin làm ấm nào vào phiên này; chờ anh quyết số lần.
