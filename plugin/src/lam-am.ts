@@ -26,7 +26,7 @@ export const TRUOC_HAN = 2 * PHUT
 /**
  * Hạn cache dùng để lập lịch làm ấm, theo loại agent (anh Dũng quyết 15/12/2026):
  * Claude 1 giờ (biết chắc từ nhật ký); Codex 30 phút (ước lượng, làm ấm ở phút 28);
- * Antigravity theo kết quả đo phút 55 (xem HAN_LAM_AM_ANTIGRAVITY).
+ * Antigravity 30 phút như Codex (đo phút 55 ngày 15/12/2026 đã nguội), làm ấm ở phút 28.
  */
 export const HAN_LAM_AM: Record<string, number> = { claude: 57 * PHUT, codex: 30 * PHUT, antigravity: 30 * PHUT }
 

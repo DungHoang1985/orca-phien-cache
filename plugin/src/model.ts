@@ -72,7 +72,8 @@ export const HAN_CACHE: Record<LoaiAgent, HanCache> = {
 /**
  * Hạn cache ƯỚC LƯỢNG cho agent không có hạn biết chắc (anh Dũng chọn 1A ngày 15/12/2026).
  * Codex: 30 phút, khớp số đo (còn ở phút 30, mất ở phút 62) và tài liệu OpenAI (mặc định 30 phút
- * từ GPT-5.6). Antigravity: 30 phút tạm, chờ đo ở phút 55; Google không công bố, không bảo đảm.
+ * từ GPT-5.6). Antigravity: 30 phút. Đo ở phút 55 (17:15:50) thì đã nguội, nên theo luật anh Dũng
+ * đặt, dùng mốc như Codex. Google không công bố hạn, cache tự động không bảo đảm.
  */
 export const HAN_UOC_LUONG: Partial<Record<LoaiAgent, number>> = {
   codex: 30 * 60_000,

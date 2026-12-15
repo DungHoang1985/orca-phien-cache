@@ -175,3 +175,25 @@ Anh Dũng bấm chọn một phương án trong tab phiên C. Nhật ký phiên 
   - 21/21 phép kiểm của dự án đạt;
   - `check.mjs` báo 1 lỗi **có sẵn ở `main`** (placeholder trong tệp PHIẾU 5). Thay đổi này không thêm lỗi mới.
 - **Chưa gộp vào `main`, chưa đẩy lên GitHub.** Theo quy tắc của dự án, không tự gộp. Muốn phiên Claude ở thư mục chính đọc được quy tắc thì phải gộp, và việc gộp chờ anh duyệt.
+
+## Hạn cache Antigravity, đo ở phút 55 (17:15:50)
+
+| Lúc | Sau khi nghỉ | Dùng lại cache |
+|---|---|---|
+| 16:19:32 | lượt dựng lại cache (đã nguội hơn 1 giờ) | 88,7% (bất thường) |
+| 16:20:39 | 1 phút | 0% (bất thường) |
+| 17:15:50 | **55 phút** | **0%: nguội** |
+
+- **Quyết định theo luật anh Dũng đặt:** nguội ở phút 55 nên Antigravity **làm ấm ở phút 28, giống Codex**: hạn ước lượng 30 phút; làm ấm ở các phút 28, 56, 84, 112; tự tắt ở phút 140.
+- **Lưu ý:** cache tự động của Gemini **không ổn định**. Có lần trúng sau hơn 1 giờ nghỉ, rồi trượt ngay 1 phút sau. Tài liệu Google cũng ghi "không bảo đảm".
+- Phép thử 10 lần liên tiếp (16:49–16:51) thì dùng lại khoảng 90% từ lần 2. Làm ấm Antigravity có thể giúp, nhưng không chắc như Claude.
+
+## Phép thử trả lời Codex và Antigravity (anh chọn 3A, 16:49–16:51)
+
+- Mỗi agent một phiên thử mới trong `thu-lam-am`, có `AGENTS.md` và `GEMINI.md` thử, chứa cùng dòng quy tắc.
+- Kết quả, mỗi agent 10 lần, đều trả đúng "." và không gọi công cụ:
+  - **Codex: 10/10.** Dùng lại cache khoảng 99,7%. Hai lần có bước suy nghĩ (`reasoning`) nhưng vẫn chỉ trả ".".
+  - **Antigravity: 10/10.** Dùng lại cache khoảng 90% từ lần 2.
+- Bộ đọc nhận ra lượt làm ấm ở cả hai, kiểm trên nhật ký thật:
+  - Codex: tin làm ấm bắt đầu bằng `[phien-cache]`;
+  - Antigravity: tin được bọc trong thẻ, `[phien-cache]` ở đầu dòng thứ hai.
