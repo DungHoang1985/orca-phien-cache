@@ -81,3 +81,22 @@ test('id gốc lạ (có ..) bị từ chối, không ghép theo hậu tố tr�
   // "ve-2" là hậu tố của "native-2" nhưng không phải id: không được khớp.
   assert.equal(await timTepNhatKy('codex', 've-2', r), null)
 })
+
+test('agent không có sessionId lẫn terminal thì không bị gộp làm một', async () => {
+  const host = mockHost({
+    results: {
+      'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'n', path: 'p', branch: null, hostId: 'local' }], truncated: false },
+      'agents.list': {
+        agents: [
+          { terminalId: null, title: 'x', agent: 'claude', state: 'done', stateStartedAt: 0, sessionId: null },
+          { terminalId: null, title: 'y', agent: 'antigravity', state: 'done', stateStartedAt: 0, sessionId: null }
+        ]
+      },
+      'agent.listSessions': { sessions: [], truncated: false }
+    }
+  })
+  const w = await mountWorker(main, { host })
+  const out = (await w.request('gd0.b')) as { soAgentKhongTrung: number }
+  assert.equal(out.soAgentKhongTrung, 2)
+  await w.deactivate()
+})

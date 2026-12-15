@@ -7,6 +7,7 @@ import {
   demBuoc,
   docCsdlOrca,
   docDuoi,
+  ID_HOP_LE,
   rutGonId,
   thuDocTep,
   timTepNhatKy,
@@ -65,8 +66,9 @@ async function thamDoGhep(orca: OrcaWorkerApi) {
   }
   // Khử trùng theo sessionId (một phiên resume có thể hiện ở hai pane).
   const seen = new Set<string>()
-  const uniq = agents.filter((a) => {
-    const k = a.sessionId ?? `t:${a.terminalId}`
+  // Không có cả sessionId lẫn terminalId thì không gộp (trước đây gộp nhầm thành một).
+  const uniq = agents.filter((a, i) => {
+    const k = a.sessionId ?? (a.terminalId ? `t:${a.terminalId}` : `i:${i}`)
     if (seen.has(k)) return false
     seen.add(k)
     return true
@@ -90,7 +92,10 @@ async function thamDoGhep(orca: OrcaWorkerApi) {
     const histNative = ungVien.length === 1 ? ungVien[0].sessionId : null
     const dbNative = a.sessionId ? dbMap.get(a.sessionId)?.nativeId ?? null : null
     let tep: { noi: string; kichThuoc: number; duoiRong: boolean; dem: ReturnType<typeof demBuoc> } | null = null
-    const native = dbNative ?? histNative
+    // Đường "id thẳng": đo trên bản nạp thật 15/12/2026, sessionId của agents.list là id gốc.
+    const thangNative = a.sessionId && ID_HOP_LE.test(a.sessionId) ? a.sessionId : null
+    const native = thangNative ?? dbNative ?? histNative
+    const duong = thangNative ? 'thang' : dbNative ? 'csdl' : histNative ? 'lichSu' : null
     if (laKind(a.kind) && native) {
       const loc = await timTepNhatKy(a.kind, native, roots)
       if (loc) {
@@ -109,6 +114,8 @@ async function thamDoGhep(orca: OrcaWorkerApi) {
       hist: rutGonId(histNative),
       db: rutGonId(dbNative),
       haiDuongKhop: dbNative && histNative ? dbNative === histNative : null,
+      thangKhopLichSu: thangNative && histNative ? thangNative === histNative : null,
+      duong,
       tep
     })
   }
@@ -142,11 +149,12 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('gd0.a', async () => {
     const r = { luc: new Date().toISOString(), node: process.version, rows: await thuDocTep(defaultRoots()) }
     orca.log(`[gd0.a] ${r.rows.map((x) => `${x.ten}=${x.ok ? 'ok' : x.loi}`).join(' ')}`)
-    return r as any
+    return JSON.parse(JSON.stringify(r))
   })
   orca.panels.handle('gd0.b', async () => {
     const r = await thamDoGhep(orca)
     orca.log(`[gd0.b] agent=${r.soAgentKhongTrung} tong=${JSON.stringify(r.tong)} csdl=${r.csdl.ok}`)
-    return r as any
+    // Bỏ trường undefined: Orca chỉ nhận JSON thuần.
+    return JSON.parse(JSON.stringify(r))
   })
 }

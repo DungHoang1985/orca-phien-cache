@@ -1,20 +1,22 @@
 # GĐ0: kết quả thử nghiệm các điểm chưa chắc
 
-Viết: 15/12/2026, khoảng 10:45. Người làm: Claude (Opus 5.5) trong Orca 1.4.310.
+Viết: 15/12/2026, khoảng 10:45. Cập nhật sau khi nạp thật: 15/12/2026 10:53. Người làm: Claude (Opus 5.5) trong Orca 1.4.310.
 Phiên sau: đọc trang này, rồi **đo lại trạng thái thật** trước khi làm tiếp (số liệu dưới đây là ảnh chụp lúc đo).
 
 Kỹ năng nên gọi: `orca-plugin-authoring` (`orca skills get orca-plugin-authoring`), `orca-cli`.
 
 ## Tóm tắt
 
-**GĐ0 chưa xong, chưa điểm nào được coi là đạt.** Bước nạp thật (`plugin dev load`) cần anh Dũng duyệt quyền. Dưới đây chỉ là số đo ngoài Orca và bằng `plugin check`, dùng để định hướng. Có một phát hiện làm đổi thiết kế bộ ghép.
+Anh Dũng đã duyệt quyền (1A) lúc 10:49 ngày 15/12/2026. Ba điểm (a), (b), (c) đã đo trên **bản nạp thật**.
 
-| Điểm | Kết quả hiện có | Trên bản nạp thật |
+| Điểm | Trên bản nạp thật (15/12/2026 10:49–10:51) | Kết luận |
 |---|---|---|
-| (a) Worker đọc tệp ngoài thư mục plugin | Chưa kết luận. Cùng mã chạy bằng Node ngoài Orca đọc được 8/8 nơi | **Chưa đo**, chờ duyệt |
-| (b) Bộ ghép phiên Orca → tệp nhật ký | Chưa kết luận. Claude: 7/8 phiên xác minh được là đúng tệp đang ghi. Antigravity, Codex: chỉ biết id có tệp, chưa xác minh đúng tệp | **Chưa đo**, chờ duyệt |
-| (c) Bảng components vẽ hình | Trên host giả: **SVG bị từ chối** (tệp lẫn data URL); PNG trong plugin và cột `Box` theo % được nhận, không cảnh báo. Chưa thấy vẽ thật | **Chưa có ảnh thật** |
-| (d) Mã phien-cache dùng lại | Lõi tính toán dùng lại được phần lớn. Phần vẽ SVG và phần gắn vào app phải viết lại | Không cần nạp |
+| (a) Worker đọc tệp ngoài thư mục plugin | Worker Orca (Node 24.23.0) đọc được 8/8 nơi, kể cả đuôi một tệp `.jsonl`; `node:sqlite` có sẵn | **Đạt.** Không cần phương án B |
+| (b) Bộ ghép phiên Orca → tệp nhật ký | `agents.list` trong worker trả **thẳng id gốc**. 3/3 agent có `sessionId` tìm đúng tệp, và khớp với lịch sử phiên. 3/6 agent (đều `done`) không có `sessionId` | **Đạt một phần.** Đường "id thẳng" dùng được. Phiên `done` không có id thì hiện "chưa nhận ra". Codex và Antigravity đang chạy chưa đo |
+| (c) Bảng components vẽ hình | Ảnh thật: PNG hiện đúng; cột chồng bằng `Box` đúng tỷ lệ. SVG bị từ chối (đo bằng `plugin check`) | **Đạt**, vẽ bằng `Box`, không cần bảng `.html`. Lưu ý: màu tông nhạt, khó đọc trên nền tối |
+| (d) Mã phien-cache dùng lại | Lõi tính toán dùng lại được phần lớn. Phần vẽ SVG và phần gắn vào app phải viết lại | Ước lượng do đọc mã |
+
+Các mục bên dưới giữ nguyên số đo ngoài Orca lúc đầu (10:41–10:47) để đối chiếu. Mục "Bản nạp thật" ở cuối trang là số đo chính.
 
 ## Cách đo
 
@@ -32,10 +34,11 @@ Kỹ năng nên gọi: `orca-plugin-authoring` (`orca skills get orca-plugin-aut
   - **Sự cố riêng tư 2:** một lần chép **toàn bộ** CSDL Orca vào `%TEMP%`, gồm cả các bảng `journal_*` chứa hội thoại, để xem cấu trúc.
     - Bản chép đã xóa ngay sau đó.
     - Các lần sau đọc trực tiếp ở chế độ chỉ đọc (`mode=ro`), chỉ lấy loại agent, id gốc, chuỗi id và giờ cập nhật.
-- Phép kiểm: `orca plugin test gd0-tham-do`, 4/4 đạt (15/12/2026 khoảng 10:55). Ba ca cố ý sai đều trượt như mong muốn:
+- Phép kiểm: `orca plugin test gd0-tham-do`, 5/5 đạt (15/12/2026 10:52). Ba ca cố ý sai đều trượt như mong muốn:
   - worker để lộ tiêu đề phiên → phép kiểm riêng tư trượt;
   - đếm `requestId` sai → phép kiểm đếm trượt;
-  - bỏ kiểm id gốc và khớp theo hậu tố trần → phép kiểm id lạ trượt.
+  - bỏ kiểm id gốc và khớp theo hậu tố trần → phép kiểm id lạ trượt;
+  - gộp nhầm các agent không có `sessionId` lẫn terminal → phép kiểm gộp trượt.
 - Giới hạn của phép kiểm:
   - phép kiểm worker gọi `docCsdlOrca` trên CSDL thật của máy, chỉ đọc, với id giả;
   - phép kiểm riêng tư mới kiểm tiêu đề, chưa kiểm các trường `content`, `thinking`, `text`. Việc này để GĐ1.
@@ -75,7 +78,7 @@ Kiểm trên chính phiên này:
 
 Như phản biện ngày 15/12 đã đoán, id Orca **khác** tên tệp. Với CSDL thì **không phải đoán**.
 
-### Số đo ngoài Orca (15/12/2026 10:41–10:58)
+### Số đo ngoài Orca (15/12/2026 10:41–10:47)
 
 Bước 1: id gốc có tệp nhật ký không.
 
@@ -159,21 +162,72 @@ Chỉ đọc `C:\Users\Admin\.claude\mods\phien-cache\`, không sửa.
 
 Đây là **ước lượng do đọc mã**, chưa thử biên dịch. `insights.ts` nhập `k`, `usd` từ `charts.ts`, nên phải tách các hàm định dạng ra một tệp riêng.
 
+## Bản nạp thật (15/12/2026 10:49–10:51)
+
+Nạp bằng `orca plugin dev load gd0-tham-do --approve ap1-0f8d…`, có anh Dũng duyệt. Gọi các lệnh bằng `orca plugin dev request`.
+
+### (a)
+
+`gd0.a` lúc 10:49:59:
+- worker chạy Node v24.23.0;
+- đọc được cả 8 nơi, số mục trùng với lần đo ngoài Orca;
+- đọc được đuôi tệp `.jsonl`.
+
+`gd0.b` mở được CSDL bằng `node:sqlite`. **Đạt.**
+
+### (b)
+
+`gd0.b`, lần chạy cuối lúc 10:50:46:
+- 16 workspace, không workspace nào lỗi;
+- 6 agent; lịch sử phiên có 200 bản ghi, 3 phiên đang chạy.
+
+**Phát hiện:** trong API của plugin, `sessionId` của `agents.list` **là id gốc** của agent, không phải id Orca như CLI `orca agent list` trả.
+- Ví dụ phiên này: plugin thấy `f7d35caa`, đúng tên tệp nhật ký đang ghi.
+- Vì vậy đường CSDL nội bộ không tìm thấy dòng nào (0 dòng): CSDL tra theo id Orca.
+- Bộ ghép **không cần CSDL nội bộ** khi agent có `sessionId`.
+
+| Agent | Trạng thái | `sessionId` | Ghép |
+|---|---|---|---|
+| Claude | working | có | tìm đúng tệp; trùng lịch sử phiên |
+| Claude (phiên này) | working | có | tìm đúng tệp; trùng lịch sử phiên; đúng tệp đang ghi |
+| Claude | done | có | tìm đúng tệp; trùng lịch sử phiên |
+| Claude | done | **không** | không ghép |
+| Claude | done | **không** | đường lịch sử **ghép sai** (xem dưới) |
+| Antigravity | done | **không** | không ghép |
+
+**Lỗi nặng bắt được ở bản nạp thật:**
+1. **Đường dự phòng "lịch sử phiên" ghép sai.** Lịch sử phiên chỉ có một phiên Claude đang chạy trong workspace, nên đường này gán một phiên `done` khác vào chính tệp đó. **Bỏ đường này**, đúng nguyên tắc "không chắc thì không đoán".
+2. **Lỗi gộp:** agent không có cả `sessionId` lẫn terminal bị gộp làm một, nên lúc đầu chỉ thấy 4/6 agent. Đã sửa, có phép kiểm và ca cố ý sai.
+
+**Chưa đo:**
+- Vì sao một số phiên `done` không có `sessionId`. Có thể là phiên chat đang ngủ.
+- Codex và Antigravity **đang chạy**: không có phiên nào lúc đo.
+
+Hướng cho GĐ2:
+- ghép bằng `sessionId`;
+- phiên không có `sessionId` thì hiện "chưa nhận ra";
+- có thể thử thêm `paneKey` của sự kiện `agent.status.changed` (chứa id Orca) để tra CSDL nội bộ. Đây là đường không công bố, chỉ dùng khi đã có phép kiểm dạng CSDL.
+
+### (c)
+
+`orca plugin shot` bảng thật lúc 10:51, nền tối, ảnh `gd0-tham-do/.orca/shots/local.phien-cache-gd0-phien-cache-gd0.png`:
+- ảnh PNG trong plugin hiện đúng;
+- hai cột chồng `Box` (70/20/10 và 10/5/85) đúng tỷ lệ;
+- không có lỗi.
+
+**Đạt.** Lưu ý cho GĐ3:
+- nền theo tông (`success`, `warning`, `danger`) là màu nhạt, độ tương phản thấp trên nền tối;
+- cần thử viền theo tông, hoặc `Progress`, và chụp cả nền sáng. Chụp nền sáng cần cửa sổ Orca đang ẩn.
+
 ## Việc làm tiếp (theo thứ tự)
 
-1. **Anh Dũng duyệt quyền** cho plugin thăm dò. Không duyệt thì GĐ0 dừng ở đây. Danh sách quyền:
-   - chạy mã Node riêng (`trusted-worker`);
-   - `agent:read`: biết agent nào chạy và trạng thái;
-   - `workspace:read`: tên, nhánh, đường dẫn workspace;
-   - `history:read`: danh sách phiên cũ kèm tiêu đề và số token. Plugin **không** lấy tiêu đề ra ngoài.
-2. Chạy `gd0.a`, `gd0.b` trên bản nạp thật. Ghi kết quả vào trang này, kèm giờ đo.
-   - Tìm hiểu vì sao phiên `b67de5d3` lệch 23 phút.
-   - Xác minh tệp Antigravity và Codex có đúng là tệp đang ghi không: theo dõi giờ sửa tệp lúc agent vừa xong một lượt.
-3. (Nếu anh cho phép) chụp bảng thật bằng `plugin shot`, xem PNG và cột `Box` có vẽ đúng không.
-4. Gỡ plugin thăm dò: `orca plugin dev unload gd0-tham-do`.
-5. Tác tử phản biện đọc lại trang đã đủ số đo. Codex review PR. Báo anh quyết sang GĐ1.
+1. Codex review PR #1 (anh đã cho phép, 3A).
+2. Tác tử phản biện đọc lại phần "Bản nạp thật".
+3. Gỡ plugin thăm dò: `orca plugin dev unload gd0-tham-do`.
+4. Anh quyết sang GĐ1.
+   - Trong GĐ1 nên đo thêm Codex và Antigravity khi đang chạy, dùng một phiên thử riêng.
 
-## Phản biện vòng 1 (15/12/2026 khoảng 10:50)
+## Phản biện vòng 1 (15/12/2026 khoảng 10:47)
 
 Tác tử Sonnet chỉ đọc, không thấy lập luận của tôi, tự đo lại trên máy (chỉ đọc). Kết luận của tác tử: trang trung thực về những gì chưa đo, nhưng **chưa đủ để báo "đạt"**. Có 4 điểm nặng, 10 vừa, 2 nhẹ.
 
