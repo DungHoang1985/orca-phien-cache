@@ -255,6 +255,7 @@ export class TheoDoi {
     const diem = (d: DongTom) =>
       (d.cache?.kind === 'low' && d.trangThai !== 'working' ? 100 : 0) +
       (d.trangThai === 'waiting' || d.trangThai === 'blocked' ? 50 : 0) +
+      (d.cache?.kind === 'cold' && d.trangThai !== 'working' ? 20 : 0) +
       (d.mucNguCanh ?? 0) * 10
     return out.sort((a, b) => diem(b) - diem(a))
   }

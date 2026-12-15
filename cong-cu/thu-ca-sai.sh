@@ -73,9 +73,14 @@ ca "Quét lại thư mục mỗi chu kỳ" src/theo-doi.ts "if (m.file === null 
 ca "Cảnh báo cả khi agent đang chạy" src/theo-doi.ts "if (d.trangThai !== 'working') canhBao = true" "canhBao = true"
 # GĐ3: bảng
 ca "Bảng đếm cả phiên đang chạy là cần chú ý" src/panel.tsx "(d.cache?.kind === 'low' && d.trangThai !== 'working')" "(d.cache?.kind === 'low')"
-ca "Bảng ghi Codex là chưa rõ hạn" src/panel.tsx "{ chu: 'không đếm ngược', tone: 'neutral' }" "{ chu: 'chưa rõ hạn', tone: 'neutral' }"
+ca "Bảng ghi Codex là chưa rõ hạn" src/panel.tsx "{ chu: 'hạn cache không rõ', tone: 'neutral' }" "{ chu: 'chưa rõ hạn', tone: 'neutral' }"
 ca "Bảng cho mở chi tiết phiên không đọc được" src/panel.tsx "disabled={!coChiTiet}" "disabled={false}"
 ca "Nút Trang tổng không quay về" src/panel.tsx "  set(chonAtom, null)
   set(chiTietAtom, null)" "  set(chiTietAtom, null)"
 ca "Bảng bỏ mất tình trạng không theo dõi được" src/panel.tsx "'khong-theo-doi-duoc': 'Không theo dõi được (máy khác/WSL)'" "'khong-theo-doi-duoc': ''"
+# GĐ3, sau phản biện và Codex review
+ca "Trả lời chi tiết muộn ghi đè phiên đang chọn" src/panel.tsx "if (read(chonAtom) === id) set(chiTietAtom, kq)" "set(chiTietAtom, kq)"
+ca "Chia phần cột làm tròn riêng, tổng vượt" src/panel.tsx "  while (du > 0) {" "  while (false) {"
+ca "Đoạn nhỏ của cột thành 0" src/panel.tsx "(x > 0 ? Math.max(2, Math.floor((x / tong) * cot)) : 0)" "Math.floor((x / tong) * cot)"
+ca "Không có câu nên làm gì ở trang tổng" src/panel.tsx "if (d.cache?.kind === 'low' && d.trangThai !== 'working') return 'Nhắn tiếp trước khi cache nguội'" ""
 exit $hong

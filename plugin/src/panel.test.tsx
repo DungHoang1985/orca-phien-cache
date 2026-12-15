@@ -41,7 +41,7 @@ test('trang tổng: phiên cần chú ý, nhãn cache, các tình trạng không
   assert.ok(panel.find({ type: 'Callout', text: /1 phiên cần chú ý/ }) || panel.summary().some((x) => x.includes('1 phiên cần chú ý')))
   assert.ok(panel.find({ text: 'sắp nguội' }))
   assert.ok(panel.find({ text: 'cache ấm' }))
-  assert.ok(panel.find({ text: 'không đếm ngược' })) // Codex
+  assert.ok(panel.find({ text: 'hạn cache không rõ' })) // Codex
   assert.ok(panel.find({ text: /Chưa nhận ra nhật ký/ }))
   assert.ok(panel.find({ text: /Không theo dõi được/ }))
   assert.deepEqual(panel.refusals, [])
@@ -67,4 +67,41 @@ test('phiên không đọc được nhật ký thì không mở chi tiết đư�
 test('không có agent và worker lỗi', async () => {
   panel = await mount(panelModule, { host: mockHost({ requests: { 'phien.ds': [] } }) })
   assert.ok(panel.summary().some((x) => x.includes('Không có agent nào đang chạy')))
+})
+
+test('chia phần cột: tổng không vượt phần của cột, đoạn nhỏ vẫn thấy (≥ 2%)', () => {
+  const p = panelModule.chiaPhan([97_000, 1_500, 300], 100_000)
+  assert.ok(p.reduce((a, x) => a + x, 0) <= 99)
+  assert.ok(p[1] >= 2 && p[2] >= 2)
+  assert.deepEqual(panelModule.chiaPhan([0, 0, 0], 10), [0, 0, 0])
+})
+
+test('trang tổng có câu "nên làm gì" ngắn, và khung chú ý nêu tên phiên', async () => {
+  panel = await mount(panelModule, { host: mockHost({ requests: { 'phien.ds': ds } }) })
+  assert.ok(panel.find({ text: /Nhắn tiếp trước khi cache nguội/ }))
+  assert.ok(panel.find({ text: /Claude · phap-ly/ }))
+  assert.equal(panelModule.nenLamNgan(d({ mucNguCanh: 2 })), 'Nên mở phiên mới')
+  assert.equal(panelModule.nenLamNgan(d({ trangThai: 'working', cache: { kind: 'low', conLaiMs: 1 } })), undefined)
+})
+
+test('trả lời chi tiết về muộn của phiên cũ không ghi đè phiên đang chọn', async () => {
+  let moCham: () => void = () => {}
+  const cham = new Promise<void>((r) => (moCham = r))
+  const host = mockHost({
+    requests: {
+      'phien.ds': ds,
+      'phien.chiTiet': async (input: any) => {
+        if (input.sessionId === 's-sap') await cham // phiên cũ trả lời chậm
+        return { ...chiTiet, dong: ds.find((x) => x.sessionId === input.sessionId)! }
+      }
+    } as any
+  })
+  panel = await mount(panelModule, { host })
+  // Gọi thẳng, không qua press: press chờ mọi yêu cầu xong, sẽ chờ mãi yêu cầu chậm cố ý.
+  panelModule.moChiTiet('s-sap') // phiên cũ, trả lời chậm
+  panelModule.moChiTiet('s-am') // anh chọn phiên khác ngay
+  await new Promise((r) => setTimeout(r, 20))
+  moCham() // giờ trả lời của phiên cũ mới về
+  await panel.settled()
+  assert.ok(panel.find({ type: 'Heading', text: 'Claude · orca' }))
 })
