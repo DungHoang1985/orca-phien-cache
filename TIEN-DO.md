@@ -80,7 +80,7 @@ Anh Dũng chọn A lúc khoảng 11:18.
 
 Ba tab thử (Codex, Antigravity, Claude) trong workspace `gd1-bo-doc`. CLI không có lệnh đóng tab chat.
 
-15/12 tối, anh Dũng cho dọn: đã xóa `du-lieu-lon.txt` trong workspace `thu-lam-am`. Mười tab chat thử ở `thu-lam-am` (đều đã dừng) chưa đóng được: CLI Orca không có lệnh đóng tab chat; chỉ đóng được nếu anh bấm tay hoặc gỡ cả workspace (`orca worktree rm`, nhánh vẫn giữ). Các tệp quy tắc thử `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` (chưa commit) vẫn để nguyên.
+15/12 tối, anh Dũng cho dọn: đã xóa `du-lieu-lon.txt` trong workspace `thu-lam-am`. Mười tab chat thử ở `thu-lam-am` (đều đã dừng) chưa đóng được: CLI Orca không có lệnh đóng tab chat; chỉ đóng được nếu anh bấm tay hoặc gỡ cả workspace (`orca worktree rm`, nhánh vẫn giữ). Các tệp quy tắc thử `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` (chưa commit) vẫn để nguyên. Thủy Còi chọn A: giữ workspace và ba tệp quy tắc; 10 tab thử để anh Dũng hoặc Thủy Còi đóng tay.
 
 ## Bài học (đã chặn bằng máy)
 
