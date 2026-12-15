@@ -93,4 +93,12 @@ ca "Lời nhắc thanh trạng thái vượt 256 ký tự" src/theo-doi.ts "tool
 ca "Phiên mới phải chờ 2 phút mới tìm tệp" src/theo-doi.ts "const moi = m.thayLuc !== undefined && bay - m.thayLuc < MOI_THAY_MS" "const moi = false"
 ca "Danh sách chờ đặt tên không lưu storage" src/worker.ts "      choDatTen.set(p.sessionId, id)
       await luuCho()" "      choDatTen.set(p.sessionId, id)"
+# Làm ấm (luật)
+ca "Đổi một chữ trong câu làm ấm" src/lam-am.ts "không yêu cầu gì. Chỉ trả lời" "không yêu cầu gì, Chỉ trả lời"
+ca "Mở khóa làm ấm trước khi anh duyệt" src/lam-am.ts "export const LAM_AM_MO = false" "export const LAM_AM_MO = true"
+ca "Làm ấm khi agent đang chờ anh" src/lam-am.ts "if (v.trangThai !== 'done') return khong(\`agent đang \${v.trangThai}\`)" ""
+ca "Mặc định bật làm ấm" src/lam-am.ts "if (!v.bat) return khong('chưa bật')" ""
+ca "Gửi lần thứ ba" src/lam-am.ts "export const MOC_GUI = [55 * PHUT, 110 * PHUT]" "export const MOC_GUI = [55 * PHUT, 110 * PHUT, 165 * PHUT]"
+ca "Làm ấm khi cache đã nguội" src/lam-am.ts "if (v.cacheKind !== 'warm' && v.cacheKind !== 'low') return khong('cache đã nguội hoặc chưa rõ: không làm ấm')" ""
+ca "Coi lượt làm ấm là tin thật" src/lam-am.ts "const laLamAm = daGui.some((g) => t >= g && t - g <= CUA_SO_TRA_LOI)" "const laLamAm = false"
 exit $hong

@@ -1,0 +1,70 @@
+// Phép kiểm luật làm ấm (GĐ5a phép thử 3, 4, 7 phía plugin; luật kế hoạch mục 10).
+import { assert, test } from 'orca/testing'
+import { keHoach, LAM_AM_MO, MOC_TAT, PHUT, TIN_LAM_AM, type DauVao } from './lam-am'
+
+const T0 = Date.parse('2026-12-15T07:00:00Z')
+const v = (o: Partial<DauVao>): DauVao => ({
+  bat: true,
+  agent: 'claude',
+  trangThai: 'done',
+  doiLuc: T0,
+  now: T0 + 55 * PHUT,
+  cacheKind: 'low',
+  ttl: '1h',
+  buocLuc: [T0 - 10 * PHUT, T0],
+  daGui: [],
+  ...o
+})
+
+test('câu làm ấm trùng từng ký tự với kế hoạch mục 10', () => {
+  assert.equal(TIN_LAM_AM, '[phien-cache] Tin tự động, không phải anh Dũng, không yêu cầu gì. Chỉ trả lời "."')
+})
+
+test('khóa tổng còn đóng cho tới khi anh Dũng duyệt GĐ5a', () => {
+  assert.equal(LAM_AM_MO, false)
+})
+
+test('phép thử 7: mặc định tắt; chỉ Claude', () => {
+  assert.equal(keHoach(v({ bat: false })).gui, false)
+  assert.equal(keHoach(v({ agent: 'codex' })).gui, false)
+  assert.equal(keHoach(v({})).gui, true)
+})
+
+test('phép thử 3, 4: không gửi khi agent đang chờ anh, đang xin quyền, hay đang chạy', () => {
+  for (const trangThai of ['waiting', 'blocked', 'working'] as const) assert.equal(keHoach(v({ trangThai })).gui, false, trangThai)
+})
+
+test('chưa yên 60 giây, chế độ 5 phút, cache đã nguội: không gửi', () => {
+  assert.equal(keHoach(v({ doiLuc: T0 + 55 * PHUT - 30_000 })).gui, false)
+  assert.equal(keHoach(v({ ttl: '5m' })).gui, false)
+  assert.equal(keHoach(v({ cacheKind: 'cold' })).gui, false)
+})
+
+test('tua giờ giả 3 giờ nghỉ: đúng 2 tin được gửi, rồi tự tắt', () => {
+  const daGui: number[] = []
+  const buocLuc = [T0]
+  let tat = false
+  for (let t = T0; t <= T0 + 180 * PHUT; t += PHUT) {
+    const k = keHoach(v({ now: t, doiLuc: T0, daGui, buocLuc, cacheKind: 'warm' }))
+    if (k.gui) {
+      daGui.push(t)
+      buocLuc.push(t + 5_000) // lượt trả lời làm ấm
+    }
+    if (k.tat) {
+      tat = true
+      break
+    }
+  }
+  assert.equal(daGui.length, 2)
+  assert.deepEqual(daGui.map((g) => (g - T0) / PHUT), [55, 110])
+  assert.equal(tat, true)
+  assert.ok(MOC_TAT === 165 * PHUT)
+})
+
+test('có tin thật mới thì đếm lại từ đầu', () => {
+  const daGui = [T0 + 55 * PHUT, T0 + 110 * PHUT]
+  const tinThat = T0 + 120 * PHUT
+  const buocLuc = [T0, T0 + 55 * PHUT + 4_000, T0 + 110 * PHUT + 4_000, tinThat]
+  assert.equal(keHoach(v({ now: tinThat + 54 * PHUT, doiLuc: tinThat, daGui, buocLuc, cacheKind: 'warm' })).gui, false)
+  assert.equal(keHoach(v({ now: tinThat + 55 * PHUT, doiLuc: tinThat, daGui, buocLuc, cacheKind: 'low' })).gui, true)
+})
