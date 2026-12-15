@@ -52,7 +52,7 @@ const TINH_TRANG: Record<Exclude<DongTom['tinhTrang'], 'theo-doi'>, string> = {
   'khong-ho-tro': 'Chưa hỗ trợ loại agent này',
   'khong-co-du-lieu': 'Nhật ký không ghi số token',
   'chua-co-buoc': 'Chưa có lượt nào',
-  'khong-theo-doi-duoc': 'Không theo dõi được: phiên chạy ở máy khác hoặc trong WSL'
+  'khong-theo-doi-duoc': 'Không theo dõi được (máy khác/WSL)'
 }
 
 /** Nhãn cache: chữ và màu. Codex/Antigravity không có hạn cache biết chắc. */
@@ -131,7 +131,7 @@ function DongPhien(props: { d: DongTom }) {
   const moTa =
     d.tinhTrang !== 'theo-doi'
       ? TINH_TRANG[d.tinhTrang]
-      : [nguCanhChu(d), d.tyLeTrung !== undefined ? `trúng cache ${Math.round(d.tyLeTrung * 100)}%` : undefined].filter(Boolean).join(' · ')
+      : nguCanhChu(d) // tỷ lệ trúng để thành nhãn riêng: bảng hẹp cắt mất cuối dòng mô tả
   return (
     <ListItem
       title={`${ten(d.agent)} · ${d.workspace}`}
@@ -143,6 +143,7 @@ function DongPhien(props: { d: DongTom }) {
       <Row gap="xs" wrap>
         <Badge tone={tt.tone}>{tt.chu}</Badge>
         {nc ? <Badge tone={nc.tone}>{nc.chu}</Badge> : null}
+        {d.tyLeTrung !== undefined ? <Badge tone="neutral">{`trúng ${Math.round(d.tyLeTrung * 100)}%`}</Badge> : null}
         {(d.cache?.kind === 'warm' || d.cache?.kind === 'low') && d.cache.hetLuc ? (
           <Text size="xs" muted>
             nguội <RelativeTime at={d.cache.hetLuc} />

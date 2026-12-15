@@ -77,5 +77,5 @@ ca "Bảng ghi Codex là chưa rõ hạn" src/panel.tsx "{ chu: 'không đếm n
 ca "Bảng cho mở chi tiết phiên không đọc được" src/panel.tsx "disabled={!coChiTiet}" "disabled={false}"
 ca "Nút Trang tổng không quay về" src/panel.tsx "  set(chonAtom, null)
   set(chiTietAtom, null)" "  set(chiTietAtom, null)"
-ca "Bảng bỏ mất tình trạng không theo dõi được" src/panel.tsx "'khong-theo-doi-duoc': 'Không theo dõi được: phiên chạy ở máy khác hoặc trong WSL'" "'khong-theo-doi-duoc': ''"
+ca "Bảng bỏ mất tình trạng không theo dõi được" src/panel.tsx "'khong-theo-doi-duoc': 'Không theo dõi được (máy khác/WSL)'" "'khong-theo-doi-duoc': ''"
 exit $hong
