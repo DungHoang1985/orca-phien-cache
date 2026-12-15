@@ -99,7 +99,8 @@ test('ghép đúng ba loại agent, báo đúng các tình trạng, không lộ 
   assert.equal(theo('claude-am').soBuoc, 2)
   assert.equal(theo('claude-sap-nguoi').cache?.kind, 'low')
   assert.equal(theo('claude-nguoi').cache?.kind, 'cold')
-  assert.equal(theo('codex-1').cache, undefined) // Codex không đếm ngược
+  assert.equal(theo('codex-1').cache?.uocLuong, true) // Codex: hạn ước lượng 30 phút
+  assert.equal(theo('codex-1').cache?.kind, 'warm')
   assert.equal(theo('codex-1').nguCanh, 100)
   assert.equal(theo('codex-1').cuaSo, 1000)
   assert.equal(theo('agy-0').tinhTrang, 'khong-co-du-lieu')
@@ -108,7 +109,7 @@ test('ghép đúng ba loại agent, báo đúng các tình trạng, không lộ 
   assert.equal(theo('tu-xa').tinhTrang, 'khong-theo-doi-duoc') // workspace SSH: không đọc tệp
   assert.equal(ds[0].sessionId, 'claude-sap-nguoi') // phiên cần chú ý lên đầu
   const t = thanhTrangThai(ds)
-  assert.equal(t.text, '1 ấm · 1 sắp nguội · 1 nguội · 1 khác · 3 chưa có số · 1 chưa nhận ra')
+  assert.equal(t.text, '2 ấm · 1 sắp nguội · 1 nguội · 3 chưa có số · 1 chưa nhận ra')
   assert.equal(t.tone, 'warning')
   assert.ok(!JSON.stringify(ds).includes('TIEU-DE') && !t.tooltip.includes('TIEU-DE'), 'lộ tiêu đề phiên')
 })
@@ -264,4 +265,17 @@ test('phiên mới thấy (dưới 3 phút) được tìm tệp ở mọi chu k�
   bay += 20_000
   await td.lamMoi()
   assert.equal(td.tom()[0].tinhTrang, 'theo-doi')
+})
+
+test('Codex/Antigravity: hạn ước lượng 30 phút, sắp nguội khi còn 8 phút, ghi "~" ở lời nhắc', async () => {
+  const goc = await taoGoc()
+  let bay = NOW
+  const host = hostGia({ w1: [ag('codex', 'codex-1')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
+  const td = new TheoDoi(host, goc, () => bay)
+  await td.lamMoi() // bước cuối của codex-1 lúc NOW − 1 phút
+  bay = NOW + 22 * 60_000 // còn 7 phút
+  assert.equal(td.tom()[0].cache?.kind, 'low')
+  assert.ok(thanhTrangThai(td.tom()).tooltip.includes('còn ~7 phút'))
+  bay = NOW + 30 * 60_000
+  assert.equal(td.tom()[0].cache?.kind, 'cold')
 })

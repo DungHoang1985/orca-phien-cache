@@ -6,6 +6,8 @@ import './protocol'
 import { TheoDoi, thanhTrangThai, TOOLTIP_TOI_DA } from './theo-doi'
 import { gocMacDinh } from './tim-tep'
 import { DatTen, doiTenThat, idChat } from './dat-ten'
+import { guiLamAm, LAM_AM_MO } from './lam-am'
+import { coQuyTacClaudeMd, LamAm } from './lam-am-chay'
 
 export const ID_THANH = 'phien-cache'
 export const CHU_KY_MS = 20_000
@@ -22,6 +24,29 @@ export default function activate(orca: OrcaWorkerApi): void {
   let dsCu = ''
 
   const ma = (e: unknown) => String((e as { code?: string }).code ?? 'loi') // chỉ mã lỗi, không ghi thông điệp
+
+  // Làm ấm (khóa tổng LAM_AM_MO): xét ở mỗi chu kỳ; chỉ gửi khi đã mở khóa và qua ba lớp an toàn.
+  const lamAm = new LamAm({
+    mo: LAM_AM_MO,
+    now: Date.now,
+    kho: { get: (k) => orca.storage.get(k), set: (k, v) => orca.storage.set(k, v as any) },
+    duLieu: (sid) => td.duLieuLamAm(sid),
+    trangThaiMoi: async (wsId, sid) => {
+      try {
+        const r = (await orca.host.call('agents.list', { workspaceId: wsId })) as { agents: { sessionId?: string | null; state: any }[] }
+        return r.agents.find((a) => a.sessionId === sid)?.state ?? null
+      } catch {
+        return null
+      }
+    },
+    gui: guiLamAm,
+    coQuyTac: coQuyTacClaudeMd,
+    hen: (fn, ms) => {
+      const h = setTimeout(fn, ms)
+      ;(h as { unref?: () => void }).unref?.()
+    },
+    log: (s) => orca.log(s)
+  })
 
   // capNhat chạy trước khi xetDatTen được khai báo: gọi qua tham chiếu.
   const xetDatTenRef = { chay: async () => {} }
@@ -43,6 +68,8 @@ export default function activate(orca: OrcaWorkerApi): void {
       }
       buoc = 'datTen'
       await xetDatTenRef.chay()
+      buoc = 'lamAm'
+      await lamAm.xet()
       buoc = 'statusBar.update'
       const t = thanhTrangThai(ds)
       const chu = JSON.stringify(t)
@@ -107,12 +134,18 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.events.on('agent.status.changed', async (p) => {
     td.suKien(p) // phiên đã biết: đổi trạng thái ngay; phiên lạ: lần làm mới dưới sẽ thêm vào
     const id = idChat(p.paneKey)
+    if (id && p.sessionId) await lamAm.nhoIdOrca(p.sessionId, id).catch(() => {})
     if (id && p.sessionId && !choDatTen.has(p.sessionId)) {
       await napCho
       choDatTen.set(p.sessionId, id)
       await luuCho()
     }
     await capNhat()
+  })
+  orca.panels.handle('lamAm.dat', async ({ sessionId, bat }) => lamAm.dat(sessionId, bat))
+  orca.panels.handle('lamAm.xem', async ({ sessionId }) => {
+    const t = (await lamAm.trang())[sessionId]
+    return { khoa: !LAM_AM_MO, bat: !!t?.bat, soLanGui: t?.daGui.length ?? 0, tatLyDo: t?.tatLyDo ?? null }
   })
   orca.panels.handle('phien.ds', async () => {
     await td.lamMoi()

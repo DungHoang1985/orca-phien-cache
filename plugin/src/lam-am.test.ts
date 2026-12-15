@@ -75,3 +75,13 @@ test('tin thật của anh đến ngay sau tin làm ấm (trong 1 phút) vẫn �
   // Tin thật lúc 55:50 → mốc mới; ở phút 56 chưa được gửi lại.
   assert.equal(keHoach(v({ now: T0 + 56 * PHUT, doiLuc: T0 + 55 * PHUT + 50_000, daGui, buoc, cacheKind: 'warm' })).gui, false)
 })
+
+test('luật cũ mục 6: ngữ cảnh nhỏ, vừa đổi model, làm ấm trượt 3 lần thì tự tắt', () => {
+  const lon = { moi: 10, doc: 50_000, ghi: 100, model: 'm1' }
+  assert.equal(keHoach(v({ buoc: [{ at: T0, moi: 10, doc: 5_000, ghi: 0 }] })).gui, false) // ngữ cảnh nhỏ
+  assert.equal(keHoach(v({ buoc: [{ at: T0 - 60_000, ...lon }, { at: T0, ...lon, model: 'm2' }] })).gui, false) // đổi model
+  assert.equal(keHoach(v({ buoc: [{ at: T0 - 60_000, ...lon }, { at: T0, ...lon }] })).gui, true)
+  const truot = { lamAm: true, moi: 4, doc: 20_000, ghi: 30_000 }
+  const k = keHoach(v({ buoc: [{ at: T0 - 300_000, ...lon }, { at: T0 - 200_000, ...truot }, { at: T0 - 100_000, ...truot }, { at: T0 - 50_000, ...truot }, { at: T0, ...lon }] }))
+  assert.equal(k.tat, true)
+})

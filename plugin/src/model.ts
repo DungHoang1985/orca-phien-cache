@@ -69,6 +69,25 @@ export const HAN_CACHE: Record<LoaiAgent, HanCache> = {
   antigravity: 'khong-dieu-khien'
 }
 
+/**
+ * Hạn cache ƯỚC LƯỢNG cho agent không có hạn biết chắc (anh Dũng chọn 1A ngày 15/12/2026).
+ * Codex: 30 phút, khớp số đo (còn ở phút 30, mất ở phút 62) và tài liệu OpenAI (mặc định 30 phút
+ * từ GPT-5.6). Antigravity: 30 phút tạm, chờ đo ở phút 55; Google không công bố, không bảo đảm.
+ */
+export const HAN_UOC_LUONG: Partial<Record<LoaiAgent, number>> = {
+  codex: 30 * 60_000,
+  antigravity: 30 * 60_000
+}
+/** Còn bấy lâu thì báo "sắp nguội" với hạn ước lượng. */
+export const SAP_NGUOI_UOC_LUONG = 8 * 60_000
+
+/**
+ * Giá đọc lại cache so với giá đầu vào mới (tra ngày 15/12/2026, tài liệu Anthropic, OpenAI, Google;
+ * chỉ để so tương đối: Codex và Antigravity trên máy này chạy bằng gói, trừ hạn mức, không tính tiền
+ * theo token). Codex gpt-6-luna: 0,1; Gemini 4: 0,05.
+ */
+export const GIA_DOC_CACHE: Record<LoaiAgent, number> = { claude: 0.1, codex: 0.1, antigravity: 0.05 }
+
 /** Giữ tối đa bấy nhiêu bước mỗi phiên, như phien-cache. */
 export const TOI_DA_BUOC = 200
 

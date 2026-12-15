@@ -107,4 +107,20 @@ ca "Bộ đọc không gắn cờ lượt làm ấm" src/adapters/claude.ts "if 
 ca "Coi tin thật ngay sau làm ấm là làm ấm" src/adapters/claude.ts "if (typeof dau === 'string') sauLamAm = dau.startsWith('[phien-cache]')" "if (typeof dau === 'string' && dau.startsWith('[phien-cache]')) sauLamAm = true"
 ca "Đặt tên hai phiên song song không nối tiếp" src/dat-ten.ts "    const viec = this.hang.then(() => this.xetMot(idOrca, tep, duAn))" "    const viec = this.xetMot(idOrca, tep, duAn)"
 ca "Tin đường dẫn orca lạ từ biến môi trường" src/dat-ten.ts "path.basename(bien).toLowerCase() === 'orca.exe' ? bien : macDinh" "true ? (bien || macDinh) : macDinh"
+# Hạn ước lượng Codex/Antigravity
+ca "Codex không có hạn ước lượng" src/model.ts "  codex: 30 * 60_000," ""
+ca "Không báo sắp nguội với hạn ước lượng" src/theo-doi.ts "con <= SAP_NGUOI_UOC_LUONG ? 'low' : 'warm'" "'warm'"
+# Làm ấm: luật cũ mục 6
+ca "Làm ấm cả ngữ cảnh nhỏ" src/lam-am.ts "if (cuoiThat.moi !== undefined && ngu < NGU_TOI_THIEU) return khong('ngữ cảnh nhỏ, không đáng làm ấm')" ""
+ca "Làm ấm khi vừa đổi model" src/lam-am.ts "if (truocThat?.model && cuoiThat.model && truocThat.model !== cuoiThat.model) return khong('vừa đổi model: không làm ấm')" ""
+ca "Trượt 3 lần mà không tự tắt" src/lam-am.ts "if (truot >= SO_LAN_TRUOT_TAT) return" "if (false) return"
+# Làm ấm: phần chạy
+ca "Khóa tổng đóng mà vẫn gửi" src/lam-am-chay.ts "        if (!this.p.mo) {" "        if (false) {"
+ca "Không hỏi lại trạng thái trước khi gửi" src/lam-am-chay.ts "        if (moi !== 'done') continue" ""
+ca "Không tự tắt khi agent chờ anh sau tin làm ấm" src/lam-am-chay.ts "    if (tt === 'waiting' || tt === 'blocked') {" "    if (false) {"
+ca "Thiếu quy tắc CLAUDE.md mà vẫn gửi" src/lam-am-chay.ts "        if (!(await this.p.coQuyTac(dl.duongWs))) {
+          Object.assign" "        if (false) {
+          Object.assign"
+ca "Không ghi lần gửi trước khi gửi" src/lam-am-chay.ts "        tt.daGui = [...tt.daGui, now].slice(-50)" ""
+ca "Bảng cho bật làm ấm khi đang khóa" src/lam-am-chay.ts "    if (!this.p.mo) return { ok: false, lyDo:" "    if (false) return { ok: false, lyDo:"
 exit $hong

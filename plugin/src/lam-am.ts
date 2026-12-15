@@ -22,6 +22,11 @@ export const MOC_GUI = [55 * PHUT, 110 * PHUT]
 /** Lần thứ ba (không gửi, tự tắt). */
 export const MOC_TAT = 165 * PHUT
 export const YEN_TOI_THIEU = 60_000
+/** Ngữ cảnh nhỏ hơn bấy nhiêu token thì không đáng làm ấm (luật cũ mục 6: ngưỡng ngữ cảnh). */
+export const NGU_TOI_THIEU = 20_000
+/** Lượt làm ấm đọc cache dưới tỷ lệ này là trượt; trượt 3 lần thì tự tắt (luật cũ mục 6). */
+export const TY_LE_TRUNG_LAM_AM = 0.9
+export const SO_LAN_TRUOT_TAT = 3
 
 export type TrangThai = 'working' | 'blocked' | 'waiting' | 'done'
 
@@ -35,13 +40,20 @@ export type DauVao = {
   /** Loại cache hiện tại (cacheNow): chỉ 'warm' và 'low' là còn sống. */
   cacheKind?: string
   ttl?: '5m' | '1h'
-  /** Các bước gọi model (cũ → mới): giờ, và có phải lượt trả lời tin làm ấm không. */
-  buoc: { at: number; lamAm?: boolean }[]
+  /** Các bước gọi model (cũ → mới): giờ, có phải lượt làm ấm không, số token, model. */
+  buoc: BuocLamAm[]
   /** Giờ plugin đã gửi tin làm ấm cho phiên này. */
   daGui: number[]
 }
 
+export type BuocLamAm = { at: number; lamAm?: boolean; moi?: number; doc?: number; ghi?: number; model?: string }
+
 export type KeHoach = { gui: boolean; tat: boolean; lyDo: string }
+
+const tyLeDoc = (b: BuocLamAm) => {
+  const t = (b.moi ?? 0) + (b.doc ?? 0) + (b.ghi ?? 0)
+  return t > 0 ? (b.doc ?? 0) / t : 1
+}
 
 /**
  * Tin thật cuối: bước mới nhất KHÔNG phải lượt trả lời tin làm ấm. Nhận diện theo tiền tố
@@ -60,8 +72,17 @@ export function keHoach(v: DauVao): KeHoach {
   if (v.trangThai !== 'done') return khong(`agent đang ${v.trangThai}`)
   if (v.now - v.doiLuc < YEN_TOI_THIEU) return khong('agent chưa yên đủ 60 giây')
   if (v.ttl !== '1h') return khong('chỉ làm ấm chế độ cache 1 giờ')
+  // Lượt làm ấm trượt cache 3 lần (tính từ trước tới nay của phiên) thì tự tắt.
+  const truot = v.buoc.filter((b) => b.lamAm && tyLeDoc(b) < TY_LE_TRUNG_LAM_AM).length
+  if (truot >= SO_LAN_TRUOT_TAT) return { gui: false, tat: true, lyDo: `làm ấm trượt cache ${truot} lần: tự tắt` }
   const that = tinThatCuoi(v.buoc)
   if (that === undefined) return khong('chưa có tin thật')
+  const cacThat = v.buoc.filter((b) => !b.lamAm)
+  const cuoiThat = cacThat.at(-1)!
+  const ngu = (cuoiThat.moi ?? 0) + (cuoiThat.doc ?? 0) + (cuoiThat.ghi ?? 0)
+  if (cuoiThat.moi !== undefined && ngu < NGU_TOI_THIEU) return khong('ngữ cảnh nhỏ, không đáng làm ấm')
+  const truocThat = cacThat.at(-2)
+  if (truocThat?.model && cuoiThat.model && truocThat.model !== cuoiThat.model) return khong('vừa đổi model: không làm ấm')
   const n = v.daGui.filter((g) => g > that).length
   const nghi = v.now - that
   if (n >= MOC_GUI.length) {

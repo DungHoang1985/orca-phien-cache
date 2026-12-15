@@ -19,11 +19,14 @@ import {
   Row,
   set,
   Spinner,
+  Switch,
+  update,
   Stack,
   Text,
   type PanelContext
 } from 'orca'
 import { k } from './core/dinh-dang'
+import { GIA_DOC_CACHE } from './model'
 import './protocol'
 import type { ChiTiet, DongTom } from './theo-doi'
 
@@ -34,6 +37,23 @@ export const dsAtom = atom<DongTom[] | null>(null)
 export const chonAtom = atom<string | null>('chon', null, { persist: 'plugin' })
 export const chiTietAtom = atom<ChiTiet | null | 'dang-tai'>(null)
 const loiAtom = atom<string | null>(null)
+type LamAmXem = { khoa: boolean; bat: boolean; soLanGui: number; tatLyDo: string | null; loi?: string }
+const lamAmAtom = atom<LamAmXem | null>(null)
+
+async function taiLamAm(id: string): Promise<void> {
+  try {
+    const x = await plugin.request('lamAm.xem', { sessionId: id })
+    if (read(chonAtom) === id) set(lamAmAtom, x)
+  } catch {
+    if (read(chonAtom) === id) set(lamAmAtom, null)
+  }
+}
+
+async function datLamAm(id: string, bat: boolean): Promise<void> {
+  const r = await plugin.request('lamAm.dat', { sessionId: id, bat })
+  await taiLamAm(id)
+  if (!r.ok && read(chonAtom) === id) update(lamAmAtom, (x) => (x ? { ...x, loi: r.lyDo } : x))
+}
 
 const TEN: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' }
 const ten = (a: string) => TEN[a] ?? a
@@ -58,11 +78,11 @@ function nhanCache(d: DongTom): { chu: string; tone: Tone } | null {
   if (d.tinhTrang !== 'theo-doi') return null
   switch (d.cache?.kind) {
     case 'warm':
-      return { chu: 'cache ấm', tone: 'success' }
+      return { chu: d.cache.uocLuong ? 'ấm (ước lượng)' : 'cache ấm', tone: 'success' }
     case 'low':
-      return { chu: 'sắp nguội', tone: 'warning' }
+      return { chu: d.cache.uocLuong ? 'sắp nguội (ước lượng)' : 'sắp nguội', tone: 'warning' }
     case 'cold':
-      return { chu: 'cache nguội', tone: 'danger' }
+      return { chu: d.cache.uocLuong ? 'nguội (ước lượng)' : 'cache nguội', tone: 'danger' }
     case undefined:
       return d.agent === 'claude' ? { chu: 'chưa rõ hạn', tone: 'neutral' } : { chu: 'hạn cache không rõ', tone: 'neutral' }
     default:
@@ -105,9 +125,11 @@ async function taiChiTiet(id: string): Promise<void> {
   }
   // Trả lời về muộn của phiên cũ không được ghi đè phiên đang chọn, hay trang tổng (Codex review GĐ3).
   if (read(chonAtom) === id) set(chiTietAtom, kq)
+  if (kq?.dong.agent === 'claude') await taiLamAm(id)
 }
 
 export function moChiTiet(id: string): void {
+  set(lamAmAtom, null)
   set(chonAtom, id)
   set(chiTietAtom, 'dang-tai')
   void taiChiTiet(id)
@@ -208,7 +230,7 @@ function TrangTong() {
         ))}
       </Stack>
       <Text size="xs" muted>
-        Chỉ Claude cho biết chắc cache còn bao lâu. Codex và Antigravity không công bố hạn cache, nên bảng chỉ đo phần trăm dùng lại. Chi phí ($) chưa tính ở bản này: cần bảng giá theo model.
+        Chỉ Claude cho biết chắc cache còn bao lâu. Codex và Antigravity: hạn 30 phút là ước lượng (đo ngày 15/12/2026), không bảo đảm. Chi phí ($) chưa tính ở bản này: cần bảng giá theo model.
       </Text>
     </Stack>
   )
@@ -287,6 +309,7 @@ function TrangChiTiet(props: { id: string }) {
     { label: 'Cache', value: nc?.chu ?? '—', tone: nc?.tone },
     { label: 'Ngữ cảnh', value: d.nguCanh === undefined ? '—' : `${k(d.nguCanh)}${d.cuaSo ? ` / ${k(d.cuaSo)}` : ''}`, tone: d.mucNguCanh === 2 ? 'danger' : d.mucNguCanh === 1 ? 'warning' : undefined },
     { label: 'Dùng lại cache', value: d.tyLeTrung === undefined ? '—' : `${Math.round(d.tyLeTrung * 100)}%` },
+    { label: 'Giá đọc lại cache', value: `${String(GIA_DOC_CACHE[d.agent as keyof typeof GIA_DOC_CACHE] ?? '—').replace('.', ',')} × giá đầu vào` },
     { label: 'Chi phí', value: 'chưa tính ở bản này' },
     { label: 'Model', value: d.model ?? '—' },
     { label: 'Số bước đang giữ', value: d.soBuoc }
@@ -305,6 +328,7 @@ function TrangChiTiet(props: { id: string }) {
         </Callout>
       ))}
       <KeyValue items={items} />
+      {d.agent === 'claude' ? <OLamAm id={props.id} /> : null}
       <Heading level={3}>{`${ct.buoc.length} bước gần nhất`}</Heading>
       <Row gap="sm" wrap>
         <ChuThich tone="success" chu="đọc lại từ cache (rẻ)" />
@@ -320,6 +344,29 @@ function TrangChiTiet(props: { id: string }) {
         Mỗi dòng là một lần gọi model, cũ ở trên, mới ở dưới. Độ dài theo bước lớn nhất ({k(max)} token). Phần đỏ càng dài càng tốn.
       </Text>
     </Stack>
+  )
+}
+
+/** Công tắc làm ấm một phiên Claude. Khóa cho tới khi anh Dũng duyệt kết quả GĐ5a. */
+function OLamAm(props: { id: string }) {
+  const x = read(lamAmAtom)
+  if (!x) return null
+  return (
+    <Box border radius="md" padding="sm" gap="xs">
+      <Switch label="Làm ấm phiên này (thử nghiệm)" checked={x.bat} disabled={x.khoa} onChange={(b) => void datLamAm(props.id, b)} />
+      {x.khoa ? (
+        <Text size="xs" muted>
+          Đang khóa: chờ anh Dũng duyệt kết quả thử nghiệm GĐ5a. Không bật cho phiên điều phối.
+        </Text>
+      ) : (
+        <Text size="xs" muted>
+          Gửi tin làm ấm ở phút 55 và 110 sau tin thật cuối, chỉ khi agent đã xong lượt; tự tắt sau 2 giờ nghỉ. Không bật cho phiên điều phối.
+        </Text>
+      )}
+      {x.soLanGui > 0 ? <Text size="xs">{`Đã làm ấm ${x.soLanGui} lần.`}</Text> : null}
+      {x.tatLyDo ? <Text size="xs" tone="warning">{`Đã tự tắt: ${x.tatLyDo}`}</Text> : null}
+      {x.loi ? <Text size="xs" tone="danger">{x.loi}</Text> : null}
+    </Box>
   )
 }
 

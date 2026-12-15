@@ -10,7 +10,7 @@ import { k } from './core/dinh-dang'
 import { cacheNow, ctxLevel, hitNow, insights, type Insight } from './core/insights'
 import { tuPhien } from './core/tu-phien'
 import { docTang, type ViTri } from './doc-tang'
-import { gopBuoc, HAN_CACHE, type Buoc, type LoaiAgent } from './model'
+import { gopBuoc, HAN_CACHE, HAN_UOC_LUONG, SAP_NGUOI_UOC_LUONG, type Buoc, type LoaiAgent } from './model'
 import { timTep, type Goc } from './tim-tep'
 
 type TrangThai = 'working' | 'blocked' | 'waiting' | 'done'
@@ -31,6 +31,8 @@ type Muc = {
   sessionId: string | null
   workspaceId: string
   tenWs: string
+  /** Đường thư mục của workspace (để kiểm CLAUDE.md có dòng quy tắc làm ấm). */
+  duongWs?: string
   /** Tên dự án (project của workspace; không có thì tên workspace): dùng để đặt tên phiên. */
   duAn?: string
   /** Workspace ở máy khác hay trong WSL: không đọc được nhật ký. */
@@ -65,7 +67,7 @@ export type DongTom = {
   trangThai: TrangThai
   tinhTrang: TinhTrang
   soBuoc: number
-  cache?: { kind: string; conLaiMs: number; hetLuc?: number }
+  cache?: { kind: string; conLaiMs: number; hetLuc?: number; uocLuong?: boolean }
   nguCanh?: number
   cuaSo?: number
   mucNguCanh?: 0 | 1 | 2
@@ -139,6 +141,7 @@ export class TheoDoi {
         const cu = this.muc.get(khoa)
         if (cu) {
           cu.duAn = w.project || w.name
+          cu.duongWs = w.path
           cu.trangThai = a.state
           cu.doiLuc = a.stateStartedAt
           cu.tenWs = w.name
@@ -150,6 +153,7 @@ export class TheoDoi {
             workspaceId: w.id,
             tenWs: w.name,
             duAn: w.project || w.name,
+            duongWs: w.path,
             xa,
             trangThai: a.state,
             doiLuc: a.stateStartedAt,
@@ -224,6 +228,25 @@ export class TheoDoi {
     return { tep: m.file ?? null, duAn: m.duAn ?? m.tenWs }
   }
 
+  /** Số liệu cho luật làm ấm của một phiên (không có nội dung hội thoại). */
+  duLieuLamAm(sessionId: string): import('./lam-am-chay').DuLieuPhien | null {
+    const m = this.muc.get(`s:${sessionId}`)
+    if (!m || m.xa || !laLoai(m.agent) || m.buoc.length === 0) return null
+    const v = tuPhien({ agent: m.agent, sessionId, hanCache: HAN_CACHE[m.agent], buoc: m.buoc }, this.now())
+    const c = cacheNow(v)
+    return {
+      agent: m.agent,
+      trangThai: m.trangThai,
+      doiLuc: m.doiLuc,
+      workspaceId: m.workspaceId,
+      tenWs: m.tenWs,
+      duongWs: m.duongWs,
+      buoc: m.buoc.map((b) => ({ at: b.at, lamAm: b.lamAm, moi: b.moi, doc: b.doc, ghi: b.ghi, model: b.model })),
+      cacheKind: c.kind,
+      ttl: v.cache?.ttl
+    }
+  }
+
   /** Chi tiết một phiên cho bảng: dòng tóm tắt, "Nên làm gì", các bước gần nhất. */
   chiTiet(sessionId: string): ChiTiet | null {
     const m = this.muc.get(`s:${sessionId}`)
@@ -260,6 +283,16 @@ export class TheoDoi {
         const v = tuPhien({ agent: m.agent, sessionId: m.sessionId!, hanCache: HAN_CACHE[m.agent], buoc: m.buoc }, bay)
         const c = cacheNow(v)
         if (c.kind !== 'none') d.cache = { kind: c.kind, conLaiMs: Math.max(0, c.left), hetLuc: c.end }
+        else {
+          // Codex, Antigravity: hạn ước lượng tính từ bước cuối (không biết chắc, ghi rõ trên bảng).
+          const han = HAN_UOC_LUONG[m.agent]
+          const cuoi = m.buoc.at(-1)
+          if (han && cuoi) {
+            const het = cuoi.at + han
+            const con = het - bay
+            d.cache = { kind: con <= 0 ? 'cold' : con <= SAP_NGUOI_UOC_LUONG ? 'low' : 'warm', conLaiMs: Math.max(0, con), hetLuc: het, uocLuong: true }
+          }
+        }
         const ctx = ctxLevel(v)
         d.nguCanh = v.ctxTokens
         d.cuaSo = v.ctxWindow
@@ -320,7 +353,7 @@ export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' |
     if (d.tinhTrang === 'khong-theo-doi-duoc') return `${ten}: không theo dõi được`
     if (d.tinhTrang !== 'theo-doi') return `${ten}: chưa có số`
     const bits: string[] = []
-    if (d.cache?.kind === 'warm' || d.cache?.kind === 'low') bits.push(`còn ${phut(d.cache.conLaiMs)}`)
+    if (d.cache?.kind === 'warm' || d.cache?.kind === 'low') bits.push(`còn ${d.cache.uocLuong ? '~' : ''}${phut(d.cache.conLaiMs)}`)
     else if (d.cache?.kind === 'cold') bits.push('nguội')
     if (d.nguCanh !== undefined) bits.push(`${k(d.nguCanh)}${d.mucNguCanh === 2 ? ' mở phiên mới' : d.mucNguCanh === 1 ? ' nên /compact' : ''}`)
     return `${ten}: ${bits.join(', ')}`
