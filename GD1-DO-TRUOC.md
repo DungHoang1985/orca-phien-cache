@@ -1,6 +1,6 @@
 # GĐ1: đo trước khi viết bộ đọc (điều kiện 1 và 2 của GD0-KET-QUA.md)
 
-Đo: 15/12/2026, 11:19–11:24. Anh Dũng chọn A lúc khoảng 11:18.
+Đo: 15/12/2026, 11:19–11:23. Anh Dũng chọn A lúc khoảng 11:18.
 Phiên sau: đo lại trước khi dựa vào các số này.
 
 ## Cách làm
@@ -8,7 +8,7 @@ Phiên sau: đo lại trước khi dựa vào các số này.
 - Mở 3 phiên thử riêng, chat, trong workspace `gd1-bo-doc` (thư mục `D:\orca-phien-cache`): Codex, Antigravity, Claude.
   - Mỗi phiên chỉ được dặn trả lời "ok", không gọi công cụ.
 - Nạp lại plugin thăm dò `gd0-tham-do`. Orca vẫn nhớ lần anh duyệt (cùng quyền, cùng mã duyệt), không hỏi lại.
-- Chạy `gd0.b`, rồi gỡ plugin lúc 11:24.
+- Chạy `gd0.b`, rồi gỡ plugin lúc 11:23.
 - Đối chiếu độc lập: CSDL Orca ở chế độ chỉ đọc (chỉ lấy cột id), và giờ ghi tệp.
 
 ## Kết quả

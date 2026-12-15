@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Công cụ kiểm kiểu cho plugin (không nằm trong plugin để khỏi vượt giới hạn tệp)",
+  "devDependencies": { "typescript": "5.9.3", "@types/node": "24.10.1" }
+}
