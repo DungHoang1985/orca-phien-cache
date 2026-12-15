@@ -1,6 +1,6 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 15/12/2026 12:34.
+Cập nhật: 15/12/2026 12:32.
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
