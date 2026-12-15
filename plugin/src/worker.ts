@@ -27,7 +27,7 @@ export default function activate(orca: OrcaWorkerApi): void {
         if (doiChu) orca.log(`[thanh] ${t.text}`) // chỉ ghi khi chữ đổi, không ghi mỗi lần lời nhắc đếm phút
       }
     } catch (e) {
-      orca.log(`[loi] ${String((e as { code?: string }).code ?? (e as Error)?.message ?? e).slice(0, 120)}`)
+      orca.log(`[loi] ${String((e as { code?: string }).code ?? 'loi')}`) // chỉ mã lỗi, không ghi thông điệp
     }
   }
 

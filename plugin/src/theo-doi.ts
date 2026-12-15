@@ -37,7 +37,13 @@ type Muc = {
   buoc: Buoc[]
   khongCoSo: boolean
   loiDoc?: string
+  /** Lần tìm tệp gần nhất (khi chưa thấy tệp). */
+  timLuc?: number
 }
+
+/** Chưa thấy tệp thì bấy lâu mới quét thư mục lại. */
+export const TIM_LAI_MS = 2 * 60_000
+const LOI_TAM = new Set(['EBUSY', 'EPERM', 'EACCES', 'EAGAIN', 'EMFILE'])
 
 export type TinhTrang = 'theo-doi' | 'chua-nhan-ra' | 'khong-ho-tro' | 'khong-co-du-lieu' | 'chua-co-buoc'
 
@@ -55,11 +61,15 @@ export type DongTom = {
   tyLeTrung?: number
   model?: string
   buocCuoiLuc?: number
+  /** Giờ của bước cũ nhất worker đang giữ: để đối chiếu đúng phạm vi. */
+  buocDauLuc?: number
 }
 
 export class TheoDoi {
   private muc = new Map<string, Muc>()
   private dangLamMoi: Promise<void> | null = null
+  /** Có yêu cầu làm mới đến trong lúc đang làm: chạy thêm đúng một lần sau lần đang chạy. */
+  private ban = false
 
   constructor(
     private host: HostGoi,
@@ -68,9 +78,23 @@ export class TheoDoi {
     private log: (s: string) => void = () => {}
   ) {}
 
-  /** Hỏi lại danh bạ agent rồi đọc phần mới của các tệp. Gọi chồng thì chờ lần đang chạy. */
+  /**
+   * Hỏi lại danh bạ agent rồi đọc phần mới của các tệp. Gọi chồng trong lúc đang chạy thì đánh
+   * dấu "bẩn" và chạy thêm một lần sau đó, để danh bạ đã đọc từ trước không ghi đè sự kiện mới
+   * (phản biện và Codex review GĐ2).
+   */
   lamMoi(): Promise<void> {
-    this.dangLamMoi ??= this.lamMoiThat().finally(() => (this.dangLamMoi = null))
+    if (this.dangLamMoi) {
+      this.ban = true
+      return this.dangLamMoi
+    }
+    const chay = async () => {
+      do {
+        this.ban = false
+        await this.lamMoiThat()
+      } while (this.ban)
+    }
+    this.dangLamMoi = chay().finally(() => (this.dangLamMoi = null))
     return this.dangLamMoi
   }
 
@@ -79,14 +103,18 @@ export class TheoDoi {
       workspaces: { id: string; name: string; hostId: string | null }[]
     }
     const thay = new Set<string>()
+    /** Workspace hỏi agents.list được: chỉ xóa mục của các workspace này (lỗi một phần không xóa). */
+    const wsDaHoi = new Set<string>()
     for (const w of ws.workspaces) {
       if (w.hostId && w.hostId !== 'local') continue // SSH/runtime: nhật ký không ở máy này
       let ds: { agent: string | null; state: TrangThai; sessionId?: string | null; terminalId: string | null; stateStartedAt: number }[]
       try {
         ds = (await this.host.call('agents.list', { workspaceId: w.id })).agents
-      } catch {
+      } catch (e) {
+        this.log(`[loi] agents.list ${String((e as { code?: string }).code ?? 'loi')}`)
         continue
       }
+      wsDaHoi.add(w.id)
       ds.forEach((a, i) => {
         // Khóa: sessionId (khử trùng phiên resume ở hai pane); không có thì theo terminal hay vị trí.
         const khoa = a.sessionId ? `s:${a.sessionId}` : a.terminalId ? `t:${a.terminalId}` : `i:${w.id}:${i}`
@@ -115,18 +143,19 @@ export class TheoDoi {
     const bay = this.now()
     for (const [khoa, m] of this.muc) {
       const quaLau = m.trangThai === 'done' && bay - m.doiLuc > BO_SAU_DONE
-      if (!thay.has(khoa) || quaLau) this.muc.delete(khoa)
+      if ((wsDaHoi.has(m.workspaceId) && !thay.has(khoa)) || quaLau) this.muc.delete(khoa)
     }
     for (const m of this.muc.values()) await this.docMuc(m)
   }
 
   /** Sự kiện agent.status.changed: cập nhật trạng thái ngay; phiên lạ thì để lần làm mới sau. */
-  suKien(p: { sessionId?: string; state: TrangThai; receivedAt: number }): boolean {
+  suKien(p: { sessionId?: string; state: TrangThai; receivedAt: number; mainAgent?: { stateStartedAt: number } }): boolean {
     if (!p.sessionId) return false
     const m = this.muc.get(`s:${p.sessionId}`)
     if (!m) return false
     m.trangThai = p.state
-    m.doiLuc = p.receivedAt
+    // Cùng đồng hồ với agents.list (stateStartedAt) nếu sự kiện có; không thì giờ nhận.
+    m.doiLuc = p.mainAgent?.stateStartedAt ?? p.receivedAt
     return true
   }
 
@@ -134,6 +163,10 @@ export class TheoDoi {
     if (!laLoai(m.agent) || !m.sessionId) return
     try {
       if (m.file === undefined || m.file === null) {
+        // Chưa tìm thấy tệp: không quét lại thư mục mỗi chu kỳ, chỉ sau TIM_LAI_MS.
+        const bay = this.now()
+        if (m.file === null && m.timLuc !== undefined && bay - m.timLuc < TIM_LAI_MS) return
+        m.timLuc = bay
         m.file = await timTep(m.agent, m.sessionId, this.goc)
         if (!m.file) return
       }
@@ -149,10 +182,15 @@ export class TheoDoi {
       m.khongCoSo = m.buoc.length === 0 && (kq.khongCoSo || m.khongCoSo)
       m.loiDoc = undefined
     } catch (e) {
-      // Tệp biến mất hay không đọc được: tìm lại lần sau, không giữ số cũ như số mới.
-      m.loiDoc = String((e as { code?: string }).code ?? 'loi')
+      const ma = String((e as { code?: string }).code ?? 'loi')
+      m.loiDoc = ma
+      // Lỗi tạm trên Windows (tệp đang bị khóa): giữ tệp và vị trí, thử lại lần sau.
+      if (LOI_TAM.has(ma)) return
+      // Tệp biến mất: tìm lại; số cũ bỏ đi để không hiện số cũ như số mới.
       m.file = undefined
       m.viTri = undefined
+      m.buoc = []
+      m.nho = {}
     }
   }
 
@@ -183,12 +221,16 @@ export class TheoDoi {
         d.tyLeTrung = hitNow(v).rate
         d.model = v.model || undefined
         d.buocCuoiLuc = m.buoc.at(-1)?.at
+        d.buocDauLuc = m.buoc[0]?.at
       }
       out.push(d)
     }
-    // Phiên cần chú ý lên đầu: cache sắp nguội, rồi ngữ cảnh nặng, rồi đang chờ anh.
+    // Phiên cần chú ý lên đầu: cache sắp nguội mà agent KHÔNG đang chạy (đang chạy thì lượt tới
+    // tự làm mới cache), rồi phiên đang chờ anh, rồi ngữ cảnh nặng.
     const diem = (d: DongTom) =>
-      (d.cache?.kind === 'low' ? 100 : 0) + (d.mucNguCanh ?? 0) * 10 + (d.trangThai === 'waiting' || d.trangThai === 'blocked' ? 5 : 0)
+      (d.cache?.kind === 'low' && d.trangThai !== 'working' ? 100 : 0) +
+      (d.trangThai === 'waiting' || d.trangThai === 'blocked' ? 50 : 0) +
+      (d.mucNguCanh ?? 0) * 10
     return out.sort((a, b) => diem(b) - diem(a))
   }
 }
@@ -203,19 +245,25 @@ export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' |
   let sapNguoi = 0
   let nguoi = 0
   let chuaNhanRa = 0
+  let chuaCoSo = 0
   let khac = 0
+  let canhBao = false
   for (const d of ds) {
     if (d.tinhTrang === 'chua-nhan-ra') chuaNhanRa++
+    else if (d.tinhTrang !== 'theo-doi') chuaCoSo++
     else if (d.cache?.kind === 'warm') am++
-    else if (d.cache?.kind === 'low') sapNguoi++
-    else if (d.cache?.kind === 'cold') nguoi++
-    else khac++
+    else if (d.cache?.kind === 'low') {
+      sapNguoi++
+      if (d.trangThai !== 'working') canhBao = true // đang chạy thì cache sẽ tự được làm mới
+    } else if (d.cache?.kind === 'cold') nguoi++
+    else khac++ // Codex, Antigravity (không đếm ngược), Claude chưa rõ hạn
   }
   const phan: string[] = []
   if (am) phan.push(`${am} ấm`)
   if (sapNguoi) phan.push(`${sapNguoi} sắp nguội`)
   if (nguoi) phan.push(`${nguoi} nguội`)
   if (khac) phan.push(`${khac} khác`)
+  if (chuaCoSo) phan.push(`${chuaCoSo} chưa có số`)
   if (chuaNhanRa) phan.push(`${chuaNhanRa} chưa nhận ra`)
   const dong = ds.map((d) => {
     const ten = `${TEN[d.agent] ?? d.agent} · ${d.workspace}`
@@ -228,7 +276,8 @@ export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' |
     else if (d.cache?.kind === 'cold') bits.push('cache đã nguội')
     if (d.nguCanh !== undefined) bits.push(`ngữ cảnh ${k(d.nguCanh)}${d.mucNguCanh === 2 ? ' (nên mở phiên mới)' : d.mucNguCanh === 1 ? ' (nên /compact)' : ''}`)
     if (d.tyLeTrung !== undefined) bits.push(`trúng cache ${Math.round(d.tyLeTrung * 100)}%`)
+    if (!d.cache) bits.unshift(d.agent === 'claude' ? 'chưa rõ hạn cache' : 'không đếm ngược cache')
     return `${ten}: ${bits.join(', ')}`
   })
-  return { text: phan.join(' · '), tone: sapNguoi > 0 ? 'warning' : 'neutral', tooltip: dong.join('\n') }
+  return { text: phan.join(' · '), tone: canhBao ? 'warning' : 'neutral', tooltip: dong.join('\n') }
 }

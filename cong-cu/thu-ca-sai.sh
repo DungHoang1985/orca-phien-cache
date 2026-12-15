@@ -61,7 +61,14 @@ ca "Tệp ghi lại mà không dựng lại số" src/theo-doi.ts "      if (r.d
         m.buoc = []"
 ca "Không xếp phiên cần chú ý lên đầu" src/theo-doi.ts "return out.sort((a, b) => diem(b) - diem(a))" "return out"
 ca "Sự kiện không đổi trạng thái" src/theo-doi.ts "    m.trangThai = p.state
-    m.doiLuc = p.receivedAt
-    return true" "    return true"
+    // Cùng" "    // Cùng"
 ca "Sai chữ thanh trạng thái" src/theo-doi.ts "if (sapNguoi) phan.push(\`\${sapNguoi} sắp nguội\`)" ""
+# GĐ2, sau phản biện và Codex review
+ca "Không làm mới lại khi có yêu cầu giữa chừng" src/theo-doi.ts "      this.ban = true
+      return this.dangLamMoi" "      return this.dangLamMoi"
+ca "agents.list lỗi thì xóa phiên của workspace đó" src/theo-doi.ts "if ((wsDaHoi.has(m.workspaceId) && !thay.has(khoa)) || quaLau)" "if (!thay.has(khoa) || quaLau)"
+ca "Tệp biến mất mà vẫn giữ số cũ" src/theo-doi.ts "      m.viTri = undefined
+      m.buoc = []" "      m.viTri = undefined"
+ca "Quét lại thư mục mỗi chu kỳ" src/theo-doi.ts "if (m.file === null && m.timLuc !== undefined && bay - m.timLuc < TIM_LAI_MS) return" ""
+ca "Cảnh báo cả khi agent đang chạy" src/theo-doi.ts "if (d.trangThai !== 'working') canhBao = true" "canhBao = true"
 exit $hong

@@ -1,6 +1,6 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 15/12/2026, khoảng 12:00.
+Cập nhật: 15/12/2026 12:34.
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
@@ -28,20 +28,17 @@ Anh Dũng chọn A lúc khoảng 11:18.
   - kiểm kiểu strict đạt (`cong-cu/kiem-kieu`).
 - **Phản biện và Codex review:** đã xử lý, ghi ở `GD1-KET-QUA.md`.
 
-### GĐ2 (nhánh `gd2-worker`, đang làm)
+### GĐ2 (nhánh `gd2-worker`, PR nháp #3, base `gd1-bo-doc`)
 
-Anh Dũng chọn A.
-- **Worker** (`plugin/src/theo-doi.ts`, `worker.ts`):
-  - danh bạ agent mọi workspace trên máy, bỏ qua SSH;
-  - ghép bằng `sessionId`, đọc tăng dần mỗi 20 giây và khi có sự kiện;
-  - thanh trạng thái;
-  - thôi theo phiên `done` quá 2 giờ.
+Đạt có điều kiện, xem `GD2-KET-QUA.md`.
+- Plugin `local.phien-cache` **đang nạp thật** trong Orca; anh Dũng duyệt quyền lúc 12:18.
+- **Đối chiếu chặt với Python:** khớp bằng đúng cả Claude (3/3) và một phiên Codex.
 - **Kiểm:**
-  - phép kiểm 29/29;
-  - ca cố ý sai 29/29 trượt;
+  - phép kiểm 33/33;
+  - ca cố ý sai 34/34;
   - kiểm kiểu đạt.
-- **Đang chờ:** anh Dũng duyệt quyền để nạp thật. Mã duyệt `ap1-d0406345cab7a34d3b07ef9471b8cff8`; quyền xin: `agent:read`, `workspace:read`, thanh trạng thái, sự kiện `agent.status.changed`.
-- **Sau khi nạp:** đối chiếu bằng lệnh sau, rồi phản biện và Codex review:
+- **Phản biện và Codex review:** đã xử lý. Một điểm của Codex không làm theo, có lý do ghi trong trang kết quả.
+- **Kiểm lại bất cứ lúc nào:**
 
   ```
   orca plugin dev request plugin phien.ds --json | python -I cong-cu/doi-chieu-gd2.py
@@ -67,7 +64,7 @@ Ba tab thử (Codex, Antigravity, Claude) trong workspace `gd1-bo-doc`. CLI khô
 
 ## Bước tiếp
 
-Chờ anh Dũng quyết sang GĐ2:
+Chờ anh Dũng quyết sang GĐ3 (bảng tổng + bảng chi tiết). Việc cũ của GĐ2, đã xong:
 - worker chạy thật: danh bạ agent, ghép bằng `sessionId`, đọc tăng dần, thanh trạng thái;
 - GĐ2 cần xin quyền `agent:read`, `workspace:read`, `storage:own`, nên phải có anh duyệt.
 

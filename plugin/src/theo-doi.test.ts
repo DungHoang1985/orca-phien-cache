@@ -108,7 +108,7 @@ test('ghép đúng ba loại agent, báo đúng các tình trạng, không lộ 
   assert.equal(ds.some((d) => d.sessionId === 'tu-xa'), false) // workspace SSH bỏ qua
   assert.equal(ds[0].sessionId, 'claude-sap-nguoi') // phiên cần chú ý lên đầu
   const t = thanhTrangThai(ds)
-  assert.equal(t.text, '1 ấm · 1 sắp nguội · 1 nguội · 3 khác · 1 chưa nhận ra')
+  assert.equal(t.text, '1 ấm · 1 sắp nguội · 1 nguội · 1 khác · 2 chưa có số · 1 chưa nhận ra')
   assert.equal(t.tone, 'warning')
   assert.ok(!JSON.stringify(ds).includes('TIEU-DE') && !t.tooltip.includes('TIEU-DE'), 'lộ tiêu đề phiên')
 })
@@ -166,4 +166,77 @@ test('worker: cập nhật thanh trạng thái khi khởi động và khi có s�
   } finally {
     await w.deactivate()
   }
+})
+
+test('sự kiện đến giữa lúc đang làm mới thì có thêm một lần làm mới sau, không bị danh bạ cũ ghi đè', async () => {
+  const goc = await taoGoc()
+  const host = hostGia({ w1: [ag('claude', 'claude-am', 'working')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
+  let mo: () => void = () => {}
+  const cham = new Promise<void>((r) => (mo = r))
+  let baoDaChup: () => void = () => {}
+  const daChup = new Promise<void>((r) => (baoDaChup = r))
+  const goc_call = host.call.bind(host)
+  let lan = 0
+  host.call = async (m: string, p?: any) => {
+    if (m === 'agents.list' && lan++ === 0) {
+      const chup = await goc_call(m, p) // như Orca thật: danh bạ chụp lúc được hỏi...
+      baoDaChup()
+      await cham // ...rồi mới trả về, chậm
+      return chup
+    }
+    return goc_call(m, p)
+  }
+  const td = new TheoDoi(host, goc, () => NOW)
+  const dau = td.lamMoi()
+  await daChup // lần đầu đã chụp danh bạ cũ ('working')
+  host.ds.w1 = [ag('claude', 'claude-am', 'waiting')] // Orca đổi trạng thái, rồi sự kiện tới
+  const sau = td.lamMoi()
+  mo()
+  await dau
+  await sau
+  assert.equal(td.tom()[0].trangThai, 'waiting')
+})
+
+test('agents.list lỗi ở một workspace thì giữ nguyên phiên của workspace đó', async () => {
+  const goc = await taoGoc()
+  const host = hostGia({ w1: [ag('claude', 'claude-am')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
+  const td = new TheoDoi(host, goc, () => NOW)
+  await td.lamMoi()
+  const goc_call = host.call.bind(host)
+  host.call = async (m: string, p?: any) => {
+    if (m === 'agents.list') throw Object.assign(new Error('x'), { code: 'timeout' })
+    return goc_call(m, p)
+  }
+  await td.lamMoi()
+  assert.equal(td.tom().length, 1)
+  assert.equal(td.tom()[0].soBuoc, 2)
+})
+
+test('tệp biến mất thì bỏ số cũ; chưa thấy tệp thì không quét lại thư mục mỗi chu kỳ', async () => {
+  const goc = await taoGoc()
+  let bay = NOW
+  const host = hostGia({ w1: [ag('claude', 'claude-am'), ag('claude', 'chua-co-tep')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
+  const td = new TheoDoi(host, goc, () => bay)
+  await td.lamMoi()
+  const f = path.join(goc.home, '.claude', 'projects', 'D--du-an', 'claude-am.jsonl')
+  await fs.rm(f)
+  await td.lamMoi()
+  const am = td.tom().find((d) => d.sessionId === 'claude-am')!
+  assert.equal(am.tinhTrang, 'chua-nhan-ra')
+  assert.equal(am.soBuoc, 0)
+  // Tệp xuất hiện sau khi đã tìm không thấy: chưa tới TIM_LAI_MS thì chưa nhận, quá thì nhận.
+  await fs.writeFile(path.join(goc.home, '.claude', 'projects', 'D--du-an', 'chua-co-tep.jsonl'), claude('r1', 1, 10, 0))
+  bay += 30_000
+  await td.lamMoi()
+  assert.equal(td.tom().find((d) => d.sessionId === 'chua-co-tep')!.tinhTrang, 'chua-nhan-ra')
+  bay += 3 * 60_000
+  await td.lamMoi()
+  assert.equal(td.tom().find((d) => d.sessionId === 'chua-co-tep')!.tinhTrang, 'theo-doi')
+})
+
+test('thanh: sắp nguội mà agent đang chạy thì không cảnh báo; phiên chờ anh xếp trên phiên chỉ có ngữ cảnh nặng', () => {
+  const d = (o: Partial<import('./theo-doi').DongTom>) =>
+    ({ agent: 'claude', sessionId: 's', workspace: 'w', trangThai: 'done', tinhTrang: 'theo-doi', soBuoc: 1, ...o }) as import('./theo-doi').DongTom
+  assert.equal(thanhTrangThai([d({ trangThai: 'working', cache: { kind: 'low', conLaiMs: 60_000 } })]).tone, 'neutral')
+  assert.equal(thanhTrangThai([d({ trangThai: 'waiting', cache: { kind: 'low', conLaiMs: 60_000 } })]).tone, 'warning')
 })
