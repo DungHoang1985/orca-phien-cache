@@ -158,3 +158,20 @@ Anh Dũng bấm chọn một phương án trong tab phiên C. Nhật ký phiên 
 - Ngữ cảnh lên **870K token**, gần 3 lần dự tính, vì chữ số bị tách thành nhiều token.
 - Phần nạp đã tiêu khoảng 2,3 triệu token quy đổi, **vượt mức khoảng 1 triệu đã báo anh**. Lẽ ra phải đo cỡ token của tệp trước khi cho đọc.
 - Chưa gửi tin làm ấm nào vào phiên này; chờ anh quyết số lần.
+
+**Kết quả phép thử phiên lớn** (anh chọn 1B: 3 lần, 16:47–16:48): **3/3 đạt**.
+- Phiên 870K token: agent trả đúng ".", không gọi công cụ.
+- Dùng lại cache **99,99%**: đọc khoảng 870,2K, ghi 52–112, viết ra 3.
+- Mỗi lần làm ấm phiên cỡ này khoảng 87K token quy đổi.
+- Tệp `du-lieu-lon.txt` là số liệu giả, chỉ nằm trong workspace thử.
+
+## Dự án ha-tang-antigravity: dòng quy tắc (anh chọn 2A, 16:50)
+
+- Làm trên **git worktree riêng** `D:\ANTIGRAVITY\ha-tang-antigravity-phien-cache`, nhánh `phien-cache-quy-tac`, commit `ec25e2d`. Thư mục chính trên nhánh `main` không bị đụng.
+- **Thay đổi:**
+  - tạo `CLAUDE.md` (dòng `@AGENTS.md` cộng dòng quy tắc `[phien-cache]`);
+  - thêm mục 7 vào `AGENTS.md`, lên 28 dòng, dưới trần 130.
+- **Kiểm:**
+  - 21/21 phép kiểm của dự án đạt;
+  - `check.mjs` báo 1 lỗi **có sẵn ở `main`** (placeholder trong tệp PHIẾU 5). Thay đổi này không thêm lỗi mới.
+- **Chưa gộp vào `main`, chưa đẩy lên GitHub.** Theo quy tắc của dự án, không tự gộp. Muốn phiên Claude ở thư mục chính đọc được quy tắc thì phải gộp, và việc gộp chờ anh duyệt.
