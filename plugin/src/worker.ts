@@ -3,14 +3,14 @@
 // Có `statusBarItems` nên Orca giữ worker chạy suốt khi plugin bật (host API, statusBar.update).
 import type { OrcaWorkerApi } from 'orca/worker'
 import './protocol'
-import { TheoDoi, thanhTrangThai } from './theo-doi'
+import { TheoDoi, thanhTrangThai, TOOLTIP_TOI_DA } from './theo-doi'
 import { gocMacDinh } from './tim-tep'
 import { DatTen, doiTenThat, idChat } from './dat-ten'
 
 export const ID_THANH = 'phien-cache'
 export const CHU_KY_MS = 20_000
-/** Độ dài tối đa của lời nhắc trên thanh trạng thái (tài liệu Orca không ghi giới hạn; giữ ngắn). */
-export const TOOLTIP_TOI_DA = 500
+// Giới hạn lời nhắc (256 ký tự, đo 15/12/2026) đặt ở theo-doi.ts. Lỗi vượt giới hạn làm thanh đứng yên
+// từ khoảng 13:06 tới 15:46 cùng ngày.
 
 export const catChu = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1) + '…')
 
@@ -23,6 +23,8 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   const ma = (e: unknown) => String((e as { code?: string }).code ?? 'loi') // chỉ mã lỗi, không ghi thông điệp
 
+  // capNhat chạy trước khi xetDatTen được khai báo: gọi qua tham chiếu.
+  const xetDatTenRef = { chay: async () => {} }
   const capNhat = async () => {
     let buoc = 'lamMoi'
     try {
@@ -39,6 +41,8 @@ export default function activate(orca: OrcaWorkerApi): void {
           orca.log(`[loi] panels.post ${ma(e)}`)
         }
       }
+      buoc = 'datTen'
+      await xetDatTenRef.chay()
       buoc = 'statusBar.update'
       const t = thanhTrangThai(ds)
       const chu = JSON.stringify(t)
@@ -68,20 +72,47 @@ export default function activate(orca: OrcaWorkerApi): void {
   const batDatTen = async () => (await orca.settings.get('datTen')) !== false
   void batDatTen().then((bat) => (bat ? datTen.damBaoMoc() : undefined)).catch(() => {})
 
+  /** Phiên chat chờ đặt tên: id gốc (sessionId) → id Orca. Xét lại ở mỗi chu kỳ tới khi xong. */
+  // Lưu trong storage: worker khởi động lại (lưu mã, mở lại Orca) không được làm mất phiên đang chờ.
+  const KHOA_CHO = 'datTen.cho'
+  const choDatTen = new Map<string, string>()
+  const napCho = orca.storage
+    .get(KHOA_CHO)
+    .then((v) => {
+      for (const [a, b] of Object.entries((v as Record<string, string> | null) ?? {})) choDatTen.set(a, b)
+    })
+    .catch(() => {})
+  const luuCho = () => orca.storage.set(KHOA_CHO, Object.fromEntries([...choDatTen].slice(-200))).catch(() => {})
+  const xetDatTen = async () => {
+    await napCho
+    if (choDatTen.size === 0 || !(await batDatTen())) return
+    const truoc = choDatTen.size
+    for (const [sid, idOrca] of [...choDatTen]) {
+      const tt = td.thongTin(sid)
+      if (!tt) continue // chưa có trong danh bạ, hay ở máy khác
+      if (!tt.tep) continue // chưa thấy tệp nhật ký: chờ chu kỳ sau
+      try {
+        const ten = await datTen.xet(idOrca, tt.tep, tt.duAn)
+        if (ten) orca.log(`[datTen] đã đặt: ${ten}`)
+        if (await datTen.daXet(idOrca)) choDatTen.delete(sid)
+      } catch (e) {
+        orca.log(`[loi] datTen ${ma(e)}`)
+      }
+    }
+    if (choDatTen.size !== truoc) await luuCho()
+  }
+
+  xetDatTenRef.chay = xetDatTen
+
   orca.events.on('agent.status.changed', async (p) => {
     td.suKien(p) // phiên đã biết: đổi trạng thái ngay; phiên lạ: lần làm mới dưới sẽ thêm vào
-    await capNhat()
-    // Đặt tên phiên chat mới (3A). Lỗi ở đây không được làm hỏng phần theo dõi.
-    try {
-      const id = idChat(p.paneKey)
-      const tt = p.sessionId ? td.thongTin(p.sessionId) : null
-      if (id && tt && (await batDatTen())) {
-        const ten = await datTen.xet(id, tt.tep, tt.duAn)
-        if (ten) orca.log(`[datTen] đã đặt: ${ten}`)
-      }
-    } catch (e) {
-      orca.log(`[loi] datTen ${String((e as { code?: string }).code ?? 'loi')}`)
+    const id = idChat(p.paneKey)
+    if (id && p.sessionId && !choDatTen.has(p.sessionId)) {
+      await napCho
+      choDatTen.set(p.sessionId, id)
+      await luuCho()
     }
+    await capNhat()
   })
   orca.panels.handle('phien.ds', async () => {
     await td.lamMoi()

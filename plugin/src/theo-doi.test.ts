@@ -224,7 +224,9 @@ test('tệp biến mất thì bỏ số cũ; chưa thấy tệp thì không qué
   const am = td.tom().find((d) => d.sessionId === 'claude-am')!
   assert.equal(am.tinhTrang, 'chua-nhan-ra')
   assert.equal(am.soBuoc, 0)
-  // Tệp xuất hiện sau khi đã tìm không thấy: chưa tới TIM_LAI_MS thì chưa nhận, quá thì nhận.
+  // Phiên đã thấy hơn 3 phút mà chưa có tệp: chỉ tìm lại sau TIM_LAI_MS.
+  bay += 3 * 60_000 + 1_000
+  await td.lamMoi() // lần tìm này cũng không thấy
   await fs.writeFile(path.join(goc.home, '.claude', 'projects', 'D--du-an', 'chua-co-tep.jsonl'), claude('r1', 1, 10, 0))
   bay += 30_000
   await td.lamMoi()
@@ -239,4 +241,27 @@ test('thanh: sắp nguội mà agent đang chạy thì không cảnh báo; phiê
     ({ agent: 'claude', sessionId: 's', workspace: 'w', trangThai: 'done', tinhTrang: 'theo-doi', soBuoc: 1, ...o }) as import('./theo-doi').DongTom
   assert.equal(thanhTrangThai([d({ trangThai: 'working', cache: { kind: 'low', conLaiMs: 60_000 } })]).tone, 'neutral')
   assert.equal(thanhTrangThai([d({ trangThai: 'waiting', cache: { kind: 'low', conLaiMs: 60_000 } })]).tone, 'warning')
+})
+
+test('lời nhắc thanh trạng thái không vượt 256 ký tự dù có nhiều phiên; phiên cần chú ý vẫn có mặt', () => {
+  const nhieu = Array.from({ length: 40 }, (_, i) =>
+    ({ agent: 'claude', sessionId: `s${i}`, workspace: `mot-workspace-ten-rat-dai-so-${i}`, trangThai: 'done', tinhTrang: 'theo-doi', soBuoc: 1, cache: { kind: 'warm', conLaiMs: 600_000 }, nguCanh: 300_000, mucNguCanh: 1 }) as any
+  )
+  nhieu[0] = { ...nhieu[0], workspace: 'can-chu-y', trangThai: 'waiting', cache: { kind: 'low', conLaiMs: 60_000 } }
+  const t = thanhTrangThai(nhieu)
+  assert.ok(t.tooltip.length <= 256, `dài ${t.tooltip.length}`)
+  assert.ok(t.tooltip.startsWith('can-chu-y'))
+  assert.ok(/phiên nữa/.test(t.tooltip))
+})
+
+test('phiên mới thấy (dưới 3 phút) được tìm tệp ở mọi chu kỳ', async () => {
+  const goc = await taoGoc()
+  let bay = NOW
+  const host = hostGia({ w1: [ag('claude', 'moi-mo')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
+  const td = new TheoDoi(host, goc, () => bay)
+  await td.lamMoi()
+  await fs.writeFile(path.join(goc.home, '.claude', 'projects', 'D--du-an', 'moi-mo.jsonl'), claude('r1', 0, 10, 0))
+  bay += 20_000
+  await td.lamMoi()
+  assert.equal(td.tom()[0].tinhTrang, 'theo-doi')
 })

@@ -67,3 +67,28 @@ test('lần đầu bật: ghi mốc là lúc bật, không phải 0', async () =
   assert.equal(await dt.damBaoMoc(), GIO)
   assert.equal(kho.du[KHOA_BAT_LUC], GIO)
 })
+
+test('worker: phiên chat mới mà tệp nhật ký có sau sự kiện vẫn được đặt tên ở chu kỳ sau; danh sách chờ lưu trong storage', async () => {
+  const { mountWorker, mockHost } = await import('orca/testing')
+  const main = await import('./worker')
+  const host = mockHost({
+    results: {
+      'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'du-an', path: 'p', branch: null, hostId: 'local' }], truncated: false },
+      'agents.list': { agents: [] }
+    }
+  })
+  const w = await mountWorker(main, { host })
+  try {
+    await w.emit('agent.status.changed', {
+      workspaceId: 'w1',
+      paneKey: `structured-agent-session-${ID1}:x`,
+      state: 'working',
+      receivedAt: Date.now(),
+      sessionId: 'khong-co-tep-nay'
+    })
+    const cho = (await w.host.data().storage) as Record<string, unknown>
+    assert.deepEqual(cho['datTen.cho'], { 'khong-co-tep-nay': ID1 })
+  } finally {
+    await w.deactivate()
+  }
+})

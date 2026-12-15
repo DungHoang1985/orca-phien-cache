@@ -86,6 +86,12 @@ export class DatTen {
     private log: (s: string) => void = () => {}
   ) {}
 
+  /** Phiên này đã xét xong chưa (đã đặt tên, hay chắc là phiên cũ). */
+  async daXet(idOrca: string): Promise<boolean> {
+    const da = ((await this.kho.get(KHOA_DA_DAT)) as string[] | null) ?? []
+    return da.includes(idOrca)
+  }
+
   /** Bật tính năng lần đầu: ghi mốc giờ. Phiên có lượt đầu trước mốc này không bao giờ bị đổi tên. */
   async damBaoMoc(): Promise<number> {
     const v = await this.kho.get(KHOA_BAT_LUC)

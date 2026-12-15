@@ -20,6 +20,9 @@ const laLoai = (x: unknown): x is LoaiAgent => typeof x === 'string' && (LOAI as
 /** Phiên `done` quá bấy lâu thì thôi theo dõi (kế hoạch mục 4). */
 export const BO_SAU_DONE = 2 * 3_600_000
 
+/** Orca từ chối lời nhắc thanh trạng thái dài hơn 256 ký tự (đo 15/12/2026). */
+export const TOOLTIP_TOI_DA = 256
+
 export type HostGoi = { call(method: string, params?: unknown): Promise<any> }
 
 type Muc = {
@@ -41,12 +44,16 @@ type Muc = {
   buoc: Buoc[]
   khongCoSo: boolean
   loiDoc?: string
+  /** Lần đầu plugin thấy phiên này trong danh bạ. */
+  thayLuc?: number
   /** Lần tìm tệp gần nhất (khi chưa thấy tệp). */
   timLuc?: number
 }
 
 /** Chưa thấy tệp thì bấy lâu mới quét thư mục lại. */
 export const TIM_LAI_MS = 2 * 60_000
+/** Phiên mới thấy trong khoảng này thì tìm tệp ở mọi chu kỳ. */
+export const MOI_THAY_MS = 3 * 60_000
 const LOI_TAM = new Set(['EBUSY', 'EPERM', 'EACCES', 'EAGAIN', 'EMFILE'])
 
 export type TinhTrang = 'theo-doi' | 'chua-nhan-ra' | 'khong-ho-tro' | 'khong-co-du-lieu' | 'chua-co-buoc' | 'khong-theo-doi-duoc'
@@ -148,7 +155,8 @@ export class TheoDoi {
             doiLuc: a.stateStartedAt,
             nho: {},
             buoc: [],
-            khongCoSo: false
+            khongCoSo: false,
+            thayLuc: this.now()
           })
         }
       })
@@ -178,7 +186,9 @@ export class TheoDoi {
       if (m.file === undefined || m.file === null) {
         // Chưa tìm thấy tệp: không quét lại thư mục mỗi chu kỳ, chỉ sau TIM_LAI_MS.
         const bay = this.now()
-        if (m.file === null && m.timLuc !== undefined && bay - m.timLuc < TIM_LAI_MS) return
+        // Phiên mới thấy (dưới MOI_THAY_MS) thì tìm mỗi chu kỳ: tệp nhật ký thường có sau sự kiện đầu.
+        const moi = m.thayLuc !== undefined && bay - m.thayLuc < MOI_THAY_MS
+        if (m.file === null && m.timLuc !== undefined && !moi && bay - m.timLuc < TIM_LAI_MS) return
         m.timLuc = bay
         m.file = await timTep(m.agent, m.sessionId, this.goc)
         if (!m.file) return
@@ -302,20 +312,30 @@ export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' |
   if (khac) phan.push(`${khac} khác`)
   if (chuaCoSo) phan.push(`${chuaCoSo} chưa có số`)
   if (chuaNhanRa) phan.push(`${chuaNhanRa} chưa nhận ra`)
+  // Lời nhắc ngắn, mỗi phiên một dòng, phiên cần chú ý trước (ds đã xếp). Orca giới hạn 256 ký tự
+  // (đo 15/12/2026): thêm dòng tới khi gần đầy, còn lại ghi "… và N phiên nữa".
   const dong = ds.map((d) => {
-    const ten = `${TEN[d.agent] ?? d.agent} · ${d.workspace}`
-    if (d.tinhTrang === 'chua-nhan-ra') return `${ten}: chưa nhận ra nhật ký`
-    if (d.tinhTrang === 'khong-theo-doi-duoc') return `${ten}: không theo dõi được (máy khác hoặc WSL)`
-    if (d.tinhTrang === 'khong-ho-tro') return `${ten}: chưa hỗ trợ loại agent này`
-    if (d.tinhTrang === 'khong-co-du-lieu') return `${ten}: nhật ký không có số token`
-    if (d.tinhTrang === 'chua-co-buoc') return `${ten}: chưa có lượt nào`
+    const ten = d.agent === 'claude' ? d.workspace : `${TEN[d.agent] ?? d.agent} ${d.workspace}`
+    if (d.tinhTrang === 'chua-nhan-ra') return `${ten}: chưa nhận ra`
+    if (d.tinhTrang === 'khong-theo-doi-duoc') return `${ten}: không theo dõi được`
+    if (d.tinhTrang !== 'theo-doi') return `${ten}: chưa có số`
     const bits: string[] = []
-    if (d.cache?.kind === 'warm' || d.cache?.kind === 'low') bits.push(`cache còn ${phut(d.cache.conLaiMs)}`)
-    else if (d.cache?.kind === 'cold') bits.push('cache đã nguội')
-    if (d.nguCanh !== undefined) bits.push(`ngữ cảnh ${k(d.nguCanh)}${d.mucNguCanh === 2 ? ' (nên mở phiên mới)' : d.mucNguCanh === 1 ? ' (nên /compact)' : ''}`)
-    if (d.tyLeTrung !== undefined) bits.push(`trúng cache ${Math.round(d.tyLeTrung * 100)}%`)
-    if (!d.cache) bits.unshift(d.agent === 'claude' ? 'chưa rõ hạn cache' : 'không đếm ngược cache')
+    if (d.cache?.kind === 'warm' || d.cache?.kind === 'low') bits.push(`còn ${phut(d.cache.conLaiMs)}`)
+    else if (d.cache?.kind === 'cold') bits.push('nguội')
+    if (d.nguCanh !== undefined) bits.push(`${k(d.nguCanh)}${d.mucNguCanh === 2 ? ' mở phiên mới' : d.mucNguCanh === 1 ? ' nên /compact' : ''}`)
     return `${ten}: ${bits.join(', ')}`
   })
-  return { text: phan.join(' · '), tone: canhBao ? 'warning' : 'neutral', tooltip: dong.join('\n') }
+  const chon: string[] = []
+  let dai = 0
+  for (let i = 0; i < dong.length; i++) {
+    const conLai = dong.length - i - 1
+    const duoi = conLai > 0 ? `\n… và ${conLai} phiên nữa (mở bảng)`.length : 0
+    if (dai + dong[i].length + 1 + duoi > TOOLTIP_TOI_DA) {
+      chon.push(`… và ${dong.length - i} phiên nữa (mở bảng)`)
+      break
+    }
+    chon.push(dong[i])
+    dai += dong[i].length + 1
+  }
+  return { text: phan.join(' · '), tone: canhBao ? 'warning' : 'neutral', tooltip: chon.join('\n').slice(0, TOOLTIP_TOI_DA) }
 }
