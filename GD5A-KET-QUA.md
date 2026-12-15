@@ -197,3 +197,33 @@ Anh Dũng bấm chọn một phương án trong tab phiên C. Nhật ký phiên 
 - Bộ đọc nhận ra lượt làm ấm ở cả hai, kiểm trên nhật ký thật:
   - Codex: tin làm ấm bắt đầu bằng `[phien-cache]`;
   - Antigravity: tin được bọc trong thẻ, `[phien-cache]` ở đầu dòng thứ hai.
+
+## Phản biện và Codex review trước khi mở khóa (17:22–17:28), và mở khóa (17:33)
+
+Hai bản review: "mở sau khi sửa trần cứng và đua ghi đè, chỉ Claude" (phản biện), "chưa mở cho tới khi xử lý điểm nặng" (Codex). Đã sửa, có phép kiểm và ca cố ý sai (81/81 trượt, phép kiểm 76/76):
+
+| Điểm | Xử lý |
+|---|---|
+| Không có trần cứng: nếu nhận diện lượt làm ấm hỏng thì gửi mãi | Mỗi lần bật tối đa **4 tin**, tính từ lúc bật. Đủ thì tự tắt |
+| Đua ghi đè: anh tắt đúng lúc đang xét thì bị ghi đè, vẫn gửi | Chỉ sửa đúng khóa của phiên, đọc lại storage lúc ghi; **đọc lại công tắc ngay trước khi gửi** |
+| Mã cho gửi cả Codex/Antigravity dù giao diện chỉ Claude | `LOAI_DUOC_MO = ['claude']`. Codex/Antigravity giữ khóa, chờ đo thêm hạn cache |
+| Claude trượt 3 lần mới tắt: đắt với phiên lớn | Claude trượt **1 lần** là tắt |
+| Antigravity: ngưỡng 90% gần đúng mức dùng lại thực tế, sẽ tự tắt oan | Antigravity đang khóa; xem lại ngưỡng khi mở |
+| Bảng chưa nói rõ gửi gì, khi nào, kết quả | Bảng hiện câu gửi, giờ gửi lần tới, kết quả lần gần nhất, lý do tự tắt |
+| Phiên điều phối | Đo 17:22–17:33: phiên điều phối (phiên này) chờ worker suốt mà Orca vẫn báo **`working`**, không về `done`. Luật chỉ gửi khi `done`, nên sẽ không chèn tin vào lúc này. Mã chưa nhận ra phiên điều phối; bảng ghi rõ "không bật cho phiên điều phối" |
+
+**Mở khóa:** `LAM_AM_MO = true` lúc khoảng 17:33, ngày 15/12/2026, theo quyết định 2A, 3A của anh Dũng. Chỉ Claude, chỉ phiên anh tự bật trên bảng.
+
+**Trạng thái 9 điều kiện lúc mở:**
+
+| # | Điều kiện | Trạng thái |
+|---|---|---|
+| 1 | Phiên lớn, 10 lần, có ca dừng giữa việc | **Chưa đóng hết:** 3/3 trên phiên 870K (anh chọn 1B). Chưa có ca dừng giữa việc. Lần chạy giám sát bù |
+| 2 | Hộp xin quyền trên Orca thật | **Không đóng được:** máy không hiện hộp xin quyền. Mã có 2 lớp chặn |
+| 3 | Phiên điều phối | **Đóng một phần:** đo được trạng thái `working` khi chờ worker. Mã chưa nhận ra phiên điều phối |
+| 4 | Tin trong hàng đợi sau câu hỏi | **Đóng:** phép thử 3 đạt |
+| 5 | Ba lớp an toàn, lưu storage, nhật ký | **Đóng** |
+| 6 | Máy kiểm tệp quy tắc | **Đóng.** ha-tang-antigravity đã có `CLAUDE.md` ở `main` (`ec25e2d`, chưa đẩy lên GitHub) |
+| 7 | Luật cũ mục 6 | **Đóng** |
+| 8 | Chạy thật có giám sát | **Chờ anh:** bật công tắc cho một phiên Claude trong ha-tang-antigravity |
+| 9 | Điều khoản | **Anh đã quyết** giữ làm ấm |
