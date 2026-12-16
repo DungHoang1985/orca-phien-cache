@@ -1,11 +1,72 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 15/12/2026 tối.
+Cập nhật: 16/12/2026, khoảng 09:40 (worker của Thủy Còi, việc "làm cho xong plugin").
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
-## Đã làm
+## Đợt 16/12/2026: làm cho xong plugin (xem `HOAN-THIEN-KET-QUA.md`)
+
+Nhánh `gd5-hoan-thien` (nối tiếp `gd4-dat-ten-lam-am`).
+
+- **Lỗi nạp bảng:** đã sửa (bảng kéo theo `node:` qua `lam-am.ts`); có máy chặn. Bảng thật nạp được, ảnh `plugin/.orca/shots/that-cong-tac.png`.
+- **Dừng giữa việc:** thử thật 5/5 đạt; ca anh bấm dừng thì plugin tự chặn (Claude, Codex).
+- **Hộp xin quyền trên Orca thật:** tạo được; Orca báo `blocked`, plugin không gửi, tin gửi tay bị xếp hàng. Phép thử 4 đạt.
+- **Phiên điều phối:** plugin tự nhận ra (agent tự chạy lệnh giao việc của Orca), tự tắt và không cho bật. Quét cả tệp một lần (theo Codex review).
+- **Công tắc làm ấm trên từng dòng bảng tổng**, khóa thì có lý do ngay cạnh.
+- **Báo sắp nguội 10 phút:** dòng nền đỏ, thanh trạng thái đỏ. Hết hạn ghi "đã nguội".
+- **Lối cho Thủy Còi** (mục dưới).
+
+### Bật làm ấm cho dự án (dòng quy tắc `[phien-cache]`)
+
+- **ky-mon-don-giap:** commit `293efa5` trên nhánh tại máy `phien-cache-quy-tac` (gốc `main` 57da777), có tệp PR tại máy `bao-cao/pr-may/phien-cache-quy-tac.md`; 133 phép kiểm có đọc `CLAUDE.md`/`AGENTS.md` đạt. **Chưa gộp `main`, không đẩy:** lúc làm, agent `ky-mon-don-giap #11` đang chạy trên `main` ở thư mục chính, và quy trình của dự án gộp `main` qua Codex. Gộp xong thì phiên ở thư mục chính bật được làm ấm.
+- **he-thong-phap-ly-bds/ma-nguon:** PR nháp #13 (nhánh `phien-cache-quy-tac`, commit `d34b932`, base `main`) theo mẫu PR của dự án. Chưa chạy cổng nhanh: tệp cổng chạy ở thư mục chính, nơi đang có agent làm việc. Thủy Còi lo Codex, Duet và gộp.
+- Plugin chỉ cho bật làm ấm khi thư mục workspace của phiên có dòng quy tắc; worktree của hai dự án sẽ có khi tách từ `main` sau lúc gộp.
+
+### Lối cho Thủy Còi: bật/tắt làm ấm, theo dõi sắp nguội
+
+Plugin đang nạp dạng phát triển (`dev`) từ `D:\orca-phien-cache\plugin`, nên gọi bằng `orca plugin dev request`.
+
+1. **Danh sách phiên** (`phien.may`):
+
+   ```
+   orca plugin dev request local.phien-cache phien.may --json
+   ```
+
+   Kết quả ở `result.result`, mỗi phiên một mục:
+   - `sessionId`: id gốc của agent (dùng để bật/tắt);
+   - `idOrca`: id phiên chat Orca (null nếu plugin chưa thấy sự kiện của phiên);
+   - `duAn`, `workspace`, `agent` (`claude` / `codex` / `antigravity`);
+   - `trangThai`: `working` / `waiting` / `blocked` / `done`;
+   - `tinhTrang`: `theo-doi`, hoặc lý do không có số;
+   - `phutCon`: phút còn lại tới lúc nguội, làm tròn xuống; 0 là đã nguội; null là không biết;
+   - `hetLuc` (ms), `uocLuong` (hạn ước lượng, Codex/Antigravity), `sapNguoi`, `daNguoi`;
+   - `lamAm`: đang bật làm ấm;
+   - `khoa`, `khoaLyDo`: không bật được và vì sao.
+
+2. **Bật / tắt làm ấm** (`lamAm.dat`):
+
+   ```
+   orca plugin dev request local.phien-cache lamAm.dat --data "{\"sessionId\":\"<sessionId>\",\"bat\":true}" --json
+   ```
+
+   - `bat: false` để tắt; tắt luôn được.
+   - Trả `{ ok, lyDo? }`. Bật không được thì `lyDo` nói vì sao, cùng câu với `khoaLyDo`.
+   - Điều kiện an toàn giữ nguyên: dự án phải có dòng quy tắc `[phien-cache]`, tối đa 4 tin mỗi lần bật, tự tắt sau 2 giờ nghỉ hay khi trượt cache, không cho phiên điều phối.
+
+3. **Tệp sắp nguội** `%LOCALAPPDATA%\phien-cache\sap-nguoi.json`:
+   - ghi trọn mỗi phút, và ngay khi danh sách sắp nguội đổi;
+   - đọc không tốn token, không cần gọi Orca.
+
+   ```
+   { "phienBan": 1, "capNhat": "<ISO>", "capNhatMs": <ms>, "nguongPhut": 10,
+     "soPhienTheoDoi": <n>, "soSapNguoi": <n>, "sapNguoi": [ <mục như phien.may>, … ] }
+   ```
+
+   - `sapNguoi` chỉ gồm phiên còn tới 10 phút (Claude cache 5 phút: 2 phút), phiên nguội sớm nhất lên đầu.
+   - `capNhat` cũ hơn 2 phút nghĩa là worker không chạy (Orca tắt, plugin tắt).
+
+## Đã làm (trước 16/12)
 
 ### GĐ0 (nhánh `gd0-tham-do`, PR nháp #1)
 
@@ -67,30 +128,32 @@ Anh Dũng chọn A lúc khoảng 11:18.
   - hộp xin quyền trên Orca thật;
   - mã chưa tự nhận ra phiên điều phối.
 
-## Chưa kiểm
+## Chưa kiểm (xem lại 16/12, chi tiết ở `HOAN-THIEN-KET-QUA.md` mục 4)
 
-- `/clear` thật của Claude: phải bấm trên giao diện.
-- Codex: `cache_write` có nằm trong `input` không.
-- Antigravity: `CHECKPOINT` có phải một lần gọi model thật không.
-- Claude: tổng chưa đối chiếu với `/cost`.
-- `isPaused` (vừa nén hội thoại hay đổi model) chưa suy từ nhật ký.
+- `/clear` thật của Claude: không kiểm được bằng máy (phải bấm trên giao diện).
+- Codex: `cache_write` có nằm trong `input` không: không kiểm được, mọi sự kiện thật vẫn bằng 0 (đo lại 421 sự kiện).
+- Antigravity: `CHECKPOINT` có phải một lần gọi model: nhật ký không có trường nào cho biết.
+- Claude: tổng chưa đối chiếu với `/cost`: `/cost` chỉ chạy trên giao diện.
+- Nén hội thoại (`isPaused`) chưa suy từ nhật ký; đổi model đã có luật.
 - Chưa có bảng giá theo model.
+- Ca anh bấm dừng giữa lượt: không tạo được bằng máy; plugin tự chặn theo dấu trong nhật ký (Claude, Codex). Antigravity chưa thấy dấu dừng.
+- Bộ ảnh dữ liệu giả 10 trạng thái chưa chụp lại: `shot --scenario` đòi thu nhỏ cửa sổ Orca. Đã chụp bảng thật bằng `orca plugin shot local.phien-cache`, không bật cửa sổ.
 
 ## Còn mở trong Orca
 
-Ba tab thử (Codex, Antigravity, Claude) trong workspace `gd1-bo-doc`. CLI không có lệnh đóng tab chat.
-
-15/12 tối, anh Dũng cho dọn: đã xóa `du-lieu-lon.txt` trong workspace `thu-lam-am`. Mười tab chat thử ở `thu-lam-am` (đều đã dừng) chưa đóng được: CLI Orca không có lệnh đóng tab chat; chỉ đóng được nếu anh bấm tay hoặc gỡ cả workspace (`orca worktree rm`, nhánh vẫn giữ). Các tệp quy tắc thử `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` (chưa commit) vẫn để nguyên. Thủy Còi chọn A: giữ workspace và ba tệp quy tắc; 10 tab thử để anh Dũng hoặc Thủy Còi đóng tay.
+- Ba tab thử (Codex, Antigravity, Claude) trong workspace `gd1-bo-doc`; mười tab thử ở `thu-lam-am` (đã dừng). CLI không có lệnh đóng tab chat: anh hoặc Thủy Còi đóng tay.
+- **Mới 16/12:** tab Claude thử `50a1d4e1` ở `thu-lam-am` đang mở hộp xin quyền cho lệnh vô hại `echo phien-cache-thu-quyen`, có một tin làm ấm trong hàng đợi. Đóng tay được. Luật `ask` thử nằm ở `thu-lam-am\.claude\settings.local.json` (chỉ cho lệnh `echo` đó).
+- Tab Codex reviewer (`structworker_defd1636…`) đã xong việc.
 
 ## Bài học (đã chặn bằng máy)
 
 - Ca cố ý sai sửa thẳng thư mục dùng chung làm reviewer chạy kiểm ra kết quả sai. Đã chặn: `cong-cu/thu-ca-sai.sh` luôn chạy trên bản sao tạm.
 - Phép kiểm "đạt ngay lần đầu" chưa chứng minh gì. Mỗi nhánh mã quan trọng phải có ca cố ý sai trong `thu-ca-sai.sh`.
+- **16/12:** bảng kéo theo `node:` thì không nạp, mà `plugin test`/`check` không bắt được. Đã chặn: phép kiểm dò đồ thị nhập của `panel.tsx`.
+- **16/12:** ca cố ý sai cũ hỏng âm thầm khi mã đổi (báo "HỞ" mà thật ra không tìm thấy đoạn cần đổi). Đã chặn: `thu-ca-sai.sh` báo riêng "CA HỎNG", trả mã lỗi.
+- **16/12:** phép kiểm dựng worker ghi đè tệp thật `sap-nguoi.json`. Đã chặn: phép kiểm dò tĩnh mọi tệp kiểm dựng worker phải chỉ tệp thử.
 
 ## Bước tiếp
 
-Chờ anh Dũng quyết sang GĐ3 (bảng tổng + bảng chi tiết). Việc cũ của GĐ2, đã xong:
-- worker chạy thật: danh bạ agent, ghép bằng `sessionId`, đọc tăng dần, thanh trạng thái;
-- GĐ2 cần xin quyền `agent:read`, `workspace:read`, `storage:own`, nên phải có anh duyệt.
-
-Không gộp PR #1, #2 vào `main` khi anh chưa duyệt.
+- Hai dự án thật chưa bật được làm ấm cho tới khi dòng quy tắc vào nhánh mà agent đang chạy (xem mục "Bật làm ấm cho dự án").
+- Khi muốn: bảng giá theo model (chi phí $), chụp lại bộ ảnh dữ liệu giả lúc anh không dùng Orca.

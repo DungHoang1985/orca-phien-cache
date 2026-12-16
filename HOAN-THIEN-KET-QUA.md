@@ -75,3 +75,15 @@ Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (Cod
 - `bash cong-cu/thu-ca-sai.sh plugin`: xem mục 6.
 - Kiểm kiểu strict (`cong-cu/kiem-kieu`): đạt.
 - **Lỗi lặp lại đã chặn bằng máy:** ca cố ý sai cũ hỏng âm thầm khi mã đổi (3 ca báo "HỞ" mà thật ra là không tìm thấy đoạn cần đổi). `thu-ca-sai.sh` nay báo riêng "CA HỎNG" và trả mã lỗi.
+
+## 6. Codex review (một vòng, gpt-6-luna, chỉ đọc), 16/12/2026 khoảng 09:15–09:40
+
+| Lần | Kết luận | Phát hiện | Xử lý |
+|---|---|---|---|
+| 1 (commit `08c2720`) | CHƯA DUYỆT | VỪA: lần đầu chỉ đọc 200 bước cuối, phiên giao việc từ lâu không được nhận là điều phối, có thể bị làm ấm | `quet-dieu-phoi.ts`: quét cả tệp một lần, chỉ phân tích dòng có chữ `orchestration`; chưa quét xong thì không gửi, không cho bật (`chuaRoDieuPhoi`). Commit `6816eaa` |
+| 2 (kiểm lại) | CHƯA DUYỆT | VỪA: tệp bị ghi lại cùng đường dẫn thì không quét lại | Bộ đọc báo ghi lại thì xóa dấu "đã quét". Commit `eed5351` |
+| 3 (kiểm lại) | **DUYỆT** | không còn | |
+
+Codex cũng xác nhận: 106/106 phép kiểm đạt ở lần 1; không thấy tiêu đề hay nội dung hội thoại trong `phien.may` và tệp sắp nguội.
+
+Mỗi lần sửa đều có phép kiểm mới và ca cố ý sai (`thu-ca-sai.sh`).
