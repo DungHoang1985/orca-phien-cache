@@ -6,6 +6,7 @@
 import { docAntigravity } from './adapters/antigravity'
 import { docClaude } from './adapters/claude'
 import { docCodex, type NhoCodex } from './adapters/codex'
+import { quetDieuPhoi } from './quet-dieu-phoi'
 import { k } from './core/dinh-dang'
 import { cacheNow, ctxLevel, hitNow, insights, type Insight } from './core/insights'
 import { tuPhien } from './core/tu-phien'
@@ -51,6 +52,8 @@ type Muc = {
    * Giới hạn: lần đầu chỉ đọc 200 bước cuối, lệnh giao việc cũ hơn thế thì không thấy.
    */
   dieuPhoi?: boolean
+  /** Tệp đã quét cả tệp tìm lệnh giao việc (quetDieuPhoi); khác tệp hiện tại là chưa quét. */
+  quetTep?: string
   /** Lượt cuối bị dừng giữa việc (xem KetQuaDoc.dungGiua). */
   dungGiua?: boolean
   loiDoc?: string
@@ -219,6 +222,19 @@ export class TheoDoi {
       m.khongCoSo = m.buoc.length === 0 && (kq.khongCoSo || m.khongCoSo)
       if (kq.dieuPhoi) m.dieuPhoi = true
       if (kq.dungGiua !== undefined) m.dungGiua = kq.dungGiua
+      // Phần đuôi không thấy lệnh giao việc: quét cả tệp một lần (Codex review gd5). Lỗi thì để
+      // lần sau quét lại; trong lúc chưa quét xong, luật làm ấm không gửi (chuaRoDieuPhoi).
+      if (!m.dieuPhoi && m.quetTep !== m.file) {
+        const tep = m.file!
+        const loai = m.agent
+        const co = (d: string) => !!(loai === 'claude' ? docClaude(d) : loai === 'codex' ? docCodex(d, {}) : docAntigravity(d)).dieuPhoi
+        try {
+          if (await quetDieuPhoi(tep, co)) m.dieuPhoi = true
+          m.quetTep = tep
+        } catch {
+          /* tệp đang bị khóa…: lần sau quét lại; chưa quét xong thì luật làm ấm không gửi */
+        }
+      }
       m.loiDoc = undefined
     } catch (e) {
       const ma = String((e as { code?: string }).code ?? 'loi')
@@ -258,6 +274,7 @@ export class TheoDoi {
       cacheKind: c.kind,
       ttl: v.cache?.ttl,
       dieuPhoi: m.dieuPhoi === true,
+      chuaRoDieuPhoi: m.dieuPhoi !== true && (!m.file || m.quetTep !== m.file),
       dungGiua: m.dungGiua === true
     }
   }

@@ -304,3 +304,23 @@ test('Claude cache 1 giờ: còn 12 phút vẫn là ấm, còn 10 phút là sắ
   bay = NOW + 2 * 60_000
   assert.equal(td.tom()[0].cache?.kind, 'low')
 })
+
+test('phiên giao việc từ lâu (ngoài phần đuôi 2 MiB) vẫn được nhận là điều phối nhờ quét cả tệp (Codex review gd5)', async () => {
+  const goc = await taoGoc()
+  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
+  const giaoViec = j({
+    type: 'assistant',
+    requestId: 'r0',
+    timestamp: new Date(NOW - 120 * 60_000).toISOString(),
+    message: { model: 'claude-x', content: [{ type: 'tool_use', name: 'Bash', input: { command: 'orca orchestration worker-start --spec x' } }], usage: { input_tokens: 1, output_tokens: 1 } }
+  })
+  const dem = j({ type: 'progress', data: 'x'.repeat(3 * 1024 * 1024) }) // đẩy lệnh ra ngoài phần đuôi
+  await fs.writeFile(path.join(cl, 'claude-dp.jsonl'), giaoViec + dem + claude('r1', 5, 900, 100))
+  await fs.writeFile(path.join(cl, 'claude-tuong.jsonl'), dem + claude('r1', 5, 900, 100))
+  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-dp'), ag('claude', 'claude-tuong'), ag('claude', 'claude-chua-co-tep')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => NOW)
+  await td.lamMoi()
+  assert.equal(td.duLieuLamAm('claude-dp')?.dieuPhoi, true)
+  assert.equal(td.duLieuLamAm('claude-tuong')?.dieuPhoi, false)
+  assert.equal(td.duLieuLamAm('claude-tuong')?.chuaRoDieuPhoi, false)
+})
+

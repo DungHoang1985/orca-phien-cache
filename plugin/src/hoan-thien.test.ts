@@ -168,6 +168,15 @@ test('luật: phiên điều phối thì tự tắt, không gửi', () => {
   assert.equal(k.tat, true)
 })
 
+test('luật: chưa quét xong lịch sử giao việc thì không gửi (không tự tắt); bảng không cho bật', async () => {
+  const k = keHoach(v({ chuaRoDieuPhoi: true }))
+  assert.equal(k.gui, false)
+  assert.equal(k.tat, false)
+  const r = await lamAmGia({ chuaRoDieuPhoi: true }).la.dat('s1', true)
+  assert.equal(r.ok, false)
+  assert.ok(/lịch sử phiên/.test(r.lyDo ?? ''))
+})
+
 test('luật: lượt cuối bị dừng giữa việc thì không gửi (không tự tắt)', () => {
   const k = keHoach(v({ dungGiua: true }))
   assert.equal(k.gui, false)

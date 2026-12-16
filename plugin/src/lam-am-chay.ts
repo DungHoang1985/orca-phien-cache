@@ -37,6 +37,8 @@ export type DuLieuPhien = {
   ttl?: '5m' | '1h'
   /** Phiên điều phối (đã tự giao việc cho worker): không bao giờ làm ấm. */
   dieuPhoi?: boolean
+  /** Chưa quét xong cả tệp tìm lệnh giao việc: chưa biết có phải điều phối không, chưa gửi. */
+  chuaRoDieuPhoi?: boolean
   /** Lượt cuối bị dừng giữa việc: không làm ấm (tin làm ấm có thể làm agent làm tiếp việc dở). */
   dungGiua?: boolean
 }
@@ -114,6 +116,7 @@ export class LamAm {
     if (!dl) return 'Chưa đọc được số liệu của phiên này.'
     if (!(dl.agent in TEP_QUY_TAC)) return 'Chỉ làm ấm được phiên Claude, Codex, Antigravity.'
     if (dl.dieuPhoi) return 'Đây là phiên điều phối (đã giao việc cho worker): không làm ấm.'
+    if (dl.chuaRoDieuPhoi) return 'Đang kiểm lịch sử phiên (có phải phiên điều phối không): thử lại sau ít phút.'
     if (!(await this.p.coQuyTac(dl.duongWs, dl.agent)))
       return `Dự án chưa có dòng quy tắc [phien-cache] trong ${TEP_QUY_TAC[dl.agent].join(' hoặc ')}.`
     return null
@@ -143,7 +146,7 @@ export class LamAm {
         if (!dl) continue
         const now = this.p.now()
         const tt = t0[sid]
-        const k = keHoach({ bat: true, agent: dl.agent, trangThai: dl.trangThai, doiLuc: dl.doiLuc, now, cacheKind: dl.cacheKind, ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, dungGiua: dl.dungGiua })
+        const k = keHoach({ bat: true, agent: dl.agent, trangThai: dl.trangThai, doiLuc: dl.doiLuc, now, cacheKind: dl.cacheKind, ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, chuaRoDieuPhoi: dl.chuaRoDieuPhoi, dungGiua: dl.dungGiua })
         if (k.tat) {
           await this.sua(sid, (x) => ({ ...x, bat: false, tatLyDo: k.lyDo, tatLuc: now }))
           this.p.log(`[lamAm] tự tắt ${dl.tenWs}`)
@@ -196,7 +199,7 @@ export class LamAm {
     if (n >= moc.length) return {}
     const luc = that + moc[n]
     // Thử luật ở đúng giờ đó, giả như agent đã xong lượt và cache còn: lý do tĩnh thì báo trước.
-    const k = keHoach({ bat: true, agent: dl.agent, trangThai: 'done', doiLuc: 0, now: luc, cacheKind: 'low', ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, dungGiua: dl.dungGiua })
+    const k = keHoach({ bat: true, agent: dl.agent, trangThai: 'done', doiLuc: 0, now: luc, cacheKind: 'low', ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, chuaRoDieuPhoi: dl.chuaRoDieuPhoi, dungGiua: dl.dungGiua })
     return k.gui ? { luc } : { lyDoKhong: k.lyDo }
   }
 

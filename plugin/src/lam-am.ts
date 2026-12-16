@@ -84,6 +84,8 @@ export type DauVao = {
   batLuc?: number
   /** Phiên điều phối (đã tự giao việc cho worker): tự tắt, không bao giờ gửi. */
   dieuPhoi?: boolean
+  /** Chưa quét xong cả tệp tìm lệnh giao việc: không gửi (không tự tắt). */
+  chuaRoDieuPhoi?: boolean
   /** Lượt cuối bị dừng giữa việc: không gửi (agent có thể hiểu tin làm ấm là "làm tiếp"). */
   dungGiua?: boolean
 }
@@ -112,6 +114,7 @@ export function keHoach(v: DauVao): KeHoach {
   if (!v.bat) return khong('chưa bật')
   if (!(v.agent in HAN_LAM_AM)) return khong('loại agent này không làm ấm')
   if (v.dieuPhoi) return { gui: false, tat: true, lyDo: 'phiên điều phối (đã giao việc cho worker): không làm ấm, tự tắt' }
+  if (v.chuaRoDieuPhoi) return khong('chưa kiểm xong lịch sử giao việc của phiên')
   if (v.batLuc !== undefined && v.daGui.filter((g) => g >= v.batLuc!).length >= TRAN_MOI_LAN_BAT)
     return { gui: false, tat: true, lyDo: `đã gửi đủ ${TRAN_MOI_LAN_BAT} tin kể từ lúc bật: tự tắt` }
   if (v.trangThai !== 'done') return khong(`agent đang ${v.trangThai}`)
