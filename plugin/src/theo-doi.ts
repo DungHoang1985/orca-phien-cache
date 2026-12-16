@@ -214,6 +214,8 @@ export class TheoDoi {
       if (r.docLai) {
         m.buoc = []
         m.nho = {}
+        // Tệp bị ghi lại (cùng đường dẫn): phải quét cả tệp lại tìm lệnh giao việc (Codex review gd5 lần 2).
+        m.quetTep = undefined
       }
       m.viTri = r.viTri
       if (!r.text) return

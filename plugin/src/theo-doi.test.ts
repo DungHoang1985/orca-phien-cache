@@ -324,3 +324,26 @@ test('phiên giao việc từ lâu (ngoài phần đuôi 2 MiB) vẫn được n
   assert.equal(td.duLieuLamAm('claude-tuong')?.chuaRoDieuPhoi, false)
 })
 
+test('tệp bị ghi lại cùng đường dẫn, lệnh giao việc nằm ngoài phần đuôi: vẫn quét lại và nhận ra (Codex review gd5 lần 2)', async () => {
+  const goc = await taoGoc()
+  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
+  const tep = path.join(cl, 'claude-gl.jsonl')
+  const dem = j({ type: 'progress', data: 'x'.repeat(3 * 1024 * 1024) })
+  await fs.writeFile(tep, claude('r1', 10, 900, 100))
+  let bay = NOW
+  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-gl')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => bay)
+  await td.lamMoi()
+  assert.equal(td.duLieuLamAm('claude-gl')?.dieuPhoi, false)
+  // Ghi lại cả tệp: lệnh giao việc ở đầu, đệm 3 MiB, rồi các bước.
+  const giaoViec = j({
+    type: 'assistant',
+    requestId: 'r0',
+    timestamp: new Date(NOW - 60 * 60_000).toISOString(),
+    message: { model: 'claude-x', content: [{ type: 'tool_use', name: 'Bash', input: { command: 'orca orchestration dispatch --task t' } }], usage: { input_tokens: 1, output_tokens: 1 } }
+  })
+  await fs.writeFile(tep, giaoViec + dem + claude('r2', 5, 900, 100))
+  bay += 20_000
+  await td.lamMoi()
+  assert.equal(td.duLieuLamAm('claude-gl')?.dieuPhoi, true)
+})
+

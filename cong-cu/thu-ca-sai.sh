@@ -159,8 +159,8 @@ ca "Bảng cho bật làm ấm phiên điều phối" src/lam-am-chay.ts "    if
 ca "Không nhận dấu dừng giữa việc (Claude)" src/adapters/claude.ts "dungGiua = dau.startsWith('[Request interrupted by user')" "dungGiua = false"
 ca "Codex không nhớ lượt dở qua lần đọc" src/adapters/codex.ts "let dangDo = nho.dangDo ?? false" "let dangDo = false"
 ca "Luật làm ấm gửi cả khi dừng giữa việc" src/lam-am.ts "  if (v.dungGiua) return" "  if (false) return"
-ca "Worker không chuyển cờ dừng giữa việc cho luật" src/lam-am-chay.ts "dieuPhoi: dl.dieuPhoi, dungGiua: dl.dungGiua })
-        if (k.tat)" "dieuPhoi: dl.dieuPhoi })
+ca "Worker không chuyển cờ dừng giữa việc cho luật" src/lam-am-chay.ts "chuaRoDieuPhoi: dl.chuaRoDieuPhoi, dungGiua: dl.dungGiua })
+        if (k.tat)" "chuaRoDieuPhoi: dl.chuaRoDieuPhoi })
         if (k.tat)"
 ca "Công tắc trang tổng không khóa khi có lý do" src/panel.tsx "  const khoa = !ct.bat && !!ct.khoaLyDo" "  const khoa = false && !!ct.khoaLyDo"
 ca "Công tắc trang tổng khóa mà không nêu lý do" src/panel.tsx "      {khoa ? <Text size=\"xs\" tone=\"warning\">{\`Khóa: \${ct.khoaLyDo}\`}</Text> : null}" ""
@@ -198,4 +198,5 @@ ca "Không quét cả tệp tìm lệnh giao việc" src/theo-doi.ts "          
 ca "Quét bỏ sót dòng có lệnh" src/quet-dieu-phoi.ts "if (dong.includes('orchestration') && coDieuPhoi(dong + '\\n')) return true" "if (!dong.includes('orchestration') && coDieuPhoi(dong + '\\n')) return true"
 ca "Luật làm ấm gửi khi chưa rõ phiên điều phối" src/lam-am.ts "  if (v.chuaRoDieuPhoi) return khong" "  if (false) return khong"
 ca "Bảng cho bật làm ấm khi chưa rõ phiên điều phối" src/lam-am-chay.ts "    if (dl.chuaRoDieuPhoi) return" "    if (false) return"
+ca "Tệp bị ghi lại mà không quét lại lệnh giao việc" src/theo-doi.ts "        m.quetTep = undefined" ""
 exit $hong
