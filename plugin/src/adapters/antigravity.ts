@@ -10,7 +10,7 @@
 //   lớn hơn input.
 // - Nhiều tệp không có bước nào có số token: ghi "không có dữ liệu", không ghi 0.
 // - Gemini cache ngầm: không có số ghi cache, không đếm ngược.
-import { cacDong, gio, so, type Buoc, type KetQuaDoc } from '../model'
+import { cacDong, coLenhDieuPhoi, gio, so, type Buoc, type KetQuaDoc } from '../model'
 
 export function docAntigravity(text: string): KetQuaDoc {
   const buoc: Buoc[] = []
@@ -18,6 +18,7 @@ export function docAntigravity(text: string): KetQuaDoc {
   let dongHong = 0
   /** Bước USER_INPUT gần nhất có phải tin làm ấm không (chỉ xét tiền tố). */
   let sauLamAm = false
+  let dieuPhoi = false
   for (const d of cacDong(text)) {
     if ('hong' in d) {
       dongHong++
@@ -30,6 +31,8 @@ export function docAntigravity(text: string): KetQuaDoc {
       sauLamAm = c.trimStart().startsWith('[phien-cache]') || c.includes('\n[phien-cache]')
       continue
     }
+    // Chỉ xét lệnh thật trong tool_calls; chữ "thinking" có nhắc lệnh thì không tính (đo 16/12/2026).
+    if (!dieuPhoi && Array.isArray(o?.tool_calls)) dieuPhoi = o.tool_calls.some((t: any) => coLenhDieuPhoi(t?.args))
     if (typeof o?.input_tokens !== 'number') continue
     const at = gio(o.created_at)
     if (at === undefined) continue
@@ -47,5 +50,6 @@ export function docAntigravity(text: string): KetQuaDoc {
       ...(sauLamAm ? { lamAm: true } : {})
     })
   }
-  return { buoc, soDong, dongHong, khongCoSo: soDong > 0 && buoc.length === 0 }
+  // Dừng giữa việc: chưa đo được dấu trong nhật ký Antigravity, nên không báo (undefined).
+  return { buoc, soDong, dongHong, khongCoSo: soDong > 0 && buoc.length === 0, dieuPhoi }
 }

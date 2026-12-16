@@ -52,6 +52,27 @@ export type KetQuaDoc = {
    * không được coi là 0.
    */
   khongCoSo: boolean
+  /**
+   * Phiên này đã tự gọi lệnh giao việc của Orca (`orca orchestration worker-start | dispatch |
+   * run-create`) trong một lần gọi công cụ: là phiên điều phối. Chỉ là cờ đúng/sai.
+   */
+  dieuPhoi?: boolean
+  /**
+   * Lượt cuối của phiên bị dừng giữa việc (anh bấm dừng; Codex: lượt bắt đầu mà chưa xong).
+   * Vắng (undefined) là đoạn vừa đọc không cho biết gì, giữ giá trị cũ.
+   */
+  dungGiua?: boolean
+}
+
+/**
+ * Lệnh giao việc cho worker của Orca. `dispatch-show`, `dispatch` trong chữ thường thì không tính:
+ * chỉ tính khi đứng sau `orchestration` và không nối tiếp bằng `-`.
+ */
+export const LENH_DIEU_PHOI = /\borchestration\s+(?:worker-start|dispatch|run-create)(?![\w-])/
+/** Có lệnh giao việc trong một giá trị (đầu vào của một lần gọi công cụ). Không giữ chữ. */
+export const coLenhDieuPhoi = (v: unknown): boolean => {
+  if (v === undefined || v === null) return false
+  return LENH_DIEU_PHOI.test(typeof v === 'string' ? v : JSON.stringify(v))
 }
 
 export type Phien = {

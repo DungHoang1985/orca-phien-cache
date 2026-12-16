@@ -45,6 +45,14 @@ type Muc = {
   nho: NhoCodex
   buoc: Buoc[]
   khongCoSo: boolean
+  /**
+   * Phiên đã tự giao việc cho worker (gọi `orca orchestration worker-start | dispatch | run-create`):
+   * là phiên điều phối. Đã thấy một lần thì giữ mãi (không xóa khi đọc lại tệp).
+   * Giới hạn: lần đầu chỉ đọc 200 bước cuối, lệnh giao việc cũ hơn thế thì không thấy.
+   */
+  dieuPhoi?: boolean
+  /** Lượt cuối bị dừng giữa việc (xem KetQuaDoc.dungGiua). */
+  dungGiua?: boolean
   loiDoc?: string
   /** Lần đầu plugin thấy phiên này trong danh bạ. */
   thayLuc?: number
@@ -207,6 +215,8 @@ export class TheoDoi {
       const kq = m.agent === 'claude' ? docClaude(r.text) : m.agent === 'codex' ? docCodex(r.text, m.nho) : docAntigravity(r.text)
       m.buoc = gopBuoc(m.buoc, kq.buoc)
       m.khongCoSo = m.buoc.length === 0 && (kq.khongCoSo || m.khongCoSo)
+      if (kq.dieuPhoi) m.dieuPhoi = true
+      if (kq.dungGiua !== undefined) m.dungGiua = kq.dungGiua
       m.loiDoc = undefined
     } catch (e) {
       const ma = String((e as { code?: string }).code ?? 'loi')
@@ -244,7 +254,9 @@ export class TheoDoi {
       duongWs: m.duongWs,
       buoc: m.buoc.map((b) => ({ at: b.at, lamAm: b.lamAm, moi: b.moi, doc: b.doc, ghi: b.ghi, model: b.model })),
       cacheKind: c.kind,
-      ttl: v.cache?.ttl
+      ttl: v.cache?.ttl,
+      dieuPhoi: m.dieuPhoi === true,
+      dungGiua: m.dungGiua === true
     }
   }
 

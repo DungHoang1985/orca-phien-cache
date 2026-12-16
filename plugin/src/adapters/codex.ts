@@ -10,10 +10,10 @@
 // - Một token_count có thể lặp lại mà không có lượt mới: bỏ bản lặp (cùng tổng và cùng số từng lượt).
 // - CHƯA XÁC MINH: `cache_write_input_tokens` có nằm trong `input_tokens` không (mọi sự kiện thật
 //   đều bằng 0). Đang cộng riêng vào ngữ cảnh; gặp số khác 0 thì phải đo lại.
-import { cacDong, gio, so, type Buoc, type KetQuaDoc } from '../model'
+import { cacDong, coLenhDieuPhoi, gio, so, type Buoc, type KetQuaDoc } from '../model'
 
 /** Nhớ giữa các lần đọc tăng dần: model đang dùng và tổng cộng dồn lần trước. */
-export type NhoCodex = { model?: string; tongTruoc?: string; sauLamAm?: boolean }
+export type NhoCodex = { model?: string; tongTruoc?: string; sauLamAm?: boolean; dangDo?: boolean }
 
 export function docCodex(text: string, nho: NhoCodex = {}): KetQuaDoc {
   const buoc: Buoc[] = []
@@ -23,6 +23,9 @@ export function docCodex(text: string, nho: NhoCodex = {}): KetQuaDoc {
   let dongHong = 0
   /** Tin người dùng gần nhất có phải tin làm ấm không (chỉ xét tiền tố, không giữ chữ). */
   let sauLamAm = nho.sauLamAm ?? false
+  /** Lượt đã bắt đầu (task_started) mà chưa xong (task_complete): bị dừng, hay đang chạy. */
+  let dangDo = nho.dangDo ?? false
+  let dieuPhoi = false
   for (const d of cacDong(text)) {
     if ('hong' in d) {
       dongHong++
@@ -35,6 +38,18 @@ export function docCodex(text: string, nho: NhoCodex = {}): KetQuaDoc {
       const t = (p.content ?? []).find((c: any) => c?.type === 'input_text')?.text
       // Bỏ qua khối ngữ cảnh môi trường Codex tự chèn; chỉ tin thật của người dùng quyết định.
       if (typeof t === 'string' && !t.startsWith('<')) sauLamAm = t.startsWith('[phien-cache]')
+      continue
+    }
+    if (o?.type === 'event_msg' && p?.type === 'task_started') {
+      dangDo = true
+      continue
+    }
+    if (o?.type === 'event_msg' && p?.type === 'task_complete') {
+      dangDo = false
+      continue
+    }
+    if (o?.type === 'response_item' && (p?.type === 'custom_tool_call' || p?.type === 'function_call' || p?.type === 'local_shell_call')) {
+      if (!dieuPhoi) dieuPhoi = coLenhDieuPhoi(p.input ?? p.arguments ?? p.action)
       continue
     }
     if (o?.type === 'turn_context' && typeof p?.model === 'string') {
@@ -72,5 +87,6 @@ export function docCodex(text: string, nho: NhoCodex = {}): KetQuaDoc {
   nho.model = model
   nho.tongTruoc = tongTruoc
   nho.sauLamAm = sauLamAm
-  return { buoc, soDong, dongHong, khongCoSo: false }
+  nho.dangDo = dangDo
+  return { buoc, soDong, dongHong, khongCoSo: false, dieuPhoi, dungGiua: dangDo }
 }

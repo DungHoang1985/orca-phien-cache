@@ -35,6 +35,10 @@ export type DuLieuPhien = {
   buoc: BuocLamAm[]
   cacheKind?: string
   ttl?: '5m' | '1h'
+  /** Phiên điều phối (đã tự giao việc cho worker): không bao giờ làm ấm. */
+  dieuPhoi?: boolean
+  /** Lượt cuối bị dừng giữa việc: không làm ấm (tin làm ấm có thể làm agent làm tiếp việc dở). */
+  dungGiua?: boolean
 }
 
 export type PhuThuoc = {
@@ -99,18 +103,30 @@ export class LamAm {
     await this.p.kho.set(KHOA_ID_ORCA, cat)
   }
 
-  /** Bật/tắt làm ấm một phiên (từ bảng). Trả lý do nếu không bật được. */
+  /**
+   * Lý do KHÔNG bật được làm ấm phiên này lúc này (null là bật được). Một nguồn cho cả lệnh bật
+   * (`dat`) và công tắc trên bảng tổng (anh Dũng 16/12/2026: khóa thì hiện rõ lý do ngay cạnh).
+   */
+  async lyDoKhoa(sessionId: string): Promise<string | null> {
+    if (!this.p.mo) return 'Làm ấm đang khóa: chờ anh Dũng duyệt kết quả GĐ5a.'
+    const dl = this.p.duLieu(sessionId)
+    if (dl && !LOAI_DUOC_MO.includes(dl.agent)) return `Làm ấm ${dl.agent} chưa mở.`
+    if (!dl) return 'Chưa đọc được số liệu của phiên này.'
+    if (!(dl.agent in TEP_QUY_TAC)) return 'Chỉ làm ấm được phiên Claude, Codex, Antigravity.'
+    if (dl.dieuPhoi) return 'Đây là phiên điều phối (đã giao việc cho worker): không làm ấm.'
+    if (!(await this.p.coQuyTac(dl.duongWs, dl.agent)))
+      return `Dự án chưa có dòng quy tắc [phien-cache] trong ${TEP_QUY_TAC[dl.agent].join(' hoặc ')}.`
+    return null
+  }
+
+  /** Bật/tắt làm ấm một phiên (từ bảng). Trả lý do nếu không bật được. Tắt thì luôn được. */
   async dat(sessionId: string, bat: boolean): Promise<{ ok: boolean; lyDo?: string }> {
     if (!bat) {
       await this.sua(sessionId, (tt) => ({ ...tt, bat: false }))
       return { ok: true }
     }
-    if (!this.p.mo) return { ok: false, lyDo: 'Làm ấm đang khóa: chờ anh Dũng duyệt kết quả GĐ5a.' }
-    const dl = this.p.duLieu(sessionId)
-    if (dl && !LOAI_DUOC_MO.includes(dl.agent)) return { ok: false, lyDo: `Làm ấm ${dl.agent} chưa mở: lần đầu chỉ Claude.` }
-    if (!dl || !(dl.agent in TEP_QUY_TAC)) return { ok: false, lyDo: 'Chỉ làm ấm được phiên Claude, Codex, Antigravity đang theo dõi.' }
-    if (!(await this.p.coQuyTac(dl.duongWs, dl.agent)))
-      return { ok: false, lyDo: `${TEP_QUY_TAC[dl.agent].join(' hoặc ')} của dự án chưa có dòng quy tắc [phien-cache].` }
+    const lyDo = await this.lyDoKhoa(sessionId)
+    if (lyDo) return { ok: false, lyDo }
     await this.sua(sessionId, (tt) => ({ ...tt, bat: true, batLuc: this.p.now(), tatLyDo: undefined, tatLuc: undefined }))
     return { ok: true }
   }
@@ -127,7 +143,7 @@ export class LamAm {
         if (!dl) continue
         const now = this.p.now()
         const tt = t0[sid]
-        const k = keHoach({ bat: true, agent: dl.agent, trangThai: dl.trangThai, doiLuc: dl.doiLuc, now, cacheKind: dl.cacheKind, ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc })
+        const k = keHoach({ bat: true, agent: dl.agent, trangThai: dl.trangThai, doiLuc: dl.doiLuc, now, cacheKind: dl.cacheKind, ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, dungGiua: dl.dungGiua })
         if (k.tat) {
           await this.sua(sid, (x) => ({ ...x, bat: false, tatLyDo: k.lyDo, tatLuc: now }))
           this.p.log(`[lamAm] tự tắt ${dl.tenWs}`)
@@ -180,7 +196,7 @@ export class LamAm {
     if (n >= moc.length) return {}
     const luc = that + moc[n]
     // Thử luật ở đúng giờ đó, giả như agent đã xong lượt và cache còn: lý do tĩnh thì báo trước.
-    const k = keHoach({ bat: true, agent: dl.agent, trangThai: 'done', doiLuc: 0, now: luc, cacheKind: 'low', ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc })
+    const k = keHoach({ bat: true, agent: dl.agent, trangThai: 'done', doiLuc: 0, now: luc, cacheKind: 'low', ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, dungGiua: dl.dungGiua })
     return k.gui ? { luc } : { lyDoKhong: k.lyDo }
   }
 

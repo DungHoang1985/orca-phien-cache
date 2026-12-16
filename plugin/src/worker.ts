@@ -6,7 +6,9 @@ import './protocol'
 import { TheoDoi, thanhTrangThai, TOOLTIP_TOI_DA } from './theo-doi'
 import { gocMacDinh } from './tim-tep'
 import { DatTen, doiTenThat, idChat } from './dat-ten'
-import { guiLamAm, LAM_AM_MO } from './lam-am'
+import { guiLamAm } from './gui-lam-am'
+import { LAM_AM_MO, LOAI_DUOC_MO } from './lam-am'
+import type { CongTac } from './protocol'
 import { CAU_GUI, coQuyTacClaudeMd, LamAm } from './lam-am-chay'
 
 export const ID_THANH = 'phien-cache'
@@ -155,6 +157,25 @@ export default function activate(orca: OrcaWorkerApi): void {
       cuoi: t?.cuoi ?? null,
       cau: CAU_GUI
     }
+  })
+  // Công tắc làm ấm trên bảng tổng (anh Dũng 16/12/2026): mỗi phiên loại được làm ấm có bật/tắt
+  // và lý do khóa, cùng luật với lệnh bật (`lyDoKhoa`).
+  orca.panels.handle('lamAm.ds', async () => {
+    const t = await lamAm.trang()
+    const ra: Record<string, CongTac> = {}
+    for (const d of td.tom()) {
+      if (!d.sessionId || d.tinhTrang !== 'theo-doi' || !LOAI_DUOC_MO.includes(d.agent)) continue
+      const tt = t[d.sessionId]
+      const lt = lamAm.lanToi(d.sessionId, tt)
+      ra[d.sessionId] = {
+        bat: !!tt?.bat,
+        khoaLyDo: await lamAm.lyDoKhoa(d.sessionId),
+        tatLyDo: tt?.bat ? null : (tt?.tatLyDo ?? null),
+        lanToi: lt.luc ?? null,
+        lyDoKhong: lt.lyDoKhong ?? null
+      }
+    }
+    return ra
   })
   orca.panels.handle('phien.ds', async () => {
     await td.lamMoi()

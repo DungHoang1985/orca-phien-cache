@@ -105,3 +105,43 @@ test('trả lời chi tiết về muộn của phiên cũ không ghi đè phiên
   await panel.settled()
   assert.ok(panel.find({ type: 'Heading', text: 'Claude · orca' }))
 })
+
+// ---------- công tắc làm ấm trên trang tổng (anh Dũng 16/12/2026) ----------
+const congTac = {
+  's-sap': { bat: false, khoaLyDo: null, tatLyDo: null, lanToi: null, lyDoKhong: null },
+  's-am': { bat: false, khoaLyDo: 'Dự án chưa có dòng quy tắc [phien-cache] trong CLAUDE.md.', tatLyDo: null, lanToi: null, lyDoKhong: null },
+  c1: { bat: true, khoaLyDo: null, tatLyDo: null, lanToi: now + 20 * 60_000, lyDoKhong: null }
+}
+
+test('trang tổng: mỗi phiên làm ấm được có công tắc ngay trên dòng; khóa thì hiện lý do ngay cạnh', async () => {
+  panel = await mount(panelModule, { host: mockHost({ requests: { 'phien.ds': ds, 'lamAm.ds': congTac } as any }) })
+  assert.deepEqual(panel.errors, [])
+  const mo = panel.find({ testId: 'la-s-sap' })
+  const khoa = panel.find({ testId: 'la-s-am' })
+  assert.ok(mo && khoa && panel.find({ testId: 'la-c1' }))
+  assert.notEqual((mo as any).props.disabled, true)
+  assert.equal((khoa as any).props.disabled, true)
+  assert.ok(panel.find({ text: 'Khóa: Dự án chưa có dòng quy tắc [phien-cache] trong CLAUDE.md.' }))
+  // Phiên không đọc được (không có trong lamAm.ds) thì không có công tắc.
+  assert.equal(panel.find({ testId: 'la-x' }), null)
+})
+
+test('trang tổng: bấm công tắc gửi lamAm.dat đúng phiên; worker từ chối thì hiện lý do trên dòng', async () => {
+  const goi: any[] = []
+  const host = mockHost({
+    requests: {
+      'phien.ds': ds,
+      'lamAm.ds': congTac,
+      'lamAm.dat': async (input: any) => {
+        goi.push(input)
+        return input.sessionId === 's-sap' ? { ok: false, lyDo: 'Đây là phiên điều phối (đã giao việc cho worker): không làm ấm.' } : { ok: true }
+      }
+    } as any
+  })
+  panel = await mount(panelModule, { host })
+  await panel.toggle({ testId: 'la-s-sap' })
+  assert.deepEqual(goi, [{ sessionId: 's-sap', bat: true }])
+  assert.ok(panel.find({ text: /phiên điều phối/ }))
+  await panel.toggle({ testId: 'la-c1' })
+  assert.deepEqual(goi[1], { sessionId: 'c1', bat: false })
+})

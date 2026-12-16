@@ -82,6 +82,10 @@ export type DauVao = {
   daGui: number[]
   /** Giờ anh bật làm ấm lần gần nhất (để tính trần cứng). Vắng thì không áp trần. */
   batLuc?: number
+  /** Phiên điều phối (đã tự giao việc cho worker): tự tắt, không bao giờ gửi. */
+  dieuPhoi?: boolean
+  /** Lượt cuối bị dừng giữa việc: không gửi (agent có thể hiểu tin làm ấm là "làm tiếp"). */
+  dungGiua?: boolean
 }
 
 export type BuocLamAm = { at: number; lamAm?: boolean; moi?: number; doc?: number; ghi?: number; model?: string }
@@ -107,10 +111,12 @@ export function keHoach(v: DauVao): KeHoach {
   const khong = (lyDo: string): KeHoach => ({ gui: false, tat: false, lyDo })
   if (!v.bat) return khong('chưa bật')
   if (!(v.agent in HAN_LAM_AM)) return khong('loại agent này không làm ấm')
+  if (v.dieuPhoi) return { gui: false, tat: true, lyDo: 'phiên điều phối (đã giao việc cho worker): không làm ấm, tự tắt' }
   if (v.batLuc !== undefined && v.daGui.filter((g) => g >= v.batLuc!).length >= TRAN_MOI_LAN_BAT)
     return { gui: false, tat: true, lyDo: `đã gửi đủ ${TRAN_MOI_LAN_BAT} tin kể từ lúc bật: tự tắt` }
   if (v.trangThai !== 'done') return khong(`agent đang ${v.trangThai}`)
   if (v.now - v.doiLuc < YEN_TOI_THIEU) return khong('agent chưa yên đủ 60 giây')
+  if (v.dungGiua) return khong('lượt cuối bị dừng giữa việc: không làm ấm')
   // Claude: chỉ chế độ cache 1 giờ (đọc từ nhật ký). Codex, Antigravity: hạn ước lượng, không có ttl.
   if (v.agent === 'claude' && v.ttl !== '1h') return khong('chỉ làm ấm chế độ cache 1 giờ')
   // Lượt làm ấm trượt cache 3 lần (tính từ trước tới nay của phiên) thì tự tắt.
@@ -136,22 +142,4 @@ export function keHoach(v: DauVao): KeHoach {
   if (nghi < moc[n]) return khong(`chưa tới phút ${moc[n] / PHUT}`)
   if (v.cacheKind !== 'warm' && v.cacheKind !== 'low') return khong('cache đã nguội hoặc chưa rõ: không làm ấm')
   return { gui: true, tat: false, lyDo: `làm ấm lần ${n + 1}` }
-}
-
-// ---------- gửi ----------
-import { execFile } from 'node:child_process'
-import { duongOrca } from './dat-ten'
-
-/**
- * Gửi đúng câu TIN_LAM_AM vào một phiên chat (id Orca) bằng `orca agent send`: plugin không có lệnh
- * gửi tin vào agent chat (GĐ5a phép thử 1); anh Dũng duyệt cách worker tự chạy `orca` (1A, 3A).
- * Không bao giờ gửi chuỗi khác.
- */
-export function guiLamAm(idOrca: string): Promise<{ ok: boolean; ma?: string }> {
-  return new Promise((xong) => {
-    execFile(duongOrca(), ['agent', 'send', idOrca, TIN_LAM_AM, '--json'], { timeout: 30_000, windowsHide: true }, (loi, out) => {
-      if (loi) return xong({ ok: false, ma: String((loi as { code?: unknown }).code ?? 'loi') })
-      xong({ ok: /"ok"\s*:\s*true/.test(String(out)) })
-    })
-  })
 }
