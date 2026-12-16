@@ -32,7 +32,7 @@ export function docAntigravity(text: string): KetQuaDoc {
       continue
     }
     // Chỉ xét lệnh thật trong tool_calls; chữ "thinking" có nhắc lệnh thì không tính (đo 16/12/2026).
-    if (!dieuPhoi && Array.isArray(o?.tool_calls)) dieuPhoi = o.tool_calls.some((t: any) => coLenhDieuPhoi(t?.args))
+    if (!dieuPhoi && Array.isArray(o?.tool_calls)) dieuPhoi = o.tool_calls.some((t: any) => t?.name === 'run_command' && coLenhDieuPhoi(t?.args?.CommandLine, true))
     if (typeof o?.input_tokens !== 'number') continue
     const at = gio(o.created_at)
     if (at === undefined) continue

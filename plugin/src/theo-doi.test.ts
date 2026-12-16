@@ -9,6 +9,9 @@ import type { Goc } from './tim-tep'
 import * as main from './worker'
 
 const BI_MAT = 'TIEU-DE-BI-MAT cau hoi dau tien'
+// Worker ghi tệp sap-nguoi.json: trong phép kiểm ghi vào thư mục tạm, không đụng tệp thật.
+const TEP_SAP_NGUOI = path.join(os.tmpdir(), `phien-cache-thu-${process.pid}`, 'sap-nguoi.json')
+process.env.PHIEN_CACHE_SAP_NGUOI = TEP_SAP_NGUOI
 const NOW = Date.parse('2026-12-15T05:00:00Z')
 const j = (o: unknown) => JSON.stringify(o) + '\n'
 const claude = (req: string, phutTruoc: number, doc: number, ghi = 0) =>
@@ -109,8 +112,8 @@ test('ghép đúng ba loại agent, báo đúng các tình trạng, không lộ 
   assert.equal(theo('tu-xa').tinhTrang, 'khong-theo-doi-duoc') // workspace SSH: không đọc tệp
   assert.equal(ds[0].sessionId, 'claude-sap-nguoi') // phiên cần chú ý lên đầu
   const t = thanhTrangThai(ds)
-  assert.equal(t.text, '2 ấm · 1 sắp nguội · 1 nguội · 3 chưa có số · 1 chưa nhận ra')
-  assert.equal(t.tone, 'warning')
+  assert.equal(t.text, '⚠ 2 ấm · 1 sắp nguội · 1 nguội · 3 chưa có số · 1 chưa nhận ra')
+  assert.equal(t.tone, 'danger')
   assert.ok(!JSON.stringify(ds).includes('TIEU-DE') && !t.tooltip.includes('TIEU-DE'), 'lộ tiêu đề phiên')
 })
 
@@ -164,6 +167,12 @@ test('worker: cập nhật thanh trạng thái khi khởi động và khi có s�
   assert.equal((capNhat.at(-1) as any).params?.text ?? (capNhat.at(-1) as any).text ?? (capNhat.at(-1) as any)[0]?.text, '1 chưa nhận ra')
   assert.ok(!JSON.stringify(capNhat).includes('TIEU-DE'))
   assert.deepEqual(w.refusals, [])
+  // Worker ghi tệp cho máy (Thủy Còi) ở đường đã chỉ, đúng định dạng, không lộ tiêu đề.
+  const tep = JSON.parse(await fs.readFile(TEP_SAP_NGUOI, 'utf8'))
+  assert.equal(tep.phienBan, 1)
+  assert.equal(tep.nguongPhut, 10)
+  assert.ok(Array.isArray(tep.sapNguoi))
+  assert.ok(!JSON.stringify(tep).includes('TIEU-DE'))
   } finally {
     await w.deactivate()
   }
@@ -241,7 +250,7 @@ test('thanh: sắp nguội mà agent đang chạy thì không cảnh báo; phiê
   const d = (o: Partial<import('./theo-doi').DongTom>) =>
     ({ agent: 'claude', sessionId: 's', workspace: 'w', trangThai: 'done', tinhTrang: 'theo-doi', soBuoc: 1, ...o }) as import('./theo-doi').DongTom
   assert.equal(thanhTrangThai([d({ trangThai: 'working', cache: { kind: 'low', conLaiMs: 60_000 } })]).tone, 'neutral')
-  assert.equal(thanhTrangThai([d({ trangThai: 'waiting', cache: { kind: 'low', conLaiMs: 60_000 } })]).tone, 'warning')
+  assert.equal(thanhTrangThai([d({ trangThai: 'waiting', cache: { kind: 'low', conLaiMs: 60_000 } })]).tone, 'danger')
 })
 
 test('lời nhắc thanh trạng thái không vượt 256 ký tự dù có nhiều phiên; phiên cần chú ý vẫn có mặt', () => {
@@ -267,15 +276,31 @@ test('phiên mới thấy (dưới 3 phút) được tìm tệp ở mọi chu k�
   assert.equal(td.tom()[0].tinhTrang, 'theo-doi')
 })
 
-test('Codex/Antigravity: hạn ước lượng 30 phút, sắp nguội khi còn 8 phút, ghi "~" ở lời nhắc', async () => {
+test('Codex/Antigravity: hạn ước lượng 30 phút, sắp nguội khi còn 10 phút, ghi "~" ở lời nhắc', async () => {
   const goc = await taoGoc()
   let bay = NOW
   const host = hostGia({ w1: [ag('codex', 'codex-1')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
   const td = new TheoDoi(host, goc, () => bay)
   await td.lamMoi() // bước cuối của codex-1 lúc NOW − 1 phút
+  bay = NOW + 18 * 60_000 // còn 11 phút: chưa báo
+  assert.equal(td.tom()[0].cache?.kind, 'warm')
+  bay = NOW + 20 * 60_000 // còn 9 phút
+  assert.equal(td.tom()[0].cache?.kind, 'low')
   bay = NOW + 22 * 60_000 // còn 7 phút
   assert.equal(td.tom()[0].cache?.kind, 'low')
   assert.ok(thanhTrangThai(td.tom()).tooltip.includes('còn ~7 phút'))
   bay = NOW + 30 * 60_000
   assert.equal(td.tom()[0].cache?.kind, 'cold')
+})
+
+test('Claude cache 1 giờ: còn 12 phút vẫn là ấm, còn 10 phút là sắp nguội (ngưỡng chung 10 phút)', async () => {
+  const goc = await taoGoc()
+  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
+  await fs.writeFile(path.join(cl, 'claude-12.jsonl'), claude('r1', 48, 900, 100))
+  let bay = NOW
+  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-12')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => bay)
+  await td.lamMoi()
+  assert.equal(td.tom()[0].cache?.kind, 'warm')
+  bay = NOW + 2 * 60_000
+  assert.equal(td.tom()[0].cache?.kind, 'low')
 })

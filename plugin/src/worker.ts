@@ -3,13 +3,14 @@
 // Có `statusBarItems` nên Orca giữ worker chạy suốt khi plugin bật (host API, statusBar.update).
 import type { OrcaWorkerApi } from 'orca/worker'
 import './protocol'
-import { TheoDoi, thanhTrangThai, TOOLTIP_TOI_DA } from './theo-doi'
+import { TheoDoi, thanhTrangThai, TOOLTIP_TOI_DA, type DongTom } from './theo-doi'
 import { gocMacDinh } from './tim-tep'
 import { DatTen, doiTenThat, idChat } from './dat-ten'
 import { guiLamAm } from './gui-lam-am'
 import { LAM_AM_MO, LOAI_DUOC_MO } from './lam-am'
 import type { CongTac } from './protocol'
-import { CAU_GUI, coQuyTacClaudeMd, LamAm } from './lam-am-chay'
+import { CAU_GUI, coQuyTacClaudeMd, KHOA_ID_ORCA, LamAm } from './lam-am-chay'
+import { dongMay, duongSapNguoi, TepSapNguoi, type DongMay } from './may'
 
 export const ID_THANH = 'phien-cache'
 export const CHU_KY_MS = 20_000
@@ -50,6 +51,36 @@ export default function activate(orca: OrcaWorkerApi): void {
     log: (s) => orca.log(s)
   })
 
+  /** Công tắc làm ấm của mọi phiên làm ấm được (bảng tổng và lối cho máy dùng chung). */
+  const congTacTatCa = async (): Promise<Record<string, CongTac>> => {
+    const t = await lamAm.trang()
+    const ra: Record<string, CongTac> = {}
+    for (const d of td.tom()) {
+      if (!d.sessionId || d.tinhTrang !== 'theo-doi' || !LOAI_DUOC_MO.includes(d.agent)) continue
+      const tt = t[d.sessionId]
+      const lt = lamAm.lanToi(d.sessionId, tt)
+      ra[d.sessionId] = {
+        bat: !!tt?.bat,
+        khoaLyDo: await lamAm.lyDoKhoa(d.sessionId),
+        tatLyDo: tt?.bat ? null : (tt?.tatLyDo ?? null),
+        lanToi: lt.luc ?? null,
+        lyDoKhong: lt.lyDoKhong ?? null
+      }
+    }
+    return ra
+  }
+  /** Danh sách phiên cho máy (phien.may, tệp sap-nguoi.json). */
+  const dsMay = async (): Promise<DongMay[]> => {
+    const now = Date.now()
+    const ct = await congTacTatCa()
+    const ids = ((await orca.storage.get(KHOA_ID_ORCA)) as Record<string, string> | null) ?? {}
+    return td
+      .tom()
+      .filter((d): d is DongTom & { sessionId: string } => !!d.sessionId)
+      .map((d) => dongMay(d, now, ct[d.sessionId], ids[d.sessionId]))
+  }
+  const tepSapNguoi = new TepSapNguoi(duongSapNguoi())
+
   // capNhat chạy trước khi xetDatTen được khai báo: gọi qua tham chiếu.
   const xetDatTenRef = { chay: async () => {} }
   const capNhat = async () => {
@@ -72,17 +103,19 @@ export default function activate(orca: OrcaWorkerApi): void {
       await xetDatTenRef.chay()
       buoc = 'lamAm'
       await lamAm.xet()
+      buoc = 'sapNguoi.json'
+      await tepSapNguoi.capNhat(await dsMay(), Date.now())
       buoc = 'statusBar.update'
       const t = thanhTrangThai(ds)
       const chu = JSON.stringify(t)
       if (chu !== chuCu) {
         const doiChu = !chuCu || JSON.parse(chuCu).text !== t.text
         try {
-          await orca.host.call('statusBar.update', { id: ID_THANH, text: catChu(t.text, 80), tone: t.tone, tooltip: catChu(t.tooltip, TOOLTIP_TOI_DA) })
+          await orca.host.call('statusBar.update', { id: ID_THANH, text: catChu(t.text, 80), tone: t.tone, icon: t.icon, tooltip: catChu(t.tooltip, TOOLTIP_TOI_DA) })
         } catch (e) {
           // Orca từ chối (vd lời nhắc quá dài): cập nhật chữ và màu, bỏ lời nhắc.
           orca.log(`[loi] statusBar.update ${ma(e)}`)
-          await orca.host.call('statusBar.update', { id: ID_THANH, text: catChu(t.text, 80), tone: t.tone })
+          await orca.host.call('statusBar.update', { id: ID_THANH, text: catChu(t.text, 80), tone: t.tone, icon: t.icon })
         }
         chuCu = chu // chỉ nhớ sau khi cập nhật được, để lần sau thử lại nếu lỗi
         if (doiChu) orca.log(`[thanh] ${t.text}`) // chỉ ghi khi chữ đổi, không ghi mỗi lần lời nhắc đếm phút
@@ -160,22 +193,11 @@ export default function activate(orca: OrcaWorkerApi): void {
   })
   // Công tắc làm ấm trên bảng tổng (anh Dũng 16/12/2026): mỗi phiên loại được làm ấm có bật/tắt
   // và lý do khóa, cùng luật với lệnh bật (`lyDoKhoa`).
-  orca.panels.handle('lamAm.ds', async () => {
-    const t = await lamAm.trang()
-    const ra: Record<string, CongTac> = {}
-    for (const d of td.tom()) {
-      if (!d.sessionId || d.tinhTrang !== 'theo-doi' || !LOAI_DUOC_MO.includes(d.agent)) continue
-      const tt = t[d.sessionId]
-      const lt = lamAm.lanToi(d.sessionId, tt)
-      ra[d.sessionId] = {
-        bat: !!tt?.bat,
-        khoaLyDo: await lamAm.lyDoKhoa(d.sessionId),
-        tatLyDo: tt?.bat ? null : (tt?.tatLyDo ?? null),
-        lanToi: lt.luc ?? null,
-        lyDoKhong: lt.lyDoKhong ?? null
-      }
-    }
-    return ra
+  orca.panels.handle('lamAm.ds', async () => congTacTatCa())
+  // Lối cho máy (Thủy Còi): danh sách phiên kèm phút còn lại, làm ấm, khóa. Xem src/may.ts.
+  orca.panels.handle('phien.may', async () => {
+    await td.lamMoi()
+    return JSON.parse(JSON.stringify(await dsMay()))
   })
   orca.panels.handle('phien.ds', async () => {
     await td.lamMoi()

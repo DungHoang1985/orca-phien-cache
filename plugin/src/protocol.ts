@@ -1,4 +1,5 @@
 // Hợp đồng bảng <-> worker. Không có tiêu đề phiên ở đâu cả.
+import type { DongMay } from './may'
 import type { ChiTiet, DongTom } from './theo-doi'
 export {}
 
@@ -19,6 +20,8 @@ declare module 'orca' {
     'phien.ds': { output: DongTom[] }
     /** Bật/tắt làm ấm một phiên; trả lý do nếu không bật được. */
     'lamAm.dat': { input: { sessionId: string; bat: boolean }; output: { ok: boolean; lyDo?: string } }
+    /** Lối cho máy (Thủy Còi): mọi phiên kèm phút còn lại, làm ấm, khóa và lý do. Xem src/may.ts. */
+    'phien.may': { output: DongMay[] }
     /** Công tắc làm ấm của mọi phiên làm ấm được, theo sessionId. */
     'lamAm.ds': { output: Record<string, CongTac> }
     /** Trạng thái làm ấm của một phiên cho bảng. */

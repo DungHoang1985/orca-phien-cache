@@ -65,14 +65,34 @@ export type KetQuaDoc = {
 }
 
 /**
- * Lệnh giao việc cho worker của Orca. `dispatch-show`, `dispatch` trong chữ thường thì không tính:
- * chỉ tính khi đứng sau `orchestration` và không nối tiếp bằng `-`.
+ * Lệnh giao việc cho worker của Orca, ở ĐẦU một câu lệnh shell: đầu chuỗi, sau xuống dòng, `;`, `&`,
+ * `|`, `(`; có thể có `& ` (PowerShell) và đường dẫn tới `orca` / `orca.exe`. `dispatch-show` không tính.
+ * Đo 16/12/2026: chỉ tìm chữ `orchestration worker-start` ở bất kỳ đâu thì nhận nhầm phiên viết mã hay
+ * tài liệu có nhắc lệnh đó (chính phiên làm plugin này bị nhận nhầm).
  */
-export const LENH_DIEU_PHOI = /\borchestration\s+(?:worker-start|dispatch|run-create)(?![\w-])/
-/** Có lệnh giao việc trong một giá trị (đầu vào của một lần gọi công cụ). Không giữ chữ. */
-export const coLenhDieuPhoi = (v: unknown): boolean => {
-  if (v === undefined || v === null) return false
-  return LENH_DIEU_PHOI.test(typeof v === 'string' ? v : JSON.stringify(v))
+const ORCA = String.raw`(?:&\s*)?(?:"[^"\n]*orca(?:\.exe)?"|'[^'\n]*orca(?:\.exe)?'|[^\s"'\x60;&|()]*orca(?:\.exe)?)`
+const LENH = String.raw`\s+orchestration\s+(?:worker-start|dispatch|run-create)(?![\w-])`
+export const LENH_DIEU_PHOI = new RegExp(String.raw`(?:^|[\n;&|(])\s*` + ORCA + LENH)
+/** Như trên, nhận thêm lệnh nằm ngay sau dấu nháy (lệnh viết trong chuỗi mã JS của Codex). */
+export const LENH_DIEU_PHOI_TRONG_NHAY = new RegExp(String.raw`(?:^|[\n;&|(]|["'\x60])\s*` + ORCA + LENH)
+/**
+ * Một câu lệnh shell (đầu vào công cụ chạy lệnh) có giao việc không. Không giữ chữ.
+ * `trongNhay`: lệnh có thể nằm trong chuỗi của đoạn mã (Codex `exec`, Antigravity `CommandLine`).
+ */
+export const coLenhDieuPhoi = (lenh: unknown, trongNhay = false): boolean => {
+  if (typeof lenh !== 'string') return false
+  return (trongNhay ? LENH_DIEU_PHOI_TRONG_NHAY : LENH_DIEU_PHOI).test(boThanHeredoc(lenh))
+}
+
+/**
+ * Bỏ thân heredoc (`<<'X'` … `X`) và here-string PowerShell (`@'` … `'@`): đó là dữ liệu đưa vào lệnh
+ * (thường là mã đang viết), không phải lệnh chạy. Đo 16/12/2026: phiên làm plugin này bị nhận nhầm
+ * vì một heredoc Python có chuỗi `cd D:/x && orca orchestration worker-start` trong phép kiểm.
+ */
+export function boThanHeredoc(lenh: string): string {
+  return lenh
+    .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?(?:\n[ \t]*\2[ \t]*(?=\n|$)|$)/g, '<<\n')
+    .replace(/@(['"])\r?\n[\s\S]*?(?:\r?\n\1@|$)/g, '@@')
 }
 
 export type Phien = {
@@ -100,8 +120,17 @@ export const HAN_UOC_LUONG: Partial<Record<LoaiAgent, number>> = {
   codex: 30 * 60_000,
   antigravity: 30 * 60_000
 }
-/** Còn bấy lâu thì báo "sắp nguội" với hạn ước lượng. */
-export const SAP_NGUOI_UOC_LUONG = 8 * 60_000
+/**
+ * Báo "sắp nguội" khi cache còn bấy lâu, mọi agent (anh Dũng 16/12/2026: "còn khoảng 10 phút").
+ * Hạn ngắn hơn 25 phút (Claude cache 5 phút) thì 10 phút dài hơn cả hạn: lấy 40% hạn (5 phút → 2 phút).
+ */
+export const SAP_NGUOI_MS = 10 * 60_000
+export const nguongSapNguoi = (han: number): number => Math.min(SAP_NGUOI_MS, Math.round(han * 0.4))
+/** Loại cache theo thời gian còn lại và hạn: một nguồn cho bảng, thanh trạng thái và tệp cho máy. */
+export function loaiCache(conMs: number, hanMs: number): 'warm' | 'low' | 'cold' {
+  if (conMs <= 0) return 'cold'
+  return conMs <= nguongSapNguoi(hanMs) ? 'low' : 'warm'
+}
 
 /**
  * Giá đọc lại cache so với giá đầu vào mới (tra ngày 15/12/2026, tài liệu Anthropic, OpenAI, Google;

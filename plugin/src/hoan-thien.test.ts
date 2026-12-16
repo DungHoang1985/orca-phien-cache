@@ -78,6 +78,29 @@ test('mẫu lệnh giao việc: nhận đúng, không nhận lệnh na ná', () 
   assert.equal(coLenhDieuPhoi('orca orchestration dispatch-show --task t'), false)
   assert.equal(coLenhDieuPhoi('orca orchestration send --type worker_done'), false)
   assert.equal(coLenhDieuPhoi('orca orchestration check'), false)
+  // Ở đầu câu lệnh: sau &&, ;, xuống dòng, PowerShell `& "…orca.exe"`, đường dẫn đầy đủ.
+  assert.equal(coLenhDieuPhoi('cd D:/x && orca orchestration worker-start --spec y'), true)
+  assert.equal(coLenhDieuPhoi('echo a\norca orchestration dispatch --task t'), true)
+  assert.equal(coLenhDieuPhoi('& "C:\\Program Files\\Orca\\orca.exe" orchestration worker-start --spec y'), true)
+  assert.equal(coLenhDieuPhoi('C:/tools/orca.exe orchestration run-create --objective o'), true)
+  // Nhắc lệnh trong chú thích, chuỗi, heredoc của mã đang viết: không tính.
+  assert.equal(coLenhDieuPhoi("python - <<'EOF'\n# gọi lệnh giao việc của Orca (`orca orchestration worker-start`)\nEOF"), false)
+  assert.equal(coLenhDieuPhoi("assert.equal(coLenhDieuPhoi('orca orchestration worker-start --spec x'), true)"), false)
+  assert.equal(coLenhDieuPhoi('grep -n "orca orchestration dispatch" README.md'), false)
+  // Thân heredoc / here-string là dữ liệu: không tính. Lệnh sau heredoc vẫn tính.
+  assert.equal(coLenhDieuPhoi("python -I - <<'EOF'\nx = 'cd D:/x && orca orchestration worker-start --spec y'\nEOF"), false)
+  assert.equal(coLenhDieuPhoi("cat > a.txt <<EOF\norca orchestration dispatch --task t\nEOF\necho xong"), false)
+  assert.equal(coLenhDieuPhoi("git commit -m @'\norca orchestration worker-start\n'@"), false)
+  assert.equal(coLenhDieuPhoi("cat > a.txt <<'EOF'\nabc\nEOF\norca orchestration worker-start --spec y"), true)
+  assert.equal(coLenhDieuPhoi({ command: 'orca orchestration worker-start' }), false) // chỉ nhận chuỗi lệnh
+  // Codex exec: lệnh nằm trong chuỗi JS thì nhận khi cho phép trong nháy.
+  assert.equal(coLenhDieuPhoi('const r = await tools.exec_command({cmd: "orca orchestration worker-start --spec x"})', true), true)
+  assert.equal(coLenhDieuPhoi('const r = await tools.exec_command({cmd: "orca orchestration worker-start --spec x"})'), false)
+})
+
+test('Claude: công cụ ghi tệp (Write/Edit) có nhắc lệnh giao việc → không phải điều phối', () => {
+  const ghi = { type: 'tool_use', name: 'Write', input: { file_path: 'a.ts', content: 'orca orchestration worker-start --spec x' } }
+  assert.equal(docClaude(claudeTraLoi('r1', [ghi])).dieuPhoi, false)
 })
 
 test('Claude: lệnh giao việc trong lần gọi công cụ → phiên điều phối', () => {
@@ -86,12 +109,14 @@ test('Claude: lệnh giao việc trong lần gọi công cụ → phiên điều
 })
 
 test('Claude: lệnh giao việc chỉ nằm trong tin người dùng (lời dặn của worker) → không phải điều phối', () => {
-  const kq = docClaude(tinNguoi('=== SUB-DISPATCH === orca orchestration worker-start --from x') + claudeTraLoi('r1', [congCu('orca orchestration check')]))
+  const kq = docClaude(tinNguoi('=== SUB-DISPATCH ===\n  orca orchestration worker-start --from x --spec y') + claudeTraLoi('r1', [congCu('orca orchestration check')]))
   assert.equal(kq.dieuPhoi, false)
 })
 
 test('Codex: lệnh giao việc trong custom_tool_call → phiên điều phối; tin người dùng thì không', () => {
-  const goi = j({ type: 'response_item', timestamp: T, payload: { type: 'custom_tool_call', name: 'shell', input: 'orca orchestration dispatch --task t1' } })
+  const goi = j({ type: 'response_item', timestamp: T, payload: { type: 'custom_tool_call', name: 'exec', input: 'const r = await tools.exec_command({cmd: "orca orchestration dispatch --task t1"})' } })
+  const vietTep = j({ type: 'response_item', timestamp: T, payload: { type: 'custom_tool_call', name: 'apply_patch', input: "+ cmd: 'orca orchestration dispatch --task t1'" } })
+  assert.equal(docCodex(vietTep).dieuPhoi, false)
   const tin = j({ type: 'response_item', timestamp: T, payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'orca orchestration worker-start' }] } })
   assert.equal(docCodex(goi).dieuPhoi, true)
   assert.equal(docCodex(tin).dieuPhoi, false)
@@ -100,6 +125,7 @@ test('Codex: lệnh giao việc trong custom_tool_call → phiên điều phối
 test('Antigravity: chỉ tính lệnh trong tool_calls, không tính chữ thinking', () => {
   const buoc = (o: object) => j({ type: 'PLANNER_RESPONSE', step_index: 1, created_at: T, model: 'g', input_tokens: 1, cache_read_tokens: 0, output_tokens: 1, ...o })
   assert.equal(docAntigravity(buoc({ tool_calls: [{ name: 'run_command', args: { CommandLine: 'orca orchestration worker-start --spec x' } }] })).dieuPhoi, true)
+  assert.equal(docAntigravity(buoc({ tool_calls: [{ name: 'write_file', args: { Content: 'orca orchestration worker-start --spec x' } }] })).dieuPhoi, false)
   assert.equal(docAntigravity(buoc({ thinking: 'sẽ gọi orca orchestration worker-start', tool_calls: [] })).dieuPhoi, false)
 })
 

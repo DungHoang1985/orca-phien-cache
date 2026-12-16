@@ -49,7 +49,10 @@ export function docCodex(text: string, nho: NhoCodex = {}): KetQuaDoc {
       continue
     }
     if (o?.type === 'response_item' && (p?.type === 'custom_tool_call' || p?.type === 'function_call' || p?.type === 'local_shell_call')) {
-      if (!dieuPhoi) dieuPhoi = coLenhDieuPhoi(p.input ?? p.arguments ?? p.action)
+      // Chỉ công cụ chạy lệnh (đo 16/12/2026: `exec` nhận đoạn mã JS có chuỗi lệnh). Không xét
+      // công cụ sửa tệp, để mã hay tài liệu có nhắc lệnh không bị nhận nhầm.
+      const lenh = p.type === 'local_shell_call' ? [p.action?.command].flat().join(' ') : p.name === 'exec' || p.name === 'shell' || p.name === 'exec_command' ? (p.input ?? p.arguments) : undefined
+      if (!dieuPhoi) dieuPhoi = coLenhDieuPhoi(lenh, true)
       continue
     }
     if (o?.type === 'turn_context' && typeof p?.model === 'string') {

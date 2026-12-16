@@ -39,7 +39,7 @@ export function docClaude(text: string): KetQuaDoc {
     }
     if (o?.type !== 'assistant' || o.isSidechain === true) continue
     const nd = o.message?.content
-    if (!dieuPhoi && Array.isArray(nd)) dieuPhoi = nd.some((x: any) => x?.type === 'tool_use' && coLenhDieuPhoi(x.input))
+    if (!dieuPhoi && Array.isArray(nd)) dieuPhoi = nd.some((x: any) => x?.type === 'tool_use' && (x.name === 'Bash' || x.name === 'PowerShell') && coLenhDieuPhoi(x.input?.command))
     const u = o.message?.usage
     if (!u || typeof u.input_tokens !== 'number') continue
     const model = typeof o.message?.model === 'string' ? o.message.model : undefined

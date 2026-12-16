@@ -145,3 +145,17 @@ test('trang tổng: bấm công tắc gửi lamAm.dat đúng phiên; worker từ
   await panel.toggle({ testId: 'la-c1' })
   assert.deepEqual(goi[1], { sessionId: 'c1', bat: false })
 })
+
+test('báo động sắp nguội: dòng sắp nguội mà agent không chạy thì nền đỏ; đang chạy thì không; hết hạn ghi "đã nguội"', async () => {
+  const them = [...ds, d({ sessionId: 's-nguoi', workspace: 'nguoi', cache: { kind: 'cold', conLaiMs: 0, hetLuc: now - 60_000 } })]
+  panel = await mount(panelModule, { host: mockHost({ requests: { 'phien.ds': them } }) })
+  const sap = panel.find({ testId: 's-sap' }) as any
+  const chay = panel.find({ testId: 's-chay' }) as any
+  assert.equal(sap.props.background, 'danger')
+  assert.equal(sap.props.border, 'danger')
+  assert.notEqual(chay.props.background, 'danger')
+  assert.ok(panel.find({ text: /Cache sắp nguội, hết hạn/ }))
+  assert.ok(panel.find({ text: 'đã nguội' }))
+  assert.equal(panelModule.baoDong(d({ trangThai: 'done', cache: { kind: 'low', conLaiMs: 1 } })), true)
+  assert.equal(panelModule.baoDong(d({ trangThai: 'working', cache: { kind: 'low', conLaiMs: 1 } })), false)
+})

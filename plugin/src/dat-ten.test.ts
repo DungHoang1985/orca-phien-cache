@@ -5,6 +5,10 @@ import * as path from 'node:path'
 import { assert, test } from 'orca/testing'
 import { DatTen, idChat, KHOA_BAT_LUC, tenPhien, type Kho } from './dat-ten'
 
+// Worker ghi tệp sap-nguoi.json: trong phép kiểm ghi vào thư mục tạm, không đụng tệp thật
+// (lỗi gặp 16/12/2026: phép kiểm này đã ghi đè tệp thật mà lịch của Thủy Còi đọc).
+process.env.PHIEN_CACHE_SAP_NGUOI = path.join(os.tmpdir(), `phien-cache-thu-${process.pid}`, 'sap-nguoi.json')
+
 const khoGia = (dau: Record<string, unknown> = {}): Kho & { du: Record<string, unknown> } => {
   const du: Record<string, unknown> = { ...dau }
   return { du, get: async (k) => du[k] ?? null, set: async (k, v) => void (du[k] = v) }

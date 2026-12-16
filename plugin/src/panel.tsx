@@ -109,9 +109,9 @@ function nhanCache(d: DongTom): { chu: string; tone: Tone } | null {
     case 'warm':
       return { chu: d.cache.uocLuong ? 'ấm (ước lượng)' : 'cache ấm', tone: 'success' }
     case 'low':
-      return { chu: d.cache.uocLuong ? 'sắp nguội (ước lượng)' : 'sắp nguội', tone: 'warning' }
+      return { chu: d.cache.uocLuong ? 'sắp nguội (ước lượng)' : 'sắp nguội', tone: 'danger' }
     case 'cold':
-      return { chu: d.cache.uocLuong ? 'nguội (ước lượng)' : 'cache nguội', tone: 'danger' }
+      return { chu: d.cache.uocLuong ? 'đã nguội (ước lượng)' : 'đã nguội', tone: 'neutral' }
     case undefined:
       return d.agent === 'claude' ? { chu: 'chưa rõ hạn', tone: 'neutral' } : { chu: 'hạn cache không rõ', tone: 'neutral' }
     default:
@@ -131,6 +131,12 @@ export function nenLamNgan(d: DongTom): string | undefined {
   if (d.cache?.kind === 'cold') return 'Cache đã nguội: lần nhắn tới phải ghi lại'
   return undefined
 }
+
+/**
+ * Báo động (anh Dũng 16/12/2026): cache còn khoảng 10 phút (ngưỡng do worker tính, `loaiCache`) mà
+ * agent không đang chạy. Dòng đổi nền đỏ; Orca không có kiểu nhấp nháy cho bảng components.
+ */
+export const baoDong = (d: DongTom) => d.cache?.kind === 'low' && d.trangThai !== 'working'
 
 /** Phiên cần chú ý: sắp nguội mà không đang chạy, hoặc đang chờ anh. */
 export const canChuY = (d: DongTom) =>
@@ -198,7 +204,7 @@ function DongPhien(props: { d: DongTom }) {
   // Mỗi phiên một ô có viền, cách nhau (góp ý anh Dũng 15/12/2026: không chia ô thì rối mắt).
   // Phiên cần chú ý có viền màu cảnh báo.
   return (
-    <Box border={canChuY(d) ? 'warning' : true} radius="md" padding="sm" gap="xs">
+    <Box border={baoDong(d) ? 'danger' : canChuY(d) ? 'warning' : true} background={baoDong(d) ? 'danger' : undefined} radius="md" padding="sm" gap="xs">
       <Row justify="between" align="center" gap="xs">
         <Text weight="semibold" truncate>{`${ten(d.agent)} · ${d.workspace}`}</Text>
         {coChiTiet ? (
@@ -218,12 +224,19 @@ function DongPhien(props: { d: DongTom }) {
         {d.tyLeTrung !== undefined ? <Badge tone="neutral">{`dùng lại cache ${Math.round(d.tyLeTrung * 100)}%`}</Badge> : null}
       </Row>
       {(d.cache?.kind === 'warm' || d.cache?.kind === 'low') && d.cache.hetLuc ? (
+        <Text size="xs" muted={!baoDong(d)} tone={baoDong(d) ? 'danger' : undefined} weight={baoDong(d) ? 'semibold' : undefined}>
+          {baoDong(d) ? '⚠ Cache sắp nguội, hết hạn ' : 'Cache hết hạn '}
+          <RelativeTime at={d.cache.hetLuc} />
+        </Text>
+      ) : null}
+      {d.cache?.kind === 'cold' ? (
         <Text size="xs" muted>
-          Cache hết hạn <RelativeTime at={d.cache.hetLuc} />
+          Cache đã nguội{d.cache.hetLuc ? ' ' : ''}
+          {d.cache.hetLuc ? <RelativeTime at={d.cache.hetLuc} /> : null}
         </Text>
       ) : null}
       {nen ? (
-        <Text size="xs" tone={d.cache?.kind === 'low' || d.mucNguCanh === 2 ? 'warning' : undefined}>
+        <Text size="xs" tone={baoDong(d) ? 'danger' : d.cache?.kind === 'low' || d.mucNguCanh === 2 ? 'warning' : undefined}>
           {`→ ${nen}`}
         </Text>
       ) : null}

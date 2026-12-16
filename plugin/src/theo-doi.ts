@@ -10,7 +10,7 @@ import { k } from './core/dinh-dang'
 import { cacheNow, ctxLevel, hitNow, insights, type Insight } from './core/insights'
 import { tuPhien } from './core/tu-phien'
 import { docTang, type ViTri } from './doc-tang'
-import { gopBuoc, HAN_CACHE, HAN_UOC_LUONG, SAP_NGUOI_UOC_LUONG, type Buoc, type LoaiAgent } from './model'
+import { gopBuoc, HAN_CACHE, HAN_UOC_LUONG, loaiCache, type Buoc, type LoaiAgent } from './model'
 import { timTep, type Goc } from './tim-tep'
 
 type TrangThai = 'working' | 'blocked' | 'waiting' | 'done'
@@ -72,6 +72,8 @@ export type DongTom = {
   agent: string
   sessionId: string | null
   workspace: string
+  /** Tên dự án (project của workspace; không có thì tên workspace). */
+  duAn?: string
   trangThai: TrangThai
   tinhTrang: TinhTrang
   soBuoc: number
@@ -283,6 +285,7 @@ export class TheoDoi {
         agent: m.agent ?? 'khac',
         sessionId: m.sessionId,
         workspace: m.tenWs,
+        duAn: m.duAn ?? m.tenWs,
         trangThai: m.trangThai,
         tinhTrang: 'theo-doi',
         soBuoc: m.buoc.length
@@ -295,7 +298,9 @@ export class TheoDoi {
       if (d.tinhTrang === 'theo-doi' && laLoai(m.agent)) {
         const v = tuPhien({ agent: m.agent, sessionId: m.sessionId!, hanCache: HAN_CACHE[m.agent], buoc: m.buoc }, bay)
         const c = cacheNow(v)
-        if (c.kind !== 'none') d.cache = { kind: c.kind, conLaiMs: Math.max(0, c.left), hetLuc: c.end }
+        // Claude: ấm / sắp nguội theo ngưỡng chung 10 phút (loaiCache), không theo 25% hạn của lõi cũ.
+        if (c.kind === 'warm' || c.kind === 'low') d.cache = { kind: loaiCache(c.left, c.life), conLaiMs: Math.max(0, c.left), hetLuc: c.end }
+        else if (c.kind !== 'none') d.cache = { kind: c.kind, conLaiMs: Math.max(0, c.left), hetLuc: c.end }
         else {
           // Codex, Antigravity: hạn ước lượng tính từ bước cuối (không biết chắc, ghi rõ trên bảng).
           const han = HAN_UOC_LUONG[m.agent]
@@ -303,7 +308,7 @@ export class TheoDoi {
           if (han && cuoi) {
             const het = cuoi.at + han
             const con = het - bay
-            d.cache = { kind: con <= 0 ? 'cold' : con <= SAP_NGUOI_UOC_LUONG ? 'low' : 'warm', conLaiMs: Math.max(0, con), hetLuc: het, uocLuong: true }
+            d.cache = { kind: loaiCache(con, han), conLaiMs: Math.max(0, con), hetLuc: het, uocLuong: true }
           }
         }
         const ctx = ctxLevel(v)
@@ -332,8 +337,8 @@ const TEN: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigrav
 const phut = (ms: number) => `${Math.max(1, Math.round(ms / 60_000))} phút`
 
 /** Chữ, màu và lời nhắc khi rê chuột của thanh trạng thái. Hàm thuần. */
-export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' | 'warning'; tooltip: string } {
-  if (ds.length === 0) return { text: 'Không có agent', tone: 'neutral', tooltip: 'Phiên & cache: không có agent nào đang chạy.' }
+export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' | 'danger'; icon: 'gauge' | 'warning'; tooltip: string } {
+  if (ds.length === 0) return { text: 'Không có agent', tone: 'neutral', icon: 'gauge', tooltip: 'Phiên & cache: không có agent nào đang chạy.' }
   let am = 0
   let sapNguoi = 0
   let nguoi = 0
@@ -367,7 +372,7 @@ export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' |
     if (d.tinhTrang !== 'theo-doi') return `${ten}: chưa có số`
     const bits: string[] = []
     if (d.cache?.kind === 'warm' || d.cache?.kind === 'low') bits.push(`còn ${d.cache.uocLuong ? '~' : ''}${phut(d.cache.conLaiMs)}`)
-    else if (d.cache?.kind === 'cold') bits.push('nguội')
+    else if (d.cache?.kind === 'cold') bits.push('đã nguội')
     if (d.nguCanh !== undefined) bits.push(`${k(d.nguCanh)}${d.mucNguCanh === 2 ? ' mở phiên mới' : d.mucNguCanh === 1 ? ' nên /compact' : ''}`)
     return `${ten}: ${bits.join(', ')}`
   })
@@ -383,5 +388,12 @@ export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' |
     chon.push(dong[i])
     dai += dong[i].length + 1
   }
-  return { text: phan.join(' · '), tone: canhBao ? 'warning' : 'neutral', tooltip: chon.join('\n').slice(0, TOOLTIP_TOI_DA) }
+  // Báo động (anh Dũng 16/12/2026): có phiên sắp nguội mà agent không đang chạy thì đổi màu đỏ và
+  // biểu tượng cảnh báo. Orca không có kiểu nhấp nháy cho thanh trạng thái.
+  return {
+    text: canhBao ? `⚠ ${phan.join(' · ')}` : phan.join(' · '),
+    tone: canhBao ? 'danger' : 'neutral',
+    icon: canhBao ? 'warning' : 'gauge',
+    tooltip: chon.join('\n').slice(0, TOOLTIP_TOI_DA)
+  }
 }

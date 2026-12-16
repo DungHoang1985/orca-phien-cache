@@ -1,0 +1,135 @@
+// Phép kiểm báo sắp nguội 10 phút và lối cho máy (anh Dũng 16/12/2026). Dữ liệu tự dựng.
+import { promises as fs } from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
+import { assert, test } from 'orca/testing'
+import { dongMay, duongSapNguoi, ghiNguyenTu, noiDungSapNguoi, phutCon, TepSapNguoi } from './may'
+import { loaiCache, nguongSapNguoi } from './model'
+import type { CongTac } from './protocol'
+import { thanhTrangThai, type DongTom } from './theo-doi'
+
+const PHUT = 60_000
+const NOW = Date.parse('2026-12-16T02:00:00Z')
+
+test('ngưỡng sắp nguội: 10 phút cho hạn 1 giờ và 30 phút; hạn 5 phút thì 2 phút', () => {
+  assert.equal(nguongSapNguoi(60 * PHUT), 10 * PHUT)
+  assert.equal(nguongSapNguoi(30 * PHUT), 10 * PHUT)
+  assert.equal(nguongSapNguoi(5 * PHUT), 2 * PHUT)
+  assert.equal(loaiCache(11 * PHUT, 60 * PHUT), 'warm')
+  assert.equal(loaiCache(10 * PHUT, 60 * PHUT), 'low')
+  assert.equal(loaiCache(9 * PHUT, 30 * PHUT), 'low')
+  assert.equal(loaiCache(3 * PHUT, 5 * PHUT), 'warm')
+  assert.equal(loaiCache(2 * PHUT, 5 * PHUT), 'low')
+  assert.equal(loaiCache(0, 60 * PHUT), 'cold')
+})
+
+test('phút còn lại: làm tròn xuống, không âm, không biết thì null', () => {
+  assert.equal(phutCon(NOW + 9 * PHUT + 59_000, NOW), 9)
+  assert.equal(phutCon(NOW + 10 * PHUT, NOW), 10)
+  assert.equal(phutCon(NOW + 30_000, NOW), 0)
+  assert.equal(phutCon(NOW - 5 * PHUT, NOW), 0)
+  assert.equal(phutCon(undefined, NOW), null)
+})
+
+const d = (o: Partial<DongTom>): DongTom & { sessionId: string } => ({
+  agent: 'claude',
+  sessionId: 's1',
+  workspace: 'ws',
+  duAn: 'du-an',
+  trangThai: 'done',
+  tinhTrang: 'theo-doi',
+  soBuoc: 3,
+  ...o
+}) as DongTom & { sessionId: string }
+const ct = (o: Partial<CongTac>): CongTac => ({ bat: false, khoaLyDo: null, tatLyDo: null, lanToi: null, lyDoKhong: null, ...o })
+
+test('dòng cho máy: đủ trường, đúng phút còn lại, làm ấm, khóa và lý do', () => {
+  const x = dongMay(d({ cache: { kind: 'low', conLaiMs: 7 * PHUT, hetLuc: NOW + 7 * PHUT + 20_000 } }), NOW, ct({ bat: true }), 'orca-1')
+  assert.deepEqual(x, {
+    sessionId: 's1',
+    idOrca: 'orca-1',
+    duAn: 'du-an',
+    workspace: 'ws',
+    agent: 'claude',
+    trangThai: 'done',
+    tinhTrang: 'theo-doi',
+    phutCon: 7,
+    hetLuc: NOW + 7 * PHUT + 20_000,
+    uocLuong: false,
+    sapNguoi: true,
+    daNguoi: false,
+    lamAm: true,
+    khoa: false,
+    khoaLyDo: null
+  })
+  const khoa = dongMay(d({ cache: { kind: 'warm', conLaiMs: 40 * PHUT, hetLuc: NOW + 40 * PHUT } }), NOW, ct({ khoaLyDo: 'Dự án chưa có dòng quy tắc [phien-cache] trong CLAUDE.md.' }), undefined)
+  assert.equal(khoa.khoa, true)
+  assert.ok(/dòng quy tắc/.test(khoa.khoaLyDo!))
+  assert.equal(khoa.idOrca, null)
+  const nguoi = dongMay(d({ cache: { kind: 'cold', conLaiMs: 0, hetLuc: NOW - PHUT } }), NOW, ct({}), 'o')
+  assert.equal(nguoi.phutCon, 0)
+  assert.equal(nguoi.daNguoi, true)
+  const khongSo = dongMay(d({ tinhTrang: 'chua-nhan-ra' }), NOW, undefined, undefined)
+  assert.equal(khongSo.phutCon, null)
+  assert.equal(khongSo.khoa, true)
+})
+
+test('tệp sap-nguoi.json: chỉ phiên sắp nguội, nguội sớm nhất lên đầu, có giờ cập nhật', () => {
+  const ds = [
+    dongMay(d({ sessionId: 'a', cache: { kind: 'low', conLaiMs: 9 * PHUT, hetLuc: NOW + 9 * PHUT } }), NOW, ct({}), 'oa'),
+    dongMay(d({ sessionId: 'b', cache: { kind: 'warm', conLaiMs: 40 * PHUT, hetLuc: NOW + 40 * PHUT } }), NOW, ct({}), 'ob'),
+    dongMay(d({ sessionId: 'c', agent: 'codex', cache: { kind: 'low', conLaiMs: 3 * PHUT, hetLuc: NOW + 3 * PHUT, uocLuong: true } }), NOW, ct({}), 'oc'),
+    dongMay(d({ sessionId: 'e', cache: { kind: 'cold', conLaiMs: 0, hetLuc: NOW - PHUT } }), NOW, ct({}), 'oe')
+  ]
+  const nd = noiDungSapNguoi(ds, NOW)
+  assert.deepEqual(nd.sapNguoi.map((x) => x.sessionId), ['c', 'a'])
+  assert.equal(nd.soSapNguoi, 2)
+  assert.equal(nd.soPhienTheoDoi, 4)
+  assert.equal(nd.capNhat, '2026-12-16T02:00:00.000Z')
+  assert.equal(nd.nguongPhut, 10)
+  assert.equal(nd.sapNguoi[0].uocLuong, true)
+})
+
+test('tệp ghi lại mỗi phút và ngay khi danh sách đổi; ghi trọn (tệp tạm rồi đổi tên)', async () => {
+  const ghi: number[] = []
+  const t = new TepSapNguoi('x', async (_d, nd: any) => void ghi.push(nd.soSapNguoi))
+  const mot = [dongMay(d({ sessionId: 'a', cache: { kind: 'low', conLaiMs: 9 * PHUT, hetLuc: NOW + 9 * PHUT + 30_000 } }), NOW, ct({}), 'oa')]
+  assert.equal(await t.capNhat(mot, NOW), true)
+  assert.equal(await t.capNhat(mot, NOW + 20_000), false) // chưa tới 1 phút, không đổi
+  assert.equal(await t.capNhat([], NOW + 25_000), true) // danh sách đổi: ghi ngay
+  assert.equal(await t.capNhat([], NOW + 85_000 + 1), true) // đủ 1 phút: ghi lại
+  assert.deepEqual(ghi, [1, 0, 0])
+  const thu = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'pc-may-')), 'con', 'sap-nguoi.json')
+  await ghiNguyenTu(thu, { a: 1 })
+  assert.deepEqual(JSON.parse(await fs.readFile(thu, 'utf8')), { a: 1 })
+  assert.deepEqual((await fs.readdir(path.dirname(thu))).filter((f) => f.endsWith('.tam')), [])
+})
+
+test('đường tệp: %LOCALAPPDATA%\\phien-cache\\sap-nguoi.json; biến thử thay được', () => {
+  assert.equal(duongSapNguoi({ LOCALAPPDATA: 'C:\\U\\AppData\\Local' }), path.join('C:\\U\\AppData\\Local', 'phien-cache', 'sap-nguoi.json'))
+  assert.equal(duongSapNguoi({ PHIEN_CACHE_SAP_NGUOI: 'D:\\t\\a.json', LOCALAPPDATA: 'x' }), 'D:\\t\\a.json')
+})
+
+test('thanh trạng thái báo động: sắp nguội mà agent không chạy thì đỏ, biểu tượng cảnh báo; đang chạy thì không', () => {
+  const sap = d({ cache: { kind: 'low', conLaiMs: 5 * PHUT, hetLuc: NOW + 5 * PHUT } })
+  const t = thanhTrangThai([sap])
+  assert.equal(t.tone, 'danger')
+  assert.equal(t.icon, 'warning')
+  assert.ok(t.text.startsWith('⚠'))
+  const chay = thanhTrangThai([{ ...sap, trangThai: 'working' }])
+  assert.equal(chay.tone, 'neutral')
+  assert.equal(chay.icon, 'gauge')
+  assert.ok(thanhTrangThai([d({ cache: { kind: 'cold', conLaiMs: 0 } })]).tooltip.includes('đã nguội'))
+})
+
+test('mọi tệp kiểm có dựng worker đều chỉ tệp sap-nguoi.json vào thư mục tạm (không ghi đè tệp thật)', async () => {
+  const src = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
+  const sai: string[] = []
+  for (const f of await fs.readdir(src)) {
+    if (!/\.test\.tsx?$/.test(f)) continue
+    const s = await fs.readFile(path.join(src, f), 'utf8')
+    if (/\bmountWorker\b/.test(s) && /['"]\.\/worker['"]/.test(s) && !/process\.env\.PHIEN_CACHE_SAP_NGUOI\s*=/.test(s)) sai.push(f)
+  }
+  assert.deepEqual(sai, [])
+})
+
