@@ -3,8 +3,9 @@
 import { promises as fs } from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
-import { BO_SAU_DONE, TheoDoi, thanhTrangThai, type HostGoi } from './theo-doi'
+import { AN_SAU_NGUOI_MS, BO_SAU_DONE, conHien, TheoDoi, thanhTrangThai, type DongTom, type HostGoi } from './theo-doi'
 import type { Goc } from './tim-tep'
 import * as main from './worker'
 
@@ -347,3 +348,73 @@ test('tệp bị ghi lại cùng đường dẫn, lệnh giao việc nằm ngoà
   assert.equal(td.duLieuLamAm('claude-gl')?.dieuPhoi, true)
 })
 
+
+// Anh Dũng 16/12/2026: bảng, thanh trạng thái và lối cho máy không hiện phiên đã nguội quá 1 giờ
+// (tính từ lúc cache hết hạn); phiên có tin mới thì hiện lại như phiên mới.
+test('phiên nguội 59 phút vẫn hiện, 61 phút thì ẩn; có tin mới thì hiện lại', async () => {
+  const goc = await taoGoc()
+  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
+  const tep = path.join(cl, 'claude-an.jsonl')
+  await fs.writeFile(tep, claude('r1', 5, 900, 100)) // cache 1 giờ, hết hạn lúc NOW + 55 phút
+  let bay = NOW
+  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-an', 'waiting')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => bay)
+  await td.lamMoi()
+  const het = td.tom()[0].cache!.hetLuc!
+  assert.equal(het, NOW + 55 * 60_000)
+  bay = het + 59 * 60_000
+  await td.lamMoi()
+  assert.equal(td.tom()[0].cache?.kind, 'cold')
+  assert.equal(td.tomHien().length, 1)
+  assert.ok(thanhTrangThai(td.tomHien()).text.includes('1 nguội'))
+  bay = het + 61 * 60_000
+  await td.lamMoi()
+  assert.equal(td.tomHien().length, 0, 'nguội 61 phút phải ẩn')
+  assert.equal(thanhTrangThai(td.tomHien()).text, 'Không có agent')
+  // Chỉ ẩn, không bỏ: luật làm ấm và trang chi tiết vẫn thấy phiên.
+  assert.equal(td.tom().length, 1)
+  assert.ok(td.chiTiet('claude-an'))
+  // Tin mới (bước mới trong nhật ký) thì cache ấm lại và phiên hiện lại.
+  await fs.appendFile(tep, claude('r2', -(55 + 61 - 1), 1000, 50))
+  await td.lamMoi()
+  assert.equal(td.tomHien().length, 1, 'có tin mới phải hiện lại')
+  assert.equal(td.tomHien()[0].cache?.kind, 'warm')
+})
+
+test('Codex (hạn ước lượng) nguội quá 1 giờ cũng ẩn; agent đang chạy lượt mới thì không ẩn', async () => {
+  const goc = await taoGoc()
+  let bay = NOW
+  const host = hostGia({ w1: [ag('codex', 'codex-1')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
+  const td = new TheoDoi(host, goc, () => bay)
+  await td.lamMoi() // bước cuối NOW − 1 phút, hạn ước lượng 30 phút: nguội lúc NOW + 29 phút
+  bay = NOW + (29 + 59) * 60_000
+  assert.equal(td.tomHien().length, 1)
+  bay = NOW + (29 + 61) * 60_000
+  assert.equal(td.tomHien().length, 0)
+  host.ds.w1 = [ag('codex', 'codex-1', 'working')]
+  await td.lamMoi()
+  assert.equal(td.tomHien().length, 1, 'đang chạy thì hiện')
+})
+
+test('conHien: biên 60 phút, phiên không có số vẫn hiện', () => {
+  const d = (kind: string, hetLuc: number | undefined, trangThai: DongTom['trangThai'] = 'done'): DongTom => ({
+    agent: 'claude', sessionId: 's', workspace: 'w', trangThai, tinhTrang: 'theo-doi', soBuoc: 1,
+    cache: { kind, conLaiMs: 0, hetLuc }
+  })
+  assert.equal(AN_SAU_NGUOI_MS, 60 * 60_000)
+  assert.equal(conHien(d('cold', NOW - 59 * 60_000), NOW), true)
+  assert.equal(conHien(d('cold', NOW - 60 * 60_000), NOW), true)
+  assert.equal(conHien(d('cold', NOW - 61 * 60_000), NOW), false)
+  assert.equal(conHien(d('cold', NOW - 61 * 60_000, 'working'), NOW), true)
+  assert.equal(conHien(d('warm', NOW - 61 * 60_000), NOW), true)
+  assert.equal(conHien(d('cold', undefined), NOW), true)
+  assert.equal(conHien({ agent: 'khac', sessionId: null, workspace: 'w', trangThai: 'done', tinhTrang: 'khong-ho-tro', soBuoc: 0 }, NOW), true)
+})
+
+test('worker: bảng, thanh trạng thái, lối cho máy, công tắc làm ấm đều dùng danh sách đã lọc', async () => {
+  const src = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), 'worker.ts'), 'utf8')
+  assert.ok(!/td\s*\.\s*tom\(\)/.test(src), 'worker.ts không được dùng td.tom() (chưa lọc phiên nguội lâu)')
+  assert.ok(/'phien\.ds'[\s\S]{0,120}td\.tomHien\(\)/.test(src), 'phien.ds phải dùng tomHien')
+  assert.ok(/const dsMay[\s\S]{0,300}\.tomHien\(\)/.test(src), 'phien.may phải dùng tomHien')
+  assert.ok(/const congTacTatCa[\s\S]{0,200}td\.tomHien\(\)/.test(src), 'lamAm.ds phải dùng tomHien')
+  assert.ok(/const ds = td\.tomHien\(\)/.test(src), 'thanh trạng thái phải dùng tomHien')
+})

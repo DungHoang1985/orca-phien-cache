@@ -46,7 +46,7 @@ Plugin đang nạp dạng phát triển (`dev`) từ `D:\orca-phien-cache\plugin
    orca plugin dev request local.phien-cache phien.may --json
    ```
 
-   Kết quả ở `result.result`, mỗi phiên một mục:
+   Kết quả ở `result.result`, mỗi phiên một mục. **Từ 16/12/2026 (nhánh `an-phien-nguoi-lau`):** phiên đã nguội quá 60 phút (tính từ `hetLuc`) mà agent không đang chạy thì không có trong danh sách (cả bảng, thanh trạng thái, `phien.ds`, `lamAm.ds`, và `soPhienTheoDoi` của tệp sắp nguội); có tin mới thì cache ấm lại và phiên hiện lại. Chỉ ẩn, plugin vẫn theo dõi (luật làm ấm không đổi):
    - `sessionId`: id gốc của agent (dùng để bật/tắt);
    - `idOrca`: id phiên chat Orca (null nếu plugin chưa thấy sự kiện của phiên);
    - `duAn`, `workspace`, `agent` (`claude` / `codex` / `antigravity`);

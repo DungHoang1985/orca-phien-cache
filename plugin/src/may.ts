@@ -8,6 +8,8 @@
 // 3. Tệp %LOCALAPPDATA%\phien-cache\sap-nguoi.json: phiên sắp nguội, ghi lại mỗi phút (và ngay khi
 //    danh sách đổi), để lịch theo dõi của Thủy Còi đọc mà không tốn token gọi Orca.
 //
+// Phiên đã nguội quá 1 giờ không có trong danh sách (theo-doi.ts conHien, anh Dũng 16/12/2026).
+//
 // RIÊNG TƯ: chỉ có id, tên dự án / workspace, loại agent, trạng thái, giờ, cờ. Không có tiêu đề phiên.
 import { promises as fs } from 'node:fs'
 import * as os from 'node:os'

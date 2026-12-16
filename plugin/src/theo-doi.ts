@@ -93,6 +93,20 @@ export type DongTom = {
 
 export const SO_BUOC_CHI_TIET = 30
 
+/**
+ * Phiên đã nguội quá bấy lâu (tính từ lúc cache hết hạn) thì không hiện trên bảng, thanh trạng thái
+ * và lối cho máy (anh Dũng 16/12/2026): mở lại phiên đó là nạp cache lại từ đầu như phiên mới.
+ * Chỉ ẩn, không thôi theo dõi: có tin mới thì cache ấm lại, phiên hiện lại.
+ */
+export const AN_SAU_NGUOI_MS = 60 * 60_000
+
+/** Phiên còn hiện không: ẩn khi đã nguội quá AN_SAU_NGUOI_MS mà agent không đang chạy. Hàm thuần. */
+export function conHien(d: DongTom, now: number): boolean {
+  if (d.cache?.kind !== 'cold' || d.cache.hetLuc === undefined) return true
+  if (d.trangThai === 'working') return true // đang chạy lượt mới: bước mới sắp có, cache sẽ ấm lại
+  return now - d.cache.hetLuc <= AN_SAU_NGUOI_MS
+}
+
 export type ChiTiet = { dong: DongTom; nenLam: Insight[]; buoc: Omit<Buoc, 'khoa'>[] }
 
 export class TheoDoi {
@@ -296,6 +310,13 @@ export class TheoDoi {
     return { dong, nenLam, buoc: m.buoc.slice(-SO_BUOC_CHI_TIET).map(({ khoa: _k, ...b }) => b) }
   }
 
+  /** Các phiên hiện cho người và máy (bỏ phiên đã nguội quá 1 giờ, xem conHien). */
+  tomHien(): DongTom[] {
+    const bay = this.now()
+    return this.tom().filter((d) => conHien(d, bay))
+  }
+
+  /** Mọi phiên đang theo dõi, kể cả phiên ẩn (luật làm ấm và trang chi tiết dùng). */
   tom(): DongTom[] {
     const bay = this.now()
     const out: DongTom[] = []

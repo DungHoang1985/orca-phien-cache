@@ -55,7 +55,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   const congTacTatCa = async (): Promise<Record<string, CongTac>> => {
     const t = await lamAm.trang()
     const ra: Record<string, CongTac> = {}
-    for (const d of td.tom()) {
+    for (const d of td.tomHien()) {
       if (!d.sessionId || d.tinhTrang !== 'theo-doi' || !LOAI_DUOC_MO.includes(d.agent)) continue
       const tt = t[d.sessionId]
       const lt = lamAm.lanToi(d.sessionId, tt)
@@ -75,7 +75,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const ct = await congTacTatCa()
     const ids = ((await orca.storage.get(KHOA_ID_ORCA)) as Record<string, string> | null) ?? {}
     return td
-      .tom()
+      .tomHien()
       .filter((d): d is DongTom & { sessionId: string } => !!d.sessionId)
       .map((d) => dongMay(d, now, ct[d.sessionId], ids[d.sessionId]))
   }
@@ -87,7 +87,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     let buoc = 'lamMoi'
     try {
       await td.lamMoi()
-      const ds = td.tom()
+      const ds = td.tomHien() // phiên nguội quá 1 giờ không hiện (theo-doi.ts conHien)
       // Báo các bảng đang mở khi danh sách đổi (bảng không tự hỏi lại theo giờ). Lỗi ở đây
       // không được chặn việc cập nhật thanh trạng thái.
       const dsChu = JSON.stringify(ds.map(({ cache, ...d }) => ({ ...d, cache: cache && { kind: cache.kind, hetLuc: cache.hetLuc } })))
@@ -201,7 +201,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   })
   orca.panels.handle('phien.ds', async () => {
     await td.lamMoi()
-    return JSON.parse(JSON.stringify(td.tom()))
+    return JSON.parse(JSON.stringify(td.tomHien()))
   })
   orca.panels.handle('phien.chiTiet', async ({ sessionId }) => {
     await td.lamMoi()
