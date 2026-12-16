@@ -380,7 +380,7 @@ test('phiên nguội 59 phút vẫn hiện, 61 phút thì ẩn; có tin mới th
   assert.equal(td.tomHien()[0].cache?.kind, 'warm')
 })
 
-test('Codex (hạn ước lượng) nguội quá 1 giờ cũng ẩn; agent đang chạy lượt mới thì không ẩn', async () => {
+test('Codex (hạn ước lượng) nguội quá 1 giờ cũng ẩn; trạng thái working (có thể kẹt) không làm hiện lại', async () => {
   const goc = await taoGoc()
   let bay = NOW
   const host = hostGia({ w1: [ag('codex', 'codex-1')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
@@ -392,7 +392,7 @@ test('Codex (hạn ước lượng) nguội quá 1 giờ cũng ẩn; agent đang
   assert.equal(td.tomHien().length, 0)
   host.ds.w1 = [ag('codex', 'codex-1', 'working')]
   await td.lamMoi()
-  assert.equal(td.tomHien().length, 1, 'đang chạy thì hiện')
+  assert.equal(td.tomHien().length, 0, 'working mà không có bước mới vẫn ẩn')
 })
 
 test('conHien: biên 60 phút, phiên không có số vẫn hiện', () => {
@@ -404,7 +404,7 @@ test('conHien: biên 60 phút, phiên không có số vẫn hiện', () => {
   assert.equal(conHien(d('cold', NOW - 59 * 60_000), NOW), true)
   assert.equal(conHien(d('cold', NOW - 60 * 60_000), NOW), true)
   assert.equal(conHien(d('cold', NOW - 61 * 60_000), NOW), false)
-  assert.equal(conHien(d('cold', NOW - 61 * 60_000, 'working'), NOW), true)
+  assert.equal(conHien(d('cold', NOW - 61 * 60_000, 'working'), NOW), false)
   assert.equal(conHien(d('warm', NOW - 61 * 60_000), NOW), true)
   assert.equal(conHien(d('cold', undefined), NOW), true)
   assert.equal(conHien({ agent: 'khac', sessionId: null, workspace: 'w', trangThai: 'done', tinhTrang: 'khong-ho-tro', soBuoc: 0 }, NOW), true)

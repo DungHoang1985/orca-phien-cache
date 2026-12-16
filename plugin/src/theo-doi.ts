@@ -100,10 +100,12 @@ export const SO_BUOC_CHI_TIET = 30
  */
 export const AN_SAU_NGUOI_MS = 60 * 60_000
 
-/** Phiên còn hiện không: ẩn khi đã nguội quá AN_SAU_NGUOI_MS mà agent không đang chạy. Hàm thuần. */
+/**
+ * Phiên còn hiện không: ẩn khi đã nguội quá AN_SAU_NGUOI_MS. Hàm thuần. Không xét trạng thái Orca
+ * (`working` có thể bị kẹt, Codex review 16/12): chỉ bước mới trong nhật ký làm phiên hiện lại.
+ */
 export function conHien(d: DongTom, now: number): boolean {
   if (d.cache?.kind !== 'cold' || d.cache.hetLuc === undefined) return true
-  if (d.trangThai === 'working') return true // đang chạy lượt mới: bước mới sắp có, cache sẽ ấm lại
   return now - d.cache.hetLuc <= AN_SAU_NGUOI_MS
 }
 
