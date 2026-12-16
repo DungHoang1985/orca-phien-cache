@@ -1,13 +1,13 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 16/12/2026, khoảng 09:40 (worker của Thủy Còi, việc "làm cho xong plugin").
+Cập nhật: 16/12/2026, khoảng 09:55 (worker của Thủy Còi, việc "làm cho xong plugin").
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
 ## Đợt 16/12/2026: làm cho xong plugin (xem `HOAN-THIEN-KET-QUA.md`)
 
-Nhánh `gd5-hoan-thien` (nối tiếp `gd4-dat-ten-lam-am`).
+Nhánh `gd5-hoan-thien` (nối tiếp `gd4-dat-ten-lam-am`), đã gộp vào `main`.
 
 - **Lỗi nạp bảng:** đã sửa (bảng kéo theo `node:` qua `lam-am.ts`); có máy chặn. Bảng thật nạp được, ảnh `plugin/.orca/shots/that-cong-tac.png`.
 - **Dừng giữa việc:** thử thật 5/5 đạt; ca anh bấm dừng thì plugin tự chặn (Claude, Codex).
@@ -16,6 +16,19 @@ Nhánh `gd5-hoan-thien` (nối tiếp `gd4-dat-ten-lam-am`).
 - **Công tắc làm ấm trên từng dòng bảng tổng**, khóa thì có lý do ngay cạnh.
 - **Báo sắp nguội 10 phút:** dòng nền đỏ, thanh trạng thái đỏ. Hết hạn ghi "đã nguội".
 - **Lối cho Thủy Còi** (mục dưới).
+- **Gộp `main` (09:34–09:53):** chuỗi gd0 → gd1 → gd2 → gd3 → gd4 → gd5 gộp tiến thẳng (fast-forward) theo thứ tự. Kiểm từng bước trên worktree tạm:
+
+  | Bước | Phép kiểm | Ca cố ý sai trượt đúng |
+  |---|---|---|
+  | gd0 | 7/7 (plugin thăm dò) | chưa có bộ ca |
+  | gd1 | 25/25 | 22/22 |
+  | gd2 | 33/33 | 34/34 |
+  | gd3 | 40/40 | 43/43 |
+  | gd4 | 79/79 | 83/83 |
+  | gd5 | 109/109 | 128/128 |
+
+  Codex review một vòng trước khi gộp: DUYỆT sau 2 lần sửa (`HOAN-THIEN-KET-QUA.md` mục 6). `main` = `0369fb5`, đã đẩy GitHub.
+- **Nạp lại từ `main` (09:53):** thư mục `D:\orca-phien-cache` chuyển sang `main`, `orca plugin dev reload plugin`: đang chạy, không đòi duyệt lại, quyền không đổi (`agent:read`, `workspace:read`, `storage:own`, `settings:own`). Bảng mở không lỗi (ảnh `plugin/.orca/shots/that-main.png`, `errors: []`).
 
 ### Bật làm ấm cho dự án (dòng quy tắc `[phien-cache]`)
 
