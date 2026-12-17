@@ -344,14 +344,25 @@ test('Codex lần 4 ca 4c: key trong danh mục đọc ra null: hiện mất key
   assert.deepEqual(await b.rq('model.dat', { dich: 'groq/m2', bat: true }), { ok: true })
 })
 
-test('key đọc lỗi mãi: xóa vẫn quên được (secrets.delete cũng lỗi), rồi hết nạp thiếu', async () => {
+test('key đọc lỗi mãi + secrets.delete lỗi: xóa trả xoa_loi, key KHÔNG bị quên (còn trong danh sách, chờ xóa, vẫn trong bộ che); delete chạy lại được thì xóa xong', async () => {
   const host = hostMoi({ storage: khoCo(), secrets: { [`key.${ID}`]: K } })
   const b = await dungWorker(host, { secretsGet: (k) => (k === `key.${ID}` ? 'loi' : null) })
-  b.orca.secrets.delete = async () => {
-    throw new Error('x')
+  const xoaGoc = b.orca.secrets.delete
+  let hong = true
+  b.orca.secrets.delete = async (k: string) => {
+    if (hong) throw new Error('x')
+    return xoaGoc(k)
   }
   assert.equal((await b.rq('key.ds')).keys[0].matKhoa, true)
+  assert.deepEqual(await b.rq('key.xoa', { id: ID }), { ok: false, ma: 'xoa_loi' })
+  const con = (await b.rq('key.ds')).keys
+  assert.equal(con.length, 1, 'key phải còn trong danh sách')
+  assert.equal(con[0].bat, false)
+  assert.equal(host.data().secrets[`key.${ID}`], K, 'key còn trong kho bí mật')
+  assert.deepEqual(await b.rq('model.dat', { dich: 'groq/m2', bat: true }), { ok: false, ma: 'nap_thieu' })
+  hong = false
   assert.deepEqual(await b.rq('key.xoa', { id: ID }), { ok: true })
+  assert.equal(host.data().secrets[`key.${ID}`], undefined)
   assert.deepEqual(await b.rq('model.dat', { dich: 'groq/m2', bat: true }), { ok: true })
 })
 

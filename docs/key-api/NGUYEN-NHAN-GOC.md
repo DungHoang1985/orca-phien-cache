@@ -66,7 +66,7 @@ Kết luận của phản biện: đúng hướng, đóng được họ «đua»
 | 5 | NẶNG | `toLowerCase` đổi độ dài (`İ`) làm lệch vị trí che; cắt đôi cặp surrogate | Chỉ hạ A–Z (`haThuong`); không cắt giữa cặp surrogate. Phép thử ca 3 có `İ`, dò 300 luồng ngẫu nhiên có emoji; ca `xh-9f` |
 | 6 | VỪA | Đổi bộ nhớ trước khi ghi; `xoa/bat/gioiHan` sửa chung mảng ngoài hàng đợi | Mọi chỗ: ghi xong mới đổi bộ nhớ. Danh mục key: tính bản mới TỪ bản hiện hành bên trong khóa ghi (`sua`). Ca 4b, `xh-9i` |
 | 7 | VỪA | `key.them` dở dang để K mồ côi | Hoàn tác: xóa khỏi kho bí mật, bỏ khỏi bộ che. Phép thử + `xh-9j` |
-| 8 | VỪA | Key đọc lỗi mãi làm kẹt nạp thiếu | Mỗi lệnh thử nạp lại (dưới khóa). Key mất/đọc lỗi hiện «mất key»; xóa nó thì quên luôn dù `secrets.delete` lỗi — plugin thôi coi đó là bí mật đã nhận và thôi dùng nó. Ca 4c + `xh-9l` |
+| 8 | VỪA | Key đọc lỗi mãi làm kẹt nạp thiếu | Mỗi lệnh thử nạp lại (dưới khóa). Key mất/đọc lỗi hiện «mất key»; xóa nó mà `secrets.delete` thành công thì bỏ metadata và gỡ nạp thiếu; `secrets.delete` lỗi thì trả `xoa_loi`, KHÔNG quên key (sửa theo Duet NHẸ 2: quên thì key nằm lại trong kho bí mật, không còn đường xóa và hết được kiểm mảnh). Ca 4c + `xh-9l` |
 | 9 | VỪA | Tiền tố công khai chỉ loại ở HTTP | Dùng chung một tập mảnh cho mọi chỗ (mục 3.4) |
 | 10 | VỪA | Dữ liệu cũ đi thẳng ra bảng khi chưa dọn | Dọn chạy mỗi lần nạp chuyển sang đủ (cả lần nạp lại). Khi chưa đủ thì dữ liệu cũ của BẢN TRƯỚC (chưa gộp, chỉ có trên máy thử) có thể hiện ra bảng: chấp nhận, ghi ở mục 6 |
 | 11 | VỪA | Blocklist có mảnh trùng thì mất «đã xác minh» mãi | Đúng, chấp nhận (an toàn: chỉ mở link nhà chính chủ); bảng ghi rõ lý do «có tên miền trùng một đoạn key đã lưu» |

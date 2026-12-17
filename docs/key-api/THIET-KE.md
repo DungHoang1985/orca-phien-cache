@@ -163,6 +163,8 @@ Vì sao đủ: một kết nối TCP đã thiết lập không chuyển được
 
 **Token đọc ra sao:** `goi_cong.py` đọc Credential Manager bằng `CredReadW` (thư viện chuẩn, không cần cài `keyring`; máy này chưa cài `keyring`, đo 17/12). Blob ghi theo định dạng `keyring` WinVault (UTF-16LE, user `local`), nên `keyring.get_password("phien-cache-cong", "local")` vẫn đọc được nếu sau này cài. Kịch bản PowerShell ghi token được nhúng trong `cred.ts` và chạy bằng `-EncodedCommand` (đối số chỉ có lệnh và tên target đã kiểm mẫu), token qua stdin, cửa sổ ẩn.
 
+**Giới hạn đã biết (Duet vòng 1, VỪA 2): plugin Orca khác nghe cổng 3101.** Bước xác minh chỉ chứng minh đầu bên kia của kết nối là `Orca.exe` đã cài, chạy cùng tài khoản. Nó **không** chứng minh đó là worker của phien-cache. Mọi plugin Orca đều chạy trong chính `Orca.exe`; nếu một plugin khác (hoặc plugin này chưa chạy mà plugin khác đã chiếm cổng 3101) nghe cổng đó thì khách vẫn đạt cả bốn bước, và plugin kia nhận token cổng cùng prompt. Phép thử «kẻ chiếm cổng nhận 0 byte» (bảng dưới) chỉ đúng với kẻ chiếm **không phải** `Orca.exe` cùng tài khoản. Không chặn bằng máy được ở khách: tiến trình `Orca.exe` không cho biết plugin nào nghe cổng. Hệ quả: cài plugin lạ vào Orca thì plugin đó đọc được prompt đi qua cổng; chỉ cài plugin mình tin. Chưa có cách chặn; muốn chặn phải thêm bước chứng minh danh tính worker (cần Orca cấp cơ chế) hoặc đổi cổng sang tiến trình riêng. Việc nợ đã nêu với Thủy Còi.
+
 Kẽ hở còn lại phải ghi rõ: tiến trình **cùng tài khoản** vốn đọc được token trong Credential Manager, nên không cơ chế nào ở cổng chống được nó. Khi nào cần chống, phải tách cổng sang tài khoản dịch vụ riêng (ngoài Đợt 1).
 
 | Phép thử | Ca cố ý sai phải trượt |
@@ -175,7 +177,7 @@ Kẽ hở còn lại phải ghi rõ: tiến trình **cùng tài khoản** vốn 
 | Đổi token: token cũ 401 | không xóa token cũ trong bộ nhớ |
 | Mọi route, kể cả `GET /v1/models` và một đường dẫn lạ, khi thiếu token: 401, máy chủ giả nhận 0 | miễn token cho `/v1/models` |
 | Dò tĩnh bảng route: không route nào được bỏ bước kiểm Bearer, và không còn `xac-thuc` | thêm lại route `xac-thuc` miễn token |
-| Khách Python (`test_goi_cong.py`; «Orca» giả chạy bằng node.exe, kẻ chiếm cổng chạy bằng python.exe): kẻ chiếm cổng nhận **0 byte**. **Đổi máy chủ sau lúc tra và trước lúc kết nối trong cùng một lần gọi** (đúng tình huống Codex nêu): cách tra cũ vẫn thấy «Orca» đang nghe, nhưng máy thay thế nhận 0 token và 0 prompt. Đổi máy giữa hai lần gọi, và khi `http.client` tự mở lại kết nối: cũng 0 | bỏ bước xác minh; tra tiến trình nghe cổng trước rồi mới kết nối (cách cũ); lưu kết quả tra từ lần trước |
+| Khách Python (`test_goi_cong.py`; «Orca» giả chạy bằng node.exe, kẻ chiếm cổng chạy bằng python.exe): kẻ chiếm cổng nhận **0 byte** (kẻ chiếm cổng **không phải** `Orca.exe` cùng tài khoản; plugin Orca khác nghe cổng 3101 thì không chặn được: xem «Giới hạn đã biết» ở trên). **Đổi máy chủ sau lúc tra và trước lúc kết nối trong cùng một lần gọi** (đúng tình huống Codex nêu): cách tra cũ vẫn thấy «Orca» đang nghe, nhưng máy thay thế nhận 0 token và 0 prompt. Đổi máy giữa hai lần gọi, và khi `http.client` tự mở lại kết nối: cũng 0 | bỏ bước xác minh; tra tiến trình nghe cổng trước rồi mới kết nối (cách cũ); lưu kết quả tra từ lần trước |
 | Trạm OpenCode: cổng nhận token cổng, không nhận mã phiên; sai mã phiên 401 và cổng nhận 0; kẻ chiếm cổng nhận 0 (kể cả đổi máy sau lúc tra, trước lúc kết nối, và giữa hai kết nối); biến môi trường chỉ có ở tiến trình con | trạm không xác minh kết nối tới cổng; trạm nhận mọi mã phiên |
 
 ### 6.3 Ai được nhận prompt (NẶNG 4)
@@ -301,7 +303,7 @@ Toàn cổng:
 - **Tất cả key đang nghỉ:** trả lỗi ngay, gọi nhà cung cấp 0 lần.
 
 **Xoay khi chạm 90% hạn mức** (quy tắc anh Dũng đặt 17/12/2026):
-- **Khi đo được** hạn mức của một key (header `x-ratelimit-limit-*` và `x-ratelimit-remaining-*` của lần gọi trước, hoặc giới hạn anh nhập cho key, so với bộ đếm của cổng) và **đã dùng ≥ 90%** ở bất kỳ cửa sổ nào (yêu cầu/token, phút/ngày): coi key đó **đang nghỉ** tới lúc cửa sổ đặt lại. Giờ đặt lại lấy từ `x-ratelimit-reset-*`; không có thì tới hết cửa sổ. Yêu cầu kế dùng key khác **ngay**, không đợi 429.
+- **Khi đo được** hạn mức của một key (header `x-ratelimit-limit-*` và `x-ratelimit-remaining-*` của lần gọi trước, hoặc giới hạn anh nhập cho key, so với bộ đếm của cổng) và **đã dùng ≥ 90%** ở bất kỳ cửa sổ nào (yêu cầu/token, phút/ngày): coi key đó **đang nghỉ** tới lúc cửa sổ đặt lại. Giờ đặt lại lấy từ `x-ratelimit-reset-*` (số giây, mốc epoch, hoặc thời lượng của Groq/OpenAI như `2m59.56s`, `7.66s`, `250ms`: `docThoiLuong` trong `loi.ts`); không đọc được thì tới hết cửa sổ. Yêu cầu kế dùng key khác **ngay**, không đợi 429.
 - Áp dụng tương tự cho **cả nhà** (hay nhóm «dự án») khi hạn mức chung chạm 90%.
 - Chuyển sang nhà khác vẫn chỉ khi dự phòng đã bật (mục 6.3). Nếu không còn key nào dưới 90%, trả `nha_429`, **không** dùng tiếp 10% còn lại. Giờ đặt lại sớm nhất chỉ ghi trong thân lỗi (`dat_lai_luc`) và trên bảng, **không** đặt thành header `Retry-After`: giờ đó là ước tính của cổng, không phải lời hẹn của nhà cung cấp.
 - **Không đo được** hạn mức thì giữ luật cũ: xoay khi gặp 429.
@@ -527,7 +529,7 @@ Luật mới thêm vào thiết kế (mỗi luật có phép thử trong `vong1.
 - **Token:** Đổi và Thu hồi chạy tuần tự; Thu hồi khóa xác thực **ngay khi lệnh đến** và tăng số thế hệ, lệnh Đổi đang chờ không thể bật lại token.
 - **OpenCode:** tạo và kiểm Job Object trước; sinh tiến trình con ở trạng thái **tạm dừng**; gán vào Job; chỉ cho chạy khi gán thành công; lỗi thì hủy con và đóng handle. Trạm theo dõi socket khách song song, khách ngắt thì cắt ngay kết nối lên cổng (cả khi đang chờ header lẫn giữa hai sự kiện SSE).
 - **Ngân sách:** đánh dấu cần lưu ngay khi trừ lượt; tắt plugin hay đổi cổng thì dừng nhận, hủy lượt đang chạy, ghi trạng thái lần cuối rồi mới bỏ đối tượng cổng; lưu lỗi thì giữ cờ để ghi lại.
-- **Xóa key:** tắt và đánh dấu chờ xóa trước; chỉ bỏ metadata sau khi kho bí mật xóa thành công; lỗi thì trả `xoa_loi`, key chờ xóa không được dùng.
+- **Xóa key:** tắt và đánh dấu chờ xóa trước; chỉ bỏ metadata sau khi kho bí mật xóa thành công; lỗi thì trả `xoa_loi`, key chờ xóa không được dùng. Key mà kho bí mật **đọc** lỗi cũng theo luật này: `secrets.delete` lỗi thì key không bị «quên» (còn trong danh sách, còn trong bộ che), vì quên thì key nằm lại trong kho bí mật mà bảng hết đường xóa (Duet NHẸ 2).
 - **Phạm vi nghỉ** (thay bảng ở §6.6): `cap` (5xx, model bị cấm) · `key` (lỗi xác thực, 402: chỉ riêng key đó) · `nhom` (hết ngày: chung dự án) · `capNhom` (429 theo phút: chung dự án trên cùng model). Hạn mức đo được qua header của key gắn dự án lưu và tra **theo dự án**.
 - **Thử tiếp** chỉ khi nhận HTTP 401/402/403/429/5xx; 400, 404, 413… không gửi lịch sử sang key hay nhà khác, kể cả khi thân lỗi nói «api key not valid».
 - **Bảng:** sửa đích và thứ tự của chuỗi, chọn nhà được nhận khi bật dự phòng, ô ngân sách ngày, giới hạn lượt/ngày cho từng key (lệnh mới `key.gioiHan`), ô gỡ chặn tên miền.

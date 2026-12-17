@@ -243,11 +243,28 @@ export function soNguyen(v: string | null | undefined): number | undefined {
   return /^\d{1,12}$/.test(t) ? Number(t) : undefined
 }
 
+/**
+ * Giờ đặt lại dạng thời lượng của Groq/OpenAI: `2m59.56s`, `7.66s`, `1h2m3s`, `250ms`, `1d2h`, `6m0s`.
+ * Trả mili giây (làm tròn lên); null nếu không đúng dạng (rỗng, đơn vị lạ/lặp/sai thứ tự, số âm, thừa chữ).
+ * Chuỗi chỉ có số thuần (`60`, `1.5`) coi là giây. Số lớn quá 1e7 giây (~115 ngày) coi là không hợp lệ.
+ */
+export function docThoiLuong(v: string | null | undefined): number | null {
+  if (typeof v !== 'string') return null
+  const t = v.trim().toLowerCase()
+  if (!t || t.length > 40) return null
+  if (/^\d{1,9}(\.\d{1,9})?$/.test(t)) return Math.ceil(Number(t) * 1000)
+  const m = /^(?:(\d{1,6}(?:\.\d{1,9})?)d)?(?:(\d{1,6}(?:\.\d{1,9})?)h)?(?:(\d{1,9}(?:\.\d{1,9})?)m(?!s))?(?:(\d{1,9}(?:\.\d{1,9})?)s)?(?:(\d{1,12}(?:\.\d{1,9})?)ms)?$/.exec(t)
+  if (!m) return null
+  const [d, h, mi, s, ms] = m.slice(1).map((x) => (x === undefined ? 0 : Number(x)))
+  const tong = ((d * 24 + h) * 60 + mi) * 60_000 + s * 1000 + ms
+  return Number.isFinite(tong) && tong <= 1e10 ? Math.ceil(tong) : null
+}
+
 export type CuaSo = { ten: string; limit: number; remaining: number; datLaiLuc: number }
 
 /**
  * Đọc header hạn mức `x-ratelimit-limit-<ten>` / `x-ratelimit-remaining-<ten>` / `x-ratelimit-reset-<ten>`
- * (và dạng không hậu tố của OpenRouter). Giờ đặt lại: số nguyên giây, hoặc mốc giây/mili giây; không đọc
+ * (và dạng không hậu tố của OpenRouter). Giờ đặt lại: số nguyên giây, mốc giây/mili giây, hoặc thời lượng `XhYmZ.Ws`/`…ms` (`docThoiLuong`); không đọc
  * được thì tới hết cửa sổ mặc định 60 giây (cửa sổ `…day…` thì tới nửa đêm UTC).
  */
 export function docHanMuc(get: (ten: string) => string | null, now: number): CuaSo[] {
@@ -257,12 +274,17 @@ export function docHanMuc(get: (ten: string) => string | null, now: number): Cua
     const limit = soNguyen(get(`x-ratelimit-limit${h}`))
     const remaining = soNguyen(get(`x-ratelimit-remaining${h}`))
     if (limit === undefined || remaining === undefined || limit === 0) continue
-    const r = soNguyen(get(`x-ratelimit-reset${h}`))
+    const tho = get(`x-ratelimit-reset${h}`)
+    const r = soNguyen(tho)
     let dat: number
-    if (r === undefined) dat = ten.includes('day') ? nuaDemUtcKe(now) : now + PHUT
-    else if (r > 1e12) dat = r
-    else if (r > 1e9) dat = r * 1000
-    else dat = now + r * 1000
+    if (r !== undefined) {
+      if (r > 1e12) dat = r
+      else if (r > 1e9) dat = r * 1000
+      else dat = now + r * 1000
+    } else {
+      const ms = docThoiLuong(tho)
+      dat = ms !== null ? now + ms : ten.includes('day') ? nuaDemUtcKe(now) : now + PHUT
+    }
     ra.push({ ten: ten || 'chung', limit, remaining: Math.min(remaining, limit), datLaiLuc: dat })
   }
   return ra

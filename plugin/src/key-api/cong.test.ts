@@ -7,7 +7,7 @@ import { afterEach, assert, test } from 'orca/testing'
 import { Cong, CAU_HINH_MAC_DINH } from './cong'
 import { BoChe } from './che'
 import { taoGoiRa, LoiGoiRa } from './goi-ra'
-import { RetryHintTracker } from './loi'
+import { RetryHintTracker, docHanMuc, docThoiLuong } from './loi'
 import { cho, choiceOk, dungCong, goiCong, guiTho, keyCua, maLoiCua, mayGia, tokenGia, traJson, donDep } from './thu-chung'
 
 afterEach(donDep)
@@ -736,6 +736,61 @@ test('ngân sách key bằng 0: 0 lần gọi, het_ngan_sach', async () => {
     await b.dong()
     await A.dong()
   }
+})
+
+// Duet vòng 1 VỪA 1: Groq gửi `x-ratelimit-reset-requests: 2m59.56s`; `soNguyen` bỏ nó nên giờ đặt lại thành 60 giây.
+test('docThoiLuong: h/m/s/ms, số lẻ, dạng Groq/OpenAI; dạng sai trả null', () => {
+  const ca: [string, number | null][] = [
+    ['2m59.56s', 179_560],
+    ['7.66s', 7660],
+    ['1h2m3s', 3_723_000],
+    ['1h', 3_600_000],
+    ['6m0s', 360_000],
+    ['250ms', 250],
+    ['20ms', 20],
+    ['1s250ms', 1250],
+    ['1m30ms', 60_030],
+    ['1d2h', 93_600_000],
+    ['1.5h', 5_400_000],
+    ['59.9999s', 60_000],
+    ['1.0005s', 1001],
+    ['60', 60_000],
+    ['1.5', 1500],
+    [' 2M5S ', 125_000],
+    ['', null],
+    ['abc', null],
+    ['5x', null],
+    ['-3s', null],
+    ['1s2m', null],
+    ['2m2m', null],
+    ['m5s', null],
+    ['5 s', null],
+    ['1e3s', null],
+    ['10000000000000s', null]
+  ]
+  for (const [vao, mong] of ca) assert.equal(docThoiLuong(vao), mong, `docThoiLuong(${JSON.stringify(vao)})`)
+  assert.equal(docThoiLuong(null), null)
+  assert.equal(docThoiLuong(undefined), null)
+})
+
+test('docHanMuc: giờ đặt lại dạng thời lượng của Groq (2m59.56s) = 179,56 giây, không rơi về 60 giây', () => {
+  const now = 1_700_000_000_000
+  const loc = (reset: string | null, ten = 'requests') => (k: string) =>
+    ({ [`x-ratelimit-limit-${ten}`]: '1000', [`x-ratelimit-remaining-${ten}`]: '50', [`x-ratelimit-reset-${ten}`]: reset as string })[k] ?? null
+  const dat = (reset: string | null, ten?: string) => docHanMuc(loc(reset, ten), now)[0].datLaiLuc - now
+  assert.equal(dat('2m59.56s'), 179_560)
+  assert.equal(dat('7.66s'), 7660)
+  assert.equal(dat('1h2m3s'), 3_723_000)
+  assert.equal(dat('250ms'), 250)
+  assert.equal(dat('60'), 60_000)
+  assert.equal(dat('120'), 120_000)
+  assert.equal(dat('2m59.56s', 'tokens'), 179_560)
+  // không đọc được: mặc định 60 giây (cửa sổ ngày: tới nửa đêm UTC), không ném lỗi
+  assert.equal(dat('rác'), 60_000)
+  assert.equal(dat('2m59.56s', 'requests-day') > 0, true)
+  assert.equal(dat('rác', 'requests-day') > 60_000, true)
+  // mốc epoch giây vẫn đọc như cũ (mốc mili giây 13 chữ số: `soNguyen` chỉ nhận ≤ 12 chữ số nên rơi về mặc định, có từ trước, ngoài phạm vi)
+  assert.equal(docHanMuc(loc(String(Math.floor(now / 1000) + 90)), now)[0].datLaiLuc, (Math.floor(now / 1000) + 90) * 1000)
 })
 
 test('90%: limit=100 remaining=9 → key 2; remaining=11 → vẫn key 1; remaining=10 (ranh giới) → key 2; mọi key ≥ 90% → 0 lần gọi', async () => {

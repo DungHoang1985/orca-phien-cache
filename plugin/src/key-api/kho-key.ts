@@ -273,28 +273,26 @@ export class KhoKey {
   }
 
   /** Xóa: tắt và đánh dấu chờ xóa TRƯỚC; chỉ bỏ metadata sau khi kho bí mật xóa thành công (điểm 6).
-   *  Key mà kho bí mật không đọc được (mất, hay đọc lỗi): xóa lỗi vẫn bỏ metadata («quên key») — plugin thôi coi
-   *  nó là bí mật đã nhận và thôi dùng nó; đây là đường duy nhất gỡ trạng thái nạp thiếu do key đó. */
+   *  Kể cả key mà kho bí mật đọc lỗi hay không thấy: `secrets.delete` lỗi thì KHÔNG quên key (không bỏ metadata,
+   *  không bỏ khỏi bộ che) — nếu quên, key vẫn nằm trong kho bí mật mà bảng hết đường xóa và plugin thôi kiểm mảnh
+   *  của nó (Duet NHẸ 2). Xóa được ở kho bí mật thì bỏ metadata, dù đọc key đó từng lỗi: đó là đường gỡ nạp thiếu. */
   async xoa(id: string): Promise<{ ok: boolean; ma?: string }> {
     const co = await this.sua((meta) => {
       if (!meta.some((x) => x.id === id)) return { kq: false }
       return { kq: true, meta: meta.map((x) => (x.id === id ? { ...x, bat: false, choXoa: true } : x)) }
     })
     if (!co) return { ok: false, ma: 'khong_co' }
-    const quen = this.mat.has(id) || this.loiDoc.has(id)
     try {
       await hanGio(this.secrets.delete(BM_KEY(id)))
     } catch {
-      if (!quen) return { ok: false, ma: 'xoa_loi' }
+      return { ok: false, ma: 'xoa_loi' }
     }
     await this.sua((meta) => ({ kq: null, meta: meta.filter((x) => x.id !== id) }))
-    const k = this.khoa.get(id)
     this.khoa.delete(id)
     this.mat.delete(id)
     this.loiDoc.delete(id)
-    // Key mất/đọc lỗi đã bị quên: KHÔNG tự đặt «đủ»; lệnh bảng sau nạp lại (có dọn dữ liệu cũ, nạp cấu hình).
+    // Key đọc lỗi/mất đã xóa được: KHÔNG tự đặt «đủ»; lệnh bảng sau nạp lại (có dọn dữ liệu cũ, nạp cấu hình).
     // Không bỏ khỏi bộ che: dữ liệu nhận trong phiên vẫn được kiểm với key đã xóa tới khi khởi động lại (thừa, an toàn).
-    void k
     return { ok: true }
   }
 
