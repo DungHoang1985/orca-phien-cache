@@ -114,8 +114,26 @@ export class KhuyenMai {
     private now: () => number = Date.now,
     private log: (s: string) => void = () => {},
     /** Tín hiệu vòng đời worker: tắt plugin thì hủy nguồn đang tải và không tải nguồn kế (điểm 14). */
-    private song?: AbortSignal
+    private song?: AbortSignal,
+    /** Tên miền gỡ chặn được phép lưu (không chứa mảnh bí mật); hỏi lại NGAY trước mỗi lần ghi (NẶNG 1). */
+    private sach: (s: string) => boolean = () => true
   ) {}
+
+  /** Hàng đợi ghi `keyApi.km.loc`: mỗi lần cập nhật đọc bản MỚI NHẤT, áp `fn`, lọc `goChan` rồi mới ghi.
+   *  Mọi lần ghi khóa này đều đi qua đây (phép kiểm tĩnh); không giữ bản đọc từ trước khi tải mạng. */
+  private hangLoc: Promise<unknown> = Promise.resolve()
+  private capNhatLoc(fn: (st: TrangThaiLoc) => TrangThaiLoc | null): Promise<TrangThaiLoc> {
+    const viec = this.hangLoc.then(async () => {
+      const cu = await this.loc()
+      const moi = fn(cu)
+      if (moi === null) return cu
+      const ghi = { ...moi, goChan: moi.goChan.filter((d) => this.sach(d)) }
+      await this.kho.set(KHOA_LOC, ghi)
+      return ghi
+    })
+    this.hangLoc = viec.catch(() => {})
+    return viec
+  }
 
   async loc(): Promise<TrangThaiLoc> {
     const v = (await this.kho.get(KHOA_LOC)) as TrangThaiLoc | null
@@ -164,13 +182,14 @@ export class KhuyenMai {
   private async kiemThat(ep: boolean): Promise<{ ok: boolean; ma?: string; soTinMoi?: number }> {
     if (!(await this.batTai())) return { ok: false, ma: 'tat' }
     const now = this.now()
-    let st = await this.loc()
-    // Blocklist: bỏ cả bản mới nếu sai một điều kiện bất kỳ.
+    // Tải trước, chưa đọc trạng thái: trong lúc tải anh có thể gỡ chặn hay thêm key (Codex lần 2, NẶNG 1).
     const bl = await this.tai(KM_URL.blocklist)
-    st = apBlocklist(st, bl === null ? { ok: false, lyDo: 'tai_loi' } : xetBanMoi(docBlocklist(bl), st.banTot?.domains.length ?? null, ep), now)
     const wl = await this.tai(KM_URL.watchlist)
-    st = apWatchlist(st, wl === null ? null : docWatchlist(wl), now, ep)
-    await this.kho.set(KHOA_LOC, st)
+    // Blocklist: bỏ cả bản mới nếu sai một điều kiện bất kỳ. Áp lên bản mới nhất, trong hàng đợi ghi.
+    const st = await this.capNhatLoc((cu) => {
+      const s1 = apBlocklist(cu, bl === null ? { ok: false, lyDo: 'tai_loi' } : xetBanMoi(docBlocklist(bl), cu.banTot?.domains.length ?? null, ep), now)
+      return apWatchlist(s1, wl === null ? null : docWatchlist(wl), now, ep)
+    })
     if (!st.lanTai?.ok) this.log(`[km] bo_ban_moi ${st.lanTai?.lyDo}`)
 
     const chup = ((await this.kho.get(KHOA_CHUP)) as { nha?: ChupNha; claw?: string[] } | null) ?? {}
@@ -214,16 +233,12 @@ export class KhuyenMai {
   }
 
   /** Bỏ khỏi danh sách gỡ chặn mọi tên miền chứa mảnh bí mật (NẶNG 1); ghi lại nếu đổi. */
-  async locBiMat(sach: (s: string) => boolean): Promise<void> {
-    const st = await this.loc()
-    const con = st.goChan.filter(sach)
-    if (con.length !== st.goChan.length) await this.kho.set(KHOA_LOC, { ...st, goChan: con })
+  async locBiMat(): Promise<void> {
+    await this.capNhatLoc((st) => (st.goChan.every((d) => this.sach(d)) ? null : st))
   }
 
   async goChan(d: string): Promise<void> {
-    const st = await this.loc()
-    if (!st.goChan.includes(d)) st.goChan.push(d)
-    await this.kho.set(KHOA_LOC, st)
+    await this.capNhatLoc((st) => (st.goChan.includes(d) ? st : { ...st, goChan: [...st.goChan, d] }))
   }
 
   /** Lịch hằng ngày: tải khi bật và lần trước đã quá 24 giờ. */

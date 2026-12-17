@@ -181,7 +181,17 @@ CA: list[tuple] = [
     ('py v1-15: máy giả không dọn tệp', 'py', 'test_goi_cong.py', '        self._thu_muc.cleanup()\n', ''),
     # ---------- Codex xác nhận hẹp vòng 1 (PR #6 tại 19b8f799) ----------
     ('xh-1: không lọc khóa trạng thái nghỉ chứa mảnh key', 'plugin', K + 'cong.ts', '    const ban = (k: string) => this.che.coManh(k) || this.che.coManhThuong(k)', '    const ban = (_k: string) => false'),
-    ('xh-1: không lọc danh sách gỡ chặn', 'plugin', K + 'khuyen-mai.ts', '    const con = st.goChan.filter(sach)', '    const con = st.goChan'),
+    ('xh-1: không lọc danh sách gỡ chặn (lớp KhuyenMai)', 'plugin', K + 'khuyen-mai.ts', 'goChan: moi.goChan.filter((d) => this.sach(d))', 'goChan: moi.goChan'),
+    # Codex xác nhận hẹp lần 2 (351ffe13), NẶNG 1: km.kiem ghi lại bản đọc trước khi tải.
+    ('xh-1b: km.kiem áp lên bản đọc trước khi tải', 'plugin', K + 'khuyen-mai.ts',
+     [('    const bl = await this.tai(KM_URL.blocklist)\n', '    const cu0 = await this.loc()\n    const bl = await this.tai(KM_URL.blocklist)\n'),
+      ('const st = await this.capNhatLoc((cu) => {', 'const st = await this.capNhatLoc((_cu) => {\n      const cu = cu0')], ''),
+    ('xh-1c: hàng đợi ghi keyApi.km.loc không tuần tự', 'plugin', K + 'khuyen-mai.ts', 'const viec = this.hangLoc.then(async () => {', 'const viec = Promise.resolve().then(async () => {'),
+    ('xh-1d: khoSach không lọc', 'plugin', K + 'json-thuan.ts', 'const y = locSach(jsonThuan(v), sach)', 'const y = jsonThuan(v)'),
+    ('xh-1g: khoSach cắt từng trường của phần tử mảng (mục tin thiếu tieuDe)', 'plugin', K + 'json-thuan.ts', 'if (Array.isArray(v)) return v.filter((x) => !coBan(x, sach))', 'if (Array.isArray(v)) return v.map((x) => locSach(x, sach)).filter((x) => x !== undefined)'),
+    ('xh-1e: worker bỏ bọc khoSach', 'plugin', K + 'worker-key.ts', 'khoSach(khoJson(orca.storage as any), sach)', 'khoJson(orca.storage as any)'),
+    ('xh-1f: worker bỏ cả hai lớp lọc (kịch bản Codex lần 2 ở mức worker)', 'plugin', K + 'worker-key.ts',
+     [('khoSach(khoJson(orca.storage as any), sach)', 'khoJson(orca.storage as any)'), ('st.song.signal, sach)', 'st.song.signal)')], ''),
     # Lọc goChan ở km.ds là lớp thứ hai (danh sách đã lọc khi lưu/thêm key): bỏ riêng lớp đó thì phép thử vẫn đạt, nên không có ca riêng.
     ('xh-5: cổng mới nạp lại bản đã lưu (không giữ bản trong bộ nhớ)', 'plugin', K + 'worker-key.ts', '    c.nap(trangThaiNho ?? (await', '    c.nap(null ?? (await'),
     ('xh-6: Thử key đang chờ xóa', 'plugin', K + 'kho-key.ts', 'return m && k && !m.choXoa && this.baoVe.ok', 'return m && k && this.baoVe.ok'),

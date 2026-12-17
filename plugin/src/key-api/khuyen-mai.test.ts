@@ -224,3 +224,41 @@ test('lưu tin: storage chỉ có tin và trạng thái lọc, không có thân 
   assert.ok(kho.m.has(KHOA_LOC) && kho.m.has(KHOA_TIN))
   assert.equal(JSON.stringify([...kho.m.values()]).includes('reason'), false)
 })
+
+// Codex xác nhận hẹp lần 2 (NẶNG 1): kiem() giữ bản `keyApi.km.loc` đọc TRƯỚC khi tải rồi ghi đè. Lớp
+// KhuyenMai tự lọc (kho thô, không qua khoSach) và không làm mất lần gỡ chặn xảy ra trong lúc tải.
+test('NẶNG 1 (Codex lần 2): kiem() ghi bản mới nhất, lọc goChan theo bí mật lúc ghi, không mất gỡ chặn đồng thời', async () => {
+  const kho = khoGia({ [KHOA_LOC]: { ...trangThaiLocRong(), goChan: ['bimat123456.com'] } })
+  const biMat = new Set<string>()
+  const sach = (d: string) => ![...biMat].some((b) => d.includes(b))
+  let tha!: () => void
+  const giu = new Promise<void>((r) => (tha = r))
+  let daGoi!: () => void
+  const daGoiDau = new Promise<void>((r) => (daGoi = r))
+  const g = goiGia(DU)
+  let lan = 0
+  const goiRa: GoiRa = async (url, yc) => {
+    if (lan++ === 0) {
+      daGoi()
+      await giu
+    }
+    return g.fn(url, yc)
+  }
+  const km = new KhuyenMai(goiRa, kho, async () => true, () => NOW, () => {}, undefined, sach)
+  const dang = km.kiem()
+  await daGoiDau
+  biMat.add('bimat123456') // «thêm key» trong lúc tải
+  await km.goChan('them.example') // anh gỡ chặn trong lúc tải
+  tha()
+  assert.equal((await dang).ok, true)
+  const st = kho.m.get(KHOA_LOC) as TrangThaiLoc
+  assert.deepEqual(st.goChan, ['them.example'])
+  assert.ok(st.banTot, 'kết quả tải vẫn được ghi')
+})
+
+test('keyApi.km.loc: hai lần gỡ chặn cùng lúc đều được giữ (cập nhật tuần tự, không ghi đè lẫn nhau)', async () => {
+  const kho = khoGia()
+  const km = new KhuyenMai(goiGia(DU).fn, kho, async () => true, () => NOW)
+  await Promise.all([km.goChan('a.example'), km.goChan('b.example'), km.goChan('c.example')])
+  assert.deepEqual([...(kho.m.get(KHOA_LOC) as TrangThaiLoc).goChan].sort(), ['a.example', 'b.example', 'c.example'])
+})

@@ -157,3 +157,41 @@ test('mọi tệp nguồn key-api/ dùng LF (không có \\r); máy dò bắt đ�
   assert.deepEqual(sai, [])
   assert.equal(coCR('a\r\nb'), true)
 })
+
+// Lỗi lặp lại (Codex vòng 1 điểm 1, xác nhận hẹp lần 1 và lần 2 NẶNG 1, PR #6): mảnh key lọt vào storage
+// qua một đường ghi trạng thái mới hay một bản đọc cũ. Chặn tổng quát: worker chỉ có MỘT kho ghi, dựng bằng
+// khoSach (lọc bí mật lúc ghi); không tệp nào khác ngoài kho-key.ts dựng kho storage; `keyApi.km.loc` chỉ
+// ghi trong hàng đợi capNhatLoc.
+export function viPhamGhiSach(tep: Record<string, string>): string[] {
+  const sai: string[] = []
+  for (const [p, s0] of Object.entries(tep)) {
+    const s = boChuThich(s0)
+    const ten = path.basename(p)
+    const dung = (s.match(/\bkhoJson\(/g) ?? []).length
+    if (ten === 'worker-key.ts') {
+      if (!/const luuTru = khoSach\(khoJson\(orca\.storage\b[^\n]*\), sach\)/.test(s)) sai.push(`${ten}: luuTru không qua khoSach`)
+      if (dung !== 1) sai.push(`${ten}: khoJson ×${dung}`)
+      if (/\borca\.storage\b(?!\.get\()(?! as any\), sach\))/.test(s)) sai.push(`${ten}: dùng orca.storage ngoài get/khoSach`)
+    } else if (!['json-thuan.ts', 'kho-key.ts'].includes(ten) && dung > 0) sai.push(`${ten}: khoJson`)
+    if (ten === 'khuyen-mai.ts') {
+      const n = (s.match(/\.set\(KHOA_LOC\b/g) ?? []).length
+      const trong = /private capNhatLoc\([\s\S]*?this\.kho\.set\(KHOA_LOC, ghi\)/.test(s)
+      if (n !== 1 || !trong) sai.push(`${ten}: ghi KHOA_LOC ngoài capNhatLoc`)
+    }
+  }
+  return sai
+}
+
+test('mọi đường ghi trạng thái của worker Key API qua khoSach; keyApi.km.loc chỉ ghi qua capNhatLoc; máy dò bắt ca cố ý sai', () => {
+  const tep: Record<string, string> = {}
+  for (const p of tepNguon(KEY)) tep[p] = docTep(p)
+  assert.deepEqual(viPhamGhiSach(tep), [])
+  const w = path.join(KEY, 'worker-key.ts')
+  const km = path.join(KEY, 'khuyen-mai.ts')
+  // Ca cố ý sai: bỏ bọc khoSach; dựng kho thứ hai; ghi KHOA_LOC thẳng ngoài hàng đợi.
+  assert.deepEqual(viPhamGhiSach({ [w]: tep[w].replace('khoSach(khoJson(orca.storage as any), sach)', 'khoJson(orca.storage as any)') }), ['worker-key.ts: luuTru không qua khoSach', 'worker-key.ts: dùng orca.storage ngoài get/khoSach'])
+  assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + '\nconst k2 = khoJson(orca.storage as any)\n' }), ['worker-key.ts: khoJson ×2', 'worker-key.ts: dùng orca.storage ngoài get/khoSach'])
+  assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + '\nvoid orca.storage.set("x", 1)\n' }), ['worker-key.ts: dùng orca.storage ngoài get/khoSach'])
+  assert.deepEqual(viPhamGhiSach({ [km]: tep[km].replace('  async goChan(d: string): Promise<void> {', '  async goChan(d: string): Promise<void> {\n    await this.kho.set(KHOA_LOC, await this.loc())') }), ['khuyen-mai.ts: ghi KHOA_LOC ngoài capNhatLoc'])
+  assert.deepEqual(viPhamGhiSach({ [path.join(KEY, 'cong.ts')]: 'const k = khoJson(x)' }), ['cong.ts: khoJson'])
+})

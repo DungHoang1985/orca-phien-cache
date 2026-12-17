@@ -4,6 +4,7 @@
 import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { cho, choiceOk, donDep, goiCong, maLoiCua, mayGia, traJson } from './thu-chung'
 import { congHienTai, kichHoatKeyApi, tatKeyApi, type TuyChonKeyApi } from './worker-key'
+import { khoJson, khoSach } from './json-thuan'
 
 afterEach(async () => {
   await tatKeyApi()
@@ -79,6 +80,8 @@ test('NẶNG 1: model groq/K bị 403 (nghỉ cặp key+model), rồi thêm key 
   assert.equal((await w.request('key.them', { nha: 'groq', nhan: 'b', khoa: K }, KEY_PANEL)).ok, true)
   const banDangNghi = JSON.stringify(await w.request('key.ds', undefined, KEY_PANEL)) + JSON.stringify(await w.request('cong.trangThai', undefined, KEY_PANEL))
   assert.equal(banDangNghi.includes(K), false)
+  // Lớp Cong.locBiMat riêng (storage còn được khoSach lọc lần nữa nên không đủ để kiểm lớp này).
+  assert.equal(JSON.stringify(congHienTai()!.xuat()).includes(K), false, 'trạng thái cổng trong bộ nhớ chứa key')
   await w.deactivate()
   assert.equal(JSON.stringify(host.data().storage).includes(K), false, 'trạng thái đã lưu chứa key')
   const { w: w2 } = await dungWorker(host, tc)
@@ -129,4 +132,60 @@ test('VỪA 6: secrets.delete lỗi (key chờ xóa): «Thử» bị từ chối
   const kq = await w.request('key.thu', { id }, KEY_PANEL)
   assert.equal(kq.ok, false)
   assert.equal(A.nhan.length, 0)
+})
+
+// Codex xác nhận hẹp lần 2 (351ffe13): NẶNG 1 vẫn tái hiện. Gỡ chặn K.com → km.kiem, giữ lần tải đầu →
+// thêm key K → cho tải tiếp: km.kiem ghi lại bản danh sách gỡ chặn đọc TRƯỚC khi tải, K lọt vào storage.
+test('NẶNG 1 (Codex lần 2): km.kiem đang tải thì thêm key K: storage không chứa K, kể cả sau khi tắt worker', async () => {
+  const K = keyThuong()
+  const host = hostMoi()
+  const fetchGoc = globalThis.fetch
+  let tha!: () => void
+  const dangGiu = new Promise<void>((r) => (tha = r))
+  let daGoi!: () => void
+  const daGoiDau = new Promise<void>((r) => (daGoi = r))
+  let lan = 0
+  globalThis.fetch = (async (_url: string) => {
+    if (lan++ === 0) {
+      daGoi()
+      await dangGiu
+    }
+    return new Response('khong co', { status: 404 })
+  }) as typeof fetch
+  try {
+    const { w, orca } = await dungWorker(host, {})
+    assert.equal((await w.request('km.goChan', { domain: `${K}.com` }, KEY_PANEL)).ok, true)
+    await orca.settings.set('taiTinKhuyenMai', true)
+    await cho(20)
+    const kiem = w.request('km.kiem', undefined, KEY_PANEL)
+    await daGoiDau
+    assert.equal((await w.request('key.them', { nha: 'groq', nhan: 'a', khoa: K }, KEY_PANEL)).ok, true)
+    tha()
+    await kiem
+    assert.equal(JSON.stringify(await w.request('km.ds', undefined, KEY_PANEL)).includes(K), false)
+    assert.equal(JSON.stringify(host.data().storage).includes(K), false, 'storage chứa key sau km.kiem')
+    await w.deactivate()
+    assert.equal(JSON.stringify(host.data().storage).includes(K), false, 'storage chứa key sau khi tắt worker')
+  } finally {
+    globalThis.fetch = fetchGoc
+  }
+})
+
+/** Ghi một trạng thái có mảnh K ở mọi chỗ (khóa, giá trị, phần tử mảng, lồng sâu) qua `boc`; trả bản đã lưu. */
+async function ghiQua(boc: typeof khoSach, K: string): Promise<string> {
+  const m = new Map<string, unknown>()
+  const sach = (s: string) => !s.toLowerCase().includes(K.slice(3, 11).toLowerCase())
+  const kho = boc(khoJson({ get: async (k: string) => m.get(k), set: async (k: string, v: unknown) => void m.set(k, v) }), sach)
+  await kho.set('keyApi.km.loc', { goChan: [`${K}.com`, 'tot.example'], nghi: { [`cap:groq/${K.toUpperCase()}`]: 1, 'cap:groq/m': 2 }, sau: [{ x: [K] }], tin: [{ id: 't1', tieuDe: `trích ${K}` }, { id: 't2', tieuDe: 'sạch' }], so: 3, rong: null })
+  return JSON.stringify(m.get('keyApi.km.loc'))
+}
+
+test('khoSach (chặn tổng quát NẶNG 1): mảnh bí mật bị bỏ ở mọi chỗ; phần tử mảng dính mảnh bị bỏ nguyên (không để mục tin thiếu trường); bọc không lọc thì trượt', async () => {
+  const K = keyThuong()
+  const ra = await ghiQua(khoSach, K)
+  assert.equal(ra.toLowerCase().includes(K.slice(3, 11)), false)
+  assert.deepEqual(JSON.parse(ra), { goChan: ['tot.example'], nghi: { 'cap:groq/m': 2 }, sau: [], tin: [{ id: 't2', tieuDe: 'sạch' }], so: 3, rong: null })
+  // Ca cố ý sai: bọc chỉ chuyển tiếp (không lọc) → bản lưu chứa K.
+  const khongLoc = ((kho: any) => kho) as unknown as typeof khoSach
+  assert.equal((await ghiQua(khongLoc, K)).includes(K), true)
 })
