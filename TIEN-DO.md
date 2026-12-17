@@ -5,6 +5,29 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 17/12/2026 — sửa 3 điểm Codex xác nhận hẹp vòng 1 (PR #6, task_27834dd88325)
+
+Viết 17/12/2026 cuối ngày. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3`, PR #6 trên GitHub, `orca plugin test plugin`, `python -I cong-cu/key-api/test_goi_cong.py`, `python -I cong-cu/key-api/test_vong1.py`, `python -I cong-cu/thu-ca-sai-key-api.py`).
+Kỹ năng nên gọi: `orca-plugin-authoring` (host-api, testing), `orchestration` (Codex xác nhận hẹp), `agent-skills:security-and-hardening`.
+Nhánh `DungHoang1985/key-api-tab`, PR #6 nháp, **chưa gộp**. SHA trước: `19b8f79`; SHA sau lần sửa này: xem `git log -1` (ghi trong tin báo Thủy Còi).
+
+| Điểm | Codex nói | Đã sửa | Phép thử (trượt trên 19b8f799) · ca cố ý sai |
+|---|---|---|---|
+| NẶNG 1 | Key nguyên văn còn trong `keyApi.trangThai.nghi` (model `groq/K` bị 403 rồi mới thêm key K) và trong danh sách gỡ chặn (`K.com`) | `Cong.locBiMat()` bỏ khóa nghỉ / hạn mức nhóm chứa mảnh bí mật khi nạp, trước khi lưu, và ngay khi thêm key (lưu lại ngay); `KhuyenMai.locBiMat()` lọc `goChan` khi khởi động và khi thêm key; `km.ds` lọc lần nữa; so khớp không phân biệt hoa thường cho tên miền (`BoChe.coManhThuong`) | `vong1b.test.ts` NẶNG 1 (2 ca, gồm qua khởi động lại) · `xh-1` ×2 (lớp lọc ở `km.ds` là lớp thứ hai, không có ca riêng) |
+| NẶNG 5 | Lần ghi cuối khi đổi cổng lỗi → cổng mới nạp bản cũ, ngân sách tổng 1 mà nhận 200 lần hai | Giữ bản đếm trong bộ nhớ (`trangThaiNho`) cho cổng mới nạp; ghi lỗi thì dựng cờ để lịch theo lô ghi lại | NẶNG 5 (storage.set của `keyApi.trangThai` lỗi đúng lúc đổi cổng) · `xh-5` |
+| VỪA 6 | `key.thu` vẫn gửi key đang chờ xóa | `khoaCua` trả null khi `choXoa` | VỪA 6 · `xh-6` |
+
+Kết quả kiểm (17/12/2026): `orca plugin test plugin` 222/222 (3 lượt liền); `tsc` sạch; `test_goi_cong.py` 12/12; `test_vong1.py` 6/6; ca cố ý sai mới `xh-*` 4/4 trượt đúng, đối chứng đạt.
+
+Ngoài phạm vi nhưng phải chỉnh để lượt đối chứng chạy được: phép thử «thân > 4 MB → 413» vẫn chập chờn (RST). Nguyên nhân: header `Connection: close` làm Node tự hủy socket ngay sau câu trả lời khi khách còn gửi. Đã bỏ header đó cho 413, xả dữ liệu tới khi khách gửi xong (tối đa thêm 8 MB hoặc 5 giây) rồi đóng; 9 lượt chạy liền sạch. Ca cũ «chỉ đọc Content-Length» vẫn trượt đúng.
+
+**Việc nợ:**
+- `cong-cu/key-api/test_vong1.py` dòng ~95, 98, 155 dùng `open(...).read()` khi đọc PID/trạng thái → `ResourceWarning` dưới `-W error::ResourceWarning` (Codex nêu). Đổi sang `with` hay `Path.read_text()`. Chưa sửa (anh/Thủy Còi dặn để lần sau).
+- Ca cũ «Worker không ghi tệp sắp nguội» hở sẵn từ `main`.
+- Chưa chạy lại trọn 96 ca Key API + 134 ca cũ sau lần sửa này (chỉ chạy các ca `xh-*`, ca Content-Length và đối chứng).
+
+**Bước 0 trên Orca thật (chưa đo, cần anh cho nạp bản dev và duyệt `secrets:own`):** `secrets.protection` thật và lưu/đọc qua khởi động lại; `listen`/`fetch` trong worker; `contributionId` thật của panel (`orca plugin check` dùng `panel` nên tab báo `not_permitted` ở đó; sai thì sửa hằng `PANEL_KEY`); tắt plugin giải phóng cổng; ghi Credential Manager từ worker; thử key thật và OpenCode thật.
+
 ## Sửa theo Codex kiểm mù vòng 1, PR #6 (17/12/2026, task_a04125621b5e)
 
 Phiên sau: kiểm lại trạng thái thật trước khi làm (`git log`, PR #6, các phép thử bên dưới). Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration`.

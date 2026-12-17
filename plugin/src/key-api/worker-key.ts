@@ -75,7 +75,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   let chuoi: Record<string, Chuoi> = {}
   let nganSach = { ...NGAN_SACH_MAC_DINH }
   /** Tên model / chuỗi / tên miền tự nhập: không chứa mảnh bí mật nào (điểm 1). */
-  const sach = (s: string) => !che.coManh(s)
+  const sach = (s: string) => !che.coManh(s) && !che.coManhThuong(s)
   const locChuoi = (c: Record<string, Chuoi>) =>
     Object.fromEntries(Object.entries(c).filter(([ten, v]) => sach(ten) && Array.isArray(v?.dich) && v.dich.every((d) => tachDich(d) && sach(d)))) as Record<string, Chuoi>
   const napCauHinh = async () => {
@@ -115,6 +115,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     } catch {}
   }
 
+  /** Bản trạng thái cổng cũ trong bộ nhớ (NẶNG 5). */
+  let trangThaiNho: unknown = null
   const taoCong = async (): Promise<void> => {
     if (!st.dangChay) return
     if (!kho.baoVe.ok) {
@@ -131,7 +133,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       log,
       () => (ban = true)
     )
-    c.nap(await orca.storage.get(KHOA_TRANG_THAI).catch(() => null))
+    c.nap(trangThaiNho ?? (await orca.storage.get(KHOA_TRANG_THAI).catch(() => null)))
     if (!st.dangChay || the !== st) return
     st.cong = c
     try {
@@ -149,10 +151,13 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     if (!c) return
     await c.dong()
     st.cong = null
+    // Giữ bản đếm trong bộ nhớ để cổng mới nạp lại, kể cả khi lần ghi cuối lỗi (Codex xác nhận hẹp, NẶNG 5).
+    trangThaiNho = c.xuat()
     try {
-      await luuTru.set(KHOA_TRANG_THAI, c.xuat() as any)
+      await luuTru.set(KHOA_TRANG_THAI, trangThaiNho as any)
       ban = false
     } catch {
+      ban = true // lịch ghi theo lô sẽ thử ghi lại từ cổng mới
       log('[cong] luu_cuoi_loi')
     }
   }
@@ -169,6 +174,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     // Nạp kho trước để bộ che biết bí mật, rồi mới lọc cấu hình (model/chuỗi chứa mảnh key thì bỏ).
     await kho.nap().catch(() => log('[key] nap_kho_loi'))
     await napCauHinh().catch(() => log('[key] nap_cau_hinh_loi'))
+    await km.locBiMat(sach).catch(() => log('[km] loc_loi'))
     await taoCong()
     if (!st.dangChay) return
     // Ghi trạng thái theo lô, tối đa 10 giây một lần. Chỉ số, mã, giờ.
@@ -212,7 +218,12 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   xu('key.them', async (i: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number }) => {
     const kq = await kho.them(i)
     // Key mới: lọc lại model/chuỗi đã lưu từ trước có chứa mảnh của nó (điểm 1).
-    if (kq.ok) await locLaiCauHinh()
+    if (kq.ok) {
+      await locLaiCauHinh()
+      // Cả dữ liệu dẫn xuất: khóa trạng thái nghỉ, danh sách gỡ chặn (Codex xác nhận hẹp, NẶNG 1).
+      await km.locBiMat(sach)
+      if (st.cong?.locBiMat()) await luuTru.set(KHOA_TRANG_THAI, st.cong.xuat() as any).catch(() => (ban = true))
+    }
     baoDoi()
     if (kq.ok && !st.cong?.diaChi && kho.baoVe.ok) await khoiDongLai()
     return kq.ok ? { ok: true } : { ok: false, ma: kq.ma }
@@ -318,7 +329,10 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     return { ok: true }
   })
 
-  xu('km.ds', async () => ({ bat: await batTai(), tin: await km.tin(), loc: await km.loc() }))
+  xu('km.ds', async () => {
+    const loc = await km.loc()
+    return { bat: await batTai(), tin: await km.tin(), loc: { ...loc, goChan: loc.goChan.filter(sach) } }
+  })
   xu('km.kiem', async (i: { ep?: boolean }) => {
     const kq = await km.kiem(i.ep === true)
     baoDoi()

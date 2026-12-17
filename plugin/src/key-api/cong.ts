@@ -383,14 +383,24 @@ export class Cong {
         if (n > this.cfg.thanToiDa) {
           this.ghi('qua_lon')
           phan.length = 0
-          this.traLoi(res, 'qua_lon', null, null, null, true)
+          // Không gửi `Connection: close`: với header đó Node tự hủy socket ngay sau câu trả lời → RST khi khách còn gửi.
+          this.traLoi(res, 'qua_lon')
           // Không hủy socket ngay: khách còn đang gửi mà hủy thì Windows gửi RST và khách không đọc được 413
-          // (phép thử chập chờn, 17/12/2026). Xả bỏ dữ liệu tới, cắt sau khi gửi xong câu trả lời, tối đa 1 giây.
+          // (phép thử chập chờn, 17/12/2026).
           const cat = () => {
             if (!req.socket.destroyed) req.socket.destroy()
           }
-          res.once('finish', () => this.henGio(cat, 200))
-          this.henGio(cat, 1000)
+          // Xả tới khi khách gửi xong (đóng bình thường, không RST); khách gửi thêm quá 8 MB hay quá 5 giây thì cắt.
+          let xa = 0
+          req.on('data', (d: Buffer) => {
+            xa += d.length
+            if (xa > 8 * 1024 * 1024) cat()
+          })
+          req.once('end', () => {
+            if (res.writableFinished) req.socket.end()
+            else res.once('finish', () => req.socket.end())
+          })
+          this.henGio(cat, 5000)
           return ket(null)
         }
         phan.push(d)
@@ -786,7 +796,26 @@ export class Cong {
 
   /** Bản lưu theo lô vào storage: chỉ số, mã và giờ. */
   xuat(): TrangThaiLuu {
+    this.locBiMat()
     return JSON.parse(JSON.stringify(this.st))
+  }
+
+  /** Bỏ mọi khóa trạng thái dẫn xuất từ chữ tự nhập (tên model trong khóa nghỉ, tên dự án) có chứa mảnh bí
+   *  mật đang giữ (Codex xác nhận hẹp vòng 1, NẶNG 1). Gọi khi nạp, khi thêm key và trước khi lưu. */
+  locBiMat(): boolean {
+    const ban = (k: string) => this.che.coManh(k) || this.che.coManhThuong(k)
+    let doi = false
+    for (const k of Object.keys(this.st.nghi))
+      if (ban(k)) {
+        delete this.st.nghi[k]
+        doi = true
+      }
+    for (const k of Object.keys(this.st.hanMucNhom ?? {}))
+      if (ban(k)) {
+        delete this.st.hanMucNhom![k]
+        doi = true
+      }
+    return doi
   }
   nap(v: unknown): void {
     if (!v || typeof v !== 'object') return
@@ -817,6 +846,7 @@ export class Cong {
     for (const [k, n] of Object.entries(o.nghi ?? {}))
       if (n && typeof n === 'object' && /^[a-z0-9_]{1,32}$/.test(String(n.ma))) st.nghi[k] = { den: so(n.den), ma: String(n.ma) }
     this.st = st
+    this.locBiMat()
   }
   /** Xóa trạng thái của key đã xóa. */
   boKey(id: string): void {

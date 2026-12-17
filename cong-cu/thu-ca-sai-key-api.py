@@ -179,6 +179,12 @@ CA: list[tuple] = [
         ('      if (this.song?.aborted) throw new DaTat()\n      this.log(', '      this.log('),
     ], ''),
     ('py v1-15: máy giả không dọn tệp', 'py', 'test_goi_cong.py', '        self._thu_muc.cleanup()\n', ''),
+    # ---------- Codex xác nhận hẹp vòng 1 (PR #6 tại 19b8f799) ----------
+    ('xh-1: không lọc khóa trạng thái nghỉ chứa mảnh key', 'plugin', K + 'cong.ts', '    const ban = (k: string) => this.che.coManh(k) || this.che.coManhThuong(k)', '    const ban = (_k: string) => false'),
+    ('xh-1: không lọc danh sách gỡ chặn', 'plugin', K + 'khuyen-mai.ts', '    const con = st.goChan.filter(sach)', '    const con = st.goChan'),
+    # Lọc goChan ở km.ds là lớp thứ hai (danh sách đã lọc khi lưu/thêm key): bỏ riêng lớp đó thì phép thử vẫn đạt, nên không có ca riêng.
+    ('xh-5: cổng mới nạp lại bản đã lưu (không giữ bản trong bộ nhớ)', 'plugin', K + 'worker-key.ts', '    c.nap(trangThaiNho ?? (await', '    c.nap(null ?? (await'),
+    ('xh-6: Thử key đang chờ xóa', 'plugin', K + 'kho-key.ts', 'return m && k && !m.choXoa && this.baoVe.ok', 'return m && k && this.baoVe.ok'),
     ('py: trạm trả lỗi sớm không đọc bỏ thân (RST)', 'py', 'goi_cong.py', '        self._bo_than()\n        b = json.dumps', '        b = json.dumps'),
 ]
 

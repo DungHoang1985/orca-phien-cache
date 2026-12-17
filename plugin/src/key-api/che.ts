@@ -62,7 +62,20 @@ export class BoChe {
   private sap(): void {
     this.ds = [...this.bm].sort((a, b) => b.length - a.length)
     this.manh = new Set()
-    for (const b of this.ds) for (let i = 0; i + MANH <= b.length; i++) this.manh.add(b.slice(i, i + MANH))
+    this.manhThuong = new Set()
+    for (const b of this.ds)
+      for (let i = 0; i + MANH <= b.length; i++) {
+        this.manh.add(b.slice(i, i + MANH))
+        this.manhThuong.add(b.slice(i, i + MANH).toLowerCase())
+      }
+  }
+  private manhThuong = new Set<string>()
+  /** Như coManh nhưng không phân biệt hoa thường (tên miền bị hạ chữ thường). */
+  coManhThuong(s: string): boolean {
+    if (typeof s !== 'string') return false
+    const t = s.toLowerCase()
+    for (let i = 0; i + MANH <= t.length; i++) if (this.manhThuong.has(t.slice(i, i + MANH))) return true
+    return false
   }
   /** Có chứa một mảnh ≥ 8 ký tự liền của bí mật nào đang giữ không (cho mọi trường tự nhập: nhãn, dự án, model…). */
   coManh(s: string): boolean {

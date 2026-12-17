@@ -213,6 +213,13 @@ export class KhuyenMai {
     }
   }
 
+  /** Bỏ khỏi danh sách gỡ chặn mọi tên miền chứa mảnh bí mật (NẶNG 1); ghi lại nếu đổi. */
+  async locBiMat(sach: (s: string) => boolean): Promise<void> {
+    const st = await this.loc()
+    const con = st.goChan.filter(sach)
+    if (con.length !== st.goChan.length) await this.kho.set(KHOA_LOC, { ...st, goChan: con })
+  }
+
   async goChan(d: string): Promise<void> {
     const st = await this.loc()
     if (!st.goChan.includes(d)) st.goChan.push(d)

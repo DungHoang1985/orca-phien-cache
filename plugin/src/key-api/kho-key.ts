@@ -230,7 +230,8 @@ export class KhoKey {
   khoaCua(id: string): { nha: IdNha; khoa: string } | null {
     const m = this.meta.find((x) => x.id === id)
     const k = this.khoa.get(id)
-    return m && k && this.baoVe.ok ? { nha: m.nha, khoa: k } : null
+    // Key chờ xóa (xóa khỏi kho bí mật lỗi) không được dùng cho bất cứ lệnh nào (Codex xác nhận hẹp, VỪA 6).
+    return m && k && !m.choXoa && this.baoVe.ok ? { nha: m.nha, khoa: k } : null
   }
 
   /** Hàng đợi tuần tự cho Đổi/Thu hồi token, và số thế hệ: mỗi lần thu hồi tăng một (điểm 3). */
