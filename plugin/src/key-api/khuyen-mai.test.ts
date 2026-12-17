@@ -262,3 +262,64 @@ test('keyApi.km.loc: hai lần gỡ chặn cùng lúc đều được giữ (c�
   await Promise.all([km.goChan('a.example'), km.goChan('b.example'), km.goChan('c.example')])
   assert.deepEqual([...(kho.m.get(KHOA_LOC) as TrangThaiLoc).goChan].sort(), ['a.example', 'b.example', 'c.example'])
 })
+
+// Thủy Còi giao thêm (sau phản biện 70a26208): keyApi.km.tin, keyApi.km.chup ghi tuần tự trên bản mới nhất.
+test('keyApi.km.tin: daXem chen giữa lúc kiem đọc rồi ghi danh sách tin: dấu đã xem không mất', async () => {
+  const kho = khoGia({ [KHOA_TIN]: [{ id: 'cu:1', nguon: 'rss', tieuDe: 'cũ', luc: 0, link: null, tenMien: [], daXem: false }] })
+  let tha!: () => void
+  const giu = new Promise<void>((r) => (tha = r))
+  let daGiu!: () => void
+  const dangGiu = new Promise<void>((r) => (daGiu = r))
+  let lanTin = 0
+  const getGoc = kho.get
+  kho.get = async (k: string) => {
+    if (k === KHOA_TIN && lanTin++ === 0) {
+      const v = await getGoc(k)
+      daGiu()
+      await giu
+      return v
+    }
+    return getGoc(k)
+  }
+  const km = new KhuyenMai(goiGia(DU).fn, kho, async () => true, () => NOW)
+  const dang = km.kiem()
+  await dangGiu
+  const xem = km.daXem('cu:1')
+  await cho0()
+  tha()
+  await dang
+  await xem
+  const ds = kho.m.get(KHOA_TIN) as { id: string; daXem: boolean }[]
+  assert.equal(ds.find((t) => t.id === 'cu:1')?.daXem, true)
+  assert.ok(ds.length > 1, 'tin mới của kiem vẫn được ghi')
+})
+
+const KHOA_CHUP = 'keyApi.km.chup'
+const cho0 = () => new Promise((r) => setTimeout(r, 10))
+
+test('keyApi.km.chup: lần kiem cũ tải hỏng free-llm không ghi đè bản chụp mới hơn của lần kiem chen giữa', async () => {
+  const kho = khoGia({ [KHOA_CHUP]: { nha: { cu: { free: 'x', web: '' } } } })
+  const noiDung: Record<string, string | number> = { ...DU, [KM_URL.freeLlm]: '{"providers":[{"slug":"moi","free_tier":"y","website":""}]}' }
+  let tha!: () => void
+  const giu = new Promise<void>((r) => (tha = r))
+  let daGiu!: () => void
+  const dangGiu = new Promise<void>((r) => (daGiu = r))
+  let lanRss = 0
+  const g = goiGia(noiDung)
+  // Giữ lần tải RSS đầu: lúc đó lần kiem A đã đọc bản chụp cũ.
+  const goiRa: GoiRa = async (url, yc) => {
+    if (url === KM_URL.rss && lanRss++ === 0) {
+      daGiu()
+      await giu
+    }
+    return g.fn(url, yc)
+  }
+  const km = new KhuyenMai(goiRa, kho, async () => true, () => NOW)
+  const a = km.kiem()
+  await dangGiu
+  assert.equal((await km.kiem()).ok, true)
+  noiDung[KM_URL.freeLlm] = 404
+  tha()
+  await a
+  assert.deepEqual(Object.keys((kho.m.get(KHOA_CHUP) as { nha: object }).nha), ['moi'])
+})

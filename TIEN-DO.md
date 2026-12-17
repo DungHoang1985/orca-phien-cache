@@ -1,9 +1,28 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 17/12/2026 tối (worker của Thủy Còi, NẶNG 1 Codex lần 2). Trước đó: 17/12/2026 (tab Key API Đợt 1). Trước đó: 16/12/2026, khoảng 09:55.
+Cập nhật: 17/12/2026 ~18:20 (worker của Thủy Còi, 3 chỗ sau phản biện 70a26208). Trước đó: 17/12/2026 tối (NẶNG 1 Codex lần 2). Trước đó: 17/12/2026 (tab Key API Đợt 1). Trước đó: 16/12/2026, khoảng 09:55.
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
+
+## BÀN GIAO 17/12/2026 (lần 3) — 3 chỗ phản biện nêu sau 70a26208 (PR #6, task_459c4596b72b)
+
+Viết 17/12/2026 khoảng 18:20. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3`, PR #6, `orca plugin test plugin`, hai tệp `test_*.py`, `python -I cong-cu/thu-ca-sai-key-api.py xh-`).
+Kỹ năng nên gọi: `orca-plugin-authoring` (testing), `orchestration` (Codex xác nhận một lượt cho cả 4 điểm). Nhánh `DungHoang1985/key-api-tab`, **chưa gộp**. SHA trước `70a26208`; SHA sau: `git log -1` / tin báo Thủy Còi.
+
+Thủy Còi quyết (quyền anh Dũng giao) sửa luôn 3 chỗ phản biện nêu ngoài phạm vi, để Codex xác nhận một lượt cùng NẶNG 1:
+
+| Chỗ | Sửa | Phép thử (trượt trên 70a26208) · ca cố ý sai |
+|---|---|---|
+| `kho-key.ts`: hai `key.them` đồng thời, nhãn key A lưu kèm mảnh key B thêm xen giữa | `them` qua hàng đợi `hangThem` (thân cũ thành `themThat`) | `vong1b` «kho-key: hai key.them đồng thời…» (giữ `secrets.set` của A) · `xh-7a` |
+| `locMeta` chỉ dùng `coManh` | thêm `coManhThuong` (cùng luật `sach` của worker) | `vong1b` «nhãn lưu trước chứa mảnh key viết thường…» · `xh-7b` |
+| `keyApi.km.tin` / `keyApi.km.chup` chưa tuần tự | một hàng đợi `xepHang` chung cho `km.loc`, `km.tin`, `km.chup`; `capNhatTin` (kiem, daXem) áp lên bản mới nhất; `capNhatChup` chỉ thay phần tải được | `khuyen-mai.test` «daXem chen giữa…», «lần kiem cũ tải hỏng free-llm không ghi đè bản chụp mới hơn…» · `xh-7c`, `xh-7d` |
+
+Phép kiểm tĩnh `viPhamGhiSach` mở rộng: `KHOA_TIN`/`KHOA_CHUP` chỉ ghi trong `capNhatTin`/`capNhatChup` qua `xepHang`; `kho-key.ts` `them` phải qua hàng đợi; có ca cố ý sai cho từng luật. `xh-7a`, `xh-7c` đã xem riêng: phép thử chạy thật cũng trượt (không chỉ phép kiểm tĩnh). `xh-1c` đổi theo hàng đợi chung.
+
+Kết quả kiểm (17/12/2026 ~18:18): `orca plugin test plugin` 231/231 ở 2/3 lượt, lượt còn lại trượt phép thử 413 chunked (chập chờn đã biết, cũng trượt trên 70a26208 khi chạy bộ mới); `tsc` sạch (`@types/node@22`); `test_goi_cong.py` 12/12, `test_vong1.py` 6/6 (`-W error::ResourceWarning`); nhóm ca cố ý sai `xh-` 14/14 trượt đúng, đối chứng đạt (lượt đối chứng đầu từng trượt một lần, chạy lại đạt — nhiều khả năng do phép thử 413). **Chưa chạy lại trọn 110 ca** (tránh khoảng lặng đo thời gian 19:25–19:55 của Thủy Còi); lần trọn gần nhất ở 70a26208: 105/106.
+
+**Việc nợ thêm:** phép thử 413 chunked chập chờn đã gặp nhiều lần (17/12: 2/5 và 1/3 lượt) → cần cách đo chắc hơn hoặc chặn bằng máy; ca Python RST chập chờn vẫn là nợ.
 
 ## BÀN GIAO 17/12/2026 (lần 2) — NẶNG 1 còn lại sau Codex xác nhận hẹp lần 2 (PR #6, task_41f49c267fdc)
 

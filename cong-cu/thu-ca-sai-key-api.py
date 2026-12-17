@@ -186,12 +186,17 @@ CA: list[tuple] = [
     ('xh-1b: km.kiem áp lên bản đọc trước khi tải', 'plugin', K + 'khuyen-mai.ts',
      [('    const bl = await this.tai(KM_URL.blocklist)\n', '    const cu0 = await this.loc()\n    const bl = await this.tai(KM_URL.blocklist)\n'),
       ('const st = await this.capNhatLoc((cu) => {', 'const st = await this.capNhatLoc((_cu) => {\n      const cu = cu0')], ''),
-    ('xh-1c: hàng đợi ghi keyApi.km.loc không tuần tự', 'plugin', K + 'khuyen-mai.ts', 'const viec = this.hangLoc.then(async () => {', 'const viec = Promise.resolve().then(async () => {'),
+    ('xh-1c: hàng đợi ghi của KhuyenMai không tuần tự', 'plugin', K + 'khuyen-mai.ts', 'const viec = this.hangGhi.then(f)', 'const viec = Promise.resolve().then(f)'),
     ('xh-1d: khoSach không lọc', 'plugin', K + 'json-thuan.ts', 'const y = locSach(jsonThuan(v), sach)', 'const y = jsonThuan(v)'),
     ('xh-1g: khoSach cắt từng trường của phần tử mảng (mục tin thiếu tieuDe)', 'plugin', K + 'json-thuan.ts', 'if (Array.isArray(v)) return v.filter((x) => !coBan(x, sach))', 'if (Array.isArray(v)) return v.map((x) => locSach(x, sach)).filter((x) => x !== undefined)'),
     ('xh-1e: worker bỏ bọc khoSach', 'plugin', K + 'worker-key.ts', 'khoSach(khoJson(orca.storage as any), sach)', 'khoJson(orca.storage as any)'),
     ('xh-1f: worker bỏ cả hai lớp lọc (kịch bản Codex lần 2 ở mức worker)', 'plugin', K + 'worker-key.ts',
      [('khoSach(khoJson(orca.storage as any), sach)', 'khoJson(orca.storage as any)'), ('st.song.signal, sach)', 'st.song.signal)')], ''),
+    # Thủy Còi giao thêm sau phản biện 70a26208: kho-key và km.tin / km.chup.
+    ('xh-7a: kho-key: hai key.them chạy xen nhau (bỏ hàng đợi)', 'plugin', K + 'kho-key.ts', 'this.hangThem.then(() => this.themThat(o))', 'Promise.resolve().then(() => this.themThat(o))'),
+    ('xh-7b: kho-key: locMeta bỏ coManhThuong', 'plugin', K + 'kho-key.ts', 'const ban = (s: string) => this.che.coManh(s) || this.che.coManhThuong(s)', 'const ban = (s: string) => this.che.coManh(s)'),
+    ('xh-7c: km.tin cập nhật ngoài hàng đợi', 'plugin', K + 'khuyen-mai.ts', 'return this.xepHang(async () => {\n      const moi = fn(await this.tin())', 'return (async (f: () => Promise<void>) => f())(async () => {\n      const moi = fn(await this.tin())'),
+    ('xh-7d: km.chup ghi lại cả bản chụp đọc trước khi tải', 'plugin', K + 'khuyen-mai.ts', 'await this.capNhatChup(chupMoi)', 'await this.capNhatChup({ ...chup, ...chupMoi })'),
     # Lọc goChan ở km.ds là lớp thứ hai (danh sách đã lọc khi lưu/thêm key): bỏ riêng lớp đó thì phép thử vẫn đạt, nên không có ca riêng.
     ('xh-5: cổng mới nạp lại bản đã lưu (không giữ bản trong bộ nhớ)', 'plugin', K + 'worker-key.ts', '    c.nap(trangThaiNho ?? (await', '    c.nap(null ?? (await'),
     ('xh-6: Thử key đang chờ xóa', 'plugin', K + 'kho-key.ts', 'return m && k && !m.choXoa && this.baoVe.ok', 'return m && k && this.baoVe.ok'),

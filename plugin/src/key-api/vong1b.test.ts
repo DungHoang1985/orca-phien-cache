@@ -16,7 +16,7 @@ const KEY_PANEL = { panel: 'key-api' }
 /** Key giả chỉ gồm chữ thường và số (để tên miền `K.com` hợp lệ mà vẫn chứa nguyên key). */
 const keyThuong = () => Array.from({ length: 40 }, () => 'abcdefghijklmnopqrstuvwxyz0123456789'[Math.floor(Math.random() * 36)]).join('')
 
-type Boc = { storageSetLoi?: (k: string) => boolean; secretsDeleteLoi?: () => boolean }
+type Boc = { storageSetLoi?: (k: string) => boolean; secretsDeleteLoi?: () => boolean; secretsSetGiu?: (k: string, v: string) => Promise<void> | void }
 
 /** Worker với `orca` bọc: có thể làm hỏng storage.set hay secrets.delete theo ý phép thử. */
 async function dungWorker(host: ReturnType<typeof mockHost>, tc: TuyChonKeyApi, boc: Boc = {}) {
@@ -37,7 +37,10 @@ async function dungWorker(host: ReturnType<typeof mockHost>, tc: TuyChonKeyApi, 
         }
         const secrets = {
           get: (k: string) => orca.secrets.get(k),
-          set: (k: string, v: string) => orca.secrets.set(k, v),
+          set: async (k: string, v: string) => {
+            await boc.secretsSetGiu?.(k, v)
+            return orca.secrets.set(k, v)
+          },
           delete: async (k: string) => {
             if (boc.secretsDeleteLoi?.()) throw new Error('xoa_loi')
             return orca.secrets.delete(k)
@@ -188,4 +191,42 @@ test('khoSach (chặn tổng quát NẶNG 1): mảnh bí mật bị bỏ ở m�
   // Ca cố ý sai: bọc chỉ chuyển tiếp (không lọc) → bản lưu chứa K.
   const khongLoc = ((kho: any) => kho) as unknown as typeof khoSach
   assert.equal((await ghiQua(khongLoc, K)).includes(K), true)
+})
+
+// Thủy Còi giao thêm (sau phản biện 70a26208): kho-key.ts không qua khoSach.
+test('kho-key: hai key.them đồng thời: nhãn của key A không được lưu kèm mảnh key B thêm xen giữa', async () => {
+  const B = keyThuong()
+  const A = keyThuong()
+  const host = hostMoi()
+  let tha!: () => void
+  const giu = new Promise<void>((r) => (tha = r))
+  let daGiu!: () => void
+  const dangGiu = new Promise<void>((r) => (daGiu = r))
+  const { w } = await dungWorker(host, {}, { secretsSetGiu: async (_k, v) => {
+    if (v === A) {
+      daGiu()
+      await giu
+    }
+  } })
+  const manh = B.slice(5, 13)
+  const pA = w.request('key.them', { nha: 'groq', nhan: `nhan-${manh}`, khoa: A }, KEY_PANEL)
+  await dangGiu
+  // Mã cũ: B chạy xong trong lúc A còn bị giữ. Mã mới: B chờ A trong hàng đợi, nên chỉ chờ tối đa 300 ms rồi thả A.
+  const pB = w.request('key.them', { nha: 'groq', nhan: 'b', khoa: B }, KEY_PANEL)
+  await Promise.race([pB, cho(300)])
+  tha()
+  await pA
+  assert.equal((await pB).ok, true)
+  assert.equal(JSON.stringify(host.data().storage).includes(manh), false, 'keyApi.keys chứa mảnh key B')
+  assert.equal(JSON.stringify(await w.request('key.ds', undefined, KEY_PANEL)).includes(manh), false)
+})
+
+test('kho-key: nhãn lưu trước chứa mảnh key viết thường (key có chữ hoa): thêm key thì nhãn bị che trong storage', async () => {
+  const B = 'AbCdEfGh' + keyThuong()
+  const manh = B.slice(0, 8).toLowerCase()
+  const host = hostMoi()
+  const { w } = await dungWorker(host, {})
+  assert.equal((await w.request('key.them', { nha: 'groq', nhan: `n-${manh}`, khoa: keyThuong() }, KEY_PANEL)).ok, true)
+  assert.equal((await w.request('key.them', { nha: 'groq', nhan: 'b', khoa: B }, KEY_PANEL)).ok, true)
+  assert.equal(JSON.stringify(host.data().storage).toLowerCase().includes(manh), false, 'keyApi.keys chứa mảnh key (khác hoa thường)')
 })

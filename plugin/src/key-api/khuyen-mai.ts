@@ -121,9 +121,15 @@ export class KhuyenMai {
 
   /** Hàng đợi ghi `keyApi.km.loc`: mỗi lần cập nhật đọc bản MỚI NHẤT, áp `fn`, lọc `goChan` rồi mới ghi.
    *  Mọi lần ghi khóa này đều đi qua đây (phép kiểm tĩnh); không giữ bản đọc từ trước khi tải mạng. */
-  private hangLoc: Promise<unknown> = Promise.resolve()
+  private hangGhi: Promise<unknown> = Promise.resolve()
+  /** Một hàng đợi cho mọi lần đọc-sửa-ghi của mục này (`km.loc`, `km.tin`, `km.chup`). */
+  private xepHang<T>(f: () => Promise<T>): Promise<T> {
+    const viec = this.hangGhi.then(f)
+    this.hangGhi = viec.catch(() => {})
+    return viec
+  }
   private capNhatLoc(fn: (st: TrangThaiLoc) => TrangThaiLoc | null): Promise<TrangThaiLoc> {
-    const viec = this.hangLoc.then(async () => {
+    return this.xepHang(async () => {
       const cu = await this.loc()
       const moi = fn(cu)
       if (moi === null) return cu
@@ -131,8 +137,20 @@ export class KhuyenMai {
       await this.kho.set(KHOA_LOC, ghi)
       return ghi
     })
-    this.hangLoc = viec.catch(() => {})
-    return viec
+  }
+  /** `keyApi.km.tin`: áp `fn` lên bản mới nhất trong hàng đợi (daXem không bị kiem ghi đè). */
+  private capNhatTin(fn: (ds: Tin[]) => Tin[] | null): Promise<void> {
+    return this.xepHang(async () => {
+      const moi = fn(await this.tin())
+      if (moi !== null) await this.kho.set(KHOA_TIN, moi)
+    })
+  }
+  /** `keyApi.km.chup`: chỉ thay phần đã tải được, trên bản mới nhất, trong hàng đợi. */
+  private capNhatChup(phan: { nha?: ChupNha; claw?: string[] }): Promise<void> {
+    return this.xepHang(async () => {
+      const cu = ((await this.kho.get(KHOA_CHUP)) as { nha?: ChupNha; claw?: string[] } | null) ?? {}
+      await this.kho.set(KHOA_CHUP, { ...cu, ...phan })
+    })
   }
 
   async loc(): Promise<TrangThaiLoc> {
@@ -192,7 +210,9 @@ export class KhuyenMai {
     })
     if (!st.lanTai?.ok) this.log(`[km] bo_ban_moi ${st.lanTai?.lyDo}`)
 
+    // Bản chụp đọc trước khi tải chỉ dùng để so; lúc ghi chỉ thay phần tải được, trên bản mới nhất.
     const chup = ((await this.kho.get(KHOA_CHUP)) as { nha?: ChupNha; claw?: string[] } | null) ?? {}
+    const chupMoi: { nha?: ChupNha; claw?: string[] } = {}
     const moi: Omit<Tin, 'daXem'>[] = []
     const rss = await this.tai(KM_URL.rss)
     if (rss !== null) moi.push(...docRss(rss))
@@ -201,7 +221,7 @@ export class KhuyenMai {
       try {
         const k = soFreeLlm(JSON.parse(fl), chup.nha ?? null, now)
         moi.push(...k.tin)
-        chup.nha = k.chup
+        chupMoi.nha = k.chup
       } catch {
         this.log('[km] free_llm_sai_dinh_dang')
       }
@@ -210,26 +230,28 @@ export class KhuyenMai {
       try {
         const k = soClaw(JSON.parse(cl), chup.claw ?? null, now)
         moi.push(...k.tin)
-        chup.claw = k.chup
+        chupMoi.claw = k.chup
       } catch {
         this.log('[km] claw_sai_dinh_dang')
       }
-    await this.kho.set(KHOA_CHUP, chup)
-    const cu = await this.tin()
-    const daCo = new Set(cu.map((t) => t.id))
-    const them = moi.filter((t) => !daCo.has(t.id)).map((t) => ({ ...t, daXem: false }))
-    const giu = [...them, ...cu].filter((t) => now - (t.luc || now) <= GIU_TIN_MS || !t.luc).slice(0, 300)
-    await this.kho.set(KHOA_TIN, giu)
-    return { ok: true, soTinMoi: them.length }
+    await this.capNhatChup(chupMoi)
+    let soTinMoi = 0
+    await this.capNhatTin((cu) => {
+      const daCo = new Set(cu.map((t) => t.id))
+      const them = moi.filter((t) => !daCo.has(t.id)).map((t) => ({ ...t, daXem: false }))
+      soTinMoi = them.length
+      return [...them, ...cu].filter((t) => now - (t.luc || now) <= GIU_TIN_MS || !t.luc).slice(0, 300)
+    })
+    return { ok: true, soTinMoi }
   }
 
   async daXem(id: string): Promise<void> {
-    const ds = await this.tin()
-    const t = ds.find((x) => x.id === id)
-    if (t) {
+    await this.capNhatTin((ds) => {
+      const t = ds.find((x) => x.id === id)
+      if (!t) return null
       t.daXem = true
-      await this.kho.set(KHOA_TIN, ds)
-    }
+      return ds
+    })
   }
 
   /** Bỏ khỏi danh sách gỡ chặn mọi tên miền chứa mảnh bí mật (NẶNG 1); ghi lại nếu đổi. */

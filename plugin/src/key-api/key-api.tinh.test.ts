@@ -177,7 +177,13 @@ export function viPhamGhiSach(tep: Record<string, string>): string[] {
       const n = (s.match(/\.set\(KHOA_LOC\b/g) ?? []).length
       const trong = /private capNhatLoc\([\s\S]*?this\.kho\.set\(KHOA_LOC, ghi\)/.test(s)
       if (n !== 1 || !trong) sai.push(`${ten}: ghi KHOA_LOC ngoài capNhatLoc`)
+      for (const [khoa, ham] of [['KHOA_TIN', 'capNhatTin'], ['KHOA_CHUP', 'capNhatChup']]) {
+        const so = (s.match(new RegExp(`\\.set\\(${khoa}\\b`, 'g')) ?? []).length
+        const trongHam = new RegExp(`private ${ham}\\([\\s\\S]*?this\\.xepHang\\([\\s\\S]*?this\\.kho\\.set\\(${khoa}\\b`).test(s)
+        if (so !== 1 || !trongHam) sai.push(`${ten}: ghi ${khoa} ngoài ${ham}`)
+      }
     }
+    if (ten === 'kho-key.ts' && (!s.includes('const viec = this.hangThem.then(() => this.themThat(o))') || /async them\(/.test(s))) sai.push(`${ten}: them không qua hàng đợi`)
   }
   return sai
 }
@@ -194,4 +200,8 @@ test('mọi đường ghi trạng thái của worker Key API qua khoSach; keyApi
   assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + '\nvoid orca.storage.set("x", 1)\n' }), ['worker-key.ts: dùng orca.storage ngoài get/khoSach'])
   assert.deepEqual(viPhamGhiSach({ [km]: tep[km].replace('  async goChan(d: string): Promise<void> {', '  async goChan(d: string): Promise<void> {\n    await this.kho.set(KHOA_LOC, await this.loc())') }), ['khuyen-mai.ts: ghi KHOA_LOC ngoài capNhatLoc'])
   assert.deepEqual(viPhamGhiSach({ [path.join(KEY, 'cong.ts')]: 'const k = khoJson(x)' }), ['cong.ts: khoJson'])
+  assert.deepEqual(viPhamGhiSach({ [km]: tep[km].replace('  async daXem(id: string): Promise<void> {', '  async daXem(id: string): Promise<void> {\n    await this.kho.set(KHOA_TIN, await this.tin())') }), ['khuyen-mai.ts: ghi KHOA_TIN ngoài capNhatTin'])
+  assert.deepEqual(viPhamGhiSach({ [km]: tep[km].replace('    await this.capNhatChup(chupMoi)', '    await this.kho.set(KHOA_CHUP, chupMoi)') }), ['khuyen-mai.ts: ghi KHOA_CHUP ngoài capNhatChup'])
+  const kk = path.join(KEY, 'kho-key.ts')
+  assert.deepEqual(viPhamGhiSach({ [kk]: tep[kk].replace('this.hangThem.then(() => this.themThat(o))', 'this.themThat(o)') }), ['kho-key.ts: them không qua hàng đợi'])
 })

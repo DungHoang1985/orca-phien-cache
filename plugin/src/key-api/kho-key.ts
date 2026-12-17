@@ -123,12 +123,14 @@ export class KhoKey {
   /** Thay mọi trường tự nhập đã lưu có chứa mảnh bí mật (lưu từ trước khi có key đó). Trả true nếu đổi. */
   private locMeta(): boolean {
     let doi = false
+    // Cả mảnh khác hoa thường (như mọi chỗ lọc khác của worker: `sach` = coManh || coManhThuong).
+    const ban = (s: string) => this.che.coManh(s) || this.che.coManhThuong(s)
     for (const m of this.meta) {
-      if (typeof m.nhan !== 'string' || this.che.coManh(m.nhan)) {
+      if (typeof m.nhan !== 'string' || ban(m.nhan)) {
         m.nhan = DA_CHE_TRUONG
         doi = true
       }
-      if (m.duAn !== undefined && (typeof m.duAn !== 'string' || this.che.coManh(m.duAn))) {
+      if (m.duAn !== undefined && (typeof m.duAn !== 'string' || ban(m.duAn))) {
         m.duAn = DA_CHE_TRUONG
         doi = true
       }
@@ -158,7 +160,16 @@ export class KhoKey {
     return this.meta.map(({ duoi, ...m }) => ({ ...m, che: duoi ? '…' + duoi : '****' }))
   }
 
-  async them(o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown }): Promise<{ ok: true; id: string } | { ok: false; ma: string }> {
+  /** Hàng đợi thêm key: hai `them` không chạy xen nhau, nên nhãn/dự án của lần sau được xét với key của lần
+   *  trước (không lưu mảnh key thêm xen giữa vào `keyApi.keys`; phản biện sau 70a26208). */
+  private hangThem: Promise<unknown> = Promise.resolve()
+  them(o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown }): Promise<{ ok: true; id: string } | { ok: false; ma: string }> {
+    const viec = this.hangThem.then(() => this.themThat(o))
+    this.hangThem = viec.catch(() => {})
+    return viec
+  }
+
+  private async themThat(o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown }): Promise<{ ok: true; id: string } | { ok: false; ma: string }> {
     if (!(await this.kiemBaoVe()).ok) return { ok: false, ma: 'kho_khoa' }
     if (!laNha(o.nha)) return { ok: false, ma: 'nha_sai' }
     if (typeof o.khoa !== 'string' || !MAU_KHOA.test(o.khoa)) return { ok: false, ma: 'key_sai_dinh_dang' }
