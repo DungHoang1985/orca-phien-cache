@@ -44,10 +44,14 @@ function keoTheo(tep: string, da = new Map<string, string[]>()): Map<string, str
   return da
 }
 
-test('bảng không kéo theo mô-đun node: nào (khung bảng chặn node:)', () => {
+test('MỌI panel trong manifest không kéo theo mô-đun node: nào (khung bảng chặn node:)', () => {
+  // Duyệt từng `entry` panel của manifest, không chỉ src/panel.tsx (Codex VỪA 7, 17/12/2026).
+  const manifest = JSON.parse(readFileSync(path.join(SRC, '..', 'orca-plugin.json'), 'utf8'))
+  const entries: string[] = manifest.contributes.panels.map((p: { entry: string }) => path.join(SRC, '..', p.entry))
+  assert.ok(entries.length >= 2)
   const sai: string[] = []
-  for (const [tep, ngoai] of keoTheo(path.join(SRC, 'panel.tsx')))
-    for (const t of ngoai) if (NODE_GOC.test(t)) sai.push(`${path.basename(tep)} → ${t}`)
+  for (const e of entries)
+    for (const [tep, ngoai] of keoTheo(e)) for (const t of ngoai) if (NODE_GOC.test(t)) sai.push(`${path.basename(tep)} → ${t}`)
   assert.deepEqual(sai, [])
 })
 

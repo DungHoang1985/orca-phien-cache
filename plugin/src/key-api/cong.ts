@@ -1,0 +1,788 @@
+// Cổng nội bộ kiểu OpenAI (THIET-KE.md §6). Chạy trong worker bằng `node:http`, chỉ nghe 127.0.0.1.
+// - Kiểm cửa vào cho MỌI route (§6.2): loopback, không Origin/OPTIONS, đúng một Host khớp tuyệt đối,
+//   đúng một `Authorization: Bearer` so bằng timingSafeEqual, thân ≤ 4 MB đếm theo đoạn.
+// - Chọn rõ đích `nhà/model` hay `chuoi:<tên>`; chỉ sang nhà khác khi chuỗi có nhóm dự phòng (§6.3).
+// - Mọi thứ trả khách do cổng tự dựng (§6.4); gọi ra chỉ qua `goiRa` (§6.5).
+// - Trần 8 lần gọi/lượt, hạn giờ chung 45 giây, khách ngắt, đồng thời, ngân sách ngày, nghỉ theo phạm vi,
+//   xoay ở 90% hạn mức (§6.6).
+// Kiểm loopback chép/chỉnh từ FreeLLMAPI (MIT, © 2026 Tashfeen Ahmed), server/src/lib/loopback.ts@294c23f (isLoopbackAddress).
+import * as http from 'node:http'
+import { timingSafeEqual } from 'node:crypto'
+import type { AddressInfo } from 'node:net'
+import { BoChe } from './che'
+import { DungLuot, LoiDinhDang } from './dung-lai'
+import { docThan, LoiGoiRa, type GoiRa } from './goi-ra'
+import { cham90, docHanMuc, parseRetryAfterMs, parseStatedRetryMs, phanTramDung, quyetDinhNghi, RetryHintTracker, retryAfterSeconds, type CuaSo, type MaLoi } from './loi'
+import { NHA, tachDich, type IdNha } from './nha-cung-cap'
+
+/** Key trong bộ nhớ worker (khóa đầy đủ chỉ ở đây, không bao giờ trả ra). */
+export type KeyCong = { id: string; nha: IdNha; khoa: string; bat: boolean; duAn?: string; gioiHanNgay?: number }
+export type Chuoi = { dich: string[]; nhomDuPhong: IdNha[] | null }
+
+export interface NguonCong {
+  token(): string | null
+  keys(): readonly KeyCong[]
+  /** `nhà/model` đang bật. */
+  models(): ReadonlySet<string>
+  chuoi(): Readonly<Record<string, Chuoi>>
+  nganSach(): { key: number; nha: number; tong: number }
+}
+
+export type CauHinhCong = {
+  cong: number
+  hanGioMs: number
+  toiDaLanGoi: number
+  dongThoiTong: number
+  dongThoiKey: number
+  thanToiDa: number
+  /** Ghi đè base_url (chỉ ở phép thử: trỏ sang máy chủ giả). */
+  baseUrl?: Partial<Record<IdNha, string>>
+}
+
+export const CAU_HINH_MAC_DINH: Omit<CauHinhCong, 'cong'> = {
+  hanGioMs: 45_000,
+  toiDaLanGoi: 8,
+  dongThoiTong: 4,
+  dongThoiKey: 2,
+  thanToiDa: 4 * 1024 * 1024
+}
+
+const SU_KIEN_TOI_DA = 1024 * 1024
+const THAN_LOI_TOI_DA = 64 * 1024
+const THAN_DUNG_TOI_DA = 8 * 1024 * 1024
+
+const MA_HTTP: Record<string, number> = {
+  model_khong_ro: 400,
+  yeu_cau_sai: 400,
+  het_ngan_sach: 429,
+  cong_ban: 429,
+  nha_429: 429,
+  nha_402: 402,
+  key_hong: 502,
+  nha_5xx: 502,
+  het_gio: 504,
+  khong_ro_ket_qua: 502,
+  chuyen_huong: 502,
+  nha_tra_sai_dinh_dang: 502,
+  khach_ngat: 499,
+  loi_noi_bo: 500,
+  chua_xac_thuc: 401,
+  nguon_cam: 403,
+  header_sai: 400,
+  qua_lon: 413,
+  khong_co: 404
+}
+
+/** Trạng thái theo ngày và nghỉ, chỉ gồm số và mã (không prompt, không thân lỗi). */
+export type TrangThaiKey = {
+  luot: number
+  so429: number
+  maLoi: string | null
+  nghiDen: number
+  /** Hạn mức đo được qua header lần gọi trước. */
+  hanMuc: CuaSo[]
+}
+export type TrangThaiLuu = {
+  ngay: string
+  tong: number
+  theoNha: Record<string, number>
+  keys: Record<string, TrangThaiKey>
+  nghi: Record<string, { den: number; ma: string }>
+}
+
+export const ngayCua = (t: number) => {
+  const d = new Date(t)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+type UngVien = { key: KeyCong; model: string; dich: string }
+
+class LoiLuot extends Error {
+  constructor(
+    readonly ma: string,
+    readonly nha: IdNha | null = null,
+    readonly thuLaiSau: number | null = null,
+    readonly datLaiLuc: number | null = null
+  ) {
+    super(ma)
+  }
+}
+
+/** Gắn đúng một AbortController cho cả lượt: khách ngắt (đúng cách, §6.6 mục 3) hoặc hết giờ. */
+export function khachDaNgat(req: http.IncomingMessage, res: http.ServerResponse, ctl: AbortController, danhDau: (ly: string) => void): void {
+  const ngat = () => {
+    if (ctl.signal.aborted) return
+    danhDau('khach_ngat')
+    ctl.abort('khach_ngat')
+  }
+  req.on('close', () => {
+    if (!req.complete) ngat()
+  })
+  res.on('close', () => {
+    if (!res.writableFinished) ngat()
+  })
+  res.on('error', ngat)
+}
+
+export class Cong {
+  private server: http.Server | null = null
+  private dangChay = new Set<AbortController>()
+  private dongThoi = 0
+  private dongThoiTheoKey = new Map<string, number>()
+  private hen = new Set<ReturnType<typeof setTimeout>>()
+  st: TrangThaiLuu
+  /** Sự kiện cho phép thử và trạng thái bảng. */
+  readonly nhatKy: { ma: string; luc: number }[] = []
+  loiNghe: string | null = null
+
+  constructor(
+    private cfg: CauHinhCong,
+    private nguon: NguonCong,
+    private goiRa: GoiRa,
+    private che: BoChe,
+    private now: () => number = Date.now,
+    private log: (s: string) => void = () => {},
+    private doiTrangThai: () => void = () => {}
+  ) {
+    this.st = { ngay: ngayCua(now()), tong: 0, theoNha: {}, keys: {}, nghi: {} }
+  }
+
+  // ---------- vòng đời ----------
+
+  get diaChi(): { address: string; port: number } | null {
+    const a = this.server?.address() as AddressInfo | null | undefined
+    return a && typeof a === 'object' ? { address: a.address, port: a.port } : null
+  }
+
+  /** Nghe đúng `127.0.0.1:<cong>`. Cổng bận: báo lỗi, KHÔNG tự dò cổng khác. */
+  nghe(): Promise<void> {
+    if (this.server) return Promise.resolve()
+    return new Promise((ok, loi) => {
+      const s = http.createServer({ requestTimeout: 0, headersTimeout: 30_000 }, (req, res) => void this.xuLy(req, res))
+      s.on('error', (e: NodeJS.ErrnoException) => {
+        this.loiNghe = e.code === 'EADDRINUSE' ? 'cong_dang_ban' : 'khong_nghe_duoc'
+        this.log(`[cong] ${this.loiNghe}`)
+        this.server = null
+        loi(new Error(this.loiNghe))
+      })
+      s.listen(this.cfg.cong, '127.0.0.1', () => {
+        this.server = s
+        this.loiNghe = null
+        ok()
+      })
+    })
+  }
+
+  /** Đóng máy chủ và mọi kết nối, hủy lịch hẹn, hủy mọi lệnh gọi lên đang chạy. */
+  async dong(): Promise<void> {
+    for (const c of this.dangChay) c.abort('dong')
+    this.dangChay.clear()
+    for (const h of this.hen) clearTimeout(h)
+    this.hen.clear()
+    const s = this.server
+    this.server = null
+    if (!s) return
+    await new Promise<void>((ok) => {
+      s.close(() => ok())
+      s.closeAllConnections()
+    })
+  }
+
+  get soHen(): number {
+    return this.hen.size
+  }
+  get soDangGoi(): number {
+    return this.dangChay.size
+  }
+
+  private henGio(fn: () => void, ms: number) {
+    const h = setTimeout(() => {
+      this.hen.delete(h)
+      fn()
+    }, ms)
+    this.hen.add(h)
+    return h
+  }
+  private huyHen(h: ReturnType<typeof setTimeout> | undefined) {
+    if (h === undefined) return
+    clearTimeout(h)
+    this.hen.delete(h)
+  }
+
+  // ---------- trạng thái theo ngày ----------
+
+  private sangNgay(): void {
+    const n = ngayCua(this.now())
+    if (n === this.st.ngay) return
+    this.st.ngay = n
+    this.st.tong = 0
+    this.st.theoNha = {}
+    for (const k of Object.values(this.st.keys)) {
+      k.luot = 0
+      k.so429 = 0
+    }
+  }
+  private tk(id: string): TrangThaiKey {
+    return (this.st.keys[id] ??= { luot: 0, so429: 0, maLoi: null, nghiDen: 0, hanMuc: [] })
+  }
+  private nghiDen(k: string): number {
+    const n = this.st.nghi[k]
+    return n && n.den > this.now() ? n.den : 0
+  }
+  private datNghi(k: string, den: number, ma: string): void {
+    const cu = this.st.nghi[k]
+    if (!cu || cu.den < den) this.st.nghi[k] = { den, ma }
+  }
+  private khoaNhom(key: KeyCong): string | null {
+    return key.duAn ? `n:${key.nha}:${key.duAn}` : null
+  }
+  private nghiPhamVi(key: KeyCong, model: string, phamVi: 'cap' | 'key' | 'nhom', den: number, ma: string): void {
+    if (phamVi === 'cap') this.datNghi(`p:${key.id}|${model}`, den, ma)
+    else {
+      const nhom = this.khoaNhom(key)
+      if (nhom) this.datNghi(nhom, den, ma)
+      else this.datNghi(`k:${key.id}`, den, ma)
+    }
+    const t = this.tk(key.id)
+    t.nghiDen = Math.max(t.nghiDen, den)
+  }
+
+  /** Giờ hết nghỉ của ứng viên (0: dùng được). Gồm cả ngưỡng 90% đo được. */
+  private hetNghiLuc(u: UngVien): number {
+    const now = this.now()
+    const t = this.tk(u.key.id)
+    let den = Math.max(this.nghiDen(`k:${u.key.id}`), this.nghiDen(`p:${u.key.id}|${u.model}`))
+    const nhom = this.khoaNhom(u.key)
+    if (nhom) den = Math.max(den, this.nghiDen(nhom))
+    for (const c of t.hanMuc) if (c.datLaiLuc > now && cham90(c)) den = Math.max(den, c.datLaiLuc)
+    // Giới hạn anh nhập cho key (lượt/ngày) so với bộ đếm của cổng.
+    if (u.key.gioiHanNgay && cham90({ limit: u.key.gioiHanNgay, remaining: Math.max(0, u.key.gioiHanNgay - t.luot) })) {
+      const d = new Date(now)
+      den = Math.max(den, new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime())
+    }
+    return den
+  }
+
+  // ---------- kiểm cửa vào ----------
+
+  private soHeader(req: http.IncomingMessage, ten: string): string[] {
+    const ra: string[] = []
+    for (let i = 0; i < req.rawHeaders.length; i += 2) if (req.rawHeaders[i].toLowerCase() === ten) ra.push(req.rawHeaders[i + 1])
+    return ra
+  }
+
+  /** Trả mã lỗi nếu yêu cầu không qua cửa; null nếu qua. Chạy cho MỌI route trước khi tra bảng route. */
+  kiemCua(req: http.IncomingMessage): string | null {
+    let a = req.socket.remoteAddress ?? ''
+    if (a.startsWith('::ffff:')) a = a.slice(7)
+    if (!/^127\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(a) && a !== '::1') return 'nguon_cam'
+    if (req.method === 'OPTIONS') return 'nguon_cam'
+    if (this.soHeader(req, 'origin').length > 0) return 'nguon_cam'
+    const host = this.soHeader(req, 'host')
+    if (host.length !== 1) return 'header_sai'
+    const p = this.diaChi?.port ?? this.cfg.cong
+    if (host[0] !== `127.0.0.1:${p}` && host[0] !== `localhost:${p}`) return 'header_sai'
+    const auth = this.soHeader(req, 'authorization')
+    if (auth.length > 1) return 'header_sai'
+    const token = this.nguon.token()
+    if (!token || auth.length !== 1) return 'chua_xac_thuc'
+    const m = /^Bearer ([A-Za-z0-9_\-.~+/=]{16,256})$/.exec(auth[0])
+    if (!m) return 'chua_xac_thuc'
+    const a1 = Buffer.from(m[1])
+    const a2 = Buffer.from(token)
+    if (a1.length !== a2.length || !timingSafeEqual(a1, a2)) return 'chua_xac_thuc'
+    return null
+  }
+
+  // ---------- trả lời ----------
+
+  private dauHeader(res: http.ServerResponse, status: number, loai: string, nha?: IdNha | null, them?: Record<string, string>) {
+    res.sendDate = false
+    const h: Record<string, string> = {
+      'Content-Type': loai,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff'
+    }
+    if (nha) h['x-phien-cache-nha'] = nha
+    Object.assign(h, them)
+    res.writeHead(status, h)
+  }
+
+  private traLoi(res: http.ServerResponse, ma: string, nha: IdNha | null = null, thuLaiSau: number | null = null, datLaiLuc: number | null = null, dong = false) {
+    if (res.headersSent || res.destroyed) return
+    const body: Record<string, unknown> = { code: ma, nha, thu_lai_sau: thuLaiSau }
+    if (datLaiLuc) body.dat_lai_luc = datLaiLuc
+    const them: Record<string, string> = {}
+    if (thuLaiSau !== null) them['Retry-After'] = String(thuLaiSau)
+    if (dong) them.Connection = 'close'
+    this.dauHeader(res, MA_HTTP[ma] ?? 500, 'application/json', nha, them)
+    res.end(this.che.chinhXac(JSON.stringify({ error: body })))
+  }
+
+  private ghi(ma: string) {
+    this.nhatKy.push({ ma, luc: this.now() })
+    if (this.nhatKy.length > 200) this.nhatKy.splice(0, this.nhatKy.length - 200)
+  }
+
+  // ---------- xử lý ----------
+
+  private async xuLy(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    try {
+      const tuChoi = this.kiemCua(req)
+      if (tuChoi) {
+        this.ghi(tuChoi)
+        req.resume()
+        return this.traLoi(res, tuChoi, null, null, null, true)
+      }
+      const duong = (req.url ?? '').split('?')[0]
+      const route = ROUTES[`${req.method} ${duong}`]
+      if (!route) {
+        req.resume()
+        return this.traLoi(res, 'khong_co')
+      }
+      await route(this, req, res)
+    } catch {
+      // Không bao giờ dùng String(e) hay e.message: chỉ trả mã.
+      this.log('[cong] loi_noi_bo')
+      this.traLoi(res, 'loi_noi_bo')
+    }
+  }
+
+  /** GET /v1/models: chỉ các `nhà/model` và `chuoi:*` đang bật. */
+  dsModel(res: http.ServerResponse): void {
+    const data = [...this.nguon.models(), ...Object.keys(this.nguon.chuoi()).map((t) => `chuoi:${t}`)].map((id) => ({
+      id,
+      object: 'model',
+      created: 0,
+      owned_by: 'phien-cache'
+    }))
+    this.dauHeader(res, 200, 'application/json')
+    res.end(JSON.stringify({ object: 'list', data }))
+  }
+
+  /** Đọc thân, đếm theo từng đoạn; vượt trần thì 413 và cắt kết nối. */
+  private docThanKhach(req: http.IncomingMessage, res: http.ServerResponse, sig: AbortSignal): Promise<Buffer | null> {
+    return new Promise((ok) => {
+      const phan: Buffer[] = []
+      let n = 0
+      let xong = false
+      const ket = (v: Buffer | null) => {
+        if (xong) return
+        xong = true
+        ok(v)
+      }
+      req.on('data', (d: Buffer) => {
+        if (xong) return
+        n += d.length
+        if (n > this.cfg.thanToiDa) {
+          this.ghi('qua_lon')
+          this.traLoi(res, 'qua_lon', null, null, null, true)
+          req.unpipe()
+          setImmediate(() => req.socket.destroy())
+          return ket(null)
+        }
+        phan.push(d)
+      })
+      req.on('end', () => ket(Buffer.concat(phan)))
+      req.on('error', () => ket(null))
+      sig.addEventListener('abort', () => ket(null), { once: true })
+    })
+  }
+
+  /** Danh sách ứng viên đã bỏ trùng, theo luật chọn đích §6.3. Null: đích không rõ. */
+  ungVien(modelKhach: unknown): { ds: UngVien[]; nhaDau: IdNha } | null {
+    const models = this.nguon.models()
+    let dich: string[]
+    let nhaChoPhep: Set<IdNha>
+    if (typeof modelKhach === 'string' && modelKhach.startsWith('chuoi:')) {
+      const c = this.nguon.chuoi()[modelKhach.slice(6)]
+      if (!c || !c.dich.length) return null
+      dich = c.dich
+      const dau = tachDich(c.dich[0])
+      if (!dau) return null
+      nhaChoPhep = new Set([dau.nha, ...(c.nhomDuPhong ?? [])])
+    } else {
+      if (typeof modelKhach !== 'string' || !models.has(modelKhach)) return null
+      dich = [modelKhach]
+      const d = tachDich(modelKhach)
+      if (!d) return null
+      nhaChoPhep = new Set([d.nha])
+    }
+    const nhaDau = tachDich(dich[0])!.nha
+    const ds: UngVien[] = []
+    const da = new Set<string>()
+    for (const x of dich) {
+      const d = tachDich(x)
+      if (!d || !models.has(x) || !nhaChoPhep.has(d.nha)) continue
+      for (const key of this.nguon.keys()) {
+        if (key.nha !== d.nha || !key.bat) continue
+        const k = `${key.id}|${d.model}`
+        if (da.has(k)) continue
+        da.add(k)
+        ds.push({ key, model: d.model, dich: x })
+      }
+    }
+    return { ds, nhaDau }
+  }
+
+  async chat(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+    const ctl = new AbortController()
+    let lyDoNgat: string | null = null
+    khachDaNgat(req, res, ctl, (l) => (lyDoNgat = l))
+    const batDau = this.now()
+    // Hạn giờ chung 45 giây từ lúc nhận yêu cầu tới byte đầu tiên trả khách; không đặt lại theo key/nhà.
+    const hetGio = this.henGio(() => {
+      if (!ctl.signal.aborted) {
+        lyDoNgat = 'het_gio'
+        ctl.abort('het_gio')
+      }
+    }, this.cfg.hanGioMs)
+    this.dangChay.add(ctl)
+    try {
+      const than = await this.docThanKhach(req, res, ctl.signal)
+      if (than === null) {
+        if (lyDoNgat === 'khach_ngat') this.ghi('khach_ngat')
+        else if (lyDoNgat === 'het_gio') this.traLoi(res, 'het_gio')
+        return
+      }
+      let yc: Record<string, unknown>
+      try {
+        const o = JSON.parse(than.toString('utf8'))
+        if (typeof o !== 'object' || o === null || Array.isArray(o) || !Array.isArray(o.messages)) throw 0
+        yc = o
+      } catch {
+        return this.traLoi(res, 'yeu_cau_sai')
+      }
+      const uv = this.ungVien(yc.model)
+      if (!uv) {
+        this.ghi('model_khong_ro')
+        return this.traLoi(res, 'model_khong_ro')
+      }
+      const stream = yc.stream === true
+      await this.chayLuot(yc, uv.ds, uv.nhaDau, stream, String(yc.model), ctl, () => lyDoNgat, res, hetGio)
+      void batDau
+    } catch (e) {
+      if (e instanceof LoiLuot) {
+        this.ghi(e.ma)
+        if (e.ma !== 'khach_ngat') this.traLoi(res, e.ma, e.nha, e.thuLaiSau, e.datLaiLuc)
+      } else throw e
+    } finally {
+      this.huyHen(hetGio)
+      this.dangChay.delete(ctl)
+      this.doiTrangThai()
+    }
+  }
+
+  private async chayLuot(
+    yc: Record<string, unknown>,
+    ds: UngVien[],
+    nhaDau: IdNha,
+    stream: boolean,
+    modelKhach: string,
+    ctl: AbortController,
+    lyDo: () => string | null,
+    res: http.ServerResponse,
+    hetGio: ReturnType<typeof setTimeout>
+  ): Promise<void> {
+    this.sangNgay()
+    const ns = this.nguon.nganSach()
+    const goi = new RetryHintTracker()
+    let dem = 0
+    let maCuoi: MaLoi | null = null
+    let nhaCuoi: IdNha | null = nhaDau
+    let ganNhatDatLai = 0
+    let biNganSach = false
+    let biDongThoi = false
+    for (const u of ds) {
+      if (dem >= this.cfg.toiDaLanGoi) break
+      if (ctl.signal.aborted) throw new LoiLuot(lyDo() === 'khach_ngat' ? 'khach_ngat' : 'het_gio', nhaCuoi)
+      // Đang nghỉ (gồm ngưỡng 90%): bỏ qua, không gọi.
+      const den = this.hetNghiLuc(u)
+      if (den) {
+        ganNhatDatLai = ganNhatDatLai ? Math.min(ganNhatDatLai, den) : den
+        continue
+      }
+      // Ngân sách ngày: key, nhà, toàn cổng. Hết thì không gọi.
+      const t = this.tk(u.key.id)
+      if (t.luot >= ns.key || (this.st.theoNha[u.key.nha] ?? 0) >= ns.nha || this.st.tong >= ns.tong) {
+        biNganSach = true
+        continue
+      }
+      // Đồng thời: toàn cổng vượt thì trả ngay cong_ban; key đầy thì bỏ qua key đó.
+      if (this.dongThoi >= this.cfg.dongThoiTong) throw new LoiLuot('cong_ban', u.key.nha)
+      if ((this.dongThoiTheoKey.get(u.key.id) ?? 0) >= this.cfg.dongThoiKey) {
+        biDongThoi = true
+        continue
+      }
+      // Tăng bộ đếm TRƯỚC khi gọi.
+      dem++
+      t.luot++
+      this.st.theoNha[u.key.nha] = (this.st.theoNha[u.key.nha] ?? 0) + 1
+      this.st.tong++
+      nhaCuoi = u.key.nha
+      const kq = await this.goiMot(u, yc, stream, modelKhach, ctl, lyDo, res, hetGio)
+      if (kq === 'xong') return
+      goi.record(kq.status, kq.retryAfterMs)
+      maCuoi = kq.ma
+      t.maLoi = kq.ma
+      if (!kq.thuTiep) break
+    }
+    if (dem === 0) {
+      if (biDongThoi) throw new LoiLuot('cong_ban', nhaCuoi)
+      if (biNganSach && !ganNhatDatLai) throw new LoiLuot('het_ngan_sach', nhaCuoi)
+      if (ganNhatDatLai) throw new LoiLuot('nha_429', nhaCuoi, null, ganNhatDatLai)
+      if (biNganSach) throw new LoiLuot('het_ngan_sach', nhaCuoi)
+      throw new LoiLuot('key_hong', nhaCuoi) // không có key nào bật cho đích này
+    }
+    const hint = goi.retryAfterMs()
+    throw new LoiLuot(maCuoi ?? 'nha_5xx', nhaCuoi, hint !== undefined ? retryAfterSeconds(hint) : null, maCuoi === 'nha_429' && ganNhatDatLai ? ganNhatDatLai : null)
+  }
+
+  /** Một lần gọi lên nhà cung cấp. 'xong': đã trả khách (thành công hoặc lỗi giữa luồng). */
+  private async goiMot(
+    u: UngVien,
+    yc: Record<string, unknown>,
+    stream: boolean,
+    modelKhach: string,
+    ctl: AbortController,
+    lyDo: () => string | null,
+    res: http.ServerResponse,
+    hetGio: ReturnType<typeof setTimeout>
+  ): Promise<'xong' | { ma: MaLoi; status: number; retryAfterMs?: number; thuTiep: boolean }> {
+    const nha = NHA[u.key.nha]
+    const base = this.cfg.baseUrl?.[u.key.nha] ?? nha.baseUrl
+    const than = JSON.stringify({ ...yc, model: u.model, stream })
+    this.dongThoi++
+    this.dongThoiTheoKey.set(u.key.id, (this.dongThoiTheoKey.get(u.key.id) ?? 0) + 1)
+    const tha = () => {
+      this.dongThoi--
+      this.dongThoiTheoKey.set(u.key.id, (this.dongThoiTheoKey.get(u.key.id) ?? 1) - 1)
+    }
+    let r: Response
+    try {
+      r = await this.goiRa(`${base}/chat/completions`, { khoa: u.key.khoa, than, accept: stream ? 'text/event-stream' : 'application/json', signal: ctl.signal })
+    } catch (e) {
+      tha()
+      if (ctl.signal.aborted) throw new LoiLuot(lyDo() === 'khach_ngat' ? 'khach_ngat' : 'khong_ro_ket_qua', u.key.nha)
+      if (e instanceof LoiGoiRa && e.ma === 'chuyen_huong') throw new LoiLuot('chuyen_huong', u.key.nha)
+      // Đã gửi rồi mất kết nối, chưa có mã HTTP: không thử key/nhà khác (nhà trước có thể đã tính phí).
+      throw new LoiLuot('khong_ro_ket_qua', u.key.nha)
+    }
+    // Hạn mức đo được (mọi mã HTTP): chỉ số nguyên không âm.
+    const hm = docHanMuc((t) => r.headers.get(t), this.now())
+    if (hm.length) this.tk(u.key.id).hanMuc = hm
+    if (r.status >= 200 && r.status < 300) {
+      try {
+        if (stream) await this.chuyenLuong(r, u, modelKhach, ctl, lyDo, res, hetGio)
+        else await this.traDayDu(r, u, modelKhach, ctl, lyDo, res, hetGio)
+      } finally {
+        tha()
+      }
+      return 'xong'
+    }
+    // Lỗi có mã HTTP rõ: đọc thân trong bộ nhớ để phân loại rồi bỏ.
+    let thanLoi = ''
+    try {
+      thanLoi = new TextDecoder().decode(await docThan(r, THAN_LOI_TOI_DA))
+    } catch {
+      thanLoi = ''
+    } finally {
+      tha()
+    }
+    if (ctl.signal.aborted) throw new LoiLuot(lyDo() === 'khach_ngat' ? 'khach_ngat' : 'khong_ro_ket_qua', u.key.nha)
+    let parsed: unknown = thanLoi
+    try {
+      parsed = JSON.parse(thanLoi)
+    } catch {}
+    const retryAfterMs = parseRetryAfterMs(r.headers.get('retry-after'), this.now()) ?? parseStatedRetryMs(parsed)
+    const message = thanLoi.toLowerCase()
+    thanLoi = ''
+    const qd = quyetDinhNghi({ status: r.status, message, retryAfterMs }, this.now(), !!nha.ngayPacific)
+    if (r.status === 429) this.tk(u.key.id).so429++
+    if (!qd) return { ma: r.status >= 400 && r.status < 500 ? 'yeu_cau_sai' : 'nha_5xx', status: r.status, retryAfterMs, thuTiep: false }
+    this.nghiPhamVi(u.key, u.model, qd.phamVi === 'nhom' ? 'key' : qd.phamVi, qd.denLuc, qd.ma)
+    this.log(`[cong] ${u.key.nha} ${qd.ma} ${r.status}`)
+    return { ma: qd.ma, status: r.status, retryAfterMs, thuTiep: qd.thuTiep }
+  }
+
+  private async traDayDu(r: Response, u: UngVien, modelKhach: string, ctl: AbortController, lyDo: () => string | null, res: http.ServerResponse, hetGio: ReturnType<typeof setTimeout>) {
+    let bytes: Uint8Array
+    try {
+      bytes = await docThan(r, THAN_DUNG_TOI_DA)
+    } catch {
+      if (ctl.signal.aborted && lyDo() === 'khach_ngat') throw new LoiLuot('khach_ngat', u.key.nha)
+      throw new LoiLuot('khong_ro_ket_qua', u.key.nha)
+    }
+    let obj: unknown
+    try {
+      obj = JSON.parse(new TextDecoder().decode(bytes))
+    } catch {
+      throw new LoiLuot('nha_tra_sai_dinh_dang', u.key.nha)
+    }
+    let out: Record<string, unknown>
+    try {
+      out = new DungLuot(this.che, modelKhach, this.now).dungLai(obj, 'day-du')
+    } catch (e) {
+      if (e instanceof LoiDinhDang) throw new LoiLuot('nha_tra_sai_dinh_dang', u.key.nha)
+      throw e
+    }
+    if (ctl.signal.aborted) throw new LoiLuot(lyDo() === 'khach_ngat' ? 'khach_ngat' : 'khong_ro_ket_qua', u.key.nha)
+    this.huyHen(hetGio)
+    this.dauHeader(res, 200, 'application/json', u.key.nha)
+    res.end(JSON.stringify(out))
+    this.ghi('ok')
+  }
+
+  /** SSE: KHÔNG chuyển byte nguyên văn. Ghép theo ranh giới sự kiện, dựng lại từng `data:`. */
+  private async chuyenLuong(r: Response, u: UngVien, modelKhach: string, ctl: AbortController, lyDo: () => string | null, res: http.ServerResponse, hetGio: ReturnType<typeof setTimeout>) {
+    const luot = new DungLuot(this.che, modelKhach, this.now)
+    // Đã có mã 2xx: gửi header ngay; từ đây không gọi thêm lần nào.
+    this.huyHen(hetGio)
+    this.dauHeader(res, 200, 'text/event-stream; charset=utf-8', u.key.nha)
+    const gui = (o: unknown) => res.write(`data: ${JSON.stringify(o)}\n\n`)
+    const guiLoi = (ma: string) => {
+      if (!res.writableEnded && !res.destroyed) {
+        res.write(`data: ${JSON.stringify({ error: { code: ma, nha: u.key.nha, thu_lai_sau: null } })}\n\n`)
+        res.end()
+      }
+      this.ghi(ma)
+    }
+    const reader = r.body?.getReader()
+    if (!reader) return guiLoi('nha_tra_sai_dinh_dang')
+    const dec = new TextDecoder()
+    let dem = ''
+    try {
+      for (;;) {
+        let doc: ReadableStreamReadResult<Uint8Array>
+        try {
+          doc = await reader.read()
+        } catch {
+          if (ctl.signal.aborted && lyDo() === 'khach_ngat') {
+            this.ghi('khach_ngat')
+            return
+          }
+          return guiLoi('khong_ro_ket_qua')
+        }
+        if (doc.done) break
+        dem += dec.decode(doc.value, { stream: true })
+        for (;;) {
+          const m = /\r?\n\r?\n/.exec(dem)
+          if (!m) break
+          const suKien = dem.slice(0, m.index)
+          dem = dem.slice(m.index + m[0].length)
+          const kq = this.motSuKien(suKien, luot, gui)
+          if (kq === 'xong') {
+            const cuoi = luot.chunkXaCuoi()
+            if (cuoi) gui(cuoi)
+            res.end('data: [DONE]\n\n')
+            this.ghi('ok')
+            return
+          }
+          if (kq) return guiLoi(kq)
+        }
+        if (dem.length > SU_KIEN_TOI_DA) return guiLoi('nha_tra_sai_dinh_dang')
+      }
+      // Hết luồng không có [DONE].
+      if (dem.trim()) {
+        const kq = this.motSuKien(dem, luot, gui)
+        if (kq && kq !== 'xong') return guiLoi(kq)
+      }
+      const cuoi = luot.chunkXaCuoi()
+      if (cuoi) gui(cuoi)
+      res.end('data: [DONE]\n\n')
+      this.ghi('ok')
+    } finally {
+      try {
+        await reader.cancel()
+      } catch {}
+    }
+  }
+
+  /** Một sự kiện SSE: null nếu đã gửi; 'xong' nếu [DONE]; mã lỗi nếu phải thay bằng sự kiện lỗi. */
+  private motSuKien(suKien: string, luot: DungLuot, gui: (o: unknown) => void): null | 'xong' | string {
+    const data: string[] = []
+    for (const dong of suKien.split(/\r?\n/)) {
+      if (dong.startsWith('data:')) data.push(dong.slice(5).replace(/^ /, ''))
+      // event:, id:, retry:, chú thích ':' của nhà cung cấp: bỏ.
+    }
+    if (!data.length) return null
+    const s = data.join('\n')
+    if (s.trim() === '[DONE]') return 'xong'
+    let o: unknown
+    try {
+      o = JSON.parse(s)
+    } catch {
+      return 'nha_tra_sai_dinh_dang'
+    }
+    if (typeof o === 'object' && o !== null && 'error' in o) return 'nha_5xx'
+    try {
+      gui(luot.dungLai(o, 'chunk'))
+    } catch {
+      return 'nha_tra_sai_dinh_dang'
+    }
+    return null
+  }
+
+  // ---------- cho bảng ----------
+
+  /** Tình trạng một key cho bảng (chỉ số và mã). */
+  tinhTrangKey(key: KeyCong): { phanTram: number | null; so429: number; luot: number; maLoi: string | null; nghiDen: number | null; cham90: boolean } {
+    this.sangNgay()
+    const t = this.tk(key.id)
+    const now = this.now()
+    const conHieuLuc = t.hanMuc.filter((c) => c.datLaiLuc > now)
+    let pt = phanTramDung(conHieuLuc)
+    if (key.gioiHanNgay) {
+      const p2 = Math.floor((t.luot * 100) / key.gioiHanNgay)
+      pt = pt === null ? p2 : Math.max(pt, p2)
+    }
+    const den = this.hetNghiLuc({ key, model: '', dich: '' })
+    return { phanTram: pt, so429: t.so429, luot: t.luot, maLoi: t.maLoi, nghiDen: den || null, cham90: pt !== null && pt >= 90 }
+  }
+
+  /** Bản lưu theo lô vào storage: chỉ số, mã và giờ. */
+  xuat(): TrangThaiLuu {
+    return JSON.parse(JSON.stringify(this.st))
+  }
+  nap(v: unknown): void {
+    if (!v || typeof v !== 'object') return
+    const o = v as Partial<TrangThaiLuu>
+    if (typeof o.ngay !== 'string' || typeof o.tong !== 'number') return
+    const so = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : 0)
+    const st: TrangThaiLuu = { ngay: o.ngay, tong: so(o.tong), theoNha: {}, keys: {}, nghi: {} }
+    for (const [k, n] of Object.entries(o.theoNha ?? {})) st.theoNha[k] = so(n)
+    for (const [k, t] of Object.entries(o.keys ?? {}))
+      if (t && typeof t === 'object')
+        st.keys[k] = {
+          luot: so(t.luot),
+          so429: so(t.so429),
+          maLoi: typeof t.maLoi === 'string' && /^[a-z0-9_]{1,32}$/.test(t.maLoi) ? t.maLoi : null,
+          nghiDen: so(t.nghiDen),
+          hanMuc: Array.isArray(t.hanMuc)
+            ? t.hanMuc
+                .filter((c) => c && typeof c.ten === 'string' && /^[a-z-]{1,24}$/.test(c.ten))
+                .map((c) => ({ ten: c.ten, limit: so(c.limit), remaining: so(c.remaining), datLaiLuc: so(c.datLaiLuc) }))
+            : []
+        }
+    for (const [k, n] of Object.entries(o.nghi ?? {}))
+      if (n && typeof n === 'object' && /^[a-z0-9_]{1,32}$/.test(String(n.ma))) st.nghi[k] = { den: so(n.den), ma: String(n.ma) }
+    this.st = st
+  }
+  /** Xóa trạng thái của key đã xóa. */
+  boKey(id: string): void {
+    delete this.st.keys[id]
+    for (const k of Object.keys(this.st.nghi)) if (k === `k:${id}` || k.startsWith(`p:${id}|`)) delete this.st.nghi[k]
+  }
+}
+
+/**
+ * Bảng route. MỌI route chạy sau `kiemCua` (Bearer bắt buộc, không ngoại lệ, không có route `xac-thuc`).
+ * Phép kiểm tĩnh đọc bảng này.
+ */
+const ROUTES: Record<string, (c: Cong, req: http.IncomingMessage, res: http.ServerResponse) => Promise<void> | void> = {
+  'GET /v1/models': (c, req, res) => {
+    req.resume()
+    c.dsModel(res)
+  },
+  'POST /v1/chat/completions': (c, req, res) => c.chat(req, res)
+}

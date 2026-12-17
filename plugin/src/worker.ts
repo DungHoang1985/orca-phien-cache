@@ -11,6 +11,7 @@ import { LAM_AM_MO, LOAI_DUOC_MO } from './lam-am'
 import type { CongTac } from './protocol'
 import { CAU_GUI, coQuyTacClaudeMd, KHOA_ID_ORCA, LamAm } from './lam-am-chay'
 import { dongMay, duongSapNguoi, TepSapNguoi, type DongMay } from './may'
+import { kichHoatKeyApi, tatKeyApi } from './key-api/worker-key'
 
 export const ID_THANH = 'phien-cache'
 export const CHU_KY_MS = 20_000
@@ -207,13 +208,16 @@ export default function activate(orca: OrcaWorkerApi): void {
     await td.lamMoi()
     return JSON.parse(JSON.stringify(td.chiTiet(sessionId)))
   })
+  // Tab Key API (kho key, cổng nội bộ 127.0.0.1, khuyến mại): xem key-api/worker-key.ts.
+  void kichHoatKeyApi(orca).catch(() => orca.log('[key] kich_hoat_loi'))
   void capNhat()
   hen = setInterval(() => void capNhat(), CHU_KY_MS)
   // Không giữ tiến trình sống chỉ vì bộ hẹn giờ (Orca tự giữ worker khi có statusBarItems).
   ;(hen as { unref?: () => void }).unref?.()
 }
 
-export function deactivate(): void {
+export async function deactivate(): Promise<void> {
   if (hen) clearInterval(hen)
   hen = undefined
+  await tatKeyApi()
 }

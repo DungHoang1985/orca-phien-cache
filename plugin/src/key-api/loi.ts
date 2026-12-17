@@ -1,0 +1,266 @@
+// Nhận diện lỗi nhà cung cấp, thời gian nghỉ, Retry-After, ngưỡng 90% (THIET-KE.md §3, §6.6).
+// Chép/chỉnh từ FreeLLMAPI (MIT, © 2026 Tashfeen Ahmed):
+//   server/src/providers/base.ts@294c23f (parseRetryAfterMs 33–49, findStatedDelayMs/parseStatedRetryMs 51–145),
+//   server/src/lib/retry-hint.ts@294c23f (RetryHintTracker),
+//   server/src/lib/error-classify.ts@294c23f (isRateLimitSignal 285, isKeyAuthError 402, isDailyQuotaExhaustedError 435, isPaymentRequiredError 658),
+//   server/src/lib/fallback-loop.ts@294c23f (cooldownDecisionForError 436–471, viết lại, bỏ nhánh Cloudflare/APINex),
+//   server/src/services/ratelimit.ts@294c23f (pacificMidnight 53–61).
+// Thân lỗi chỉ dùng trong bộ nhớ để phân loại và đọc số mili giây chờ, rồi bỏ; không lưu, không trả khách.
+
+const MAX_RETRY_AFTER_MS = 24 * 60 * 60 * 1000
+
+export function parseRetryAfterMs(value: string | null | undefined, now = Date.now()): number | undefined {
+  if (!value) return undefined
+  const trimmed = value.trim()
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) return Math.min(Math.round(Number(trimmed) * 1000), MAX_RETRY_AFTER_MS)
+  const when = Date.parse(trimmed)
+  if (!Number.isNaN(when)) return Math.min(Math.max(0, when - now), MAX_RETRY_AFTER_MS)
+  return undefined
+}
+
+const PROTOBUF_DURATION = /^(\d+(?:\.\d+)?)s$/
+const PROSE_RETRY = /(?:try again|retry)\s+(?:in|after)\s+(\d+(?:\.\d+)?\s*[a-z]+(?:\s*\d+(?:\.\d+)?\s*[a-z]+)*)/i
+const DURATION_PART = /(\d+(?:\.\d+)?)\s*([a-z]+)/gi
+const UNIT_MS: Record<string, number> = {
+  ms: 1,
+  s: 1000,
+  sec: 1000,
+  secs: 1000,
+  second: 1000,
+  seconds: 1000,
+  m: 60_000,
+  min: 60_000,
+  mins: 60_000,
+  minute: 60_000,
+  minutes: 60_000,
+  h: 3_600_000,
+  hour: 3_600_000,
+  hours: 3_600_000
+}
+
+function clampRetryMs(ms: number): number | undefined {
+  if (!Number.isFinite(ms) || ms < 0) return undefined
+  return Math.min(ms, MAX_RETRY_AFTER_MS)
+}
+
+function findStatedDelayMs(node: unknown, depth = 0): number | undefined {
+  if (depth > 6 || node === null || typeof node !== 'object') return undefined
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      const found = findStatedDelayMs(item, depth + 1)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
+  for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+    const normalized = key.toLowerCase().replace(/[_-]/g, '')
+    if (normalized === 'retrydelay' || normalized === 'retryafter' || normalized === 'retryafterseconds') {
+      if (typeof value === 'string') {
+        const duration = PROTOBUF_DURATION.exec(value.trim())
+        if (duration) return clampRetryMs(Number(duration[1]) * 1000)
+        if (/^\d+(\.\d+)?$/.test(value.trim())) return clampRetryMs(Number(value) * 1000)
+      }
+      if (typeof value === 'number') return clampRetryMs(value * 1000)
+    }
+    const found = findStatedDelayMs(value, depth + 1)
+    if (found !== undefined) return found
+  }
+  return undefined
+}
+
+/** Số mili giây chờ nhà cung cấp nêu trong THÂN lỗi (Gemini `retryDelay: "17s"`, Groq "try again in 1m26s"). */
+export function parseStatedRetryMs(body: unknown): number | undefined {
+  if (body == null) return undefined
+  if (typeof body !== 'string') {
+    const structured = findStatedDelayMs(body)
+    if (structured !== undefined) return structured
+  }
+  let text = ''
+  try {
+    text = typeof body === 'string' ? body : (JSON.stringify(body) ?? '')
+  } catch {
+    text = ''
+  }
+  const prose = text ? PROSE_RETRY.exec(text) : null
+  if (prose) {
+    let total: number | undefined
+    for (const [, amount, unitName] of prose[1].matchAll(DURATION_PART)) {
+      const unit = UNIT_MS[unitName.toLowerCase()]
+      if (!unit) break
+      total = (total ?? 0) + Number(amount) * unit
+    }
+    if (total !== undefined) return clampRetryMs(total)
+  }
+  return undefined
+}
+
+/** Gộp lời hẹn chờ của một lượt: chỉ hứa khi MỌI lần đều 429 và đều nêu thời gian chờ. */
+export class RetryHintTracker {
+  private minMs: number | undefined
+  private unknown = false
+  private attempts = 0
+  record(status: number, retryAfterMs: number | undefined): void {
+    this.attempts++
+    if (status !== 429 || retryAfterMs === undefined) {
+      this.unknown = true
+      return
+    }
+    this.minMs = this.minMs === undefined ? retryAfterMs : Math.min(this.minMs, retryAfterMs)
+  }
+  retryAfterMs(): number | undefined {
+    if (this.attempts === 0 || this.unknown) return undefined
+    return this.minMs
+  }
+}
+
+export const retryAfterSeconds = (ms: number) => Math.max(1, Math.ceil(ms / 1000))
+
+/** Lỗi nhà cung cấp, trong bộ nhớ: mã HTTP + thông điệp đã hạ chữ thường (không bao giờ lưu). */
+export type LoiNha = { status: number; message: string; retryAfterMs?: number }
+
+export function isRateLimitSignal(err: LoiNha): boolean {
+  if (err.status !== 0) return err.status === 429
+  const msg = err.message.toLowerCase()
+  return msg.includes('429') || msg.includes('rate limit') || msg.includes('too many requests') || msg.includes('quota') || msg.includes('resource_exhausted')
+}
+
+export function isKeyAuthError(err: LoiNha): boolean {
+  const status = err.status
+  if (status === 401) return true
+  const msg = err.message.toLowerCase()
+  const keySpecific = msg.includes('api key not valid') || msg.includes('api key expired') || msg.includes('api_key_invalid')
+  if (status === 400) return keySpecific
+  const keyInvalid = keySpecific || msg.includes('invalid api key') || msg.includes('invalid_api_key') || msg.includes('incorrect api key')
+  if (status === 403) return keyInvalid
+  if (status !== 0) return false
+  return keyInvalid || msg.includes('401') || msg.includes('unauthorized') || msg.includes('authentication failed')
+}
+
+const UPGRADE_UPSELL = /\bupgrade to [^.?!]*?\btoday\b/g
+export function isDailyQuotaExhaustedError(err: LoiNha): boolean {
+  const msg = err.message.toLowerCase().replace(UPGRADE_UPSELL, '')
+  if (!/daily|per[ -_]?day|\btoday\b/.test(msg)) return false
+  return /allocation|quota|limit|exhaust|used up/.test(msg)
+}
+
+const STATED_STATUS = /\bapi error (\d{3})\b|\(http (\d{3})\)/
+const STANDALONE_402 = /(?<![\w.])402(?![\w.])/
+export function isPaymentRequiredError(err: LoiNha): boolean {
+  const msg = err.message.toLowerCase()
+  if (
+    msg.includes('payment required') ||
+    msg.includes('insufficient_quota') ||
+    msg.includes('insufficient credit') ||
+    msg.includes('insufficient balance') ||
+    msg.includes('insufficient user quota')
+  )
+    return true
+  const stated = msg.match(STATED_STATUS)
+  const status = err.status || Number(stated?.[1] ?? stated?.[2])
+  if (Number.isFinite(status) && status) return status === 402
+  return STANDALONE_402.test(msg)
+}
+
+/** Giờ nửa đêm Pacific kế tiếp (hạn mức ngày của Gemini), có tính giờ mùa hè. */
+const pacificDate = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: 'numeric', day: 'numeric' })
+const pacificHour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', hourCycle: 'h23' })
+export function pacificMidnight(now: number, dayOffset = 0): number {
+  const parts = pacificDate.formatToParts(now)
+  const part = (name: string) => Number(parts.find((p) => p.type === name)!.value)
+  const candidate = Date.UTC(part('year'), part('month') - 1, part('day') + dayOffset, 8)
+  return candidate - Number(pacificHour.format(candidate)) * 3_600_000
+}
+export const nuaDemPacificKe = (now: number) => pacificMidnight(now, 1)
+export const nuaDemUtcKe = (now: number) => {
+  const d = new Date(now)
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)
+}
+
+/** Mã lỗi tự định nghĩa trả khách (§6.4). */
+export type MaLoi =
+  | 'nha_429'
+  | 'nha_402'
+  | 'key_hong'
+  | 'nha_5xx'
+  | 'het_gio'
+  | 'chuyen_huong'
+  | 'khong_ro_ket_qua'
+  | 'het_ngan_sach'
+  | 'cong_ban'
+  | 'model_khong_ro'
+  | 'nha_tra_sai_dinh_dang'
+  | 'yeu_cau_sai'
+  | 'khach_ngat'
+  | 'loi_noi_bo'
+
+/** Phạm vi nghỉ (§6.6). */
+export type PhamVi = 'cap' | 'key' | 'nhom'
+export type QuyetDinhNghi = { ma: MaLoi; phamVi: PhamVi; denLuc: number; thuTiep: boolean }
+
+const PHUT = 60_000
+const AUTH_NGHI_MS = 24 * 60 * PHUT
+const MODEL_CAM_MS = 24 * 60 * PHUT
+const PAY_NGHI_MS = 24 * 60 * PHUT
+
+/** Model bị cấm với key này (403 không phải key hỏng). */
+export const isModelForbidden = (err: LoiNha) => err.status === 403 && !isKeyAuthError(err)
+
+/**
+ * Quyết định nghỉ theo lỗi có mã HTTP rõ ràng. `thuTiep`: có được thử ứng viên khác trong lượt không.
+ * Lỗi 4xx khác (400, 404, 413…) là lỗi của yêu cầu, không thử tiếp, không nghỉ.
+ */
+export function quyetDinhNghi(err: LoiNha, now: number, ngayPacific: boolean): QuyetDinhNghi | null {
+  if (isPaymentRequiredError(err)) return { ma: 'nha_402', phamVi: 'key', denLuc: now + PAY_NGHI_MS, thuTiep: true }
+  if (isKeyAuthError(err)) return { ma: 'key_hong', phamVi: 'key', denLuc: now + AUTH_NGHI_MS, thuTiep: true }
+  if (isModelForbidden(err)) return { ma: 'key_hong', phamVi: 'cap', denLuc: now + MODEL_CAM_MS, thuTiep: true }
+  if (err.status === 429 || (err.status === 0 && isRateLimitSignal(err))) {
+    if (isDailyQuotaExhaustedError(err)) {
+      const den = ngayPacific ? Math.max(nuaDemPacificKe(now), now + (err.retryAfterMs ?? 0)) : now + (err.retryAfterMs ?? nuaDemUtcKe(now) - now)
+      return { ma: 'nha_429', phamVi: 'key', denLuc: den, thuTiep: true }
+    }
+    return { ma: 'nha_429', phamVi: 'cap', denLuc: now + (err.retryAfterMs ?? PHUT), thuTiep: true }
+  }
+  if (err.status >= 500) return { ma: 'nha_5xx', phamVi: 'cap', denLuc: now + 30_000, thuTiep: true }
+  return null
+}
+
+// ---------- hạn mức đo được, ngưỡng 90% ----------
+
+/** Chỉ nhận số nguyên không âm `/^\d{1,12}$/`; giá trị khác bỏ qua (không lưu chuỗi thô). */
+export function soNguyen(v: string | null | undefined): number | undefined {
+  if (typeof v !== 'string') return undefined
+  const t = v.trim()
+  return /^\d{1,12}$/.test(t) ? Number(t) : undefined
+}
+
+export type CuaSo = { ten: string; limit: number; remaining: number; datLaiLuc: number }
+
+/**
+ * Đọc header hạn mức `x-ratelimit-limit-<ten>` / `x-ratelimit-remaining-<ten>` / `x-ratelimit-reset-<ten>`
+ * (và dạng không hậu tố của OpenRouter). Giờ đặt lại: số nguyên giây, hoặc mốc giây/mili giây; không đọc
+ * được thì tới hết cửa sổ mặc định 60 giây (cửa sổ `…day…` thì tới nửa đêm UTC).
+ */
+export function docHanMuc(get: (ten: string) => string | null, now: number): CuaSo[] {
+  const ra: CuaSo[] = []
+  for (const ten of ['', 'requests', 'tokens', 'requests-day', 'tokens-day', 'requests-minute', 'tokens-minute']) {
+    const h = ten ? `-${ten}` : ''
+    const limit = soNguyen(get(`x-ratelimit-limit${h}`))
+    const remaining = soNguyen(get(`x-ratelimit-remaining${h}`))
+    if (limit === undefined || remaining === undefined || limit === 0) continue
+    const r = soNguyen(get(`x-ratelimit-reset${h}`))
+    let dat: number
+    if (r === undefined) dat = ten.includes('day') ? nuaDemUtcKe(now) : now + PHUT
+    else if (r > 1e12) dat = r
+    else if (r > 1e9) dat = r * 1000
+    else dat = now + r * 1000
+    ra.push({ ten: ten || 'chung', limit, remaining: Math.min(remaining, limit), datLaiLuc: dat })
+  }
+  return ra
+}
+
+/** Đã dùng ≥ 90% ở cửa sổ này (ranh giới remaining = 10% là ĐÃ chạm). */
+export const cham90 = (c: { limit: number; remaining: number }) => c.limit > 0 && (c.limit - c.remaining) * 10 >= c.limit * 9
+
+/** Phần trăm đã dùng lớn nhất qua các cửa sổ (làm tròn xuống). */
+export const phanTramDung = (cs: { limit: number; remaining: number }[]) =>
+  cs.length ? Math.max(...cs.map((c) => Math.floor(((c.limit - c.remaining) * 100) / c.limit))) : null

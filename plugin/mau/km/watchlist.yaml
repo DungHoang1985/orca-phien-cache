@@ -1,0 +1,130 @@
+# Services checked and NOT listed — because they have no free tier a developer
+# can reach today, not because anything is wrong with them.
+#
+# This is the third state the registry needed. `blocklist.yaml` is a verdict on
+# the service and is meant to be permanent, so putting a legitimate vendor there
+# buries it on the day it opens a free lane. Leaving a lead in neither file is
+# what used to happen: nothing recorded the decision, the scout re-proposed it
+# every run, and a reviewer re-derived the same "no" from scratch.
+#
+# A record here is a verdict on the OFFER, on a DATE. `checked_on` is what makes
+# it different from a quiet blocklist: after WATCH_RECHECK_DAYS (90) it stops
+# suppressing proposals and is reported as due for a re-check, so a tier that
+# opened in the meantime gets noticed within a quarter. `reopen_if` names the
+# evidence that would change the answer, so the next look starts from the last
+# one instead of from zero.
+#
+# Domains are suffix-matched: "siliconflow.com" also covers api.siliconflow.com.
+# Delete a record to make the scout free to propose the service again.
+
+watched:
+  - domains: [100milionseek.top, devseek.space]
+    name: 100milionseek / devseek
+    checked_on: '2026-11-30'
+    reason: >-
+      100milionseek documents a recurring no-card allowance for
+      deepseek-v4.1-flash-free. Its public status reports one upstream key
+      and leaves the model provider unnamed. The linked devseek service
+      offers a separate pool that licenses prompt and response data. The
+      source of inference for the free pool remains unconfirmed.
+      Sources: https://100milionseek.top/docs,
+      https://100milionseek.top/api/status and https://devseek.space/docs.
+    reopen_if: >-
+      The operator documents its inference deployment or names a provider
+      permitted to serve the free pool through this gateway. Recheck the
+      model, allowance and onboarding on that pool's own sources.
+
+  - domains: [ark-labs.cloud]
+    name: ARK Cloud
+    checked_on: '2026-11-04'
+    reason: >-
+      The current ARK Cloud product page and quickstart promise starter credits
+      on first Google sign-in, explicitly without a card. The amount and expiry
+      are not published. Both the main and shop Terms, dated 1 July 2025, still
+      require purchasing credits after registration before using inference.
+      They define the customer as a professional or business, not a consumer.
+      ARK runs open-weight models on its own EU servers and exposes compatible
+      APIs; the unresolved point is activation of the advertised starting
+      credit, not model availability or an inferred end to the offer. No new
+      account was created to settle the contradictory payment instructions.
+    reopen_if: >-
+      Current terms explicitly accommodate the no-card starter credit, or
+      existing authorized access establishes its activation, amount and expiry
+      under those terms. Check both ark-labs.cloud/products/ark-cloud/ and
+      ark-labs.cloud/terms/; priced prepaid packs alone do not negate a grant.
+
+  - domains: [gpuflow.ai]
+    name: GPU Flow
+    checked_on: '2026-11-04'
+    reason: >-
+      The actual free-signup checkout offers EUR 50 for the Token Factory LLM
+      API, sandboxes and dedicated GPUs. It requires email verification, a
+      payment card and a refundable EUR 1 verification charge. This is a
+      one-time card-required grant, which this list excludes; it is not a
+      recurring free-model allowance with a payment condition. The balance
+      does not expire, according to that checkout. The API docs identify its
+      own Spanish infrastructure and compatible chat endpoint, so this is not
+      rejected as compute-only. No separate recurring free quota was
+      established in the reviewed offer.
+    reopen_if: >-
+      A no-card starting grant or a separately documented recurring free credit
+      or model quota. Re-read gpuflow.ai/es/recargar?tier=free_signup and the
+      Token Factory plan; paid token prices do not establish that every free
+      mode ended.
+
+  - domains: [runware.ai]
+    name: Runware
+    checked_on: '2026-11-04'
+    reason: >-
+      Current products include LLM inference, beyond the media APIs named by
+      older directories. Pricing promises $2 in starting credits to new users
+      with a business email. The separate free OpenClaw offer covers hosting;
+      model tokens consume wallet credit. Its statement that no payment is
+      required to deploy does not settle whether claiming inference credit
+      needs a card. The public signup form asks for email and password or a
+      social sign-in, but no account was created to verify activation. Credit
+      expiry, free-account conditions and the applicable model/data terms
+      remain to be qualified; paid model prices do not negate this credit.
+    reopen_if: >-
+      Establish no-card activation and the current scope and expiry of the
+      business-email inference credit, with supported model supply and data
+      terms. Read runware.ai/pricing, runware.ai/free-openclaw and
+      runware.ai/llm-api separately; free hosting is not free inference.
+
+  - domains: [figma.com]
+    name: Figma Make
+    checked_on: '2026-11-04'
+    reason: >-
+      Starter AI credits alone fund workspace features and do not establish
+      model access for an existing codebase. A distinct current help article,
+      Make in your local codebase, does describe a Mac desktop app that opens
+      local or GitHub repositories, edits code and creates local commits and
+      pull requests. It is free to try in a closed beta for admitted users;
+      the product page still labels this capability Coming soon. This is an
+      in-scope coding capability with restricted obtainability, not a blanket
+      design-only rejection. Its beta admission, payment, model, deadline and
+      data conditions are not established by the ordinary Starter credit.
+    reopen_if: >-
+      The local-code beta becomes generally obtainable, or existing authorized
+      access supplies its exact free entitlement and conditions. Re-read
+      help.figma.com/hc/en-us/articles/40775535020695 and the current Make plan;
+      do not substitute workspace-builder credits for local-code access.
+
+  - domains: [aigatewayhq.com]
+    name: AI Gateway HQ
+    checked_on: '2026-11-04'
+    reason: >-
+      The public no-card Test Lab simulates gateway policies; its $1 welcome
+      credit is explicitly gateway-request credit, not model credit. Live
+      requests use a separate BYOK account or purchased managed Bedrock
+      balance. A distinct Evaluation Agreement permits sponsored model use
+      for a named pilot recipient, limited by the invitation's models,
+      allocation, prepaid entitlement and expiry. That sponsored mode has not
+      been established as a generally obtainable developer allowance. It is
+      retained separately rather than dismissed from the paid pricing.
+    reopen_if: >-
+      A generally obtainable bundled model grant, or an existing authorized
+      pilot invitation with exact recipient, model, payment and expiry terms.
+      Check aigatewayhq.com/pricing/ and legal/evaluation/; a free gateway
+      workspace does not by itself fund upstream inference.
+

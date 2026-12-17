@@ -1,0 +1,374 @@
+// Bảng «Key API» (THIET-KE.md §7). Chỉ nhập `orca` và tệp tương đối; không nhập `node:`, không chạm kho bí mật
+// (phép kiểm tĩnh duyệt đồ thị nhập của mọi panel trong manifest).
+// - Ô nhập key là ô mật khẩu; ô bị xóa CẢ KHI thêm thất bại; thông báo chỉ là mã tự định nghĩa.
+// - Mở link khuyến mại: xét lại bằng bộ lọc NGAY LÚC BẤM với trạng thái lọc hiện có trong storage;
+//   chỉ gọi `shell.openExternal` trong hàm xử lý lúc bấm.
+import {
+  atom,
+  Badge,
+  Button,
+  Callout,
+  Card,
+  EmptyState,
+  Input,
+  KeyValue,
+  plugin,
+  read,
+  RelativeTime,
+  Row,
+  Select,
+  set,
+  shell,
+  Stack,
+  Switch,
+  Tab,
+  Table,
+  Tabs,
+  Text,
+  type PanelContext
+} from 'orca'
+import './giao-thuc'
+import type { ChuoiBang, DongKey, TrangThaiCong } from './giao-thuc'
+import type { Tin } from './khuyen-mai'
+import { trangThaiLocRong, xepMau, type TrangThaiLoc } from './km-loc'
+import { jsonThuan } from './json-thuan'
+
+type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
+
+export const congAtom = atom<TrangThaiCong | null>(null)
+export const keysAtom = atom<{ khoa: string | null; keys: DongKey[] } | null>(null)
+export const chuoiAtom = atom<{ models: { dich: string; bat: boolean }[]; chuoi: Record<string, ChuoiBang>; nha: { id: string; ten: string; trungGian: boolean; linkKey: string }[] } | null>(null)
+export const kmAtom = atom<{ bat: boolean; tin: Tin[] } | null>(null)
+/** Trạng thái lọc khuyến mại: lấy thẳng từ storage, luôn là bản hiện có (worker ghi). */
+export const locAtom = atom<TrangThaiLoc | null>('keyApi.km.loc', null, { persist: 'storage' })
+
+export const nhaNhap = atom('openrouter')
+export const nhanNhap = atom('')
+export const khoaNhap = atom('')
+export const duAnNhap = atom('')
+export const thongBao = atom<{ tone: Tone; chu: string } | null>(null)
+const xoaChoAtom = atom<string | null>(null)
+const modelNhap = atom('')
+
+const MA_CHU: Record<string, string> = {
+  kho_khoa: 'Kho bí mật của Orca chưa được bảo vệ bằng kho khóa của hệ điều hành: đã khóa ghi key và không chạy cổng.',
+  thieu_api: 'Orca này không có phương thức kiểm bảo vệ kho: đã khóa ghi key và không chạy cổng.',
+  loi_goi: 'Không kiểm được bảo vệ kho: đã khóa ghi key và không chạy cổng.',
+  khong_bao_ve: 'Kho bí mật không có kho khóa của hệ điều hành: đã khóa ghi key và không chạy cổng.',
+  nha_sai: 'Chưa chọn nhà cung cấp.',
+  key_sai_dinh_dang: 'Key không đúng định dạng (12–512 ký tự in được, không có khoảng trắng).',
+  nhan_sai: 'Nhãn chỉ gồm chữ, số, khoảng trắng, _ . - (tối đa 32 ký tự).',
+  nhan_giong_key: 'Nhãn trông giống key (dán nhầm?). Đặt nhãn ngắn, dễ đọc.',
+  du_an_sai: 'Tên dự án chỉ gồm chữ không dấu, số, _ . -',
+  key_trung: 'Key này đã có.',
+  luu_loi: 'Không lưu được vào kho bí mật.',
+  cred_loi: 'Không ghi được token vào Windows Credential Manager.',
+  thu_hoi_chua_het: 'Thu hồi chưa xóa hết ở một nơi; bấm lại.',
+  loi_noi_bo: 'Lỗi nội bộ (đã ghi mã vào nhật ký plugin).',
+  khong_co: 'Không còn mục này.',
+  key_hong: 'Key bị từ chối (401/403).',
+  nha_429: 'Nhà cung cấp báo hết hạn mức (429).',
+  nha_402: 'Nhà cung cấp báo cần thanh toán (402).',
+  nha_5xx: 'Nhà cung cấp lỗi.',
+  chuyen_huong: 'Nhà cung cấp chuyển hướng: đã chặn, không đi theo.',
+  khong_ket_noi: 'Không kết nối được.',
+  tat: 'Công tắc «Tải tin khuyến mại» đang tắt (Cài đặt của plugin).',
+  model_sai: 'Tên phải dạng nhà/model.',
+  cong_dang_ban: 'Cổng đang bận (chương trình khác đang nghe). Đổi cổng trong Cài đặt; plugin không tự dò cổng khác.'
+}
+/** Chỗ DUY NHẤT trong bảng gọi worker: đầu vào làm sạch về JSON thuần. */
+const yeuCau: typeof plugin.request = ((ten: string, input?: unknown) => plugin.request(ten as any, jsonThuan(input) as any)) as any
+
+const chu = (ma: string | null | undefined) => (ma ? (MA_CHU[ma] ?? `Mã: ${ma}`) : '')
+
+async function tai(): Promise<void> {
+  try {
+    const [c, k, ch, km] = await Promise.all([yeuCau('cong.trangThai'), yeuCau('key.ds'), yeuCau('chuoi.ds'), yeuCau('km.ds')])
+    set(congAtom, c)
+    set(keysAtom, k)
+    set(chuoiAtom, ch)
+    set(kmAtom, { bat: km.bat, tin: km.tin })
+  } catch {
+    set(thongBao, { tone: 'danger', chu: 'Không hỏi được worker.' })
+  }
+}
+
+export function setup(ctx: PanelContext): void {
+  ctx.subscriptions.push(plugin.on('keyApi.doi', () => void tai()))
+  void tai()
+}
+
+async function themKey(): Promise<void> {
+  const khoa = read(khoaNhap)
+  // Xóa ô nhập NGAY, cả khi thêm thất bại.
+  set(khoaNhap, '')
+  const kq = await yeuCau('key.them', { nha: read(nhaNhap), nhan: read(nhanNhap), khoa, duAn: read(duAnNhap) || undefined }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+  set(thongBao, kq.ok ? { tone: 'success', chu: 'Đã thêm key.' } : { tone: 'danger', chu: chu(kq.ma) })
+  if (kq.ok) set(nhanNhap, '')
+  await tai()
+}
+
+async function lenh(p: Promise<{ ok: boolean; ma?: string }>, ok: string): Promise<void> {
+  const kq = await p.catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+  set(thongBao, kq.ok ? { tone: 'success', chu: ok } : { tone: 'danger', chu: chu(kq.ma) })
+  await tai()
+}
+
+/** Mở link: xét lại NGAY LÚC BẤM với danh sách lọc hiện có (không dùng màu đã lưu). */
+export async function moLink(url: string): Promise<void> {
+  const kq = xepMau(url, read(locAtom) ?? trangThaiLocRong(), Date.now())
+  if (!kq.moDuoc) {
+    set(thongBao, { tone: 'warning', chu: `Không mở ${kq.host ?? 'link'}: ${kq.lyDo}.` })
+    return
+  }
+  try {
+    await shell.openExternal(url) // anh hủy hộp thoại: không tự mở lại
+  } catch {}
+}
+
+function mauKey(d: DongKey): { tone: Tone; chu: string } {
+  if (!d.bat) return { tone: 'neutral', chu: 'tạm tắt' }
+  if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { tone: 'danger', chu: d.maLoi === 'key_hong' ? 'key hỏng' : 'hết tiền/ngày' }
+  if (d.nghiDen || d.cham90) return { tone: 'warning', chu: d.cham90 ? 'đã dùng ≥ 90%' : 'đang nghỉ' }
+  return { tone: 'success', chu: 'dùng được' }
+}
+
+function TabCong() {
+  const c = read(congAtom)
+  if (!c) return <Text muted>Đang tải…</Text>
+  return (
+    <Stack gap="sm">
+      {c.khoa ? (
+        <Callout tone="danger" title="Đã khóa kho key và cổng">
+          {chu(c.khoa)}
+        </Callout>
+      ) : null}
+      {c.loi ? <Callout tone="danger">{chu(c.loi)}</Callout> : null}
+      <KeyValue
+        items={[
+          { label: 'Cổng', value: c.dangNghe ? `đang nghe ${c.diaChi}` : 'không chạy' },
+          { label: 'Token nội bộ', value: c.coToken ? 'có (trong Credential Manager: phien-cache-cong)' : 'chưa có — mọi yêu cầu bị từ chối' },
+          { label: 'Lượt hôm nay', value: String(c.luotHomNay) },
+          { label: 'Ngân sách còn (toàn cổng)', value: `${c.conTong}/${c.nganSach.tong}` }
+        ]}
+      />
+      <Row gap="sm">
+        <Button icon="refresh" disabled={!!c.khoa} onPress={() => lenh(yeuCau('cong.doiToken'), 'Đã đổi token; token cũ hết hiệu lực.')}>
+          Đổi token
+        </Button>
+        <Button tone="danger" variant="outline" onPress={() => lenh(yeuCau('cong.thuHoi'), 'Đã thu hồi token.')}>
+          Thu hồi
+        </Button>
+      </Row>
+      <Text muted size="sm">
+        Script Python đọc token bằng goi_cong.py (Credential Manager) và chỉ gửi sau khi xác minh đầu bên kia của chính kết nối là Orca.
+      </Text>
+    </Stack>
+  )
+}
+
+function TabKey() {
+  const k = read(keysAtom)
+  const ch = read(chuoiAtom)
+  const xoaCho = read(xoaChoAtom)
+  if (!k) return <Text muted>Đang tải…</Text>
+  return (
+    <Stack gap="sm">
+      {k.khoa ? <Callout tone="danger">{chu(k.khoa)}</Callout> : null}
+      <Card title="Thêm key">
+        <Stack gap="xs">
+          <Select label="Nhà cung cấp" value={read(nhaNhap)} options={(ch?.nha ?? []).map((n) => ({ value: n.id, label: n.trungGian ? `${n.ten} (trung gian)` : n.ten }))} onChange={(v) => set(nhaNhap, v)} />
+          <Input label="Nhãn" value={read(nhanNhap)} maxLength={32} onChange={(v) => set(nhanNhap, v)} />
+          <Input label="Key" type="password" value={read(khoaNhap)} maxLength={512} onChange={(v) => set(khoaNhap, v)} />
+          <Input label="Dự án chung hạn mức (tùy chọn)" value={read(duAnNhap)} maxLength={32} onChange={(v) => set(duAnNhap, v)} />
+          <Button icon="add" disabled={!!k.khoa} onPress={themKey}>
+            Thêm
+          </Button>
+        </Stack>
+      </Card>
+      {k.keys.length === 0 ? (
+        <EmptyState title="Chưa có key" description="Lấy key ở trang chính chủ của nhà cung cấp rồi dán vào đây." icon="plug" />
+      ) : (
+        <Table
+          label="Key"
+          columns={[
+            { key: 'nha', label: 'Nhà' },
+            { key: 'nhan', label: 'Nhãn' },
+            { key: 'che', label: 'Key' },
+            { key: 'tt', label: 'Trạng thái' },
+            { key: 'dung', label: 'Đã dùng' },
+            { key: 'l429', label: '429 hôm nay' },
+            { key: 'loi', label: 'Lỗi gần nhất' }
+          ]}
+          rows={k.keys.map((d) => {
+            const m = mauKey(d)
+            return {
+              key: d.id,
+              cells: {
+                nha: d.nha,
+                nhan: d.nhan,
+                che: d.che,
+                tt: m.chu,
+                dung: d.phanTram === null ? 'không đo được' : `${d.phanTram}%`,
+                l429: String(d.so429),
+                loi: d.maLoi ?? '—'
+              }
+            }
+          })}
+        />
+      )}
+      {k.keys.map((d) => (
+        <Row gap="xs" key={d.id}>
+          <Text size="sm">
+            {d.nhan} {d.che}
+          </Text>
+          {d.nghiDen ? <RelativeTime at={d.nghiDen} muted /> : null}
+          <Button size="xs" variant="outline" onPress={() => lenh(yeuCau('key.bat', { id: d.id, bat: !d.bat }), d.bat ? 'Đã tạm tắt.' : 'Đã bật.')}>
+            {d.bat ? 'Tạm tắt' : 'Bật'}
+          </Button>
+          <Button size="xs" variant="outline" onPress={() => lenh(yeuCau('key.thu', { id: d.id }), 'Key dùng được.')}>
+            Thử
+          </Button>
+          {xoaCho === d.id ? (
+            <Button
+              size="xs"
+              tone="danger"
+              onPress={async () => {
+                set(xoaChoAtom, null)
+                await lenh(yeuCau('key.xoa', { id: d.id }), 'Đã xóa key.')
+              }}
+            >
+              Xác nhận xóa
+            </Button>
+          ) : (
+            <Button size="xs" tone="danger" variant="ghost" onPress={() => set(xoaChoAtom, d.id)}>
+              Xóa
+            </Button>
+          )}
+        </Row>
+      ))}
+    </Stack>
+  )
+}
+
+function TabChuoi() {
+  const ch = read(chuoiAtom)
+  if (!ch) return <Text muted>Đang tải…</Text>
+  const trungGian = new Set(ch.nha.filter((n) => n.trungGian).map((n) => n.id))
+  return (
+    <Stack gap="sm">
+      <Text size="sm" muted>
+        Khách phải gọi rõ «nhà/model» hoặc «chuoi:tên». Model lạ bị từ chối; không có «auto».
+      </Text>
+      {ch.models.map((m) => (
+        <Switch key={m.dich} label={`${m.dich}${trungGian.has(m.dich.split('/')[0]) ? ' (trung gian: chuyển prompt cho bên thứ ba)' : ''}`} checked={m.bat} onChange={(b) => lenh(yeuCau('model.dat', { dich: m.dich, bat: b }), 'Đã lưu.')} />
+      ))}
+      <Row gap="xs">
+        <Input label="Thêm model (nhà/model)" value={read(modelNhap)} maxLength={140} onChange={(v) => set(modelNhap, v)} />
+        <Button
+          size="sm"
+          onPress={async () => {
+            const d = read(modelNhap)
+            set(modelNhap, '')
+            await lenh(yeuCau('model.dat', { dich: d, bat: true }), 'Đã thêm model.')
+          }}
+        >
+          Thêm
+        </Button>
+      </Row>
+      {Object.entries(ch.chuoi).map(([ten, c]) => (
+        <Card key={ten} title={`chuoi:${ten}`} description={c.dich.join(' → ')}>
+          <Stack gap="xs">
+            <Switch
+              label="Nhóm dự phòng (sang nhà khác khi lỗi)"
+              checked={c.nhomDuPhong !== null}
+              onChange={(b) =>
+                lenh(
+                  yeuCau('chuoi.dat', { ten, dich: c.dich, nhomDuPhong: b ? [...new Set(c.dich.map((d) => d.split('/')[0]))] : null }),
+                  b ? 'Đã bật nhóm dự phòng.' : 'Đã tắt nhóm dự phòng.'
+                )
+              }
+            />
+            <Text size="sm" tone="warning">
+              Chuyển nhà là gửi CẢ lịch sử hội thoại và kết quả công cụ sang nhà khác.
+            </Text>
+            {c.nhomDuPhong ? <Text size="sm">Nhà được nhận: {c.nhomDuPhong.join(', ')}</Text> : null}
+          </Stack>
+        </Card>
+      ))}
+    </Stack>
+  )
+}
+
+const MAU_TONE: Record<string, Tone> = { do: 'danger', vang: 'warning', xanh: 'success' }
+
+function TabKhuyenMai() {
+  const km = read(kmAtom)
+  const loc = read(locAtom) ?? trangThaiLocRong()
+  if (!km) return <Text muted>Đang tải…</Text>
+  const now = Date.now()
+  return (
+    <Stack gap="sm">
+      <Callout tone="neutral" title="Chỉ là đầu mối, chưa kiểm">
+        RSS DEVKIT AI và hai danh mục free chỉ là đầu mối; ưu đãi chưa được kiểm. Không tự đăng ký, không tự mở trang.
+      </Callout>
+      {!km.bat ? <Text muted>Công tắc «Tải tin khuyến mại» đang tắt (Cài đặt của plugin). Tắt thì không có lệnh gọi mạng nào cho mục này.</Text> : null}
+      {loc.lanTai && !loc.lanTai.ok ? <Callout tone="warning">Lần tải blocklist gần nhất bị bỏ ({loc.lanTai.lyDo}); chỉ mở link nhà chính chủ.</Callout> : null}
+      <Row gap="sm">
+        <Button icon="refresh" disabled={!km.bat} onPress={() => lenh(yeuCau('km.kiem', {}), 'Đã kiểm.')}>
+          Kiểm ngay
+        </Button>
+        <Button variant="outline" disabled={!km.bat} onPress={() => lenh(yeuCau('km.kiem', { ep: true }), 'Đã nhận bản mới (vẫn giữ chặn cũ).')}>
+          Nhận bản mới
+        </Button>
+      </Row>
+      {km.tin.length === 0 ? <EmptyState title="Chưa có tin" icon="star" /> : null}
+      {km.tin.map((t) => {
+        const x = t.link ? xepMau(t.link, loc, now) : null
+        return (
+          <Card key={t.id} title={t.tieuDe} description={`${t.nguon} · chưa kiểm`}>
+            <Stack gap="xs">
+              {t.tenMien.length ? <Text size="sm" muted>Tên miền nhắc trong mô tả (chỉ là chữ): {t.tenMien.join(', ')}</Text> : null}
+              <Row gap="xs">
+                {x ? <Badge tone={MAU_TONE[x.mau]}>{`${x.host ?? ''} · ${x.lyDo}`}</Badge> : null}
+                {t.link ? (
+                  <Button size="xs" icon="open-external" variant="outline" onPress={() => moLink(t.link!)}>
+                    Mở trang
+                  </Button>
+                ) : null}
+                {!t.daXem ? (
+                  <Button size="xs" variant="ghost" onPress={() => lenh(yeuCau('km.daXem', { id: t.id }), 'Đã đánh dấu.')}>
+                    Đã xem
+                  </Button>
+                ) : null}
+              </Row>
+            </Stack>
+          </Card>
+        )
+      })}
+    </Stack>
+  )
+}
+
+export default function Panel() {
+  const tb = read(thongBao)
+  return (
+    <Stack gap="md">
+      {tb ? <Callout tone={tb.tone}>{tb.chu}</Callout> : null}
+      <Tabs label="Key API" defaultValue="cong">
+        <Tab value="cong" label="Cổng">
+          <TabCong />
+        </Tab>
+        <Tab value="key" label="Key">
+          <TabKey />
+        </Tab>
+        <Tab value="chuoi" label="Chuỗi">
+          <TabChuoi />
+        </Tab>
+        <Tab value="km" label="Khuyến mại">
+          <TabKhuyenMai />
+        </Tab>
+      </Tabs>
+    </Stack>
+  )
+}

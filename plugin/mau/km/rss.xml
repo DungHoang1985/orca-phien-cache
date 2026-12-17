@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <title>DEVKIT AI</title>
+ <entry>
+  <id>yt:video:aaaaaaaaaa1</id>
+  <title>Nhà A tặng 150M token &amp; model mới</title>
+  <link rel="alternate" href="https://www.youtube.com/shorts/aaaaaaaaaa1"/>
+  <published>2026-12-16T11:30:32+00:00</published>
+  <media:group>
+   <media:description>Tặng token. Đăng ký: https://orthex.ai/dang-ky và https://api.kenari.id/x , thêm http://user:pw@lua.example/ nữa</media:description>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:bbbbbbbbbb2</id>
+  <title>Hướng dẫn OpenRouter free</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=bbbbbbbbbb2"/>
+  <published>2026-12-10T08:00:00+00:00</published>
+  <media:group><media:description>Xem openrouter.ai/keys</media:description></media:group>
+ </entry>
+</feed>

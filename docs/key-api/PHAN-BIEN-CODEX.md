@@ -53,3 +53,16 @@ Vòng 1 · Chỉ xét thay đổi của THIET-KE.md từ dabd1ee đến 97a6d95.
 | NHẸ 12 | ĐÃ XỬ LÝ | §3, §6.6 và §9 sửa mặt nạ, kiểm key ngắn và đủ ba ca không hứa Retry-After. Khi chưa gọi vì ngưỡng 90%, giờ đặt lại chỉ là thông tin riêng, không dùng làm header Retry-After. |
 
 **Kết luận vòng 1 — KHÔNG ĐẠT.** Đã xử lý 7/11 điểm. Cần khép điểm 2 và 9, sửa hai vấn đề mới ở điểm 5 và 6 trước khi chốt thiết kế.
+
+## Xác nhận hẹp vòng 2
+
+Chỉ xét phần sửa của THIET-KE.md từ 97a6d95 đến 00d202f cho bốn điểm còn lại. Đây là đánh giá thiết kế, chưa chạy thử.
+
+| Điểm | Trạng thái | Đối chiếu và cách kiểm |
+|---|---|---|
+| NẶNG 2 | ĐÃ XỬ LÝ | §6.4 dựng lại JSON và SSE theo cùng danh sách trường, tự tạo id phản hồi, lọc trường con của usage và che chuỗi đầu ra. Đã có ca key trong siêu dữ liệu và nội dung bị chia giữa hai sự kiện. Khi thử, tính độ dài đuôi theo bí mật dài nhất, gồm cả token nội bộ. |
+| NẶNG 5 | ĐÃ XỬ LÝ | §6.6 phân biệt req.complete và res.writableFinished, dùng chung bộ điều khiển hủy. Có ca gửi đủ thân rồi chờ SSE chậm, ngắt thật ở hai giai đoạn và đóng bình thường. |
+| VỪA 6 | CHƯA | §6.2 đã bỏ mâu thuẫn về Bearer. Tuy nhiên tra tiến trình ở trạng thái Listen trước khi kết nối vẫn không xác thực được đầu bên kia của chính kết nối gửi dữ liệu. Orca có thể dừng sau lúc tra và trước lúc kết nối, kể cả khi tiến trình thay thế thuộc tài khoản khác. Ca đổi máy chủ giữa hai lần gọi bỏ sót khoảng này. Cần xác minh đầu bên kia trên chính kết nối đã mở trước khi ghi token hay prompt, từ chối nếu không xác minh được. Kiểm cả Python và OpenCode bằng cách đổi máy chủ sau bước tra nhưng trước khi kết nối trong cùng một lần gọi. Máy thay thế phải nhận 0 token và 0 prompt. |
+| VỪA 9 | ĐÃ XỬ LÝ | §8.2 bỏ toàn bộ bản có một mục hỏng hoặc rỗng, giữ bản tốt và tập chặn tích lũy, khóa link ngoài nhà chính chủ khi chưa xác minh được. Đã có ca 1/53 mục hỏng, mất miền, tệp rỗng và bản quá hạn. |
+
+**Kết luận vòng 2 — KHÔNG ĐẠT.** Đã xử lý 3/4 điểm. Điểm 6 còn thiếu ràng buộc giữa bước kiểm tra và kết nối thực tế. Chưa thấy vấn đề mới độc lập trong phần sửa đã xét.

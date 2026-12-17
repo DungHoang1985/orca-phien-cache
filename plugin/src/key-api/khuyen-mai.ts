@@ -1,0 +1,210 @@
+// Mục «Khuyến mại» phía worker (THIET-KE.md §8). Chạy bằng mã, không dùng AI.
+// - Công tắc «Tải tin khuyến mại» mặc định TẮT; tắt thì không có lệnh gọi mạng nào cho mục này.
+// - Nguồn là URL cố định, đi qua `goiRa` (chặn chuyển hướng), mỗi lần ≤ 2 MB, quá 15 giây thì bỏ.
+// - RSS và hai danh mục chỉ là ĐẦU MỐI, chưa kiểm ưu đãi có thật.
+// - Không tự đăng ký, không tự mở trang, không đưa trang lạ cho tác tử AI.
+import { docThan, LoiGoiRa, type GoiRa } from './goi-ra'
+import { apBlocklist, apWatchlist, docBlocklist, docWatchlist, NGAY, tenMienTrongChu, trangThaiLocRong, xetBanMoi, type TrangThaiLoc } from './km-loc'
+
+export const KM_URL = {
+  rss: 'https://www.youtube.com/feeds/videos.xml?channel_id=UC30RbSbz2RSeYSQ_1SeAUHg',
+  freeLlm: 'https://raw.githubusercontent.com/nejib1/Free-LLM/main/data/providers.json',
+  claw: 'https://raw.githubusercontent.com/ClawLabsAI/free-ai-models/main/data/models.json',
+  blocklist: 'https://raw.githubusercontent.com/mvalentsev/awesome-free-ai-coding/main/blocklist.yaml',
+  watchlist: 'https://raw.githubusercontent.com/mvalentsev/awesome-free-ai-coding/main/watchlist.yaml'
+} as const
+export const KM_DICH: readonly string[] = Object.values(KM_URL)
+
+export const KHOA_LOC = 'keyApi.km.loc'
+export const KHOA_TIN = 'keyApi.km.tin'
+const KHOA_CHUP = 'keyApi.km.chup'
+
+export const KM_TOI_DA = 2 * 1024 * 1024
+export const KM_HAN_GIO = 15_000
+const GIU_TIN_MS = 30 * NGAY
+
+export type Tin = {
+  id: string
+  nguon: 'rss' | 'free-llm' | 'claw'
+  tieuDe: string
+  luc: number
+  /** Link duy nhất được đề nghị mở (xét lại lúc bấm). */
+  link: string | null
+  /** Tên miền trích từ mô tả: CHỈ hiện dạng chữ. */
+  tenMien: string[]
+  daXem: boolean
+}
+
+type Kho = { get(k: string): Promise<unknown>; set(k: string, v: any): Promise<void> }
+
+const catChu = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1) + '…')
+const giaiXml = (s: string) =>
+  s
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+
+/** Đọc RSS (Atom) của YouTube: tiêu đề, ngày, link video, tên miền trích từ mô tả. */
+export function docRss(xml: string): Omit<Tin, 'daXem'>[] {
+  const ra: Omit<Tin, 'daXem'>[] = []
+  for (const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
+    const e = m[1]
+    const id = /<id>([^<]{1,80})<\/id>/.exec(e)?.[1]
+    const tieuDe = giaiXml(/<title>([\s\S]*?)<\/title>/.exec(e)?.[1] ?? '').trim()
+    const link = /<link[^>]*rel="alternate"[^>]*href="([^"]{1,300})"/.exec(e)?.[1] ?? null
+    const luc = Date.parse(/<published>([^<]{1,40})<\/published>/.exec(e)?.[1] ?? '')
+    const moTa = giaiXml(/<media:description>([\s\S]*?)<\/media:description>/.exec(e)?.[1] ?? '')
+    if (!id || !tieuDe) continue
+    ra.push({ id: `rss:${id}`, nguon: 'rss', tieuDe: catChu(tieuDe, 200), luc: Number.isFinite(luc) ? luc : 0, link: link ? giaiXml(link) : null, tenMien: tenMienTrongChu(moTa) })
+  }
+  return ra.slice(0, 50)
+}
+
+type ChupNha = Record<string, { free: string; web: string }>
+
+/** So danh mục Free-LLM với bản chụp trước: nhà mới hoặc đổi `free_tier`, `website`. */
+export function soFreeLlm(o: unknown, truoc: ChupNha | null, now: number): { tin: Omit<Tin, 'daXem'>[]; chup: ChupNha } {
+  const chup: ChupNha = {}
+  const ds = (o as { providers?: unknown })?.providers
+  if (!Array.isArray(ds)) throw new Error('sai_dinh_dang')
+  for (const p of ds.slice(0, 2000)) {
+    if (!p || typeof p.slug !== 'string' || !/^[a-z0-9._-]{1,64}$/i.test(p.slug)) continue
+    chup[p.slug] = { free: typeof p.free_tier === 'string' ? p.free_tier.slice(0, 40) : '', web: typeof p.website === 'string' ? p.website.slice(0, 200) : '' }
+  }
+  const tin: Omit<Tin, 'daXem'>[] = []
+  if (truoc)
+    for (const [slug, v] of Object.entries(chup)) {
+      const c = truoc[slug]
+      if (c && c.free === v.free && c.web === v.web) continue
+      tin.push({
+        id: `free-llm:${slug}:${v.free}:${now}`,
+        nguon: 'free-llm',
+        tieuDe: catChu(c ? `${slug}: đổi free_tier «${c.free}» → «${v.free}»` : `${slug}: nhà mới trong danh mục (free_tier «${v.free}»)`, 200),
+        luc: now,
+        link: v.web || null,
+        tenMien: []
+      })
+    }
+  return { tin: tin.slice(0, 50), chup }
+}
+
+/** So danh sách model free của ClawLabs với hôm trước: model mới. */
+export function soClaw(o: unknown, truoc: string[] | null, now: number): { tin: Omit<Tin, 'daXem'>[]; chup: string[] } {
+  const ds = (o as { models?: unknown })?.models
+  if (!Array.isArray(ds)) throw new Error('sai_dinh_dang')
+  const ids = ds.map((m) => (m && typeof m.id === 'string' && /^[\w.:/-]{1,128}$/.test(m.id) ? m.id : null)).filter((x): x is string => !!x)
+  const cu = new Set(truoc ?? ids)
+  const tin = ids
+    .filter((id) => !cu.has(id))
+    .slice(0, 50)
+    .map((id) => ({ id: `claw:${id}`, nguon: 'claw' as const, tieuDe: `Model free mới: ${id}`, luc: now, link: null, tenMien: [] }))
+  return { tin, chup: ids.slice(0, 2000) }
+}
+
+export class KhuyenMai {
+  constructor(
+    private goiRa: GoiRa,
+    private kho: Kho,
+    private batTai: () => Promise<boolean>,
+    private now: () => number = Date.now,
+    private log: (s: string) => void = () => {}
+  ) {}
+
+  async loc(): Promise<TrangThaiLoc> {
+    const v = (await this.kho.get(KHOA_LOC)) as TrangThaiLoc | null
+    return v && typeof v === 'object' ? { ...trangThaiLocRong(), ...v } : trangThaiLocRong()
+  }
+  async tin(): Promise<Tin[]> {
+    const v = await this.kho.get(KHOA_TIN)
+    return Array.isArray(v) ? (v as Tin[]) : []
+  }
+
+  /** Tải một nguồn: chỉ nhận HTTP 200, UTF-8 hợp lệ, < 2 MB, trong 15 giây. */
+  private async tai(url: string): Promise<string | null> {
+    const ctl = new AbortController()
+    const h = setTimeout(() => ctl.abort(), KM_HAN_GIO)
+    try {
+      const r = await this.goiRa(url, { accept: '*/*', signal: ctl.signal })
+      if (r.status !== 200) {
+        await r.body?.cancel().catch(() => {})
+        return null
+      }
+      const b = await docThan(r, KM_TOI_DA - 1)
+      return new TextDecoder('utf-8', { fatal: true }).decode(b)
+    } catch (e) {
+      this.log(`[km] tai_loi ${e instanceof LoiGoiRa ? e.ma : 'khac'}`)
+      return null
+    } finally {
+      clearTimeout(h)
+    }
+  }
+
+  /** «Kiểm ngay» hoặc lịch hằng ngày. Công tắc tắt: 0 lệnh gọi mạng. `ep`: anh bấm «Nhận bản mới». */
+  async kiem(ep = false): Promise<{ ok: boolean; ma?: string; soTinMoi?: number }> {
+    if (!(await this.batTai())) return { ok: false, ma: 'tat' }
+    const now = this.now()
+    let st = await this.loc()
+    // Blocklist: bỏ cả bản mới nếu sai một điều kiện bất kỳ.
+    const bl = await this.tai(KM_URL.blocklist)
+    st = apBlocklist(st, bl === null ? { ok: false, lyDo: 'tai_loi' } : xetBanMoi(docBlocklist(bl), st.banTot?.domains.length ?? null, ep), now)
+    const wl = await this.tai(KM_URL.watchlist)
+    st = apWatchlist(st, wl === null ? null : docWatchlist(wl), now, ep)
+    await this.kho.set(KHOA_LOC, st)
+    if (!st.lanTai?.ok) this.log(`[km] bo_ban_moi ${st.lanTai?.lyDo}`)
+
+    const chup = ((await this.kho.get(KHOA_CHUP)) as { nha?: ChupNha; claw?: string[] } | null) ?? {}
+    const moi: Omit<Tin, 'daXem'>[] = []
+    const rss = await this.tai(KM_URL.rss)
+    if (rss !== null) moi.push(...docRss(rss))
+    const fl = await this.tai(KM_URL.freeLlm)
+    if (fl !== null)
+      try {
+        const k = soFreeLlm(JSON.parse(fl), chup.nha ?? null, now)
+        moi.push(...k.tin)
+        chup.nha = k.chup
+      } catch {
+        this.log('[km] free_llm_sai_dinh_dang')
+      }
+    const cl = await this.tai(KM_URL.claw)
+    if (cl !== null)
+      try {
+        const k = soClaw(JSON.parse(cl), chup.claw ?? null, now)
+        moi.push(...k.tin)
+        chup.claw = k.chup
+      } catch {
+        this.log('[km] claw_sai_dinh_dang')
+      }
+    await this.kho.set(KHOA_CHUP, chup)
+    const cu = await this.tin()
+    const daCo = new Set(cu.map((t) => t.id))
+    const them = moi.filter((t) => !daCo.has(t.id)).map((t) => ({ ...t, daXem: false }))
+    const giu = [...them, ...cu].filter((t) => now - (t.luc || now) <= GIU_TIN_MS || !t.luc).slice(0, 300)
+    await this.kho.set(KHOA_TIN, giu)
+    return { ok: true, soTinMoi: them.length }
+  }
+
+  async daXem(id: string): Promise<void> {
+    const ds = await this.tin()
+    const t = ds.find((x) => x.id === id)
+    if (t) {
+      t.daXem = true
+      await this.kho.set(KHOA_TIN, ds)
+    }
+  }
+
+  async goChan(d: string): Promise<void> {
+    const st = await this.loc()
+    if (!st.goChan.includes(d)) st.goChan.push(d)
+    await this.kho.set(KHOA_LOC, st)
+  }
+
+  /** Lịch hằng ngày: tải khi bật và lần trước đã quá 24 giờ. */
+  async henNgay(): Promise<void> {
+    const st = await this.loc()
+    if (st.lanTai && this.now() - st.lanTai.luc < NGAY) return
+    if (await this.batTai()) await this.kiem()
+  }
+}
