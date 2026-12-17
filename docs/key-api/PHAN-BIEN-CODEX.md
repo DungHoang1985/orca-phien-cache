@@ -33,3 +33,23 @@
 11. **§3 — MIT và ghi công.** LICENSE ở commit đã nêu đúng MIT, Copyright (c) 2026 Tashfeen Ahmed. Kế hoạch ghi nguồn và giữ nguyên giấy phép phù hợp nếu thông báo được phát hành cùng mã. Khoảng 350 dòng là ước lượng, chưa có bản chép để kiểm đếm. **Kiểm** đối chiếu từng đoạn và phụ thuộc với commit, so toàn văn LICENSE với THIRD_PARTY_NOTICES.md trong gói cài thực tế.
 
 12. **§3, §5, §9 — Hai chi tiết chép nguyên.** `server/src/lib/crypto.ts:262–266` hiện cả bốn ký tự đầu với key dài hơn tám ký tự. Chỉ hiện đuôi như bảng đã hứa. `server/src/lib/retry-hint.ts` cần mọi lần đều 429 và đều có thời gian chờ. **Kiểm** key ngắn và dài, hai lỗi 429 trong đó một lần thiếu thời gian, hỗn hợp 500 và 429, cùng trường hợp chưa gọi lần nào. Ba ca lỗi này không được hứa Retry-After.
+
+## Xác nhận hẹp
+
+Vòng 1 · Chỉ xét thay đổi của THIET-KE.md từ dabd1ee đến 97a6d95. Các trạng thái đánh giá thiết kế, chưa chạy thử mã. Điểm 10 ngoài phạm vi.
+
+| Điểm | Trạng thái | Đối chiếu và cách kiểm |
+|---|---|---|
+| NẶNG 1 | ĐÃ XỬ LÝ | §5 phân biệt quyền toàn plugin với quy ước worker, khóa ghi và cổng khi không xác minh được bảo vệ. Đã có ca panel khác và bước đo backend sau khởi động lại. |
+| NẶNG 2 | CHƯA | §6.4 đã dựng lại lỗi, nhưng lớp che cuối không bao gồm phản hồi thành công. Các trường SSE được giữ như id, model và đối tượng usage vẫn có thể mang key do nhà cung cấp phản chiếu. Chưa nêu cách dựng JSON thành công không stream. Cần kiểm kiểu và trường con, che bí mật trong siêu dữ liệu ở cả hai chế độ. Thử key giả trong id và trường lạ lồng trong usage, tách khỏi nội dung model. |
+| NẶNG 3 | ĐÃ XỬ LÝ | §6.5 gom fetch, dựng header mới, chặn 3xx và thử 307/308 trên cả ba đường gọi. |
+| NẶNG 4 | ĐÃ XỬ LÝ | §6.3 định danh nhà/model, bỏ auto, chỉ chuyển trong nhóm đã bật. Có ca trùng tên và nhà ngoài nhóm. |
+| NẶNG 5 | PHÁT SINH MỚI | §6.6 đã có trần, ngân sách và hạn giờ chung. Tuy nhiên [Node HTTP, IncomingMessage](https://nodejs.org/api/http.html#event-close_3) có thể phát req.close khi đã đọc xong yêu cầu bình thường. Hủy vô điều kiện có thể cắt cả lượt hợp lệ. Phân biệt req chưa hoàn tất và res đóng trước khi ghi xong. Thử POST đã gửi đủ thân, khách vẫn đợi SSE chậm phải nhận đủ, sau đó thử ngắt thật. |
+| VỪA 6 | PHÁT SINH MỚI | §6.2 bắt Bearer cho mọi route nhưng yêu cầu xac-thuc không gửi token. Cần ghi ngoại lệ duy nhất cho bước này, vẫn kiểm Host và Origin. Ràng buộc xác thực với kết nối gửi dữ liệu, xác thực lại nếu nối mới. Thử đổi máy chủ giữa hai bước, máy sau phải nhận 0 token và 0 prompt. |
+| VỪA 7 | ĐÃ XỬ LÝ | §6.1 và §7 đưa listen/fetch, tải lại, tắt plugin, hủy luồng vào bước đo và duyệt mọi entry panel. Bỏ clipboard. |
+| VỪA 8 | ĐÃ XỬ LÝ | §8.1–8.2 quy định mặc định tắt, công bố đích, chỉ mở khi bấm và có ca hủy. Cần đọc giới hạn ở §4 theo ngoại lệ tải tin được bật rõ tại §8.1. |
+| VỪA 9 | CHƯA | §8.2 đã chuẩn hóa miền và xét lại lúc bấm, nhưng cho bỏ qua tới 10% mục hỏng. Một bản mới mất trường domain của một mục trong 53 mục có thể thay bản tốt và gỡ chặn nhầm. Thử đúng tình huống này và tệp rỗng. Giữ bản tốt, chỉ cho mở trang chính chủ khi không xác minh được tính toàn vẹn danh sách. |
+| NHẸ 11 | ĐÃ XỬ LÝ | §3 và §9 yêu cầu đóng gói toàn văn LICENSE, đối chiếu đúng commit và kiểm ghi công từng tệp. |
+| NHẸ 12 | ĐÃ XỬ LÝ | §3, §6.6 và §9 sửa mặt nạ, kiểm key ngắn và đủ ba ca không hứa Retry-After. Khi chưa gọi vì ngưỡng 90%, giờ đặt lại chỉ là thông tin riêng, không dùng làm header Retry-After. |
+
+**Kết luận vòng 1 — KHÔNG ĐẠT.** Đã xử lý 7/11 điểm. Cần khép điểm 2 và 9, sửa hai vấn đề mới ở điểm 5 và 6 trước khi chốt thiết kế.

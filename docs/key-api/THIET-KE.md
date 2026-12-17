@@ -1,6 +1,7 @@
 # Tab «Key API» trong plugin Phiên & cache: thiết kế
 
 Viết 17/12/2026 (task_156ab98f9ba0). Sửa cùng ngày theo phản biện Codex (`PHAN-BIEN-CODEX.md`, 12 điểm, 5 NẶNG), task_5a79647b7e35.
+Sửa lần 2 theo xác nhận hẹp vòng 1 (task_a1bb86c3ae44), 4 điểm: NẶNG 2 (lọc cả siêu dữ liệu phản hồi thành công), NẶNG 5 (cách nhận biết khách ngắt), VỪA 6 (chỉ còn Bearer, bỏ HMAC), VỪA 9 (giữ blocklist khi bản tải lỗi).
 Mới **nghiên cứu và thiết kế**: chưa viết mã plugin, chưa mở PR, chưa có key thật.
 **Phiên sau:** kiểm lại trạng thái thật trước khi làm. FreeLLMAPI đổi mã hằng ngày; blocklist và danh mục free đổi hằng tuần; quyền plugin và host API có thể đổi theo bản Orca.
 **Kỹ năng nên gọi:** `orca-cli`; `orca skills get orca-plugin-authoring` (tham chiếu `host-api`, `components`, `testing`); `agent-skills:security-and-hardening` (lưu key và cổng); `claude-api` cùng CHUNG-TT-02 (khi làm `/v1/messages`).
@@ -137,9 +138,17 @@ Cách làm:
 - Python đọc bằng `keyring.get_password("phien-cache-cong", "local")`. Bước 0 phải đo xem backend WinVault của `keyring` có đọc đúng target này không; nếu không thì script ghi theo định dạng `keyring` cần.
 - OpenCode: lệnh khởi động nhỏ đọc Credential Manager rồi đặt biến **chỉ cho tiến trình đó**.
 
-**Cổng bị chiếm khi Orca tắt:** một tiến trình lạ có thể nghe cùng cổng và nhận token cùng prompt. Hàm bọc Python (Đợt 3) làm hai bước trước khi gửi token hay dữ liệu:
-1. Gọi `GET /v1/phien-cache/xac-thuc?n=<nonce>`, **không kèm token**.
-2. Cổng trả `HMAC-SHA256(token, nonce)`; hàm bọc kiểm khớp rồi mới gửi.
+**Một cơ chế xác thực duy nhất: Bearer trên mọi route, không có ngoại lệ** (sửa theo xác nhận hẹp VỪA 6). Bản trước có thêm bước HMAC `xac-thuc` không cần token; bước đó **bỏ hẳn**, cùng route `/v1/phien-cache/xac-thuc`. Lý do:
+- HMAC chỉ chống một tiến trình **không đọc được token** mà chiếm cổng. Tiến trình chạy cùng tài khoản Windows đọc được Credential Manager, nên HMAC không chặn nó.
+- Hai bước (xác thực rồi gửi) chạy trên hai kết nối khác nhau. Máy chủ có thể bị đổi giữa hai bước, nên lại phải ràng buộc xác thực với kết nối. Thêm cơ chế thì thêm chỗ hở mà không thêm bảo vệ thật.
+
+**Cổng bị chiếm khi Orca tắt** (tiến trình của tài khoản khác nghe cổng 3101): xử lý **phía khách**, không thêm route nào. Hàm bọc Python (Đợt 3) và lệnh khởi động OpenCode làm theo thứ tự:
+1. Trước khi mở kết nối gửi dữ liệu, tra tiến trình đang nghe `127.0.0.1:<cổng>` bằng `Get-NetTCPConnection -State Listen -LocalPort <cổng>` → `OwningProcess`.
+2. Chỉ gửi khi đường dẫn tệp chạy của tiến trình đó là Orca đã cài, hoặc tiến trình worker con của Orca.
+3. Sai thì không gửi token, không gửi prompt.
+4. Mỗi lần kết nối mới đều tra lại, không lưu kết quả tra.
+
+Kẽ hở còn lại phải ghi rõ: kiểu tra này không chống được tiến trình cùng tài khoản. Tiến trình đó vốn đã đọc được token, nên không cơ chế nào ở cổng chống được nó.
 
 | Phép thử | Ca cố ý sai phải trượt |
 |---|---|
@@ -149,7 +158,9 @@ Cách làm:
 | Thân chia đoạn vượt 4 MB: 413 | chỉ đọc `Content-Length` |
 | Cổng bận: báo lỗi, không nghe cổng khác | bật dò cổng |
 | Đổi token: token cũ 401 | không xóa token cũ trong bộ nhớ |
-| `xac-thuc` trả HMAC đúng; máy chủ giả trả sai thì hàm bọc không gửi token | bỏ bước kiểm HMAC |
+| Mọi route, kể cả `GET /v1/models` và một đường dẫn lạ, khi thiếu token: 401, máy chủ giả nhận 0 | miễn token cho `/v1/models` |
+| Dò tĩnh bảng route: không route nào được bỏ bước kiểm Bearer, và không còn `xac-thuc` | thêm lại route `xac-thuc` miễn token |
+| Hàm bọc: một máy chủ Python giả (không phải Orca) nghe cổng 3101: máy giả nhận **0 token và 0 prompt**. Đổi máy chủ giữa hai lần gọi: lần sau tra lại và cũng nhận 0 | bỏ bước tra tiến trình; hoặc lưu kết quả tra từ lần trước |
 
 ### 6.3 Ai được nhận prompt (NẶNG 4)
 
@@ -174,18 +185,45 @@ Nguyên tắc: **dữ liệu trả lại cho khách do cổng tự dựng.** Kh�
   - Mã: `nha_429`, `nha_402`, `key_hong`, `nha_5xx`, `het_gio`, `chuyen_huong`, `khong_ro_ket_qua`, `het_ngan_sach`, `cong_ban`, `model_khong_ro`.
   - Mọi handler bọc `try/catch` rồi trả mã. Không bao giờ dùng `String(e)` hay `e.message`.
 - **Header trả lời:** không chép header nào của nhà cung cấp. Header hạn mức chỉ đọc thành **số nguyên không âm** (`/^\d{1,12}$/`) để lưu; giá trị khác bỏ qua.
+- **Phản hồi thành công, cả không stream lẫn SSE** (sửa theo xác nhận hẹp NẶNG 2): đi qua **cùng một hàm** `dungLai(obj, cheDo)`. Hàm này dựng **đối tượng mới** theo danh sách trắng, kiểm kiểu từng trường con. Trường lạ ở mọi tầng bị bỏ.
+
+  | Trường ra | Lấy từ đâu |
+  |---|---|
+  | `id` | **cổng tự tạo** `pc-<16 hex ngẫu nhiên>`, mỗi lượt một id; không lấy id của nhà |
+  | `object` | hằng `chat.completion` hoặc `chat.completion.chunk` |
+  | `created` | đồng hồ của cổng (giây) |
+  | `model` | **chuỗi `nhà/model` khách đã yêu cầu**, không lấy `model` nhà trả về |
+  | `choices[]` | tối đa 8 phần tử. `index` là số nguyên 0–7; `finish_reason` thuộc `stop`, `length`, `tool_calls`, `content_filter` hoặc `null`, khác thì thành `null` |
+  | `message` / `delta` | chỉ `role` (`assistant`), `content` (chuỗi hoặc `null`), `tool_calls[]` |
+  | `tool_calls[]` | `index` (số nguyên), `type` (`function`), `function.name` (`^[A-Za-z0-9_.-]{1,64}$`), `function.arguments` (chuỗi). Trường `id` nhận khi khớp `^[A-Za-z0-9_-]{1,64}$`, vì khách cần id này để gửi lại kết quả công cụ; sai mẫu thì cổng tạo id thay và giữ bảng ánh xạ trong lượt đó |
+  | `usage` | chỉ `prompt_tokens`, `completion_tokens`, `total_tokens`, mỗi trường là số nguyên 0–10⁹. Mọi trường con khác (`*_details`, trường lạ lồng trong) bị bỏ |
+
+  - Sai kiểu ở trường bắt buộc thì cả phản hồi thành lỗi tự dựng `nha_tra_sai_dinh_dang`.
+  - **Header trả cho khách** do cổng đặt, và chỉ gồm:
+    - `Content-Type`;
+    - `Cache-Control: no-store`;
+    - `X-Content-Type-Options: nosniff`;
+    - `x-phien-cache-nha` (tên nhà, từ bảng của cổng).
+
+    Không có header nào lấy từ nhà cung cấp, kể cả `x-request-id`.
 - **SSE:** không chuyển byte nguyên văn. Cổng ghép đệm theo ranh giới sự kiện (`\n\n`), vì một sự kiện có thể chia nhiều đoạn, rồi phân tích từng `data:`:
-  - JSON có `choices` hay `usage`: dựng lại sự kiện **chỉ với các trường của chuẩn OpenAI** (`id`, `object`, `created`, `model`, `choices[].delta|finish_reason|index`, `usage`) rồi gửi đi.
+  - JSON hợp lệ: đưa qua `dungLai(…, 'chunk')` rồi gửi.
   - `[DONE]`: gửi.
   - Sự kiện có `error`, không phân tích được, hay vượt 1 MB: thay bằng một sự kiện lỗi tự dựng có mã, rồi đóng luồng.
-- **Lớp che cuối**, chạy trước mọi lần ghi vào `orca.log`, `storage`, thông báo panel hay phản hồi lỗi:
-  1. thay **mọi key đã lưu và token nội bộ** đang có trong bộ nhớ bằng so khớp chính xác;
-  2. sau đó mới chạy bảng `PATTERNS`.
-- **Giới hạn phải nói rõ:** nội dung model trả lời (`delta.content`) vẫn đi qua, vì đó là việc của cổng. Nếu khách tự đưa bí mật vào prompt và model nhắc lại, cổng không chặn. Thiết kế phân biệt **dữ liệu khách gửi vào** (không lọc) với **dữ liệu nhà cung cấp tự thêm** (lỗi, header, trường lạ: bỏ hết).
+  - Dòng `event:`, `id:`, `retry:` và chú thích `:` của nhà cung cấp: bỏ.
+- **Lớp che cuối** chạy trên **mọi chuỗi đi ra**: phản hồi thành công (kể cả `content`, `arguments`, `tool_calls[].id`), phản hồi lỗi, `orca.log`, `storage`, thông báo panel.
+  1. Thay **mọi key đã lưu và token nội bộ** đang có trong bộ nhớ bằng so khớp chính xác.
+  2. Sau đó, riêng với log, `storage` và panel, chạy thêm bảng `PATTERNS`. Phản hồi cho khách không chạy `PATTERNS`, để không làm hỏng mã hay văn bản bình thường do model viết ra.
+
+  Với SSE, so khớp chạy trên **đoạn văn bản đã ghép của từng `choices[i]`**, và giữ lại phần đuôi dài bằng key dài nhất trừ 1 ký tự trước khi gửi. Nhờ vậy, một key bị model chia qua hai sự kiện vẫn được thay.
+- **Giới hạn phải nói rõ:** lớp che chỉ thay **key và token cổng đang giữ**. Bí mật khác do khách tự đưa vào prompt rồi model nhắc lại thì vẫn đi qua. Thiết kế phân biệt **dữ liệu khách gửi vào** (không lọc ngoài so khớp chính xác) với **dữ liệu nhà cung cấp tự thêm** (lỗi, header, id, trường lạ: bỏ hết).
 
 | Phép thử (key giả **không có tiền tố quen**, ví dụ 40 ký tự ngẫu nhiên, cùng token nội bộ giả) | Ca cố ý sai phải trượt |
 |---|---|
 | Máy chủ giả nhét key vào: thân lỗi JSON, lỗi kiểu RPC (`error.details[]`), header `x-debug`, sự kiện SSE lỗi **chia ba đoạn**, trường lạ trong sự kiện SSE thường. Dò `orca.log`, `storage`, `key.ds`, thông báo panel, phản hồi và luồng: không thấy key, không thấy token | chuyển nguyên văn thân lỗi; hoặc chuyển byte SSE nguyên văn; hoặc bỏ lớp so khớp chính xác (chỉ còn `PATTERNS`, nên key không tiền tố lọt) |
+| **Phản hồi thành công, chạy ở cả hai chế độ không stream và SSE:** máy chủ giả đặt key giả vào `id`, `model`, `system_fingerprint`, `usage.prompt_tokens_details.x`, một trường lạ lồng trong `usage`, `choices[0].message.extra`, `tool_calls[0].id`, và header `x-request-id`. Khách nhận: `id` dạng `pc-…`, `model` đúng chuỗi đã yêu cầu, `usage` đúng ba số, không có key ở thân hay header | chép `id`/`model` của nhà; hoặc chép nguyên `usage`; hoặc chép header của nhà |
+| Tách khỏi nội dung model: key giả nằm trong `content`, chia qua hai sự kiện SSE: khách nhận chuỗi đã thay. Một chuỗi bình thường giống mẫu `sk-…` nhưng không phải key đã lưu thì giữ nguyên | không giữ phần đuôi giữa hai sự kiện; hoặc chạy `PATTERNS` trên nội dung trả khách |
+| `usage.total_tokens` là chuỗi hoặc số âm: trường bị bỏ hay lỗi `nha_tra_sai_dinh_dang`, không chép | không kiểm kiểu |
 | Handler ném lỗi có key trong thông điệp: panel chỉ nhận mã | trả `e.message` |
 | Header `x-ratelimit-remaining: abc<key>`: không lưu | lưu chuỗi thô |
 
@@ -218,7 +256,11 @@ Nguyên tắc: **dữ liệu trả lại cho khách do cổng tự dựng.** Kh�
 Mỗi yêu cầu của khách:
 1. **Bộ đếm lần gọi:** tăng **trước** mỗi lần gọi lên nhà cung cấp, tối đa 8. Danh sách ứng viên (key, model, nhà) được **bỏ trùng** trước khi chạy.
 2. **Một hạn giờ chung 45 giây**, tính từ lúc nhận yêu cầu tới byte đầu tiên trả cho khách. Không đặt lại theo key hay theo nhà.
-3. **Khách ngắt** (`req`/`res` phát `close`): `abort` lệnh gọi đang chạy; không gọi thêm lần nào.
+3. **Khách ngắt** (sửa theo xác nhận hẹp NẶNG 5): **không dựa vào `req.on('close')` đơn thuần**. `IncomingMessage` phát `close` cả khi thân yêu cầu đã đọc xong bình thường, nên hủy theo nó sẽ cắt luồng hợp lệ. Chỉ coi là khách ngắt khi gặp một trong hai trường hợp:
+   - **Đang nhận thân:** `req` phát `close` mà `req.complete === false`. Hủy, gọi nhà cung cấp 0 lần.
+   - **Đã nhận đủ thân:** `res` phát `close` mà `res.writableFinished === false` (phản hồi chưa ghi xong mà kết nối đã đóng), hoặc `res` phát `error`. Gọi `controller.abort()` cho lệnh gọi lên đang chạy, đánh dấu lượt «khách ngắt», không gọi thêm lần nào.
+
+   Gom vào một hàm `khachDaNgat(req, res)` gắn đúng một `AbortController` cho cả lượt. Hạn giờ 45 giây và `abort` khi khách ngắt cùng dùng controller này. `res` phát `close` sau khi đã ghi xong (`writableFinished === true`) là kết thúc bình thường, không làm gì.
 4. **Đã gửi header hay byte đầu tiên cho khách:** không gọi thêm lần nào nữa. Lỗi giữa luồng thì đóng luồng bằng sự kiện lỗi tự dựng.
 5. **Không gửi lại khi chưa rõ kết quả.** Lệnh gọi đã gửi đi rồi mất kết nối hay quá giờ, chưa nhận mã HTTP: trả `khong_ro_ket_qua`, **không thử key hay nhà khác**, vì nhà trước có thể đã xử lý và đã tính phí. Chỉ thử tiếp khi đã nhận **mã HTTP rõ ràng** (429, 402, 401, 403, 5xx).
 6. **Lỗi 403:**
@@ -244,7 +286,7 @@ Toàn cổng:
 **Xoay khi chạm 90% hạn mức** (quy tắc anh Dũng đặt 17/12/2026):
 - **Khi đo được** hạn mức của một key (header `x-ratelimit-limit-*` và `x-ratelimit-remaining-*` của lần gọi trước, hoặc giới hạn anh nhập cho key, so với bộ đếm của cổng) và **đã dùng ≥ 90%** ở bất kỳ cửa sổ nào (yêu cầu/token, phút/ngày): coi key đó **đang nghỉ** tới lúc cửa sổ đặt lại. Giờ đặt lại lấy từ `x-ratelimit-reset-*`; không có thì tới hết cửa sổ. Yêu cầu kế dùng key khác **ngay**, không đợi 429.
 - Áp dụng tương tự cho **cả nhà** (hay nhóm «dự án») khi hạn mức chung chạm 90%.
-- Chuyển sang nhà khác vẫn chỉ khi dự phòng đã bật (mục 6.3). Nếu không còn key nào dưới 90%, trả `nha_429` kèm giờ đặt lại sớm nhất, **không** dùng tiếp 10% còn lại.
+- Chuyển sang nhà khác vẫn chỉ khi dự phòng đã bật (mục 6.3). Nếu không còn key nào dưới 90%, trả `nha_429`, **không** dùng tiếp 10% còn lại. Giờ đặt lại sớm nhất chỉ ghi trong thân lỗi (`dat_lai_luc`) và trên bảng, **không** đặt thành header `Retry-After`: giờ đó là ước tính của cổng, không phải lời hẹn của nhà cung cấp.
 - **Không đo được** hạn mức thì giữ luật cũ: xoay khi gặp 429.
 - Trên bảng, cột «Đã dùng» hiện phần trăm khi đo được, và «không đo được» khi không.
 
@@ -256,7 +298,10 @@ Toàn cổng:
 | Máy chủ giả treo (đồng hồ giả): hủy ở giây 45, đúng 1 lần gọi, khách nhận `khong_ro_ket_qua`, không gọi key thứ hai | thử tiếp sau khi quá giờ |
 | Hai nhà, mỗi nhà tốn 30 giây trước 429: hạn giờ không đặt lại khi sang nhà 2 | mỗi nhà một đồng hồ |
 | Hai khách cùng lúc với giới hạn 1: khách thứ hai nhận `cong_ban`, máy chủ giả nhận 1 | bỏ giới hạn đồng thời |
-| Khách ngắt luồng SSE giữa chừng: lệnh gọi lên bị hủy, không có lần gọi tiếp | không nối `close` với `abort` |
+| **Không ngắt:** POST gửi đủ thân rồi chờ; máy chủ giả trả SSE chậm (10 sự kiện, mỗi sự kiện cách 500 ms): khách nhận đủ 10 sự kiện và `[DONE]`; lệnh gọi lên không bị hủy | hủy theo `req.on('close')` không kiểm `req.complete` (luồng bị cắt sau khi đọc xong thân) |
+| **Ngắt thật giữa luồng:** khách hủy socket sau sự kiện thứ 3: máy chủ giả thấy kết nối bị hủy trong vòng 200 ms, không có lần gọi tiếp, lượt ghi «khách ngắt» | không nối `res` `close` (khi `writableFinished === false`) với `abort` |
+| **Ngắt khi đang gửi thân:** khách gửi nửa thân rồi hủy: nhà cung cấp nhận 0 | chỉ kiểm sau khi đọc xong thân |
+| Phản hồi không stream ghi xong rồi `res` mới `close`: không ghi «khách ngắt», không gọi `abort` | coi mọi `close` là ngắt |
 | Lỗi sau khi đã gửi byte đầu: 0 lần gọi thêm | cho xoay sau byte đầu |
 | Ngân sách key bằng 0: 0 lần gọi | không kiểm ngân sách |
 | **90%:** lần gọi trước trả `limit=100, remaining=9`: yêu cầu kế dùng key 2. `remaining=11`: vẫn dùng key 1. Mọi key ≥ 90%: 0 lần gọi | bỏ kiểm 90%; đổi ngưỡng thành `>` 90% (ca ranh giới `remaining=10` phải sang key 2) |
@@ -266,7 +311,6 @@ Toàn cổng:
 
 - `GET /v1/models`: chỉ các `nhà/model` và `chuoi:*` đang bật.
 - `POST /v1/chat/completions`: có và không stream.
-- `GET /v1/phien-cache/xac-thuc`: mục 6.2.
 - Trạng thái lưu trong `storage`, ghi theo lô tối đa 10 giây một lần, gồm:
   - số lượt và số 429 theo ngày;
   - số hạn mức đo được;
@@ -349,7 +393,13 @@ Chạy bằng mã trong worker, không dùng AI.
   - `reason` có thể nhiều dòng (khối `>-` hay dòng thụt lề), đọc tới mục kế;
   - watchlist đọc thêm `checked_on`.
 
-  Mục thiếu `domain` thì bỏ qua và đếm. Có quá 10% mục hỏng thì coi cả tệp hỏng.
+  **Không có ngưỡng chịu lỗi** (sửa theo xác nhận hẹp VỪA 9). Bản tải mới chỉ được **thay** bản tốt khi qua đủ cả 4 điều kiện:
+  1. HTTP 200, thân là UTF-8 và nhỏ hơn 2 MB;
+  2. **mọi** mục đều có `domain` hợp lệ: tên miền chữ thường, có dấu chấm, không có `/`, `@` hay khoảng trắng;
+  3. có ít nhất 1 mục;
+  4. số mục không giảm quá 20% so với bản tốt gần nhất. Kho nguồn dọn bớt thật thì anh bấm «Nhận bản mới» trên bảng; kể cả khi đó, các tên miền đã chặn vẫn giữ theo luật cộng dồn bên dưới.
+
+  Sai một điều kiện bất kỳ thì **bỏ cả bản mới**, giữ bản tốt và ghi lý do. Một mục hỏng trong 53 mục cũng đủ để bỏ.
 - **Chuẩn hóa tên máy:** `new URL()`, chỉ nhận `https:`, chữ thường, bỏ dấu chấm cuối. URL có thông tin đăng nhập (`user:pass@`) thì xếp **đỏ**.
 - **So khớp:** đúng tên miền, hoặc đuôi có dấu chấm (`host === d || host.endsWith('.' + d)`). Nhờ vậy `notkenari.id` **không** khớp `kenari.id`.
 - **Thứ tự xét:**
@@ -357,10 +407,18 @@ Chạy bằng mã trong worker, không dùng AI.
   2. **Vàng:** watchlist còn hạn (`checked_on` + 90 ngày), bên trung chuyển chưa kiểm, tên miền lạ. Mục watchlist quá 90 ngày hiện vàng «cần xét lại».
   3. **Xanh:** danh sách nhà chính chủ của plugin.
 - **Xét lại lúc bấm:** nút «Mở trang đăng ký» chạy lại bộ lọc với danh sách hiện có ngay lúc bấm. Tin cũ vừa bị chặn thì không mở.
-- **Bộ lọc hỏng hoặc cũ:** giữ bản hợp lệ gần nhất. Khi gặp một trong các trường hợp dưới đây thì **chỉ cho mở link của nhà chính chủ**; mọi link khác hiện dạng chữ:
-  - chưa có bản hợp lệ nào (mất mạng ngay lần đầu);
-  - tệp hỏng;
-  - bản hợp lệ cũ hơn 7 ngày.
+- **Chặn chỉ cộng dồn, không tự gỡ.** Tập tên miền bị chặn mà cổng dùng là hợp của ba nguồn:
+  - **bản nền đóng gói sẵn** trong plugin (`key-api/blocklist-nen.json`, 53 tên miền lấy ngày 17/12/2026, kèm ngày lấy);
+  - bản tốt gần nhất;
+  - mọi tên miền **đã từng** có trong một bản tốt.
+
+  Một tên miền biến mất khỏi bản mới vẫn giữ màu đỏ, hiện «đã rời blocklist ngày …, giữ chặn». Chỉ gỡ khi anh bấm «Gỡ chặn» cho đúng tên miền đó. Nhờ vậy, bản tải lỗi hay bị sửa xấu không gỡ được chặn nào.
+- **Khi chưa xác minh được danh sách:** chỉ cho mở link của nhà chính chủ; mọi link khác hiện dạng chữ, kèm lý do. «Chưa xác minh được» là một trong các trường hợp:
+  - chưa từng có bản tải hợp lệ (mất mạng lần đầu; khi đó vẫn chặn theo bản nền);
+  - lần tải gần nhất bị bỏ vì sai điều kiện;
+  - bản tốt gần nhất cũ hơn 7 ngày.
+
+  Watchlist dùng cùng luật nhận bản. Watchlist hỏng thì mọi tên miền lạ coi là vàng và không có link.
 - **Hiển thị:** nút mở gọi `shell.openExternal` **chỉ trong hàm xử lý lúc bấm**; Orca còn hỏi lại với tên miền mới. Anh hủy hộp thoại thì không tự mở lại. Link trong mô tả video chỉ là chữ. Tin giữ 30 ngày; có nút «Đã xem».
 - **Giới hạn cứng:**
   - không tự đăng ký;
@@ -376,7 +434,12 @@ Chạy bằng mã trong worker, không dùng AI.
 | `https://user:pw@good.com` đỏ; `http://` không có link | bỏ kiểm giao thức hay thông tin đăng nhập |
 | YAML có `reason` nhiều dòng và mục thiếu `domain`: đọc đúng số mục | đọc từng dòng đơn |
 | Mục watchlist quá 90 ngày: vàng «cần xét lại» | bỏ `checked_on` |
-| Mất mạng lần đầu: chỉ mở được link chính chủ | coi danh sách rỗng là sạch |
+| Mất mạng lần đầu: chỉ mở được link chính chủ; `kenari.id` vẫn đỏ nhờ bản nền | coi danh sách rỗng là sạch; hoặc không nạp bản nền |
+| Bản mới có 53 mục, **một mục mất `domain`** (chính là mục `kenari.id`): bản mới bị bỏ, `kenari.id` vẫn đỏ, link ngoài nhà chính chủ bị khóa | chấp nhận bản mới khi số mục hỏng dưới 10% |
+| Bản mới là tệp rỗng, hoặc chỉ có chú thích: bị bỏ, giữ bản tốt, khóa link | coi 0 mục là hợp lệ |
+| Bản mới hợp lệ nhưng không còn `kenari.id`: `kenari.id` vẫn đỏ, hiện «đã rời blocklist» | thay hẳn tập chặn bằng bản mới |
+| Bản mới chỉ còn 30 mục (giảm hơn 20%): bị bỏ | bỏ kiểm số mục giảm |
+| Bản tốt gần nhất 8 ngày tuổi (đồng hồ giả): khóa link ngoài nhà chính chủ | bỏ kiểm tuổi |
 | Tin cũ, rồi tên miền của nó vào blocklist: bấm không mở | dùng màu đã lưu |
 | Không bấm thì không có `openExternal`; hủy hộp thoại thì không gọi lại | gọi `openExternal` lúc nạp |
 
@@ -402,7 +465,7 @@ Mọi ca cố ý sai được thêm vào `cong-cu/thu-ca-sai.sh` (chạy trên b
   - không sửa `~/.claude/settings.json` toàn cục;
   - model không phải Claude thì mất prompt caching.
 - **Đợt 3:**
-  - hàm bọc Python `goi_model_free()`: kiểm HMAC ở mục 6.2, chặn thư mục cấm (pháp lý, Zalo, D:\CLAUDE);
+  - hàm bọc Python `goi_model_free()`: tra tiến trình đang nghe cổng (mục 6.2), chặn thư mục cấm (pháp lý, Zalo, D:\CLAUDE);
   - nối OpenCode;
   - tùy chọn tách cổng thành tiến trình riêng.
 
@@ -419,7 +482,7 @@ Nhận ước của Codex: **26–42 giờ cho Đợt 1**. Ước cũ (14–19 g
 | Hồi quy, ca cố ý sai, ghi công | 3–5 giờ |
 | **Cộng Đợt 1** (chưa tính chờ duyệt, vòng soát và thử với key thật) | **26–42 giờ** |
 | Đợt 2: `/v1/messages`, stream, công cụ | 8–12 giờ |
-| Đợt 3: hàm bọc Python có HMAC, OpenCode, chạy thử một tuần | 4–6 giờ, rồi rải rác |
+| Đợt 3: hàm bọc Python có tra tiến trình nghe cổng, OpenCode, chạy thử một tuần | 4–6 giờ, rồi rải rác |
 | Anh: đăng ký nhà cung cấp, tạo key, dán vào tab | 1–2 giờ |
 
 Đo lại ước sau bước 0 và sau luồng hoàn chỉnh đầu tiên (có hủy giữa chừng), tách giờ làm khỏi giờ chờ.
