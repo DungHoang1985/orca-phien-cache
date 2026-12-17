@@ -1,120 +1,201 @@
 # Tab «Key API» trong plugin Phiên & cache: thiết kế
 
-Viết 17/12/2026, task_156ab98f9ba0. Mới **nghiên cứu và thiết kế**: chưa viết mã plugin, chưa mở PR, chưa có key thật.
-**Phiên sau:** kiểm lại trạng thái thật trước khi làm (FreeLLMAPI đổi mã hằng ngày; blocklist và danh mục free đổi hằng tuần; quyền plugin có thể đổi theo bản Orca).
-**Kỹ năng nên gọi:** `orca-cli` và `orca skills get orca-plugin-authoring` (tham chiếu `host-api`, `components`, `testing`), `agent-skills:security-and-hardening` (phần lưu key và cổng), `claude-api` cùng CHUNG-TT-02 (khi làm `/v1/messages`).
+Viết 17/12/2026 (task_156ab98f9ba0). Sửa cùng ngày theo phản biện Codex (`PHAN-BIEN-CODEX.md`, 12 điểm, 5 NẶNG), task_5a79647b7e35.
+Mới **nghiên cứu và thiết kế**: chưa viết mã plugin, chưa mở PR, chưa có key thật.
+**Phiên sau:** kiểm lại trạng thái thật trước khi làm. FreeLLMAPI đổi mã hằng ngày; blocklist và danh mục free đổi hằng tuần; quyền plugin và host API có thể đổi theo bản Orca.
+**Kỹ năng nên gọi:** `orca-cli`; `orca skills get orca-plugin-authoring` (tham chiếu `host-api`, `components`, `testing`); `agent-skills:security-and-hardening` (lưu key và cổng); `claude-api` cùng CHUNG-TT-02 (khi làm `/v1/messages`).
 
 Nguồn đã đọc:
 - Mã FreeLLMAPI commit `294c23fd0a30803e038145fe984df40e7b28365f` (16/12/2026 23:06 UTC). Bản clone ở `%TEMP%\freellmapi-src`, chỉ đọc, không chạy.
 - Báo cáo `thuy-coi/nghien-cuu/api-free-xoay-key-20261217.md` và phản biện `phan-bien-api-free-20261217.md`.
-- Kiểu dữ liệu host API trong `plugin/.orca/types` và `orca skills get orca-plugin-authoring` (bản Orca đang cài).
+- Kiểu host API trong `D:/orca-phien-cache/plugin/.orca/types` và `orca skills get orca-plugin-authoring`.
 
 ## 1. Kết luận ngắn
 
-1. **Không cài FreeLLMAPI.** Tự làm một cổng nhỏ ngay trong worker của plugin và chỉ chép lại khoảng 350 dòng có giá trị (mục 3). FreeLLMAPI có 70.411 dòng TypeScript ở `server/src`. Phần ta cần (xoay key, chuỗi dự phòng, đọc `Retry-After`) chỉ chiếm một phần nhỏ, lại dính chặt vào SQLite, Express và bộ chấm điểm định tuyến 2.866 dòng.
-2. **FreeLLMAPI KHÔNG tự cập nhật khuyến mại.** Nó chỉ đồng bộ **danh mục model** (mục 2). Mục «Khuyến mại» phải tự làm.
-3. **Lưu key:** dùng `secrets` của chính Orca (quyền `secrets:own`), không viết tệp mã hóa riêng (mục 5).
-4. **Đợt 1 không cần chuyển đổi định dạng.** Mọi nhà cung cấp đợt đầu đều có điểm cuối kiểu OpenAI, kể cả Gemini qua `…/v1beta/openai/`. Chuyển đổi sang kiểu Anthropic để Đợt 2.
-5. **Cần anh duyệt một quyền mới:** `secrets:own`. Theo luật dự án, em không tự duyệt.
+1. **Không cài FreeLLMAPI.** Tự làm một cổng nhỏ trong worker của plugin, chép lại khoảng 350 dòng MIT (mục 3).
+2. **FreeLLMAPI KHÔNG tự cập nhật khuyến mại**, chỉ đồng bộ **danh mục model** (mục 2). Mục «Khuyến mại» phải tự làm.
+3. **Lưu key** bằng `secrets` của Orca (`secrets:own`). Chỉ worker đọc; mọi lối hỏng thì khóa cả kho lẫn cổng (mục 5).
+4. **Mặc định mỗi yêu cầu chỉ tới đúng một nhà cung cấp.** Chuyển sang nhà khác chỉ khi anh bật nhóm dự phòng (mục 6.3).
+5. **Mọi thứ đi ra khách đều do cổng tự dựng lại:** không chuyển nguyên văn lỗi hay luồng SSE của nhà cung cấp (mục 6.4).
+6. **Đợt 1 không cần chuyển đổi định dạng.** Các nhà đợt đầu đều có điểm cuối kiểu OpenAI, kể cả Gemini qua `…/v1beta/openai/`. Kiểu Anthropic để Đợt 2.
+7. **Cần anh duyệt** quyền `secrets:own`. Tải tin khuyến mại là công tắc riêng, mặc định tắt (mục 8).
 
 ## 2. FreeLLMAPI có tự cập nhật khuyến mại không?
 
 **Không. Nó chỉ đồng bộ danh mục model.**
 
-`server/src/services/catalog-sync.ts` gọi `https://api.freellmapi.co/v1/latest` mỗi 12 giờ, tắt được bằng `CATALOG_SYNC_DISABLED=1`.
-- **Nội dung tải về:** danh mục đã ký Ed25519 gồm model chat, embedding, giọng nói, video, máy tìm kiếm, model quyết định. Mỗi dòng có nhãn hạn mức (`quotaLabel`), thứ tự ưu tiên và "quirks".
-- **Bản miễn phí** nhận bản chụp hằng tháng. Model mới vào bản Premium (19 đô/năm) trước, 30 ngày sau mới tới bản miễn phí (trường `premiumSince`).
-- **Nhà cung cấp mới:** dòng nào thuộc nhà cung cấp mà bản cài chưa biết thì bị bỏ qua (`hasProvider`, dòng 678 và 987). Muốn có nhà cung cấp mới thì phải **cập nhật ứng dụng**, đúng như `docs/providers/llmtr.md` ghi "Older app versions need an update to recognize the new provider".
-- **Link đăng ký** là danh sách viết cứng trong giao diện, `client/src/components/keys/shared.tsx`, 105 nhà cung cấp, mỗi dòng `{value, label, url}`. Nó không phải nguồn tin.
-- **Không có** luồng nào báo "ưu đãi mới", "credit tặng" hay "nhà cung cấp mới mở gói free". Chữ "promo" chỉ xuất hiện trong ghi chú tài liệu từng nhà cung cấp.
+`server/src/services/catalog-sync.ts` gọi `https://api.freellmapi.co/v1/latest` mỗi 12 giờ; tắt được bằng `CATALOG_SYNC_DISABLED=1`.
+- **Tải về:** danh mục ký Ed25519 gồm model chat, embedding, giọng nói, video, máy tìm kiếm, model quyết định. Mỗi dòng có nhãn hạn mức (`quotaLabel`), thứ tự và "quirks".
+- **Bản miễn phí** nhận bản chụp hằng tháng. Model mới vào bản Premium (19 đô/năm) trước, 30 ngày sau mới tới bản miễn phí (`premiumSince`).
+- **Nhà cung cấp lạ** với bản cài thì bị bỏ qua (`hasProvider`, dòng 678 và 987). Muốn có nhà mới thì phải cập nhật ứng dụng (`docs/providers/llmtr.md`: "Older app versions need an update to recognize the new provider").
+- **Link đăng ký** là danh sách viết cứng: `client/src/components/keys/shared.tsx`, 105 nhà, mỗi dòng `{value, label, url}`.
+- **Không có** luồng nào báo ưu đãi mới, credit tặng hay nhà mới mở gói free. Chữ "promo" chỉ có trong ghi chú tài liệu.
 
-Đối chiếu link đăng ký của FreeLLMAPI với `blocklist.yaml` của mvalentsev/awesome-free-ai-coding (đo 17/12): **4 tên miền bị chặn**, gồm `api.airforce`, `kenari.id`, `apinex.bond`, `tokenreply.com`. Ngoài ra FreeLLMAPI có bộ nối `router9` (9router, báo cáo đã xếp "không dùng"). Vì vậy không chép nguyên danh sách nhà cung cấp của nó.
+Đối chiếu link đăng ký của FreeLLMAPI với `blocklist.yaml` của mvalentsev/awesome-free-ai-coding (17/12): **4 tên miền bị chặn**, gồm `api.airforce`, `kenari.id`, `apinex.bond`, `tokenreply.com`. FreeLLMAPI còn có bộ nối `router9` (9router, báo cáo xếp "không dùng"). Vì vậy không chép nguyên danh sách nhà cung cấp của nó.
 
 ## 3. Lấy lại phần nào (tái dùng được)
 
-Đường dẫn tính từ `server/src/` của FreeLLMAPI. Mỗi tệp chép lại giữ đầu tệp: `// Chép/chỉnh từ FreeLLMAPI (MIT, © 2026 Tashfeen Ahmed), <đường dẫn>@294c23f`, và thêm `THIRD_PARTY_NOTICES.md` có nguyên văn giấy phép MIT.
+Đường dẫn tính từ `server/src/` của FreeLLMAPI. Mỗi tệp chép lại mở đầu bằng: `// Chép/chỉnh từ FreeLLMAPI (MIT, © 2026 Tashfeen Ahmed), <đường dẫn>@294c23f`. Thêm `plugin/THIRD_PARTY_NOTICES.md` có toàn văn LICENSE, đóng gói cùng plugin.
 
 | Phần | Nguồn (tệp · dòng) | Cỡ | Cách dùng |
 |---|---|---|---|
-| Đọc thời gian chờ từ `Retry-After` (giây hoặc ngày HTTP, trần 24 giờ) | `providers/base.ts` · `parseRetryAfterMs` 33–49 | ~20 | chép nguyên |
-| Đọc thời gian chờ trong thân lỗi (`retryDelay: "17s"` của Gemini; câu "try again in 1m26s" của Groq) | `providers/base.ts` · `findStatedDelayMs`, `parseStatedRetryMs` 51–145 (hằng số từ 53, hai hàm ở 78 và 116) | ~90 | chép nguyên |
-| Gộp lời hẹn chờ khi cả chuỗi hết: chỉ hứa `Retry-After` khi **mọi** lần thử đều 429 | `lib/retry-hint.ts` | 38 | chép nguyên |
-| Nhận diện lỗi: 429, key hỏng (401/403), hết hạn mức ngày, 402 | `lib/error-classify.ts` · `isRateLimitSignal` 285, `isKeyAuthError` 402, `isDailyQuotaExhaustedError` 435, `isPaymentRequiredError` 658 | ~80 | chép chọn lọc |
-| Bậc thời gian nghỉ theo loại lỗi (402: dài; key hỏng: 5 phút; hết ngày: tới nửa đêm, Gemini tới nửa đêm giờ Thái Bình Dương; 429 thường: theo `Retry-After`, không có thì 1–2–10–60 phút) | `lib/fallback-loop.ts` · `cooldownDecisionForError` 436–471, `services/ratelimit.ts` · `pacificMidnight` 53–61 | ~60 | viết lại theo cùng luật, bỏ các nhánh riêng cho Cloudflare, APINex |
+| Đọc `Retry-After` (giây hoặc ngày HTTP, trần 24 giờ) | `providers/base.ts` · `parseRetryAfterMs` 33–49 | ~20 | chép nguyên |
+| Đọc thời gian chờ trong thân lỗi (`retryDelay: "17s"` của Gemini; "try again in 1m26s" của Groq) | `providers/base.ts` 51–145 (hằng số từ 53, `findStatedDelayMs` 78, `parseStatedRetryMs` 116) | ~90 | chép; chỉ lấy **số mili giây**, thân lỗi bỏ ngay |
+| Gộp lời hẹn chờ khi cả chuỗi hết | `lib/retry-hint.ts` | 38 | chép nguyên. Luật: chỉ hứa `Retry-After` khi **mọi** lần đều 429 **và** đều nêu thời gian chờ; chưa gọi lần nào thì không hứa |
+| Nhận diện lỗi 429, key hỏng (401/403), hết hạn mức ngày, 402 | `lib/error-classify.ts` · `isRateLimitSignal` 285, `isKeyAuthError` 402, `isDailyQuotaExhaustedError` 435, `isPaymentRequiredError` 658 | ~80 | chép chọn lọc; chạy trên thông điệp trong bộ nhớ, không lưu thông điệp |
+| Bậc thời gian nghỉ theo loại lỗi | `lib/fallback-loop.ts` · `cooldownDecisionForError` 436–471; `services/ratelimit.ts` · `pacificMidnight` 53–61 | ~60 | viết lại cùng luật, bỏ nhánh Cloudflare, APINex |
 | Nhận biết địa chỉ loopback | `lib/loopback.ts` · `isLoopbackAddress` | ~12 | chép nguyên |
-| Mẫu che key trong log (`gsk_`, `nvapi-`, `AIza`, `sk-`, `Bearer …`, `x-goog-api-key`…) | `lib/log-redaction.ts` · bảng `PATTERNS` 31–84 | ~50 | chép bảng mẫu; không vá `console` toàn cục (worker dùng chung tiến trình với mã cũ) |
-| Che key trên giao diện | `lib/crypto.ts` · `maskKey` 262–266 | 5 | chép nguyên |
-| Link lấy key của nhà cung cấp chính chủ | `client/src/components/keys/shared.tsx` 92–114 | 6–8 dòng dữ liệu | chép dữ liệu cho Google AI Studio, Groq, Cerebras, NVIDIA, Mistral, OpenRouter |
+| Mẫu che key (`gsk_`, `nvapi-`, `AIza`, `sk-`, `Bearer …`…) | `lib/log-redaction.ts` · `PATTERNS` 31–84 | ~50 | chỉ là lớp thứ hai, sau lớp so khớp chính xác key đã lưu (mục 6.4) |
+| Che key trên giao diện | `lib/crypto.ts` · `maskKey` 262–266 | 5 | **không chép nguyên**: bản gốc lộ 4 ký tự đầu. Bản mới chỉ hiện `…` cùng 4 ký tự cuối; key ≤ 12 ký tự hiện `****` |
+| Link lấy key của nhà chính chủ | `client/src/components/keys/shared.tsx` 92–114 | 6–8 dòng dữ liệu | Google AI Studio, Groq, Cerebras, NVIDIA, Mistral, OpenRouter |
 
-Cộng khoảng **350 dòng** chép hoặc chỉnh. Phần tự viết thêm: bộ nối kiểu OpenAI tối giản (~150 dòng, chỉ `fetch` và chuyển tiếp luồng SSE nguyên văn), vòng xoay/dự phòng theo thứ tự cấu hình (~150 dòng), bảng và kho key.
+Khoảng **350 dòng** là ước lượng. Đếm thật khi chép. Phép thử so toàn văn LICENSE trong `THIRD_PARTY_NOTICES.md` với bản ở commit `294c23f`, và kiểm mỗi tệp chép có dòng ghi công.
 
 ## 4. Bỏ phần nào, vì sao
 
 | Bỏ | Lý do |
 |---|---|
-| `catalog-sync.ts` và mọi lệnh gọi `api.freellmapi.co` | Phản biện ghi máy chủ đó thấy IP, kèm khóa giấy phép. Spec cấm gọi máy chủ ngoài nào ngoài nhà cung cấp |
-| `routes/update.ts` (gọi GitHub kiểm bản mới), ghi IP và User-Agent trong `app.ts` | Gọi ra ngoài; plugin không cần |
-| SQLite cùng `lib/crypto.ts` (AES-256-GCM, khóa trong `.env` hoặc `.encryption-key` **cạnh DB**) | Đúng điểm yếu phản biện nêu: ai đọc được thư mục là giải mã được. Thay bằng `secrets` của Orca, khóa do hệ điều hành giữ |
-| `config.ts`/`index.ts` nghe `::` hoặc `0.0.0.0` | Điểm yếu phản biện nêu. Cổng mới chỉ gọi `listen(port, '127.0.0.1')`, không có nhánh dự phòng |
-| `services/router.ts` (2.866 dòng, chấm điểm theo tốc độ và độ trễ), hedging, fusion | Quá nặng cho một máy. Thứ tự anh cấu hình là đủ |
-| 105 nhà cung cấp và bộ nối riêng từng nhà | Có nhà nằm trong blocklist. Đợt 1 chỉ cần bộ nối kiểu OpenAI chung |
+| `catalog-sync.ts`, mọi lệnh gọi `api.freellmapi.co` | Máy chủ đó thấy IP và khóa giấy phép. Spec cấm gọi máy chủ ngoài nhà cung cấp |
+| `routes/update.ts`; ghi IP và User-Agent trong `app.ts` | Gọi ra ngoài; plugin không cần |
+| SQLite cùng `lib/crypto.ts` (AES-256-GCM, khóa trong `.env` hoặc `.encryption-key` cạnh DB) | Điểm yếu phản biện nêu: ai đọc được thư mục là giải mã được |
+| `config.ts`/`index.ts` nghe `::` hoặc `0.0.0.0` | Điểm yếu phản biện nêu. Cổng mới chỉ `listen(port, '127.0.0.1')`, không có nhánh dự phòng |
+| `services/router.ts` (2.866 dòng, chấm điểm tốc độ), hedging, fusion | Quá nặng; hedging còn nhân số lần gọi |
+| 105 nhà cung cấp và bộ nối riêng từng nhà | Có nhà trong blocklist; Đợt 1 chỉ cần bộ nối kiểu OpenAI |
 | Nén prompt, cache phản hồi, media, tìm kiếm web, MCP, OIDC, dashboard React, Express | Ngoài phạm vi |
-| `routes/anthropic.ts` (1.772 dòng) | Đợt 2 viết lại bản nhỏ; có thể chép chọn lọc phần ánh xạ `tool_use` ↔ `tool_calls` khi đó |
+| `routes/anthropic.ts` (1.772 dòng) | Đợt 2 viết lại bản nhỏ |
 
-## 5. Lưu key an toàn trên Windows
+## 5. Lưu key: giới hạn bảo vệ và cách làm (NẶNG 1)
 
-**Cách chọn:** API `secrets` của Orca (`secrets.get/set/delete/protection`, quyền `secrets:own`, có ở worker và bảng).
-- Kiểu dữ liệu ghi: lưu trong "encrypted secrets file" của plugin, `protection` trả `os-keyring` hoặc `unavailable`.
-- Trên Windows, Electron giữ khóa bằng DPAPI theo tài khoản Windows. **Theo kiểu dữ liệu, chưa đo trên máy này.** Bước đầu Đợt 1 phải gọi `secrets.protection` và ghi kết quả.
-- Không cần mô-đun gốc, không cần PowerShell, không có tệp khóa cạnh dữ liệu.
+### 5.1 Bảo vệ được gì, không được gì
 
-**Luật:**
-1. `secrets.protection` khác `os-keyring` thì **từ chối thêm key** và báo trên bảng. Không lùi về lưu chữ trần.
-2. Mỗi key một mục bí mật `key:<id>`.
-   - Phần không bí mật để trong `storage`: nhà cung cấp, nhãn, 4 ký tự cuối, bật/tắt, trạng thái, lỗi gần nhất, giờ hết nghỉ.
-   - Bảng chỉ nhận về bản che (`maskKey`).
-   - Không có lệnh nào trả key đầy đủ về bảng.
-3. **Nhập key:** ô nhập trên bảng gửi thẳng vào worker (`plugin.request('key.them')`); worker ghi `secrets.set` rồi xóa ô.
-   - Key không đi qua chat, tác tử hay terminal.
-   - Thêm key không gọi thử nhà cung cấp; nút «Thử key» là bước riêng, anh tự bấm.
-4. **Log:** mọi chuỗi trước khi vào `orca.log` hoặc lỗi gần nhất đều qua hàm che (bảng `PATTERNS`), và chỉ ghi mã HTTP cùng loại lỗi, không ghi thân lỗi thô. Cách này nối tiếp nếp cũ của plugin (`ma(e)` chỉ ghi mã lỗi).
-5. **Token nội bộ của cổng** (`pc-local-…`, 32 byte ngẫu nhiên) cũng nằm trong `secrets`.
-   - Bảng có nút «Chép token» (cần bấm).
-   - Cho script Python, anh chọn một trong hai:
-     - **(A, khuyến nghị)** đặt biến môi trường người dùng bằng tay một lần.
-     - **(B)** em viết thêm một script PowerShell nhỏ ghi vào Windows Credential Manager (`CredWriteW`), để `keyring.get_password("phien-cache-cong", "local")` đọc được.
-   - Token bắt buộc vì 127.0.0.1 vẫn bị trình duyệt (CSRF, DNS rebinding) và tiến trình khác trên máy gọi tới.
+- `secrets` của Orca ghi vào "encrypted secrets file" của plugin. Host trả `secrets.protection` → `{ status: 'os-keyring' | 'unavailable' }` (`orca-host/index.d.ts` dòng 98–102).
+- **Chưa có bằng chứng trực tiếp** Orca dùng Electron `safeStorage` (DPAPI trên Windows). Kể cả nếu đúng, DPAPI chỉ chặn **người hay máy khác** đọc tệp. Nó **không** chặn chương trình khác chạy cùng tài khoản Windows, cũng không chặn mã của chính plugin.
+- Quyền `secrets:own` cấp cho **cả plugin**: panel Phiên & cache và panel Key API đều gọi được `secrets.get`. Quy ước "chỉ worker đọc" vì thế là **luật mã, không phải hàng rào lúc chạy**. Luật này được giữ bằng phép kiểm tĩnh và soát mã.
+
+### 5.2 Cách làm
+
+1. **Cổng kiểm `protection`:** worker gọi `orca.host.call('secrets.protection')` và đọc trường `status`, không dùng tiện ích `SecretsApi`. Khi nào cũng khóa cả **ghi key** lẫn **khởi động cổng**, báo lý do trên bảng, không lùi về chữ trần:
+   - `host.has('secrets.protection')` sai;
+   - lệnh gọi ném lỗi;
+   - `status !== 'os-keyring'`.
+2. **Chỉ worker chạm `secrets`.** Duy nhất `key-api/kho-key.ts` được gọi `secrets.*`. Phép kiểm tĩnh duyệt **đồ thị nhập của từng `entry` panel trong manifest** (không chỉ `src/panel.tsx`). Trong đồ thị đó, không tệp nào được chứa `secrets` hay `host.call('secrets`.
+3. **Lọc handler theo panel gọi.** Worker nhận `context.panel.contributionId` (`orca-worker/index.d.ts` dòng 40–42). Các lệnh `key.*`, `chuoi.*`, `cong.*`, `km.*` từ chối mọi panel khác `key-api`.
+4. **Không handler nào trả key đầy đủ.**
+   - `key.them` chỉ ghi.
+   - `key.ds` trả bản che.
+   - Phần không bí mật để trong `storage`, gồm: nhà cung cấp, nhãn, đuôi 4 ký tự, bật/tắt, trạng thái, mã lỗi gần nhất, giờ hết nghỉ.
+5. **Nhãn tự nhập:** chỉ nhận `[\p{L}\p{N} _.-]{1,32}`. Từ chối nhãn có chuỗi chữ số/chữ liền nhau dài từ 16 ký tự, hoặc chứa một phần ≥ 8 ký tự của key vừa nhập (tránh dán nhầm key vào ô nhãn).
+6. **Ô nhập key** là ô mật khẩu. Ô bị xóa **cả khi thêm thất bại**; thông báo lỗi chỉ là mã tự định nghĩa.
+
+### 5.3 Phép thử (máy) và bước đo (Orca thật)
+
+| Phép thử | Ca cố ý sai phải trượt |
+|---|---|
+| Host giả trả `unavailable`, ném lỗi, hoặc thiếu phương thức: `key.them` từ chối và cổng không `listen` | bỏ một trong ba nhánh kiểm |
+| Panel `phien-cache` gọi `key.ds` hoặc `key.them`: bị từ chối | bỏ dòng lọc `contributionId` |
+| Dò tĩnh đồ thị nhập của mọi panel trong manifest: không chạm `secrets` | thêm `host.call('secrets.get', …)` vào `key-api/panel.tsx` |
+| `key.them` lỗi: ô nhập trống, thông điệp không chứa key | giữ lại giá trị ô khi lỗi |
+
+**Đo trên Orca thật** (Đợt 1, bước 0, sau khi anh duyệt quyền):
+- gọi `secrets.protection`;
+- lưu, đọc lại, xóa một giá trị giả, có khởi động lại Orca ở giữa;
+- tìm trong mã Orca đã cài xem backend là gì, trước khi viết chữ "DPAPI" vào bất cứ đâu.
 
 ## 6. Cổng nội bộ kiểu OpenAI
 
-- **Chạy ở đâu:** trong worker `trusted-worker` có sẵn (worker sống suốt lúc plugin bật nhờ `statusBarItems`), dùng `node:http`, `listen(cong, '127.0.0.1')`.
-  - Cổng mặc định 3101, đổi được trong cài đặt plugin.
-  - Cổng bận thì báo lỗi trên bảng, **không tự dò cổng khác**, để cấu hình của OpenCode và script không trôi.
-  - Đóng Orca hay tắt plugin thì cổng tắt theo. Đây là giới hạn đã chấp nhận ở Đợt 1.
-- **Kiểm mỗi yêu cầu:**
-  - địa chỉ nguồn là loopback (`isLoopbackAddress`);
-  - header `Host` là `127.0.0.1:<cổng>` hoặc `localhost:<cổng>`;
-  - `Authorization: Bearer <token nội bộ>`;
-  - thân tối đa 4 MB.
-  Sai thì trả 401/403/413, không chuyển đi đâu.
-- **Lối vào:** `GET /v1/models` trả các model trong chuỗi đang bật, cộng tên ảo `auto`; `POST /v1/chat/completions`, có và không stream.
-- **Chuỗi dự phòng:** danh sách có thứ tự gồm các mục (nhà cung cấp, model), ví dụ:
-  1. Gemini `gemini-…-flash`
-  2. Groq
-  3. NVIDIA
-  4. OpenRouter `:free`
+### 6.1 Chạy ở đâu, sống bao lâu
 
-  Model `auto` đi hết chuỗi. Tên model cụ thể thì chỉ dùng các mục có model đó.
-- **Mỗi lượt:**
-  1. Với mục hiện tại, lần lượt thử các key đang bật và không trong thời gian nghỉ.
-  2. Gặp 429, 402 hay hết ngày thì đặt thời gian nghỉ cho cặp key+model theo bậc ở mục 3 rồi thử key kế.
-  3. Gặp 401 thì nghỉ key 5 phút, ghi «key hỏng?».
-  4. Gặp 5xx hay hết giờ thì sang mục kế.
-  5. Lỗi 400 do yêu cầu sai thì trả ngay cho khách, không xoay.
-  6. Trần: 8 lần thử, 45 giây.
-  7. Hết chuỗi: trả 429 kèm `Retry-After` theo `retry-hint` nếu hợp lệ, nếu không trả 503.
-  8. Stream: chỉ xoay **trước byte đầu tiên**; đã gửi dữ liệu cho khách thì không đổi nhà giữa chừng.
-- **Đích mạng:** chỉ `base_url` trong bảng nhà cung cấp viết sẵn trong mã:
+- Chạy trong worker `trusted-worker` có sẵn bằng `node:http`, `listen(cong, '127.0.0.1')`. Cổng mặc định 3101, đổi được trong cài đặt.
+- Cổng bận: báo lỗi, **không tự dò cổng khác**.
+- Đóng Orca hay tắt plugin: cổng tắt theo. Giới hạn này chấp nhận ở Đợt 1.
+- `deactivate` phải làm đủ:
+  - đóng máy chủ và mọi kết nối;
+  - hủy mọi lịch hẹn;
+  - hủy (`abort`) mọi lệnh gọi lên nhà cung cấp đang chạy.
+
+### 6.2 Kiểm cửa vào (VỪA 6)
+
+Mọi route, kể cả `/v1/models`:
+1. Địa chỉ nguồn là loopback (`isLoopbackAddress`).
+2. **Đúng một** header `Host`, khớp tuyệt đối `127.0.0.1:<cổng>` hoặc `localhost:<cổng>`.
+3. **Đúng một** `Authorization: Bearer <token>`, so bằng `crypto.timingSafeEqual`. Host hay Authorization xuất hiện hai lần thì trả 400.
+4. Có header `Origin`, kể cả `null`: 403. Cổng chỉ phục vụ CLI và script, không bật CORS, `OPTIONS` trả 403.
+5. Thân yêu cầu đếm theo từng đoạn nhận được. Vượt 4 MB thì cắt kết nối, trả 413.
+
+Ca nào bị từ chối ở đây đều không gọi nhà cung cấp.
+
+**Mã nội bộ cho Python: chọn B**, Windows Credential Manager. Lý do (điểm 6 của Codex):
+- biến môi trường người dùng truyền sang mọi tiến trình con;
+- clipboard có thể lưu lịch sử.
+
+Cách làm:
+- Token 32 byte ngẫu nhiên, lưu trong `secrets` của plugin, đồng thời ghi vào Credential Manager: target `phien-cache-cong`, user `local`.
+- Ghi bằng script PowerShell nhỏ trong repo, gọi `CredWriteW` qua P/Invoke. **Token đưa vào qua stdin, không qua đối số dòng lệnh.**
+- Nút «Đổi token»: tạo token mới, ghi cả hai nơi; token cũ hết hiệu lực ngay.
+- Nút «Thu hồi»: xóa cả hai nơi. Cổng từ chối mọi yêu cầu tới khi có token mới.
+- Bỏ nút «Chép token».
+- Python đọc bằng `keyring.get_password("phien-cache-cong", "local")`. Bước 0 phải đo xem backend WinVault của `keyring` có đọc đúng target này không; nếu không thì script ghi theo định dạng `keyring` cần.
+- OpenCode: lệnh khởi động nhỏ đọc Credential Manager rồi đặt biến **chỉ cho tiến trình đó**.
+
+**Cổng bị chiếm khi Orca tắt:** một tiến trình lạ có thể nghe cùng cổng và nhận token cùng prompt. Hàm bọc Python (Đợt 3) làm hai bước trước khi gửi token hay dữ liệu:
+1. Gọi `GET /v1/phien-cache/xac-thuc?n=<nonce>`, **không kèm token**.
+2. Cổng trả `HMAC-SHA256(token, nonce)`; hàm bọc kiểm khớp rồi mới gửi.
+
+| Phép thử | Ca cố ý sai phải trượt |
+|---|---|
+| `server.address().address === '127.0.0.1'`; nối tới IP LAN của máy bị từ chối | đổi thành `0.0.0.0` |
+| Host sai + token đúng; Host đúng + token sai; token đã thu hồi; Host hoặc Authorization lặp: đều từ chối, máy chủ giả nhận 0 yêu cầu | bỏ kiểm Host |
+| `Origin: null`, `Origin: http://evil.test`, `OPTIONS`: 403, phản hồi không có header CORS | bỏ kiểm Origin |
+| Thân chia đoạn vượt 4 MB: 413 | chỉ đọc `Content-Length` |
+| Cổng bận: báo lỗi, không nghe cổng khác | bật dò cổng |
+| Đổi token: token cũ 401 | không xóa token cũ trong bộ nhớ |
+| `xac-thuc` trả HMAC đúng; máy chủ giả trả sai thì hàm bọc không gửi token | bỏ bước kiểm HMAC |
+
+### 6.3 Ai được nhận prompt (NẶNG 4)
+
+- **Chọn rõ đích.** Tên model phải viết `nhà/model` (`groq/llama-…`) hoặc `chuoi:<tên>`. Mặc định có một chuỗi `chuoi:mac-dinh` gồm **một nhà duy nhất** do anh chọn.
+- **Model lạ** (không có trong bảng): trả 400 `model_khong_ro`, gọi nhà cung cấp 0 lần. Không có `auto`, không tự đổi model.
+- **Xoay trong một nhà:** chỉ xoay giữa **các key của cùng nhà và cùng model đã chọn**.
+- **Chuyển sang nhà khác** chỉ khi chuỗi đó có `nhomDuPhong` do anh bật trên bảng, kèm danh sách nhà được nhận.
+  - Bảng đánh dấu nhà **trung gian**: OpenRouter chuyển prompt tiếp cho bên thứ ba.
+  - Chuyển nhà thì gửi **cả lịch sử hội thoại và kết quả công cụ**; câu cảnh báo này hiện ngay cạnh công tắc.
+- Bộ chặn thư mục của hàm bọc Python (Đợt 3) không bao phủ khách HTTP gọi thẳng. Vì vậy giới hạn người nhận phải nằm **ở cổng**, như trên.
+
+| Phép thử | Ca cố ý sai phải trượt |
+|---|---|
+| Nhà A và B cùng tên model; dự phòng tắt; A trả 500 hoặc quá giờ: B nhận **0** yêu cầu, khách nhận lỗi | mặc định bật dự phòng |
+| Model không có trong bảng: 400, mọi máy chủ giả nhận 0 | lùi về chuỗi mặc định |
+| Dự phòng bật với nhóm {A, B}: C không bao giờ nhận | không lọc theo nhóm |
+
+### 6.4 Dữ liệu trả ra và log không lộ key (NẶNG 2)
+
+Nguyên tắc: **dữ liệu trả lại cho khách do cổng tự dựng.** Không chuyển nguyên văn thân lỗi, header hay luồng của nhà cung cấp.
+- **Lỗi:** khách chỉ nhận `{"error":{"code":"<mã tự định nghĩa>","nha":"groq","thu_lai_sau":<giây|null>}}`. Thân lỗi của nhà cung cấp chỉ dùng trong bộ nhớ để phân loại và đọc số giây chờ, rồi bỏ đi.
+  - Mã: `nha_429`, `nha_402`, `key_hong`, `nha_5xx`, `het_gio`, `chuyen_huong`, `khong_ro_ket_qua`, `het_ngan_sach`, `cong_ban`, `model_khong_ro`.
+  - Mọi handler bọc `try/catch` rồi trả mã. Không bao giờ dùng `String(e)` hay `e.message`.
+- **Header trả lời:** không chép header nào của nhà cung cấp. Header hạn mức chỉ đọc thành **số nguyên không âm** (`/^\d{1,12}$/`) để lưu; giá trị khác bỏ qua.
+- **SSE:** không chuyển byte nguyên văn. Cổng ghép đệm theo ranh giới sự kiện (`\n\n`), vì một sự kiện có thể chia nhiều đoạn, rồi phân tích từng `data:`:
+  - JSON có `choices` hay `usage`: dựng lại sự kiện **chỉ với các trường của chuẩn OpenAI** (`id`, `object`, `created`, `model`, `choices[].delta|finish_reason|index`, `usage`) rồi gửi đi.
+  - `[DONE]`: gửi.
+  - Sự kiện có `error`, không phân tích được, hay vượt 1 MB: thay bằng một sự kiện lỗi tự dựng có mã, rồi đóng luồng.
+- **Lớp che cuối**, chạy trước mọi lần ghi vào `orca.log`, `storage`, thông báo panel hay phản hồi lỗi:
+  1. thay **mọi key đã lưu và token nội bộ** đang có trong bộ nhớ bằng so khớp chính xác;
+  2. sau đó mới chạy bảng `PATTERNS`.
+- **Giới hạn phải nói rõ:** nội dung model trả lời (`delta.content`) vẫn đi qua, vì đó là việc của cổng. Nếu khách tự đưa bí mật vào prompt và model nhắc lại, cổng không chặn. Thiết kế phân biệt **dữ liệu khách gửi vào** (không lọc) với **dữ liệu nhà cung cấp tự thêm** (lỗi, header, trường lạ: bỏ hết).
+
+| Phép thử (key giả **không có tiền tố quen**, ví dụ 40 ký tự ngẫu nhiên, cùng token nội bộ giả) | Ca cố ý sai phải trượt |
+|---|---|
+| Máy chủ giả nhét key vào: thân lỗi JSON, lỗi kiểu RPC (`error.details[]`), header `x-debug`, sự kiện SSE lỗi **chia ba đoạn**, trường lạ trong sự kiện SSE thường. Dò `orca.log`, `storage`, `key.ds`, thông báo panel, phản hồi và luồng: không thấy key, không thấy token | chuyển nguyên văn thân lỗi; hoặc chuyển byte SSE nguyên văn; hoặc bỏ lớp so khớp chính xác (chỉ còn `PATTERNS`, nên key không tiền tố lọt) |
+| Handler ném lỗi có key trong thông điệp: panel chỉ nhận mã | trả `e.message` |
+| Header `x-ratelimit-remaining: abc<key>`: không lưu | lưu chuỗi thô |
+
+### 6.5 Gọi ra ngoài: chặn chuyển hướng, dựng header mới (NẶNG 3)
+
+- Mọi `fetch` đi qua **một hàm duy nhất** `goiRa(url, init)` với các luật:
+  1. Kiểm `url` có nằm trong danh sách đích cho phép, gồm: bảng `base_url` của nhà cung cấp, cộng nguồn tin ở mục 8 khi công tắc tải tin đang bật.
+  2. Luôn đặt `redirect: 'manual'`. Gặp 3xx (hay `type === 'opaqueredirect'`) thì báo lỗi `chuyen_huong`, **không đi theo**. Kiểm `response.redirected` sau khi gọi là quá muộn, nên không dựa vào nó.
+  3. Header gửi đi **dựng mới hoàn toàn**: `Content-Type`, `Accept`, và khóa của đúng nhà đó (`Authorization: Bearer …`). Không chuyển token nội bộ, cookie hay bất kỳ header nào của khách.
+- Bảng nhà cung cấp (viết cứng):
   - `generativelanguage.googleapis.com/v1beta/openai`
   - `api.groq.com/openai/v1`
   - `integrate.api.nvidia.com/v1`
@@ -122,133 +203,237 @@ Cộng khoảng **350 dòng** chép hoặc chỉnh. Phần tự viết thêm: b�
   - `api.cerebras.ai/v1`
   - `api.mistral.ai/v1`
 
-  Không có ô nhập URL tùy ý ở Đợt 1, nên không có đích lạ.
-- **Trạng thái lưu:** trong `storage`, ghi theo lô, mỗi khi số đếm thay đổi, tối đa mỗi 10 giây một lần:
-  - đếm lượt và 429 theo ngày;
-  - giờ hết nghỉ;
-  - lỗi gần nhất (đã che);
-  - `x-ratelimit-remaining-*` nếu nhà cung cấp trả.
-
-  Không lưu prompt, không lưu nội dung trả lời.
-
-## 7. Tab trong plugin
-
-Thêm panel thứ hai vào `plugin/orca-plugin.json` (tối đa 64 panel): id `key-api`, tiêu đề «Key API», icon `plug`, `ui: components`. Panel thứ hai hiện thành tab riêng ở thanh bên phải. Mã đặt trong thư mục `plugin/src/key-api/`, tách khỏi phần Phiên & cache:
-
-| Tệp | Việc |
-|---|---|
-| `key-api/kho-key.ts` | thêm, xóa, tạm tắt, che; đọc ghi `secrets` và `storage` |
-| `key-api/nha-cung-cap.ts` | bảng nhà cung cấp: `base_url`, link lấy key, mẫu che |
-| `key-api/loi.ts` | nhận diện lỗi, thời gian nghỉ, `Retry-After` (phần chép ở mục 3) |
-| `key-api/cong.ts` | máy chủ `node:http`, kiểm loopback/Host/token, vòng xoay và dự phòng |
-| `key-api/khuyen-mai.ts` | tải nguồn tin, lọc, so bản trước (mục 8) |
-| `key-api/panel.tsx` | giao diện, chỉ nhập `orca` và tệp tương đối (bảng không được kéo `node:`; phép kiểm đồ thị nhập sẵn có sẽ bắt) |
-
-Lệnh worker cho bảng:
-- `key.ds`
-- `key.them`
-- `key.xoa`
-- `key.bat` (bật hoặc tạm tắt)
-- `key.thu` (gọi `/models` của nhà cung cấp bằng key đó)
-- `chuoi.ds` và `chuoi.dat`
-- `cong.trangThai`
-- `km.ds` và `km.kiem`
-
-Nội dung bảng:
-1. **Cổng:** đang nghe hay không, địa chỉ, số lượt hôm nay, nút «Chép token».
-2. **Key:** nhà cung cấp, nhãn, `…abcd`, trạng thái, gồm:
-   - **xanh:** dùng được;
-   - **vàng:** đang nghỉ tới HH:MM;
-   - **đỏ:** key hỏng, hoặc hết ngày tới HH:MM;
-   - **xám:** tạm tắt.
-
-   Mỗi dòng có: lượt, 429 hôm nay, còn lại (nếu nhà cung cấp báo), lỗi gần nhất, các nút «Tạm tắt», «Thử», «Xóa» (xóa phải xác nhận).
-3. **Chuỗi dự phòng:** danh sách mục, nút lên/xuống.
-4. **Khuyến mại** (mục 8).
-
-## 8. Mục «Khuyến mại»
-
-Toàn bộ chạy bằng mã trong worker, không dùng AI. Một lần mỗi ngày, cộng nút «Kiểm ngay».
-
-**Nguồn:** URL cố định trong mã, mỗi lần tải tối đa 2 MB, hết giờ sau 15 giây.
-
-| Nguồn | URL | Lấy gì |
-|---|---|---|
-| RSS DEVKIT-AI | `https://www.youtube.com/feeds/videos.xml?channel_id=UC30RbSbz2RSeYSQ_1SeAUHg` (trả 200 `text/xml`, đo 17/12) | video mới: tiêu đề, ngày, link video, tên miền trích từ mô tả |
-| nejib1/Free-LLM | `data/providers.json` (schema 2, 92 nhà cung cấp, đo 17/12) | nhà cung cấp mới hoặc đổi `free_tier`, `website` |
-| ClawLabsAI/free-ai-models | `data/models.json` (17 model free, đo 17/12) | model free mới so với hôm trước |
-| mvalentsev/awesome-free-ai-coding | `blocklist.yaml` (53 tên miền, đo 17/12), `watchlist.yaml` | danh sách chặn và danh sách theo dõi để lọc |
-
-Tải tệp GitHub qua `raw.githubusercontent.com` (không cần token; API không xác thực có trần 60 lượt/giờ, dùng 4–5 lượt/ngày là đủ). Đọc YAML bằng mã tự viết nhỏ, chỉ lấy dòng `- domain:` và `reason:`, không thêm thư viện.
-
-**Lọc và tô màu:** so tên miền theo đuôi, như blocklist quy ước (`kenari.id` chặn cả `api.kenari.id`).
-- **Đỏ:** có trong blocklist. Hiện lý do, **không hiện nút mở link**.
-- **Vàng:**
-  - có trong watchlist;
-  - bên trung chuyển chưa kiểm (danh sách riêng: `agent.devkit.vn`, `100milionseek.top` …);
-  - tên miền lạ.
-- **Xanh:** nằm trong danh sách nhà cung cấp chính chủ của plugin (mục 6).
-
-**Hiển thị:** mỗi dòng gồm nguồn tin, tên, ngày, màu, và nút «Mở trang đăng ký» (`shell.openExternal`).
-- Nút cần anh bấm. Orca còn hỏi lại khi mở tên miền lần đầu.
-- Link lấy từ trường `website` của dữ liệu hoặc từ bảng nhà cung cấp, **không lấy link trong mô tả video**. Tên miền trong mô tả chỉ hiện dạng chữ.
-- Giữ 30 ngày. Có nút «Đã xem» để ẩn.
-
-**Giới hạn cứng:**
-- Không tự đăng ký, không tự mở trang nào.
-- Không đưa trang lạ cho tác tử AI đọc (bài học gonka-api.org).
-- Không thu gom key của người khác: chỉ tải đúng các tệp dữ liệu nêu trên, không quét kho hay issue tìm key.
-
-## 9. Phép thử Đợt 1
-
-Mỗi phép thử phải có ca cố ý sai, và ca đó phải trượt. Nối vào `cong-cu/thu-ca-sai.sh` (chạy trên bản sao tạm).
+  Không có ô nhập URL tùy ý. Ở chế độ thử, `base_url` được ghi đè sang máy chủ giả.
+- Dò tĩnh "chỉ có một chỗ gọi `fetch`" giữ cho luật trên không bị đi vòng. Dò tĩnh **không thay** phép thử chạy dưới đây.
 
 | Phép thử | Ca cố ý sai phải trượt |
 |---|---|
-| Máy chủ giả cục bộ trả 429 kèm `Retry-After: 30` cho key 1: yêu cầu đi sang key 2, key 1 nghỉ khoảng 30 giây | bỏ dòng đặt thời gian nghỉ: key 1 bị gọi lại |
-| Cả hai key của nhà A trả 429: chuyển sang nhà B theo thứ tự chuỗi | đảo thứ tự: B bị gọi trước |
-| Hết chuỗi, mọi lần đều 429: trả 429 kèm `Retry-After` nhỏ nhất | một lần 500: không được hứa `Retry-After` |
-| `server.address().address === '127.0.0.1'`; nghe trên địa chỉ LAN của máy thì kết nối bị từ chối | đổi thành `0.0.0.0`: phép thử phải đỏ |
-| Header `Host: evil.com`, thiếu hoặc sai token: 403/401, máy chủ giả không nhận yêu cầu nào | bỏ bước kiểm Host |
-| Key giả `gsk_TEST…`, `AIzaTEST…` gây lỗi: không có trong `orca.log`, `storage`, phản hồi lỗi, `key.ds` | ghi thẳng thông điệp lỗi thô vào log |
-| `secrets.protection = unavailable`: `key.them` từ chối | bỏ bước kiểm |
-| Khuyến mại: `api.kenari.id` ra đỏ, không có link; mục mới so với hôm trước được báo | bỏ so theo đuôi tên miền |
-| Dò tĩnh: thư mục `key-api/` không chứa URL ngoài bảng nhà cung cấp và nguồn tin cho phép | thêm một `fetch` tới tên miền lạ |
+| Hai máy chủ giả; máy 1 trả 307 rồi 308 về máy 2. Thử với chat, `key.thu` và `km.kiem`: máy 2 nhận **0** yêu cầu, khách nhận `chuyen_huong` | `redirect: 'follow'` |
+| Khách gửi `Cookie`, `X-Foo`, và token nội bộ: máy chủ giả không nhận header nào trong số đó | chép header của khách |
+| URL ngoài danh sách cho phép: `goiRa` từ chối, 0 kết nối | bỏ kiểm danh sách |
+| Dò tĩnh: thư mục `key-api/` chỉ có `goiRa` gọi `fetch` | thêm một `fetch` trực tiếp |
 
-Máy chủ giả dùng `node:http` trên 127.0.0.1 trong phép thử. Bảng nhà cung cấp nhận `base_url` ghi đè **chỉ trong chế độ thử**.
+### 6.6 Ngân sách gọi, hạn giờ, đồng thời (NẶNG 5)
+
+Mỗi yêu cầu của khách:
+1. **Bộ đếm lần gọi:** tăng **trước** mỗi lần gọi lên nhà cung cấp, tối đa 8. Danh sách ứng viên (key, model, nhà) được **bỏ trùng** trước khi chạy.
+2. **Một hạn giờ chung 45 giây**, tính từ lúc nhận yêu cầu tới byte đầu tiên trả cho khách. Không đặt lại theo key hay theo nhà.
+3. **Khách ngắt** (`req`/`res` phát `close`): `abort` lệnh gọi đang chạy; không gọi thêm lần nào.
+4. **Đã gửi header hay byte đầu tiên cho khách:** không gọi thêm lần nào nữa. Lỗi giữa luồng thì đóng luồng bằng sự kiện lỗi tự dựng.
+5. **Không gửi lại khi chưa rõ kết quả.** Lệnh gọi đã gửi đi rồi mất kết nối hay quá giờ, chưa nhận mã HTTP: trả `khong_ro_ket_qua`, **không thử key hay nhà khác**, vì nhà trước có thể đã xử lý và đã tính phí. Chỉ thử tiếp khi đã nhận **mã HTTP rõ ràng** (429, 402, 401, 403, 5xx).
+6. **Lỗi 403:**
+   - key hỏng (theo `isKeyAuthError`): nghỉ cả key;
+   - model bị cấm: nghỉ cặp key+model 24 giờ.
+
+   Cả hai trường hợp đều không thử lại cùng cặp trong lượt đó.
+
+Toàn cổng:
+- **Giới hạn đồng thời:** tối đa 4 lệnh gọi lên nhà cung cấp cùng lúc, 2 cho mỗi key. Vượt thì trả ngay `cong_ban` (429 nội bộ), không xếp hàng.
+- **Ngân sách tổng theo ngày:** cho mỗi key, mỗi nhà và toàn cổng; mặc định 500, 1.000 và 2.000 lượt, đổi được trên bảng. Hết ngân sách thì trả `het_ngan_sach`, gọi nhà cung cấp 0 lần.
+- **Thời gian nghỉ ghi ngay vào bộ nhớ** khi nhận lỗi; `storage` chỉ là bản lưu theo lô. Nghỉ theo **đúng phạm vi hạn mức**:
+
+  | Lỗi | Nghỉ ở phạm vi |
+  |---|---|
+  | 429 theo phút | cặp key+model |
+  | hết ngày | cả key; với Gemini tính tới nửa đêm Pacific |
+  | 402 | cả key |
+  | hạn mức tính theo dự án (Gemini: các key cùng project chung hạn mức) | cả nhóm key mà anh gắn chung «dự án» trên bảng |
+
+- **Tất cả key đang nghỉ:** trả lỗi ngay, gọi nhà cung cấp 0 lần.
+
+**Xoay khi chạm 90% hạn mức** (quy tắc anh Dũng đặt 17/12/2026):
+- **Khi đo được** hạn mức của một key (header `x-ratelimit-limit-*` và `x-ratelimit-remaining-*` của lần gọi trước, hoặc giới hạn anh nhập cho key, so với bộ đếm của cổng) và **đã dùng ≥ 90%** ở bất kỳ cửa sổ nào (yêu cầu/token, phút/ngày): coi key đó **đang nghỉ** tới lúc cửa sổ đặt lại. Giờ đặt lại lấy từ `x-ratelimit-reset-*`; không có thì tới hết cửa sổ. Yêu cầu kế dùng key khác **ngay**, không đợi 429.
+- Áp dụng tương tự cho **cả nhà** (hay nhóm «dự án») khi hạn mức chung chạm 90%.
+- Chuyển sang nhà khác vẫn chỉ khi dự phòng đã bật (mục 6.3). Nếu không còn key nào dưới 90%, trả `nha_429` kèm giờ đặt lại sớm nhất, **không** dùng tiếp 10% còn lại.
+- **Không đo được** hạn mức thì giữ luật cũ: xoay khi gặp 429.
+- Trên bảng, cột «Đã dùng» hiện phần trăm khi đo được, và «không đo được» khi không.
+
+| Phép thử | Ca cố ý sai phải trượt |
+|---|---|
+| Chuỗi ứng viên trùng nhau dài 12: số lần gọi ≤ 8, không lặp cặp | bỏ bỏ-trùng hoặc bỏ trần 8 |
+| 403 model bị cấm: cặp đó không được gọi lại trong lượt | coi 403 như 429 |
+| Mọi key đang nghỉ: 0 lần gọi, trả lỗi ngay | không kiểm trước khi gọi |
+| Máy chủ giả treo (đồng hồ giả): hủy ở giây 45, đúng 1 lần gọi, khách nhận `khong_ro_ket_qua`, không gọi key thứ hai | thử tiếp sau khi quá giờ |
+| Hai nhà, mỗi nhà tốn 30 giây trước 429: hạn giờ không đặt lại khi sang nhà 2 | mỗi nhà một đồng hồ |
+| Hai khách cùng lúc với giới hạn 1: khách thứ hai nhận `cong_ban`, máy chủ giả nhận 1 | bỏ giới hạn đồng thời |
+| Khách ngắt luồng SSE giữa chừng: lệnh gọi lên bị hủy, không có lần gọi tiếp | không nối `close` với `abort` |
+| Lỗi sau khi đã gửi byte đầu: 0 lần gọi thêm | cho xoay sau byte đầu |
+| Ngân sách key bằng 0: 0 lần gọi | không kiểm ngân sách |
+| **90%:** lần gọi trước trả `limit=100, remaining=9`: yêu cầu kế dùng key 2. `remaining=11`: vẫn dùng key 1. Mọi key ≥ 90%: 0 lần gọi | bỏ kiểm 90%; đổi ngưỡng thành `>` 90% (ca ranh giới `remaining=10` phải sang key 2) |
+| `retry-hint`: hai 429 trong đó một lần thiếu thời gian chờ; 500 lẫn 429; chưa gọi lần nào: không hứa `Retry-After` | bỏ cờ `unknown` |
+
+### 6.7 Lối vào và trạng thái
+
+- `GET /v1/models`: chỉ các `nhà/model` và `chuoi:*` đang bật.
+- `POST /v1/chat/completions`: có và không stream.
+- `GET /v1/phien-cache/xac-thuc`: mục 6.2.
+- Trạng thái lưu trong `storage`, ghi theo lô tối đa 10 giây một lần, gồm:
+  - số lượt và số 429 theo ngày;
+  - số hạn mức đo được;
+  - giờ hết nghỉ;
+  - mã lỗi gần nhất.
+
+  **Không lưu** prompt, nội dung trả lời hay thân lỗi.
+
+## 7. Tab trong plugin
+
+Panel thứ hai trong `plugin/orca-plugin.json`: id `key-api`, tiêu đề «Key API», icon `plug`, `ui: components`. Mã đặt ở `plugin/src/key-api/`:
+
+| Tệp | Việc |
+|---|---|
+| `kho-key.ts` | thêm, xóa, tạm tắt, che; nơi **duy nhất** gọi `secrets.*` |
+| `nha-cung-cap.ts` | bảng nhà cung cấp: `base_url`, link lấy key, đánh dấu trung gian |
+| `goi-ra.ts` | `goiRa`: danh sách đích, `redirect: 'manual'`, header dựng mới |
+| `loi.ts` | nhận diện lỗi, thời gian nghỉ, `Retry-After`, ngưỡng 90% |
+| `che.ts` | lớp che (so khớp chính xác, rồi `PATTERNS`) |
+| `cong.ts` | máy chủ, kiểm cửa vào, chọn ứng viên, ngân sách, SSE dựng lại |
+| `khuyen-mai.ts` | tải tin (khi bật), lọc, so bản trước |
+| `panel.tsx` | giao diện; chỉ nhập `orca` và tệp tương đối |
+
+Lệnh worker, chỉ nhận từ panel `key-api`:
+- `key.ds`, `key.them`, `key.xoa`, `key.bat`, `key.thu`
+- `chuoi.ds`, `chuoi.dat`
+- `cong.trangThai`, `cong.doiToken`, `cong.thuHoi`
+- `km.ds`, `km.kiem`
+
+Nội dung bảng:
+1. **Cổng:** đang nghe hay không, địa chỉ, lượt hôm nay, ngân sách còn lại, nút «Đổi token» và «Thu hồi».
+2. **Key:** nhà, nhãn, `…abcd`, trạng thái, gồm:
+   - **xanh:** dùng được;
+   - **vàng:** đang nghỉ tới HH:MM, hoặc đã dùng ≥ 90%;
+   - **đỏ:** key hỏng, hoặc hết ngày;
+   - **xám:** tạm tắt.
+
+   Mỗi dòng có thêm: «Đã dùng» (% hoặc «không đo được»), 429 hôm nay, mã lỗi gần nhất, các nút «Tạm tắt», «Thử», «Xóa» (xóa phải xác nhận).
+3. **Chuỗi:** nhà/model theo thứ tự, công tắc «Nhóm dự phòng» kèm cảnh báo gửi cả lịch sử hội thoại sang nhà khác.
+4. **Khuyến mại:** mục 8.
+
+**Khả năng chạy chưa đo (VỪA 7)**, Đợt 1 bước 0, bằng một worker thử với máy chủ giả trên Orca thật:
+- `listen` và `fetch` trong worker;
+- đóng panel, cổng vẫn chạy;
+- lưu tệp làm worker tải lại, rồi tắt plugin: cổng được giải phóng (nối lại bị từ chối), lịch hẹn bị hủy, luồng đang chạy bị hủy.
+
+Bỏ việc chép clipboard nên không cần đo API đó. Phép kiểm đồ thị nhập trong `src/hoan-thien.test.ts` hiện chỉ đi từ `src/panel.tsx`; phải sửa để **duyệt mọi `entry` panel trong manifest**.
+
+| Phép thử | Ca cố ý sai phải trượt |
+|---|---|
+| Đồ thị nhập của mọi panel trong manifest không kéo `node:` | thêm `import 'node:fs'` vào `key-api/panel.tsx` |
+| `deactivate`: cổng đóng, không còn lịch hẹn, luồng giả bị hủy | bỏ `server.close()` |
+
+## 8. Mục «Khuyến mại»
+
+Chạy bằng mã trong worker, không dùng AI.
+
+### 8.1 Sự đồng ý (VỪA 8)
+
+- Công tắc riêng **«Tải tin khuyến mại»** trong cài đặt plugin, **mặc định tắt**. Tắt thì không có lệnh gọi mạng nào cho mục này.
+- Bật thì tải mỗi ngày một lần, cộng nút «Kiểm ngay».
+- Sửa `description` trong manifest, vì câu "không dùng mạng" sẽ sai. Câu mới nêu rõ đích:
+  - nhà cung cấp mà anh đã thêm key;
+  - khi bật tải tin: `www.youtube.com` (RSS) và `raw.githubusercontent.com` (3 kho bên dưới).
+- RSS và hai danh mục chỉ là **đầu mối**, không chứng minh ưu đãi có thật. Bảng ghi rõ câu "chưa kiểm".
+
+**Nguồn:** URL cố định, đi qua `goiRa`, mỗi lần tối đa 2 MB, quá 15 giây thì bỏ.
+
+| Nguồn | URL | Lấy gì |
+|---|---|---|
+| RSS DEVKIT-AI | `https://www.youtube.com/feeds/videos.xml?channel_id=UC30RbSbz2RSeYSQ_1SeAUHg` (trả 200 `text/xml`, đo 17/12) | tiêu đề, ngày, link video, tên miền trích từ mô tả (chỉ hiện dạng chữ) |
+| nejib1/Free-LLM | `raw.githubusercontent.com/…/data/providers.json` | nhà mới hoặc đổi `free_tier`, `website` |
+| ClawLabsAI/free-ai-models | `…/data/models.json` | model free mới so với hôm trước |
+| mvalentsev/awesome-free-ai-coding | `…/blocklist.yaml`, `…/watchlist.yaml` | bộ lọc |
+
+### 8.2 Lọc (VỪA 9)
+
+- **Đọc YAML** bằng mã nhỏ tự viết:
+  - mỗi mục bắt đầu ở `- domain:`;
+  - `reason` có thể nhiều dòng (khối `>-` hay dòng thụt lề), đọc tới mục kế;
+  - watchlist đọc thêm `checked_on`.
+
+  Mục thiếu `domain` thì bỏ qua và đếm. Có quá 10% mục hỏng thì coi cả tệp hỏng.
+- **Chuẩn hóa tên máy:** `new URL()`, chỉ nhận `https:`, chữ thường, bỏ dấu chấm cuối. URL có thông tin đăng nhập (`user:pass@`) thì xếp **đỏ**.
+- **So khớp:** đúng tên miền, hoặc đuôi có dấu chấm (`host === d || host.endsWith('.' + d)`). Nhờ vậy `notkenari.id` **không** khớp `kenari.id`.
+- **Thứ tự xét:**
+  1. **Đỏ** (blocklist): luôn thắng, kể cả khi tên miền có trong danh sách chính chủ.
+  2. **Vàng:** watchlist còn hạn (`checked_on` + 90 ngày), bên trung chuyển chưa kiểm, tên miền lạ. Mục watchlist quá 90 ngày hiện vàng «cần xét lại».
+  3. **Xanh:** danh sách nhà chính chủ của plugin.
+- **Xét lại lúc bấm:** nút «Mở trang đăng ký» chạy lại bộ lọc với danh sách hiện có ngay lúc bấm. Tin cũ vừa bị chặn thì không mở.
+- **Bộ lọc hỏng hoặc cũ:** giữ bản hợp lệ gần nhất. Khi gặp một trong các trường hợp dưới đây thì **chỉ cho mở link của nhà chính chủ**; mọi link khác hiện dạng chữ:
+  - chưa có bản hợp lệ nào (mất mạng ngay lần đầu);
+  - tệp hỏng;
+  - bản hợp lệ cũ hơn 7 ngày.
+- **Hiển thị:** nút mở gọi `shell.openExternal` **chỉ trong hàm xử lý lúc bấm**; Orca còn hỏi lại với tên miền mới. Anh hủy hộp thoại thì không tự mở lại. Link trong mô tả video chỉ là chữ. Tin giữ 30 ngày; có nút «Đã xem».
+- **Giới hạn cứng:**
+  - không tự đăng ký;
+  - không tự mở trang;
+  - không đưa trang lạ cho tác tử AI;
+  - không quét kho hay issue tìm key của người khác.
+
+| Phép thử | Ca cố ý sai phải trượt |
+|---|---|
+| Công tắc tắt: `fetch` giả đếm 0 lần trong một ngày giả | tải không kiểm công tắc |
+| Công tắc bật: chỉ các URL định sẵn được gọi | thêm URL lấy từ mô tả video |
+| `api.kenari.id` và `kenari.id.` đỏ; `notkenari.id` không đỏ | so bằng `includes` hay `endsWith(d)` không có dấu chấm |
+| `https://user:pw@good.com` đỏ; `http://` không có link | bỏ kiểm giao thức hay thông tin đăng nhập |
+| YAML có `reason` nhiều dòng và mục thiếu `domain`: đọc đúng số mục | đọc từng dòng đơn |
+| Mục watchlist quá 90 ngày: vàng «cần xét lại» | bỏ `checked_on` |
+| Mất mạng lần đầu: chỉ mở được link chính chủ | coi danh sách rỗng là sạch |
+| Tin cũ, rồi tên miền của nó vào blocklist: bấm không mở | dùng màu đã lưu |
+| Không bấm thì không có `openExternal`; hủy hộp thoại thì không gọi lại | gọi `openExternal` lúc nạp |
+
+## 9. Bảng tổng các phép thử
+
+Các phép thử nằm ở mục 5.3, 6.2–6.6, 7 và 8.2. Thêm hai phép cho điểm NHẸ:
+- `maskKey`:
+  - key 40 ký tự chỉ lộ 4 ký tự cuối;
+  - key 12 ký tự ra `****`;
+  - ca sai: dùng nguyên bản gốc, lộ 4 ký tự đầu.
+- Ghi công:
+  - so `THIRD_PARTY_NOTICES.md` với LICENSE ở `294c23f`;
+  - mỗi tệp chép có dòng ghi công;
+  - ca sai: xóa một dòng ghi công.
+
+Mọi ca cố ý sai được thêm vào `cong-cu/thu-ca-sai.sh` (chạy trên bản sao tạm, báo riêng "CA HỎNG").
 
 ## 10. Đợt sau (chỉ kế hoạch)
 
 - **Đợt 2, kiểu Anthropic** `/v1/messages` (cùng `count_tokens`) cho Claude Code hồ sơ `claude-free`:
-  - chuyển `system`, `messages`, `tool_use`/`tool_result` ↔ `tool_calls`, cùng luồng SSE theo sự kiện Anthropic;
+  - chuyển `system`, `messages`, `tool_use`/`tool_result` ↔ `tool_calls`, cùng SSE theo sự kiện Anthropic (cũng dựng lại, không chuyển nguyên văn);
   - đọc CHUNG-TT-02 trước;
   - không sửa `~/.claude/settings.json` toàn cục;
   - model không phải Claude thì mất prompt caching.
 - **Đợt 3:**
-  - hàm bọc Python `goi_model_free()` chặn thư mục cấm (pháp lý, Zalo, D:\CLAUDE);
+  - hàm bọc Python `goi_model_free()`: kiểm HMAC ở mục 6.2, chặn thư mục cấm (pháp lý, Zalo, D:\CLAUDE);
   - nối OpenCode;
-  - tùy chọn tách cổng thành tiến trình riêng, nếu cần chạy cả khi Orca đóng.
+  - tùy chọn tách cổng thành tiến trình riêng.
 
 ## 11. Ước công sức
 
-| Đợt | Việc | Công |
-|---|---|---|
-| 1a | Kho key qua `secrets`, tab (danh sách, thêm/xóa/tạm tắt, che), phép thử che key | 4–6 giờ |
-| 1b | Cổng 127.0.0.1 `/v1/models` và `/v1/chat/completions` (có stream), xoay key, chuỗi dự phòng, máy chủ giả, phép thử 429/loopback/Host | 6–8 giờ |
-| 1c | Khuyến mại: tải 4 nguồn, lọc blocklist/watchlist, so bản trước, mục trên bảng, phép thử | 4–5 giờ |
-| | Cộng Đợt 1, chưa tính vòng Codex soát | **14–19 giờ** |
-| 2 | `/v1/messages` kiểu Anthropic, stream và công cụ, phép thử với Claude Code thật | 6–10 giờ |
-| 3 | Hàm bọc Python, nối OpenCode, chạy thử một tuần, đo tỉ lệ 429 | 3–4 giờ, rồi rải rác |
-| anh | Đăng ký nhà cung cấp, tạo key, dán key vào tab | 1–2 giờ |
+Nhận ước của Codex: **26–42 giờ cho Đợt 1**. Ước cũ (14–19 giờ) chỉ hợp với bản thử chưa có các lớp chặn ở mục 5–8.
+
+| Phần | Công |
+|---|---|
+| Bước 0: đo host (`secrets.protection` và khởi động lại, `listen`/`fetch` trong worker, tải lại hoặc tắt plugin, `keyring` đọc Credential Manager) | 2–4 giờ |
+| Kho key, lọc panel, bảng Key, Đổi/Thu hồi token, script Credential Manager | 5–8 giờ |
+| Cổng: kiểm cửa vào, chọn ứng viên và dự phòng, ngân sách, hạn giờ, đồng thời, ngưỡng 90%, SSE dựng lại, chặn chuyển hướng, cùng phép thử | 10–16 giờ |
+| Khuyến mại: công tắc, tải, YAML, lọc, xét lại lúc bấm, phép thử | 6–9 giờ |
+| Hồi quy, ca cố ý sai, ghi công | 3–5 giờ |
+| **Cộng Đợt 1** (chưa tính chờ duyệt, vòng soát và thử với key thật) | **26–42 giờ** |
+| Đợt 2: `/v1/messages`, stream, công cụ | 8–12 giờ |
+| Đợt 3: hàm bọc Python có HMAC, OpenCode, chạy thử một tuần | 4–6 giờ, rồi rải rác |
+| Anh: đăng ký nhà cung cấp, tạo key, dán vào tab | 1–2 giờ |
+
+Đo lại ước sau bước 0 và sau luồng hoàn chỉnh đầu tiên (có hủy giữa chừng), tách giờ làm khỏi giờ chờ.
 
 ## 12. Chưa kiểm được, cần anh quyết
 
-- **Anh duyệt:** quyền mới `secrets:own`. Plugin sẽ xin duyệt lại khi nạp.
-- **Anh chọn:** cách đưa token nội bộ cho Python, A hoặc B ở mục 5.
-- **Chưa đo trên máy:**
-  - `secrets.protection` thật sự trả `os-keyring` (DPAPI) chưa;
-  - worker gọi `fetch` ra ngoài và `listen` được trong worker của bản Orca này chưa (worker là Node tin cậy, plugin đã dùng `node:child_process`; điều "No network" trong hướng dẫn nói về panel).
+- **Anh duyệt:** quyền `secrets:own`; nội dung `description` mới của manifest (có dùng mạng).
+- **Anh chọn:** nhà cung cấp cho `chuoi:mac-dinh` (một nhà); bật nhóm dự phòng hay không.
+- **Đã đổi theo Codex:** token nội bộ dùng **cách B** (Credential Manager), có Đổi và Thu hồi. Không dùng biến môi trường toàn tài khoản, không dùng clipboard.
+- **Chưa đo (bước 0):**
+  - backend thật của `secrets` (chưa được viết "DPAPI");
+  - `listen`/`fetch` và vòng đời worker;
+  - `keyring` đọc được target Credential Manager.
 - **Chưa kiểm với key thật:**
-  - điểm cuối kiểu OpenAI của Gemini có đủ `tools` và stream không;
-  - hạn mức hiện hành từng nhà cung cấp.
-- Thiết kế này là quyết định kiến trúc: nên cho một tác tử khác phản biện trước khi viết Đợt 1, theo nguyên tắc chung.
+  - điểm cuối kiểu OpenAI của Gemini với `tools` và stream;
+  - nhà nào trả header `x-ratelimit-*` (quyết định ngưỡng 90% đo được ở đâu);
+  - hạn mức hiện hành.
