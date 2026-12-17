@@ -57,7 +57,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   the = st
 
   const batTai = async () => (await orca.settings.get('taiTinKhuyenMai')) === true
-  let taiBat = await batTai().catch(() => false)
+  let taiBat = false
   orca.settings.onDidChange(async (c) => {
     if (c.key === 'taiTinKhuyenMai') taiBat = await batTai().catch(() => false)
     if (c.key === 'congKeyApi') await khoiDongLai()
@@ -80,9 +80,6 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     const ns = (await orca.storage.get(KHOA_NGAN_SACH)) as typeof nganSach | null
     if (ns && [ns.key, ns.nha, ns.tong].every((x) => Number.isInteger(x) && x >= 0 && x <= 1e6)) nganSach = { key: ns.key, nha: ns.nha, tong: ns.tong }
   }
-  await napCauHinh().catch(() => log('[key] nap_cau_hinh_loi'))
-  await kho.nap().catch(() => log('[key] nap_kho_loi'))
-
   const daBat = () => new Set(Object.entries(models).filter(([, b]) => b).map(([k]) => k))
   let ban = false
   const baoDoi = () => {
@@ -93,6 +90,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   }
 
   const taoCong = async (): Promise<void> => {
+    if (!st.dangChay) return
     if (!kho.baoVe.ok) {
       log(`[cong] khoa ${(kho.baoVe as { lyDo: string }).lyDo}`)
       return
@@ -111,6 +109,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     st.cong = c
     try {
       await c.nghe()
+      // Plugin bị tắt trong lúc đang khởi động: đóng ngay, không để cổng mồ côi.
+      if (!st.dangChay || the !== st) return void (await c.dong())
       log(`[cong] nghe 127.0.0.1:${c.diaChi?.port}`)
     } catch {
       // Cổng bận: báo lỗi trên bảng, không tự dò cổng khác.
@@ -122,26 +122,34 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     if (st.dangChay) await taoCong()
     baoDoi()
   }
-  await taoCong()
-
-  // Ghi trạng thái theo lô, tối đa 10 giây một lần. Chỉ số, mã, giờ.
-  const luuLo = setInterval(() => {
-    if (!ban || !st.cong) return
-    ban = false
-    void luuTru.set(KHOA_TRANG_THAI, st.cong.xuat() as any).catch(() => {})
-  }, 10_000)
-  ;(luuLo as { unref?: () => void }).unref?.()
-  st.hen.push(luuLo)
-  const henKm = setInterval(() => void km.henNgay().then(baoDoi).catch(() => log('[km] loi')), 60 * 60 * 1000)
-  ;(henKm as { unref?: () => void }).unref?.()
-  st.hen.push(henKm)
-  void km.henNgay().catch(() => {})
+  // Khởi động chạy nền; lệnh cho bảng được đăng ký NGAY (đồng bộ) và chờ khởi động xong, để bảng mở sớm
+  // không gặp `unknown_method` (thấy qua `orca plugin check` 17/12/2026).
+  const sanSang = (async () => {
+    taiBat = await batTai().catch(() => false)
+    await napCauHinh().catch(() => log('[key] nap_cau_hinh_loi'))
+    await kho.nap().catch(() => log('[key] nap_kho_loi'))
+    await taoCong()
+    if (!st.dangChay) return
+    // Ghi trạng thái theo lô, tối đa 10 giây một lần. Chỉ số, mã, giờ.
+    const luuLo = setInterval(() => {
+      if (!ban || !st.cong) return
+      ban = false
+      void luuTru.set(KHOA_TRANG_THAI, st.cong.xuat() as any).catch(() => {})
+    }, 10_000)
+    ;(luuLo as { unref?: () => void }).unref?.()
+    st.hen.push(luuLo)
+    const henKm = setInterval(() => void km.henNgay().then(baoDoi).catch(() => log('[km] loi')), 60 * 60 * 1000)
+    ;(henKm as { unref?: () => void }).unref?.()
+    st.hen.push(henKm)
+    void km.henNgay().catch(() => {})
+  })().catch(() => log('[key] khoi_dong_loi'))
 
   /** Chỉ nhận từ panel `key-api`; lỗi chỉ thành mã. */
   const xu = <I, O>(ten: string, fn: (input: I) => Promise<O>) =>
     orca.panels.handle(ten as any, async (input: unknown, ctx: { panel: { contributionId: string } }) => {
       if (ctx?.panel?.contributionId !== PANEL_KEY) throw new LoiQuyen()
       try {
+        await sanSang
         return await fn((input ?? {}) as I)
       } catch {
         log(`[key] ${ten} loi_noi_bo`)
@@ -266,6 +274,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     baoDoi()
     return { ok: true }
   })
+  await sanSang
 }
 
 /** deactivate: đóng cổng và mọi kết nối, hủy lịch hẹn, hủy lệnh gọi đang chạy. */

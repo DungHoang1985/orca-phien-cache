@@ -88,8 +88,10 @@ async function tai(): Promise<void> {
     set(keysAtom, k)
     set(chuoiAtom, ch)
     set(kmAtom, { bat: km.bat, tin: km.tin })
-  } catch {
-    set(thongBao, { tone: 'danger', chu: 'Không hỏi được worker.' })
+  } catch (e) {
+    // Chỉ hiện mã lỗi của host (không hiện thông điệp).
+    const ma = String((e as { code?: unknown })?.code ?? 'loi').replace(/[^a-z_]/g, '').slice(0, 32)
+    set(thongBao, { tone: 'danger', chu: `Không hỏi được worker (${ma}).` })
   }
 }
 

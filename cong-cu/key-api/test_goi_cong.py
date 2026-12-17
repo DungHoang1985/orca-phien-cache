@@ -1,0 +1,314 @@
+"""Phép thử điểm 6 (THIET-KE.md §6.2): xác minh đầu bên kia trên CHÍNH kết nối gửi dữ liệu,
+cho script Python (goi_model) và OpenCode (trạm chuyển tiếp).
+
+Vai trong phép thử (không đụng Orca thật, không key thật):
+- «Orca»: một máy chủ HTTP chạy bằng node.exe; danh sách cho phép = [đường dẫn node.exe].
+- «Kẻ chiếm cổng»: một máy chủ chạy bằng python.exe (tiến trình khác, tệp chạy khác).
+Mỗi máy chủ ghi MỌI byte nhận được vào một tệp; «nhận 0 token và 0 prompt» nghĩa là tệp rỗng.
+Token đọc từ Windows Credential Manager (target thử riêng, giá trị giả, xóa sau khi thử).
+Chạy: python -I -m unittest discover -s cong-cu/key-api -p "test_*.py"   (hoặc python -I test_goi_cong.py)
+"""
+from __future__ import annotations
+
+import ctypes
+import ctypes.wintypes as wt
+import http.client
+import json
+import os
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import goi_cong as g  # noqa: E402
+
+NODE = shutil.which('node')
+TARGET = f'phien-cache-cong-thu-{secrets.token_hex(4)}'
+TOKEN = secrets.token_urlsafe(32)
+PROMPT = 'cau-hoi-bi-mat-' + secrets.token_hex(6)
+
+MAY_NODE = r"""
+const http = require('http'), fs = require('fs');
+const [port, tep] = process.argv.slice(1);
+const s = http.createServer((q, r) => {
+  // Ghi header thô (gồm Authorization) và thân nhận được.
+  fs.appendFileSync(tep, q.method + ' ' + q.url + '\n' + q.rawHeaders.join('\n') + '\n\n');
+  q.on('data', d => fs.appendFileSync(tep, d));
+  q.on('end', () => { r.writeHead(200, {'Content-Type': 'application/json'}); r.end(JSON.stringify({ok: true, choices: []})) });
+});
+s.listen(Number(port), '127.0.0.1');
+"""
+
+MAY_PY = r"""
+import socket, sys, threading
+port, tep = int(sys.argv[1]), sys.argv[2]
+s = socket.socket(); s.bind(('127.0.0.1', port)); s.listen(16)
+def xu(c):
+    while True:
+        try: d = c.recv(65536)
+        except OSError: break
+        if not d: break
+        open(tep, 'ab').write(d)
+    c.close()
+while True:
+    c, _ = s.accept(); threading.Thread(target=xu, args=(c,), daemon=True).start()
+"""
+
+
+def cong_trong() -> int:
+    s = socket.socket()
+    s.bind(('127.0.0.1', 0))
+    p = s.getsockname()[1]
+    s.close()
+    return p
+
+
+def cho_nghe(port: int, pid: int, han: float = 10) -> None:
+    het = time.time() + han
+    while time.time() < het:
+        if g.nguoi_dang_nghe(port) == pid:
+            return
+        time.sleep(0.05)
+    raise AssertionError(f'máy chủ không nghe cổng {port}')
+
+
+class May:
+    def __init__(self, loai: str, port: int):
+        self.tep = tempfile.mktemp(prefix=f'may-{loai}-')
+        open(self.tep, 'wb').close()
+        lenh = [NODE, '-e', MAY_NODE, str(port), self.tep] if loai == 'node' else [sys.executable, '-I', '-c', MAY_PY, str(port), self.tep]
+        self.p = subprocess.Popen(lenh, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08000000)  # CREATE_NO_WINDOW
+        cho_nghe(port, self.p.pid)
+
+    def nhan(self) -> bytes:
+        time.sleep(0.15)
+        return open(self.tep, 'rb').read()
+
+    def tat(self):
+        self.p.kill()
+        self.p.wait()
+
+
+def ghi_cred(target: str, token: str) -> None:
+    b = token.encode('utf-16-le')
+    blob = ctypes.create_string_buffer(b, len(b))
+    c = g._CREDENTIAL()
+    c.Type = 1
+    c.TargetName = target
+    c.UserName = 'local'
+    c.Persist = 2
+    c.CredentialBlobSize = len(b)
+    c.CredentialBlob = ctypes.cast(blob, ctypes.POINTER(ctypes.c_ubyte))
+    adv = ctypes.WinDLL('advapi32', use_last_error=True)
+    adv.CredWriteW.argtypes = [ctypes.POINTER(g._CREDENTIAL), wt.DWORD]
+    assert adv.CredWriteW(ctypes.byref(c), 0), ctypes.get_last_error()
+
+
+def xoa_cred(target: str) -> None:
+    adv = ctypes.WinDLL('advapi32', use_last_error=True)
+    adv.CredDeleteW.argtypes = [wt.LPCWSTR, wt.DWORD, wt.DWORD]
+    adv.CredDeleteW(target, 1, 0)
+
+
+@unittest.skipUnless(sys.platform == 'win32' and NODE, 'cần Windows và node')
+class Diem6(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        ghi_cred(TARGET, TOKEN)
+
+    @classmethod
+    def tearDownClass(cls):
+        xoa_cred(TARGET)
+
+    def setUp(self):
+        self.port = cong_trong()
+        self.may: list[May] = []
+        self.cho_phep = [NODE]
+
+    def tearDown(self):
+        for m in self.may:
+            m.tat()
+
+    def mo(self, loai: str) -> May:
+        m = May(loai, self.port)
+        self.may.append(m)
+        return m
+
+    def goi(self, **kw):
+        return g.goi_model('openrouter/m', [{'role': 'user', 'content': PROMPT}], cong=self.port, target=TARGET, cho_phep=self.cho_phep, timeout=5, **kw)
+
+    # ---------- script Python ----------
+
+    def test_doc_token_tu_credential_manager(self):
+        self.assertEqual(g.doc_token(TARGET), TOKEN)
+        with self.assertRaises(g.KhongXacMinh):
+            g.doc_token(TARGET + '-khong-co')
+
+    def test_doi_chung_orca_that_nhan_token_va_prompt(self):
+        a = self.mo('node')
+        kq = self.goi()
+        self.assertEqual(kq['status'], 200)
+        d = a.nhan()
+        self.assertIn(TOKEN.encode(), d)
+        self.assertIn(PROMPT.encode(), d)
+
+    def test_ke_chiem_cong_nhan_0_byte(self):
+        b = self.mo('py')
+        with self.assertRaises(g.KhongXacMinh) as e:
+            self.goi()
+        self.assertEqual(str(e.exception), 'khong_phai_orca')
+        self.assertEqual(b.nhan(), b'')
+
+    def test_doi_may_sau_buoc_tra_truoc_khi_ket_noi_cung_mot_lan_goi(self):
+        """Đúng tình huống Codex nêu ở vòng 2: Orca dừng SAU lúc tra và TRƯỚC lúc kết nối."""
+        a = self.mo('node')
+        da_tra: list[int | None] = []
+        thay: list[May] = []
+
+        def chen():
+            # Cách cũ: tra tiến trình đang nghe — lúc này vẫn là «Orca», cách cũ sẽ cho gửi.
+            da_tra.append(g.nguoi_dang_nghe(self.port))
+            a.tat()
+            thay.append(self.mo('py'))
+
+        with self.assertRaises(g.KhongXacMinh):
+            self._goi_chen(chen)
+        self.assertEqual(da_tra, [a.p.pid], 'cách tra cũ thấy Orca đang nghe')
+        self.assertEqual(thay[0].nhan(), b'', 'máy thay thế phải nhận 0 token và 0 prompt')
+        self.assertEqual(a.nhan(), b'')
+
+    def _goi_chen(self, chen):
+        c = g.KetNoiXacMinh(self.port, self.cho_phep, timeout=5, truoc_ket_noi=chen)
+        try:
+            c.connect()
+            c.request('POST', '/v1/chat/completions', body=PROMPT.encode(), headers={'Authorization': f'Bearer {g.doc_token(TARGET)}'})
+            return c.getresponse().read()
+        finally:
+            c.close()
+
+    def test_doi_may_giua_hai_lan_goi_lan_sau_xac_minh_lai(self):
+        a = self.mo('node')
+        self.assertEqual(self.goi()['status'], 200)
+        a.tat()
+        b = self.mo('py')
+        with self.assertRaises(g.KhongXacMinh):
+            self.goi()
+        self.assertEqual(b.nhan(), b'')
+
+    def test_http_client_tu_mo_lai_ket_noi_cung_phai_xac_minh(self):
+        """http.client tự mở lại socket khi máy chủ đóng: connect() bị ghi đè nên vẫn xác minh."""
+        a = self.mo('node')
+        c = g.KetNoiXacMinh(self.port, self.cho_phep, timeout=5)
+        try:
+            c.request('GET', '/v1/models', headers={'Authorization': f'Bearer {TOKEN}', 'Connection': 'close'})
+            c.getresponse().read()
+            a.tat()
+            b = self.mo('py')
+            with self.assertRaises(g.KhongXacMinh):
+                c.request('GET', '/v1/models', headers={'Authorization': f'Bearer {TOKEN}'})
+            self.assertEqual(b.nhan(), b'')
+        finally:
+            c.close()
+
+    # ---------- OpenCode: trạm chuyển tiếp ----------
+
+    def _qua_tram(self, tram: g.TramChuyenTiep, ma: str | None = None, path='/v1/chat/completions'):
+        c = http.client.HTTPConnection('127.0.0.1', tram.cong, timeout=5)
+        try:
+            h = {'Authorization': f'Bearer {ma or tram.ma_phien}', 'Content-Type': 'application/json'}
+            c.request('POST', path, body=json.dumps({'model': 'openrouter/m', 'messages': [{'role': 'user', 'content': PROMPT}]}), headers=h)
+            r = c.getresponse()
+            return r.status, r.read()
+        finally:
+            c.close()
+
+    def _tram(self):
+        import threading
+        t = g.TramChuyenTiep(self.port, lambda: TOKEN, self.cho_phep)
+        threading.Thread(target=t.serve_forever, daemon=True).start()
+        self.addCleanup(lambda: (t.shutdown(), t.server_close()))
+        return t
+
+    def test_tram_doi_chung_cong_nhan_token_cong_khong_nhan_ma_phien(self):
+        a = self.mo('node')
+        t = self._tram()
+        st, _ = self._qua_tram(t)
+        self.assertEqual(st, 200)
+        d = a.nhan()
+        self.assertIn(TOKEN.encode(), d)
+        self.assertIn(PROMPT.encode(), d)
+        self.assertNotIn(t.ma_phien.encode(), d)
+
+    def test_tram_sai_ma_phien_401_cong_nhan_0(self):
+        a = self.mo('node')
+        t = self._tram()
+        st, _ = self._qua_tram(t, ma='sai')
+        self.assertEqual(st, 401)
+        self.assertEqual(a.nhan(), b'')
+
+    def test_tram_ke_chiem_cong_nhan_0(self):
+        b = self.mo('py')
+        t = self._tram()
+        st, body = self._qua_tram(t)
+        self.assertEqual(st, 502)
+        self.assertIn(b'cong_khong_xac_minh', body)
+        self.assertEqual(b.nhan(), b'')
+
+    def test_tram_doi_may_giua_hai_ket_noi(self):
+        a = self.mo('node')
+        t = self._tram()
+        self.assertEqual(self._qua_tram(t)[0], 200)
+        a.tat()
+        b = self.mo('py')
+        self.assertEqual(self._qua_tram(t)[0], 502)
+        self.assertEqual(b.nhan(), b'')
+
+    def test_tram_doi_may_sau_tra_truoc_ket_noi(self):
+        a = self.mo('node')
+        t = g.TramChuyenTiep(self.port, lambda: TOKEN, self.cho_phep)
+        thay: list[May] = []
+        goc = g.KetNoiXacMinh.__init__
+
+        def init(s, *a_, **k):
+            def chen():
+                a.tat()
+                thay.append(self.mo('py'))
+            k['truoc_ket_noi'] = chen
+            goc(s, *a_, **k)
+
+        import threading
+        threading.Thread(target=t.serve_forever, daemon=True).start()
+        g.KetNoiXacMinh.__init__ = init
+        try:
+            st, _ = self._qua_tram(t)
+        finally:
+            g.KetNoiXacMinh.__init__ = goc
+            t.shutdown()
+            t.server_close()
+        self.assertEqual(st, 502)
+        self.assertEqual(thay[0].nhan(), b'')
+
+    def test_chay_opencode_bien_chi_cho_tien_trinh_con(self):
+        a = self.mo('node')
+        con = (
+            'import os, json, http.client, urllib.parse as u\n'
+            "b = os.environ['PHIEN_CACHE_BASE_URL']; k = os.environ['PHIEN_CACHE_KEY']\n"
+            'p = u.urlparse(b)\n'
+            'c = http.client.HTTPConnection(p.hostname, p.port, timeout=5)\n'
+            f"c.request('POST', p.path + '/chat/completions', body=json.dumps({{'model':'openrouter/m','messages':[{{'role':'user','content':'{PROMPT}'}}]}}), headers={{'Authorization':'Bearer '+k}})\n"
+            'r = c.getresponse(); r.read(); raise SystemExit(0 if r.status == 200 else 1)\n'
+        )
+        ma = g.chay_opencode([sys.executable, '-I', '-c', con], cong=self.port, cho_phep=self.cho_phep, lay_token=lambda: TOKEN)
+        self.assertEqual(ma, 0)
+        self.assertNotIn('PHIEN_CACHE_KEY', os.environ)
+        self.assertNotIn('PHIEN_CACHE_BASE_URL', os.environ)
+        self.assertIn(TOKEN.encode(), a.nhan())
+
+
+if __name__ == '__main__':
+    unittest.main()

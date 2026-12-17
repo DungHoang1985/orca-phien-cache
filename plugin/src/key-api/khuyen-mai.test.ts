@@ -3,12 +3,14 @@
 import { readFileSync } from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assert, test } from 'orca/testing'
+import { afterEach, assert, test } from 'orca/testing'
 import { BLOCKLIST_NEN } from './blocklist-nen'
 import { taoGoiRa, type GoiRa } from './goi-ra'
 import { apBlocklist, docBlocklist, docWatchlist, khop, NGAY, tapChan, trangThaiLocRong, xepMau, xetBanMoi, type TrangThaiLoc } from './km-loc'
 import { docRss, KhuyenMai, KHOA_LOC, KHOA_TIN, KM_URL } from './khuyen-mai'
-import { mayGia } from './thu-chung'
+import { mayGia, donDep } from './thu-chung'
+
+afterEach(donDep)
 
 const MAU = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'mau', 'km')
 const BL = readFileSync(path.join(MAU, 'blocklist.yaml'), 'utf8')
@@ -67,7 +69,7 @@ test('goiRa với công tắc: tắt thì nguồn tin ngoài danh sách đích; 
 })
 
 test('km.kiem với chuyển hướng 307/308: máy 2 nhận 0', async () => {
-  const M2 = await mayGia((_q, r) => r.end(BL))
+  const M2 = await mayGia((_q, r) => void r.end(BL))
   const M1 = await mayGia((_q, r) => {
     r.writeHead(308, { Location: `${M2.url}/blocklist.yaml` })
     r.end()
@@ -178,6 +180,17 @@ test('bản mới hợp lệ nhưng không còn kenari.id: kenari.id vẫn đỏ
   // Bản nền không nằm trong tập: vẫn giữ nhờ cộng dồn (gỡ bản nền để thử riêng luật cộng dồn).
   const khongNen = { ...st, goChan: [] }
   assert.ok(Object.keys(khongNen.tungChan).includes('kenari.id'))
+})
+
+test('chặn cộng dồn với tên miền KHÔNG có trong bản nền: rời bản mới vẫn đỏ; chỉ «Gỡ chặn» mới gỡ', () => {
+  const ds = (xs: string[]) => xs.map((d) => `- domain: ${d}\n  reason: x`).join('\n')
+  let st = apBlocklist(trangThaiLocRong(), xetBanMoi(docBlocklist(ds(['x1.example', 'x2.example', 'x3.example', 'x4.example', 'x5.example'])), null), NOW)
+  st = apBlocklist(st, xetBanMoi(docBlocklist(ds(['x1.example', 'x2.example', 'x3.example', 'x4.example', 'y.example'])), 5), NOW + 1)
+  assert.equal(st.lanTai?.ok, true)
+  const x = xepMau('https://api.x5.example/', st, NOW + 1)
+  assert.equal(x.mau, 'do')
+  assert.equal(x.lyDo, 'da_roi_blocklist_giu_chan')
+  assert.notEqual(xepMau('https://x5.example/', { ...st, goChan: ['x5.example'] }, NOW + 1).mau, 'do')
 })
 
 test('bản mới chỉ còn 30 mục (giảm hơn 20%): bị bỏ; anh bấm «Nhận bản mới» thì nhận nhưng chặn cũ vẫn giữ', () => {

@@ -12,6 +12,15 @@ import type { IdNha } from './nha-cung-cap'
 export const keyGia = () => randomBytes(30).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 40).padEnd(40, 'q')
 export const tokenGia = () => randomBytes(32).toString('base64url')
 
+/** Mọi máy chủ giả và cổng phép thử đã mở: `donDep()` (gắn vào afterEach) đóng hết, kể cả khi phép thử trượt
+ *  giữa chừng. Không đóng thì tiến trình thử không thoát và ca cố ý sai treo tới hết giờ (gặp 17/12/2026). */
+const DANG_MO = new Set<() => Promise<void>>()
+export async function donDep(): Promise<void> {
+  const ds = [...DANG_MO]
+  DANG_MO.clear()
+  await Promise.all(ds.map((f) => f().catch(() => {})))
+}
+
 export type NhanDuoc = { method: string; url: string; headers: http.IncomingHttpHeaders; body: string; huy: boolean; huyLuc?: number }
 export type MayGia = { url: string; port: number; nhan: NhanDuoc[]; dong: () => Promise<void> }
 
@@ -36,16 +45,15 @@ export async function mayGia(xl: (req: http.IncomingMessage, res: http.ServerRes
   })
   await new Promise<void>((ok) => s.listen(0, '127.0.0.1', () => ok()))
   const port = (s.address() as AddressInfo).port
-  return {
-    url: `http://127.0.0.1:${port}`,
-    port,
-    nhan,
-    dong: () =>
-      new Promise((ok) => {
-        s.close(() => ok())
-        s.closeAllConnections()
-      })
-  }
+  const dong = () =>
+    new Promise<void>((ok) => {
+      DANG_MO.delete(dong)
+      if (!s.listening) return ok()
+      s.close(() => ok())
+      s.closeAllConnections()
+    })
+  DANG_MO.add(dong)
+  return { url: `http://127.0.0.1:${port}`, port, nhan, dong }
 }
 
 export const cho = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
@@ -105,7 +113,12 @@ export async function dungCong(o: {
   const goiRa = taoGoiRa(() => Object.values(o.baseUrl) as string[])
   const cong = new Cong({ ...CAU_HINH_MAC_DINH, cong: 0, baseUrl: o.baseUrl, ...o.cfg }, nguon, goiRa, che, o.now ?? Date.now, (s) => logs.push(che.day(s)))
   await cong.nghe()
-  return { cong, port: cong.diaChi!.port, token, keys, models, chuoi, nganSach, logs, che, dong: () => cong.dong() }
+  const dong = async () => {
+    DANG_MO.delete(dong)
+    await cong.dong()
+  }
+  DANG_MO.add(dong)
+  return { cong, port: cong.diaChi!.port, token, keys, models, chuoi, nganSach, logs, che, dong }
 }
 
 export type TraVe = { status: number; headers: http.IncomingHttpHeaders; body: string }
@@ -128,6 +141,8 @@ export function goiCong(
       res.on('error', loi)
     })
     req.on('error', loi)
+    // Cổng không trả lời thì phép thử TRƯỢT sau 15 giây, không treo (gặp 17/12/2026 khi chạy ca cố ý sai).
+    req.setTimeout(15_000, () => req.destroy(new Error('goiCong_qua_gio')))
     req.end(than)
   })
 }

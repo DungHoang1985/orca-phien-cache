@@ -2,7 +2,8 @@
 
 Viết 17/12/2026 (task_156ab98f9ba0). Sửa cùng ngày theo phản biện Codex (`PHAN-BIEN-CODEX.md`, 12 điểm, 5 NẶNG), task_5a79647b7e35.
 Sửa lần 2 theo xác nhận hẹp vòng 1 (task_a1bb86c3ae44), 4 điểm: NẶNG 2 (lọc cả siêu dữ liệu phản hồi thành công), NẶNG 5 (cách nhận biết khách ngắt), VỪA 6 (chỉ còn Bearer, bỏ HMAC), VỪA 9 (giữ blocklist khi bản tải lỗi).
-Mới **nghiên cứu và thiết kế**: chưa viết mã plugin, chưa mở PR, chưa có key thật.
+Sửa lần 3 ngày 17/12/2026 (task_ac7bf4ef07c9) theo xác nhận hẹp vòng 2, điểm VỪA 6: xác minh đầu bên kia **trên chính kết nối gửi dữ liệu** (mục 6.2), kèm mã Đợt 1.
+Đã có **mã Đợt 1** (`plugin/src/key-api/`, `cong-cu/key-api/goi_cong.py`), thử bằng key giả và máy chủ giả; **chưa** đo bước 0 trên Orca thật, chưa có key thật.
 **Phiên sau:** kiểm lại trạng thái thật trước khi làm. FreeLLMAPI đổi mã hằng ngày; blocklist và danh mục free đổi hằng tuần; quyền plugin và host API có thể đổi theo bản Orca.
 **Kỹ năng nên gọi:** `orca-cli`; `orca skills get orca-plugin-authoring` (tham chiếu `host-api`, `components`, `testing`); `agent-skills:security-and-hardening` (lưu key và cổng); `claude-api` cùng CHUNG-TT-02 (khi làm `/v1/messages`).
 
@@ -142,13 +143,26 @@ Cách làm:
 - HMAC chỉ chống một tiến trình **không đọc được token** mà chiếm cổng. Tiến trình chạy cùng tài khoản Windows đọc được Credential Manager, nên HMAC không chặn nó.
 - Hai bước (xác thực rồi gửi) chạy trên hai kết nối khác nhau. Máy chủ có thể bị đổi giữa hai bước, nên lại phải ràng buộc xác thực với kết nối. Thêm cơ chế thì thêm chỗ hở mà không thêm bảo vệ thật.
 
-**Cổng bị chiếm khi Orca tắt** (tiến trình của tài khoản khác nghe cổng 3101): xử lý **phía khách**, không thêm route nào. Hàm bọc Python (Đợt 3) và lệnh khởi động OpenCode làm theo thứ tự:
-1. Trước khi mở kết nối gửi dữ liệu, tra tiến trình đang nghe `127.0.0.1:<cổng>` bằng `Get-NetTCPConnection -State Listen -LocalPort <cổng>` → `OwningProcess`.
-2. Chỉ gửi khi đường dẫn tệp chạy của tiến trình đó là Orca đã cài, hoặc tiến trình worker con của Orca.
-3. Sai thì không gửi token, không gửi prompt.
-4. Mỗi lần kết nối mới đều tra lại, không lưu kết quả tra.
+**Cổng bị chiếm khi Orca tắt** (tiến trình khác nghe cổng 3101): xử lý **phía khách**, không thêm route nào. Sửa theo xác nhận hẹp vòng 2 (VỪA 6): cách cũ "tra tiến trình đang nghe cổng rồi mới kết nối" **bỏ**, vì Orca có thể dừng sau lúc tra và trước lúc kết nối. Cách mới xác minh **trên chính kết nối gửi dữ liệu** (`cong-cu/key-api/goi_cong.py`, `KetNoiXacMinh.connect` và `xac_minh_ket_noi`):
+1. **Mở kết nối TCP trước**, chưa ghi byte nào.
+2. Lấy cặp 4 thành phần của kết nối vừa mở (`getsockname`, `getpeername`). Tra bảng TCP của Windows (`GetExtendedTcpTable`, `TCP_TABLE_OWNER_PID_ALL`) tìm **đúng một** dòng `ESTABLISHED` có local `127.0.0.1:<cổng>` và remote `127.0.0.1:<cổng-khách>`. Chủ của dòng đó là tiến trình giữ đầu bên kia của **chính kết nối này**. Dòng này có ngay khi bắt tay xong, kể cả khi máy chủ chưa `accept`.
+3. `OpenProcess` tới PID đó (giữ handle thì PID chưa thể bị tái dùng) rồi kiểm:
+   - đường dẫn tệp chạy (`QueryFullProcessImageNameW`) là Orca đã cài, mặc định `%LOCALAPPDATA%\Programs\orca\Orca.exe` (worker của plugin chạy bằng chính tệp này, đo 17/12);
+   - tiến trình chạy **cùng tài khoản** (SID trong token trùng SID của mình). Không mở được tiến trình (thường là của tài khoản khác) thì coi là sai.
+4. **Tra lại bảng**: dòng của kết nối vẫn thuộc đúng PID đó, rồi mới đóng handle.
+5. Đạt cả bốn bước mới ghi token và prompt **lên chính socket đó**. Sai bất kỳ bước nào: đóng socket, không gửi gì. `connect()` của `http.client` được ghi đè, nên mỗi kết nối mới (kể cả khi `http.client` tự mở lại) đều xác minh lại; không lưu kết quả.
 
-Kẽ hở còn lại phải ghi rõ: kiểu tra này không chống được tiến trình cùng tài khoản. Tiến trình đó vốn đã đọc được token, nên không cơ chế nào ở cổng chống được nó.
+Vì sao đủ: một kết nối TCP đã thiết lập không chuyển được sang tiến trình khác (trừ khi tiến trình đang giữ nó tự nhân bản handle). Nếu Orca dừng sau bước 4, kết nối đã xác minh bị đóng theo, dữ liệu không tới ai; kết nối mới tới kẻ chiếm cổng thì trượt bước 3.
+
+**OpenCode** không tự xác minh được, nên không cho nó nối thẳng vào cổng. Lệnh `python goi_cong.py opencode -- <lệnh opencode>`:
+- chạy một **trạm chuyển tiếp** trên `127.0.0.1:<cổng ngẫu nhiên>`, sống cùng tiến trình OpenCode (gắn Job Object `KILL_ON_JOB_CLOSE`: trạm chết thì OpenCode chết theo);
+- đặt `PHIEN_CACHE_BASE_URL` và `PHIEN_CACHE_KEY` **chỉ cho tiến trình con**. `PHIEN_CACHE_KEY` là **mã phiên ngẫu nhiên**, không phải token cổng; OpenCode không bao giờ cầm token cổng;
+- với mỗi yêu cầu của OpenCode, trạm kiểm Host, Origin, mã phiên, đường dẫn (chỉ `/v1/models` và `/v1/chat/completions`), rồi mở **một kết nối mới** tới cổng và xác minh như trên trước khi ghi token và prompt. Không xác minh được thì trả 502 `cong_khong_xac_minh`.
+- Cấu hình OpenCode: provider kiểu OpenAI với `baseURL` `{env:PHIEN_CACHE_BASE_URL}` và `apiKey` `{env:PHIEN_CACHE_KEY}`.
+
+**Token đọc ra sao:** `goi_cong.py` đọc Credential Manager bằng `CredReadW` (thư viện chuẩn, không cần cài `keyring`; máy này chưa cài `keyring`, đo 17/12). Blob ghi theo định dạng `keyring` WinVault (UTF-16LE, user `local`), nên `keyring.get_password("phien-cache-cong", "local")` vẫn đọc được nếu sau này cài. Kịch bản PowerShell ghi token được nhúng trong `cred.ts` và chạy bằng `-EncodedCommand` (đối số chỉ có lệnh và tên target đã kiểm mẫu), token qua stdin, cửa sổ ẩn.
+
+Kẽ hở còn lại phải ghi rõ: tiến trình **cùng tài khoản** vốn đọc được token trong Credential Manager, nên không cơ chế nào ở cổng chống được nó. Khi nào cần chống, phải tách cổng sang tài khoản dịch vụ riêng (ngoài Đợt 1).
 
 | Phép thử | Ca cố ý sai phải trượt |
 |---|---|
@@ -160,7 +174,8 @@ Kẽ hở còn lại phải ghi rõ: kiểu tra này không chống được ti�
 | Đổi token: token cũ 401 | không xóa token cũ trong bộ nhớ |
 | Mọi route, kể cả `GET /v1/models` và một đường dẫn lạ, khi thiếu token: 401, máy chủ giả nhận 0 | miễn token cho `/v1/models` |
 | Dò tĩnh bảng route: không route nào được bỏ bước kiểm Bearer, và không còn `xac-thuc` | thêm lại route `xac-thuc` miễn token |
-| Hàm bọc: một máy chủ Python giả (không phải Orca) nghe cổng 3101: máy giả nhận **0 token và 0 prompt**. Đổi máy chủ giữa hai lần gọi: lần sau tra lại và cũng nhận 0 | bỏ bước tra tiến trình; hoặc lưu kết quả tra từ lần trước |
+| Khách Python (`test_goi_cong.py`; «Orca» giả chạy bằng node.exe, kẻ chiếm cổng chạy bằng python.exe): kẻ chiếm cổng nhận **0 byte**. **Đổi máy chủ sau lúc tra và trước lúc kết nối trong cùng một lần gọi** (đúng tình huống Codex nêu): cách tra cũ vẫn thấy «Orca» đang nghe, nhưng máy thay thế nhận 0 token và 0 prompt. Đổi máy giữa hai lần gọi, và khi `http.client` tự mở lại kết nối: cũng 0 | bỏ bước xác minh; tra tiến trình nghe cổng trước rồi mới kết nối (cách cũ); lưu kết quả tra từ lần trước |
+| Trạm OpenCode: cổng nhận token cổng, không nhận mã phiên; sai mã phiên 401 và cổng nhận 0; kẻ chiếm cổng nhận 0 (kể cả đổi máy sau lúc tra, trước lúc kết nối, và giữa hai kết nối); biến môi trường chỉ có ở tiến trình con | trạm không xác minh kết nối tới cổng; trạm nhận mọi mã phiên |
 
 ### 6.3 Ai được nhận prompt (NẶNG 4)
 
@@ -465,8 +480,8 @@ Mọi ca cố ý sai được thêm vào `cong-cu/thu-ca-sai.sh` (chạy trên b
   - không sửa `~/.claude/settings.json` toàn cục;
   - model không phải Claude thì mất prompt caching.
 - **Đợt 3:**
-  - hàm bọc Python `goi_model_free()`: tra tiến trình đang nghe cổng (mục 6.2), chặn thư mục cấm (pháp lý, Zalo, D:\CLAUDE);
-  - nối OpenCode;
+  - hàm bọc Python `goi_model_free()` dựng trên `goi_cong.goi_model` (đã có ở Đợt 1, xác minh trên chính kết nối, mục 6.2), thêm chặn thư mục cấm (pháp lý, Zalo, D:\CLAUDE);
+  - nối OpenCode qua trạm chuyển tiếp đã có (`goi_cong.py opencode -- …`), thử với OpenCode thật;
   - tùy chọn tách cổng thành tiến trình riêng.
 
 ## 11. Ước công sức

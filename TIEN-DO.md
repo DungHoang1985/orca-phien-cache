@@ -1,9 +1,20 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 16/12/2026, khoảng 09:55 (worker của Thủy Còi, việc "làm cho xong plugin").
+Cập nhật: 17/12/2026 (worker của Thủy Còi, tab Key API Đợt 1). Trước đó: 16/12/2026, khoảng 09:55.
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
+
+## Đợt 17/12/2026: tab Key API, Đợt 1 (nhánh `key-api-tab`, task_ac7bf4ef07c9)
+
+Cập nhật 17/12/2026. Phiên sau: kiểm lại trạng thái thật (`git status`, PR trên GitHub, `orca plugin test plugin`, `python -I cong-cu/key-api/test_goi_cong.py`).
+Kỹ năng nên gọi: `orca-plugin-authoring` (host-api, testing), `orca-cli`, `orchestration` (Codex review), `agent-skills:security-and-hardening`.
+
+- **Đã làm (mã + phép thử, key giả, máy chủ giả cục bộ):** kho key qua `secrets` (bước 0 `secrets.protection`, khác `os-keyring` thì khóa ghi và không chạy cổng); cổng 127.0.0.1 kiểu OpenAI (`/v1/models`, `/v1/chat/completions`, có SSE); dựng lại phản hồi theo danh sách trắng; một hàm `goiRa` chặn chuyển hướng; trần 8 lần gọi, hạn giờ chung 45 giây, khách ngắt, đồng thời, ngân sách ngày, nghỉ theo phạm vi, xoay ở 90%; tab «Key API»; Khuyến mại mặc định tắt; token cổng qua Credential Manager (Đổi/Thu hồi).
+- **Điểm 6 Codex:** xác minh đầu bên kia trên CHÍNH kết nối (bảng TCP theo cặp 4 thành phần, giữ handle, kiểm Orca.exe + cùng SID, tra lại) trong `cong-cu/key-api/goi_cong.py`; OpenCode đi qua trạm chuyển tiếp. Ghi ở THIET-KE.md §6.2.
+- **Kiểm:** `orca plugin test plugin` 193/193; `tsc` sạch; `test_goi_cong.py` 12/12; ca cố ý sai Key API: KẾT_QUẢ_CA_SAI (`cong-cu/thu-ca-sai-key-api.py`, gọi từ `thu-ca-sai.sh`).
+- **Lỗi lặp lại đã chặn bằng máy:** `undefined` lọt vào JSON (storage, `plugin.request`) gặp 2 lần → `key-api/json-thuan.ts` + phép kiểm tĩnh cấm ghi storage/gọi worker trực tiếp.
+- **Chưa kiểm (bước 0 trên Orca thật, cần anh cho nạp bản dev):** `secrets.protection` thật và lưu/đọc qua khởi động lại; `listen`/`fetch` trong worker; `contributionId` thật của panel (trong `orca plugin check` là `panel`, nên tab báo `not_permitted` ở đó; sai thì tab bị khóa, an toàn); tải lại/tắt plugin giải phóng cổng; ghi Credential Manager từ worker thật. Chưa thử key thật, chưa thử OpenCode thật.
 
 ## Đợt 16/12/2026: làm cho xong plugin (xem `HOAN-THIEN-KET-QUA.md`)
 

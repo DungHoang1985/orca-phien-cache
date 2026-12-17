@@ -2,12 +2,17 @@
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import * as net from 'node:net'
-import { assert, mockHost, mountWorker, test, type TestWorker } from 'orca/testing'
+import { afterEach, assert, mockHost, mountWorker, test, type TestWorker } from 'orca/testing'
 import { BoChe, maskKey } from './che'
 import { taoGhiCred } from './cred'
 import { kiemNhan, KhoKey, tokenMoi, type GhiCred } from './kho-key'
-import { cho, choiceOk, goiCong, keyGia, mayGia, traJson } from './thu-chung'
+import { cho, choiceOk, goiCong, keyGia, mayGia, traJson, donDep } from './thu-chung'
 import { congHienTai, kichHoatKeyApi, tatKeyApi, type TuyChonKeyApi } from './worker-key'
+
+afterEach(async () => {
+  await tatKeyApi()
+  await donDep()
+})
 
 const CAP = ['storage:own', 'settings:own', 'secrets:own'].map((kind) => kind)
 
@@ -87,8 +92,8 @@ test('panel phien-cache gọi key.ds, key.them, cong.doiToken: bị từ chối'
       ['cong.doiToken', undefined],
       ['km.kiem', {}]
     ] as const) {
-      await assert.rejects(w.request(ten as any, input as any, { panel: 'phien-cache' }), (e: { code?: string }) => e.code === 'not_permitted', ten)
-      await assert.rejects(w.request(ten as any, input as any), (e: { code?: string }) => e.code === 'not_permitted', `${ten} không panel`)
+      await assert.rejects((w.request as any)(ten, input, { panel: 'phien-cache' }), (e: unknown) => (e as { code?: string }).code === 'not_permitted')
+      await assert.rejects((w.request as any)(ten, input), (e: unknown) => (e as { code?: string }).code === 'not_permitted')
     }
     const d = w.host.data()
     assert.deepEqual(Object.keys(d.secrets), [])
@@ -242,7 +247,8 @@ test('token mới: 32 byte ngẫu nhiên, base64url 43 ký tự', () => {
   assert.notEqual(a, tokenMoi())
 })
 
-test('Credential Manager thật (target thử riêng, token giả): ghi qua stdin rồi xóa', { skip: process.platform !== 'win32' } as any, async () => {
+test('Credential Manager thật (target thử riêng, token giả): ghi qua stdin rồi xóa', async () => {
+  if (process.platform !== 'win32') return
   const target = `phien-cache-cong-thu-${randomBytes(4).toString('hex')}`
   const cred = taoGhiCred(target)
   const co = () => {

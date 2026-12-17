@@ -428,7 +428,11 @@ export class Cong {
   async chat(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     const ctl = new AbortController()
     let lyDoNgat: string | null = null
-    khachDaNgat(req, res, ctl, (l) => (lyDoNgat = l))
+    // Ghi «khách ngắt» NGAY lúc phát hiện (một lần cho cả lượt).
+    khachDaNgat(req, res, ctl, (l) => {
+      lyDoNgat = l
+      this.ghi(l)
+    })
     const batDau = this.now()
     // Hạn giờ chung 45 giây từ lúc nhận yêu cầu tới byte đầu tiên trả khách; không đặt lại theo key/nhà.
     const hetGio = this.henGio(() => {
@@ -441,8 +445,7 @@ export class Cong {
     try {
       const than = await this.docThanKhach(req, res, ctl.signal)
       if (than === null) {
-        if (lyDoNgat === 'khach_ngat') this.ghi('khach_ngat')
-        else if (lyDoNgat === 'het_gio') this.traLoi(res, 'het_gio')
+        if (lyDoNgat === 'het_gio') this.traLoi(res, 'het_gio')
         return
       }
       let yc: Record<string, unknown>
@@ -463,8 +466,10 @@ export class Cong {
       void batDau
     } catch (e) {
       if (e instanceof LoiLuot) {
-        this.ghi(e.ma)
-        if (e.ma !== 'khach_ngat') this.traLoi(res, e.ma, e.nha, e.thuLaiSau, e.datLaiLuc)
+        if (e.ma !== 'khach_ngat') {
+          this.ghi(e.ma)
+          this.traLoi(res, e.ma, e.nha, e.thuLaiSau, e.datLaiLuc)
+        }
       } else throw e
     } finally {
       this.huyHen(hetGio)
@@ -657,10 +662,7 @@ export class Cong {
         try {
           doc = await reader.read()
         } catch {
-          if (ctl.signal.aborted && lyDo() === 'khach_ngat') {
-            this.ghi('khach_ngat')
-            return
-          }
+          if (ctl.signal.aborted && lyDo() === 'khach_ngat') return
           return guiLoi('khong_ro_ket_qua')
         }
         if (doc.done) break

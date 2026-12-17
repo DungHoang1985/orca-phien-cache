@@ -206,4 +206,6 @@ ca "Phiên working (có thể kẹt) không bị ẩn" src/theo-doi.ts "  return
 ca "Ẩn hẳn (thôi theo dõi) thay vì chỉ ẩn" src/theo-doi.ts "      if ((wsDaHoi.has(m.workspaceId) && !thay.has(khoa)) || quaLau) this.muc.delete(khoa)" "      if ((wsDaHoi.has(m.workspaceId) && !thay.has(khoa)) || quaLau || this.tom().some((d) => d.sessionId === m.sessionId && !conHien(d, bay))) this.muc.delete(khoa)"
 ca "Bảng (phien.ds) trả cả phiên ẩn" src/worker.ts "    return JSON.parse(JSON.stringify(td.tomHien()))" "    return JSON.parse(JSON.stringify(td.tom()))"
 ca "Lối cho máy (phien.may) trả cả phiên ẩn" src/worker.ts $'    return td\n      .tomHien()\n' $'    return td\n      .tom()\n'
+# Key API (Đợt 1) và điểm 6 (script Python, OpenCode): các ca nằm trong thu-ca-sai-key-api.py.
+python -I "$(dirname "$0")/thu-ca-sai-key-api.py" || hong=1
 exit $hong

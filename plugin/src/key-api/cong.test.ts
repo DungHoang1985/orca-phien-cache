@@ -3,12 +3,14 @@
 import * as http from 'node:http'
 import * as net from 'node:net'
 import * as os from 'node:os'
-import { assert, test } from 'orca/testing'
+import { afterEach, assert, test } from 'orca/testing'
 import { Cong, CAU_HINH_MAC_DINH } from './cong'
 import { BoChe } from './che'
 import { taoGoiRa, LoiGoiRa } from './goi-ra'
 import { RetryHintTracker } from './loi'
-import { cho, choiceOk, dungCong, goiCong, guiTho, keyCua, maLoiCua, mayGia, tokenGia, traJson } from './thu-chung'
+import { cho, choiceOk, dungCong, goiCong, guiTho, keyCua, maLoiCua, mayGia, tokenGia, traJson, donDep } from './thu-chung'
+
+afterEach(donDep)
 
 const M = 'groq/llama-x'
 const chat = (model = M, them: Record<string, unknown> = {}) => ({ model, messages: [{ role: 'user', content: 'hỏi' }], ...them })
@@ -480,8 +482,8 @@ test('chuỗi ứng viên trùng dài 12: số lần gọi ≤ 8, không lặp c
     assert.ok(A.nhan.length <= 8, String(A.nhan.length))
     const cap = A.nhan.map((n) => `${n.headers.authorization}|${JSON.parse(n.body).model}`)
     assert.equal(new Set(cap).size, cap.length)
-    // Cùng một key lặp 12 lần trong chuỗi: chỉ 1 lần gọi.
-    const B = await mayGia((_q, r) => traJson(r, 500, {}))
+    // Cùng một key lặp 12 lần trong chuỗi, nhà trả 429 «Retry-After: 0» (nghỉ hết ngay, không che việc bỏ trùng): chỉ 1 lần gọi.
+    const B = await mayGia((_q, r) => traJson(r, 429, { error: 'rate limit' }, { 'Retry-After': '0' }))
     const b2 = await dungCong({ baseUrl: { groq: B.url }, keys: [keyCua('groq', 'x')], models: ['groq/m'], chuoi: { lap: { dich: Array(12).fill('groq/m'), nhomDuPhong: null } } })
     await goiCong(b2, { body: chat('chuoi:lap') })
     assert.equal(B.nhan.length, 1)
@@ -698,6 +700,7 @@ test('lỗi sau khi đã gửi byte đầu: 0 lần gọi thêm, luồng đóng 
   const b = await dungCong({ baseUrl: { groq: A.url }, keys: [keyCua('groq', 'k1'), keyCua('groq', 'k2')], models: [M] })
   try {
     const t = await goiCong(b, { body: chat(M, { stream: true }) })
+    await cho(200) // lần gọi thừa (nếu có) chạy sau khi khách đã nhận xong
     assert.equal(A.nhan.length, 1)
     assert.match(t.body, /"code":"khong_ro_ket_qua"/)
   } finally {
