@@ -31,6 +31,13 @@ export class DungLuot {
   readonly id = `pc-${hex16()}`
   private idCongCu = new Map<string, string>()
   private luong = new Map<string, CheLuong>()
+  /** Lựa chọn đã thấy, và đã kết thúc (có finish_reason) trong luồng (Codex vòng 1, điểm 2 và 9). */
+  private daMo = new Set<number>()
+  private daKetThuc = new Set<number>()
+  /** Còn lựa chọn mở (chưa có finish_reason), hoặc chưa thấy lựa chọn nào. */
+  get chuaXong(): boolean {
+    return this.daMo.size === 0 || [...this.daMo].some((i) => !this.daKetThuc.has(i))
+  }
   constructor(
     private che: BoChe,
     readonly model: string,
@@ -96,6 +103,18 @@ export class DungLuot {
       const fr = typeof c.finish_reason === 'string' && FINISH.has(c.finish_reason) ? c.finish_reason : null
       const nguon = cheDo === 'chunk' ? c.delta : c.message
       if (cheDo === 'day-du' && !laObj(nguon)) throw new LoiDinhDang()
+      if (cheDo === 'chunk') {
+        // Lựa chọn đã kết thúc: phần đuôi đã xả, nhận thêm delta thì khách ghép lại được key. Delta rỗng thì bỏ,
+        // delta có nội dung hay tool_calls thì từ chối cả luồng.
+        if (this.daKetThuc.has(idx)) {
+          const d = laObj(nguon) ? nguon : {}
+          const coNoiDung = (typeof d.content === 'string' && d.content !== '') || (Array.isArray(d.tool_calls) && d.tool_calls.length > 0)
+          if (coNoiDung) throw new LoiDinhDang()
+          continue
+        }
+        this.daMo.add(idx)
+        if (fr !== null) this.daKetThuc.add(idx)
+      }
       const m: Record<string, unknown> = {}
       if (laObj(nguon)) {
         if (nguon.role !== undefined || cheDo === 'day-du') m.role = 'assistant'

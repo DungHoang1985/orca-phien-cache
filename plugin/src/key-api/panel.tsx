@@ -9,6 +9,7 @@ import {
   Button,
   Callout,
   Card,
+  Checkbox,
   EmptyState,
   Input,
   KeyValue,
@@ -49,6 +50,20 @@ export const duAnNhap = atom('')
 export const thongBao = atom<{ tone: Tone; chu: string } | null>(null)
 const xoaChoAtom = atom<string | null>(null)
 const modelNhap = atom('')
+// Điều khiển cấu hình (Codex vòng 1, điểm 13).
+export const nganSachNhap = atom<{ key: string; nha: string; tong: string } | null>(null)
+export const gioiHanNhap = atom<Record<string, string>>({})
+export const goChanNhap = atom('')
+export const themDichNhap = atom<Record<string, string>>({})
+const soNguyen = (x: string) => (/^\d{1,7}$/.test(x.trim()) ? Number(x.trim()) : NaN)
+/** Nhà của một đích `nhà/model`. */
+const nhaCua = (d: string) => d.split('/')[0]
+/** Ghi chuỗi: nhóm nhận luôn gồm nhà đầu tiên; bỏ nhà không còn trong chuỗi. */
+function datChuoi(ten: string, dich: string[], nhom: string[] | null, ok: string) {
+  const nhaCo = new Set(dich.map(nhaCua))
+  const n = nhom === null ? null : [...new Set([nhaCua(dich[0]), ...nhom])].filter((x) => nhaCo.has(x))
+  return lenh(yeuCau('chuoi.dat', { ten, dich, nhomDuPhong: n }), ok)
+}
 
 const MA_CHU: Record<string, string> = {
   kho_khoa: 'Kho bí mật của Orca chưa được bảo vệ bằng kho khóa của hệ điều hành: đã khóa ghi key và không chạy cổng.',
@@ -135,6 +150,31 @@ function mauKey(d: DongKey): { tone: Tone; chu: string } {
   return { tone: 'success', chu: 'dùng được' }
 }
 
+function OSoNganSach({ ns }: { ns: { key: number; nha: number; tong: number } }) {
+  const v = read(nganSachNhap) ?? { key: String(ns.key), nha: String(ns.nha), tong: String(ns.tong) }
+  const doi = (k: 'key' | 'nha' | 'tong', x: string) => set(nganSachNhap, { ...v, [k]: x })
+  return (
+    <Card title="Ngân sách lượt/ngày">
+      <Stack gap="xs">
+        <Input label="Mỗi key" value={v.key} maxLength={7} onChange={(x) => doi('key', x)} />
+        <Input label="Mỗi nhà" value={v.nha} maxLength={7} onChange={(x) => doi('nha', x)} />
+        <Input label="Toàn cổng" value={v.tong} maxLength={7} onChange={(x) => doi('tong', x)} />
+        <Button
+          size="sm"
+          onPress={async () => {
+            const kq = { key: soNguyen(v.key), nha: soNguyen(v.nha), tong: soNguyen(v.tong) }
+            if (Object.values(kq).some((x) => Number.isNaN(x))) return set(thongBao, { tone: 'danger', chu: 'Ngân sách phải là số nguyên không âm.' })
+            set(nganSachNhap, null)
+            await lenh(yeuCau('cong.nganSach', kq), 'Đã lưu ngân sách.')
+          }}
+        >
+          Lưu ngân sách
+        </Button>
+      </Stack>
+    </Card>
+  )
+}
+
 function TabCong() {
   const c = read(congAtom)
   if (!c) return <Text muted>Đang tải…</Text>
@@ -162,6 +202,7 @@ function TabCong() {
           Thu hồi
         </Button>
       </Row>
+      <OSoNganSach ns={c.nganSach} />
       <Text muted size="sm">
         Script Python đọc token bằng goi_cong.py (Credential Manager) và chỉ gửi sau khi xác minh đầu bên kia của chính kết nối là Orca.
       </Text>
@@ -231,6 +272,27 @@ function TabKey() {
           <Button size="xs" variant="outline" onPress={() => lenh(yeuCau('key.thu', { id: d.id }), 'Key dùng được.')}>
             Thử
           </Button>
+          <Input
+            label={`Giới hạn lượt/ngày ${d.nhan}`}
+            labelHidden
+            placeholder={d.gioiHanNgay ? String(d.gioiHanNgay) : 'giới hạn/ngày'}
+            value={read(gioiHanNhap)[d.id] ?? ''}
+            maxLength={7}
+            onChange={(x) => set(gioiHanNhap, { ...read(gioiHanNhap), [d.id]: x })}
+          />
+          <Button
+            size="xs"
+            variant="outline"
+            onPress={async () => {
+              const x = (read(gioiHanNhap)[d.id] ?? '').trim()
+              const n = x === '' ? null : soNguyen(x)
+              if (n !== null && (Number.isNaN(n) || n <= 0)) return set(thongBao, { tone: 'danger', chu: 'Giới hạn phải là số nguyên dương (để trống: bỏ giới hạn).' })
+              set(gioiHanNhap, { ...read(gioiHanNhap), [d.id]: '' })
+              await lenh(yeuCau('key.gioiHan', { id: d.id, gioiHanNgay: n }), n === null ? 'Đã bỏ giới hạn.' : 'Đã đặt giới hạn.')
+            }}
+          >
+            Đặt giới hạn
+          </Button>
           {xoaCho === d.id ? (
             <Button
               size="xs"
@@ -278,26 +340,54 @@ function TabChuoi() {
           Thêm
         </Button>
       </Row>
-      {Object.entries(ch.chuoi).map(([ten, c]) => (
-        <Card key={ten} title={`chuoi:${ten}`} description={c.dich.join(' → ')}>
-          <Stack gap="xs">
-            <Switch
-              label="Nhóm dự phòng (sang nhà khác khi lỗi)"
-              checked={c.nhomDuPhong !== null}
-              onChange={(b) =>
-                lenh(
-                  yeuCau('chuoi.dat', { ten, dich: c.dich, nhomDuPhong: b ? [...new Set(c.dich.map((d) => d.split('/')[0]))] : null }),
-                  b ? 'Đã bật nhóm dự phòng.' : 'Đã tắt nhóm dự phòng.'
-                )
-              }
-            />
-            <Text size="sm" tone="warning">
-              Chuyển nhà là gửi CẢ lịch sử hội thoại và kết quả công cụ sang nhà khác.
-            </Text>
-            {c.nhomDuPhong ? <Text size="sm">Nhà được nhận: {c.nhomDuPhong.join(', ')}</Text> : null}
-          </Stack>
-        </Card>
-      ))}
+      {Object.entries(ch.chuoi).map(([ten, c]) => {
+        const conLai = ch.models.filter((m) => m.bat && !c.dich.includes(m.dich)).map((m) => ({ value: m.dich, label: m.dich }))
+        const nhaTrongChuoi = [...new Set(c.dich.map(nhaCua))]
+        return (
+          <Card key={ten} title={`chuoi:${ten}`} description={c.dich.join(' → ')}>
+            <Stack gap="xs">
+              {c.dich.map((d, i) => (
+                <Row gap="xs" key={d}>
+                  <Text size="sm">{`${i + 1}. ${d}`}</Text>
+                  <Button size="xs" variant="ghost" disabled={i === 0} onPress={() => datChuoi(ten, [...c.dich.slice(0, i - 1), d, c.dich[i - 1], ...c.dich.slice(i + 1)], c.nhomDuPhong, 'Đã đổi thứ tự.')}>
+                    Lên
+                  </Button>
+                  <Button size="xs" variant="ghost" tone="danger" disabled={c.dich.length === 1} onPress={() => datChuoi(ten, c.dich.filter((x) => x !== d), c.nhomDuPhong, 'Đã bỏ đích.')}>
+                    Bỏ
+                  </Button>
+                </Row>
+              ))}
+              {conLai.length ? (
+                <Row gap="xs">
+                  <Select label={`Thêm đích vào chuoi:${ten}`} value={read(themDichNhap)[ten] ?? conLai[0].value} options={conLai} onChange={(v) => set(themDichNhap, { ...read(themDichNhap), [ten]: v })} />
+                  <Button size="xs" onPress={() => datChuoi(ten, [...c.dich, read(themDichNhap)[ten] ?? conLai[0].value], c.nhomDuPhong, 'Đã thêm đích.')}>
+                    Thêm đích
+                  </Button>
+                </Row>
+              ) : null}
+              <Switch
+                label="Nhóm dự phòng (sang nhà khác khi lỗi)"
+                checked={c.nhomDuPhong !== null}
+                onChange={(b) => datChuoi(ten, c.dich, b ? nhaTrongChuoi : null, b ? 'Đã bật nhóm dự phòng.' : 'Đã tắt nhóm dự phòng.')}
+              />
+              <Text size="sm" tone="warning">
+                Chuyển nhà là gửi CẢ lịch sử hội thoại và kết quả công cụ sang nhà khác.
+              </Text>
+              {c.nhomDuPhong
+                ? nhaTrongChuoi.slice(1).map((n) => (
+                    <Checkbox
+                      key={n}
+                      label={`Cho ${n} nhận${trungGian.has(n) ? ' (trung gian)' : ''}`}
+                      checked={(c.nhomDuPhong as string[]).includes(n)}
+                      onChange={(b) => datChuoi(ten, c.dich, b ? [...c.nhomDuPhong!, n] : c.nhomDuPhong!.filter((x) => x !== n), 'Đã lưu nhóm nhận.')}
+                    />
+                  ))
+                : null}
+              {c.nhomDuPhong ? <Text size="sm">Nhà được nhận: {c.nhomDuPhong.join(', ')}</Text> : null}
+            </Stack>
+          </Card>
+        )
+      })}
     </Stack>
   )
 }
@@ -322,6 +412,21 @@ function TabKhuyenMai() {
         </Button>
         <Button variant="outline" disabled={!km.bat} onPress={() => lenh(yeuCau('km.kiem', { ep: true }), 'Đã nhận bản mới (vẫn giữ chặn cũ).')}>
           Nhận bản mới
+        </Button>
+      </Row>
+      <Row gap="xs">
+        <Input label="Gỡ chặn tên miền" value={read(goChanNhap)} maxLength={253} onChange={(v) => set(goChanNhap, v)} />
+        <Button
+          size="sm"
+          tone="danger"
+          variant="outline"
+          onPress={async () => {
+            const d = read(goChanNhap).trim().toLowerCase()
+            set(goChanNhap, '')
+            await lenh(yeuCau('km.goChan', { domain: d }), `Đã gỡ chặn ${d}.`)
+          }}
+        >
+          Gỡ chặn
         </Button>
       </Row>
       {km.tin.length === 0 ? <EmptyState title="Chưa có tin" icon="star" /> : null}

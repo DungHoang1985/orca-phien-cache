@@ -193,8 +193,14 @@ export type MaLoi =
   | 'khach_ngat'
   | 'loi_noi_bo'
 
-/** Phạm vi nghỉ (§6.6). */
-export type PhamVi = 'cap' | 'key' | 'nhom'
+/**
+ * Phạm vi nghỉ (§6.6; tách lại theo Codex vòng 1, điểm 10):
+ * - 'cap': cặp key+model (5xx, model bị cấm);
+ * - 'key': riêng key đó (lỗi xác thực, 402) — KHÔNG lan sang key cùng dự án;
+ * - 'nhom': hạn mức chung theo dự án (hết ngày); key không gắn dự án thì như 'key';
+ * - 'capNhom': 429 theo phút, tính chung cho các key cùng dự án trên cùng model; không dự án thì như 'cap'.
+ */
+export type PhamVi = 'cap' | 'key' | 'nhom' | 'capNhom'
 export type QuyetDinhNghi = { ma: MaLoi; phamVi: PhamVi; denLuc: number; thuTiep: boolean }
 
 const PHUT = 60_000
@@ -203,6 +209,10 @@ const MODEL_CAM_MS = 24 * 60 * PHUT
 const PAY_NGHI_MS = 24 * 60 * PHUT
 
 /** Model bị cấm với key này (403 không phải key hỏng). */
+/** Chỉ thử ứng viên khác khi đã nhận mã HTTP 401/402/403/429/5xx (điểm 11): 400/404/413… là lỗi của yêu cầu,
+ *  gửi lại lịch sử sang key/nhà khác cũng hỏng như vậy. */
+export const choThuTiep = (status: number) => status === 401 || status === 402 || status === 403 || status === 429 || (status >= 500 && status <= 599)
+
 export const isModelForbidden = (err: LoiNha) => err.status === 403 && !isKeyAuthError(err)
 
 /**
@@ -216,9 +226,9 @@ export function quyetDinhNghi(err: LoiNha, now: number, ngayPacific: boolean): Q
   if (err.status === 429 || (err.status === 0 && isRateLimitSignal(err))) {
     if (isDailyQuotaExhaustedError(err)) {
       const den = ngayPacific ? Math.max(nuaDemPacificKe(now), now + (err.retryAfterMs ?? 0)) : now + (err.retryAfterMs ?? nuaDemUtcKe(now) - now)
-      return { ma: 'nha_429', phamVi: 'key', denLuc: den, thuTiep: true }
+      return { ma: 'nha_429', phamVi: 'nhom', denLuc: den, thuTiep: true }
     }
-    return { ma: 'nha_429', phamVi: 'cap', denLuc: now + (err.retryAfterMs ?? PHUT), thuTiep: true }
+    return { ma: 'nha_429', phamVi: 'capNhom', denLuc: now + (err.retryAfterMs ?? PHUT), thuTiep: true }
   }
   if (err.status >= 500) return { ma: 'nha_5xx', phamVi: 'cap', denLuc: now + 30_000, thuTiep: true }
   return null

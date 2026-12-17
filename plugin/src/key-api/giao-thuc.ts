@@ -14,6 +14,7 @@ export type DongKey = {
   duAn?: string
   gioiHanNgay?: number
   them: number
+  choXoa?: boolean
   phanTram: number | null
   so429: number
   luot: number
@@ -40,6 +41,7 @@ declare module 'orca' {
     'key.ds': { output: { khoa: string | null; keys: DongKey[] } }
     'key.them': { input: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number }; output: KetQua }
     'key.xoa': { input: { id: string }; output: KetQua }
+    'key.gioiHan': { input: { id: string; gioiHanNgay: number | null }; output: KetQua }
     'key.bat': { input: { id: string; bat: boolean }; output: KetQua }
     'key.thu': { input: { id: string }; output: KetQua }
     'chuoi.ds': { output: { models: { dich: string; bat: boolean }[]; chuoi: Record<string, ChuoiBang>; nha: { id: IdNha; ten: string; trungGian: boolean; linkKey: string }[] } }

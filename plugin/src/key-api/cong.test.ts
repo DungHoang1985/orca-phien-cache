@@ -90,10 +90,11 @@ test('Origin null, Origin lạ, OPTIONS: 403, không có header CORS', async () 
   }
 })
 
-test('thân chia đoạn (chunked, không Content-Length) vượt 4 MB: 413, máy chủ giả nhận 0', async () => {
+test('thân chia đoạn (chunked, không Content-Length) vượt 4 MB: 413 (10 lần liền, không bị RST), máy chủ giả nhận 0', async () => {
   const may = await mayGia((_q, r) => traJson(r, 200, choiceOk()))
   const b = await dungCong({ baseUrl: { groq: may.url }, keys: [keyCua('groq', 'k1')], models: [M] })
   try {
+   for (let lan = 0; lan < 10; lan++) {
     const status = await new Promise<number>((ok) => {
       const req = http.request(
         { host: '127.0.0.1', port: b.port, method: 'POST', path: '/v1/chat/completions', headers: { Host: `127.0.0.1:${b.port}`, Authorization: `Bearer ${b.token.gia}`, 'Transfer-Encoding': 'chunked' }, agent: false },
@@ -114,7 +115,8 @@ test('thân chia đoạn (chunked, không Content-Length) vượt 4 MB: 413, má
       }
       viet()
     })
-    assert.equal(status, 413)
+    assert.equal(status, 413, `lần ${lan}`)
+   }
     assert.equal(may.nhan.length, 0)
   } finally {
     await b.dong()
@@ -268,7 +270,7 @@ test('key/token nhét vào thân lỗi JSON, lỗi RPC, header x-debug: khách, 
   const A = await mayGia((_q, r) => {
     lan++
     const bm = `${khoa} ${tk}`
-    if (lan === 1) traJson(r, 429, { error: { message: `bad key ${bm}`, details: [{ '@type': 'RetryInfo', retryDelay: '2s', x: bm }] } }, { 'x-debug': bm, 'x-ratelimit-remaining': `abc${khoa}` })
+    if (lan === 1) traJson(r, 429, { error: { message: `bad key ${bm}`, details: [{ '@type': 'RetryInfo', retryDelay: '2s', x: bm }] } }, { 'x-debug': bm, 'x-ratelimit-limit': '100', 'x-ratelimit-remaining': `abc${khoa}` })
     else traJson(r, 401, { error: `invalid api key ${bm}` }, { 'x-debug': bm })
   })
   const k1 = keyCua('groq', 'k1')

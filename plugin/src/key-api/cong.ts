@@ -12,7 +12,7 @@ import type { AddressInfo } from 'node:net'
 import { BoChe } from './che'
 import { DungLuot, LoiDinhDang } from './dung-lai'
 import { docThan, LoiGoiRa, type GoiRa } from './goi-ra'
-import { cham90, docHanMuc, parseRetryAfterMs, parseStatedRetryMs, phanTramDung, quyetDinhNghi, RetryHintTracker, retryAfterSeconds, type CuaSo, type MaLoi } from './loi'
+import { cham90, choThuTiep, docHanMuc, parseRetryAfterMs, parseStatedRetryMs, phanTramDung, quyetDinhNghi, RetryHintTracker, retryAfterSeconds, type CuaSo, type MaLoi, type PhamVi } from './loi'
 import { NHA, tachDich, type IdNha } from './nha-cung-cap'
 
 /** Key trong bộ nhớ worker (khóa đầy đủ chỉ ở đây, không bao giờ trả ra). */
@@ -88,6 +88,8 @@ export type TrangThaiLuu = {
   theoNha: Record<string, number>
   keys: Record<string, TrangThaiKey>
   nghi: Record<string, { den: number; ma: string }>
+  /** Hạn mức đo được của nhóm key chung dự án (khóa `n:<nhà>:<dự án>`), điểm 10. */
+  hanMucNhom?: Record<string, CuaSo[]>
 }
 
 export const ngayCua = (t: number) => {
@@ -236,13 +238,17 @@ export class Cong {
   private khoaNhom(key: KeyCong): string | null {
     return key.duAn ? `n:${key.nha}:${key.duAn}` : null
   }
-  private nghiPhamVi(key: KeyCong, model: string, phamVi: 'cap' | 'key' | 'nhom', den: number, ma: string): void {
+  /** Hạn mức đo được áp cho key: của nhóm dự án nếu key gắn dự án (hạn mức chung), không thì của riêng key. */
+  private hanMucCua(key: KeyCong): CuaSo[] {
+    const nhom = this.khoaNhom(key)
+    return nhom ? (this.st.hanMucNhom?.[nhom] ?? []) : this.tk(key.id).hanMuc
+  }
+  private nghiPhamVi(key: KeyCong, model: string, phamVi: PhamVi, den: number, ma: string): void {
+    const nhom = this.khoaNhom(key)
     if (phamVi === 'cap') this.datNghi(`p:${key.id}|${model}`, den, ma)
-    else {
-      const nhom = this.khoaNhom(key)
-      if (nhom) this.datNghi(nhom, den, ma)
-      else this.datNghi(`k:${key.id}`, den, ma)
-    }
+    else if (phamVi === 'key') this.datNghi(`k:${key.id}`, den, ma)
+    else if (phamVi === 'nhom') this.datNghi(nhom ?? `k:${key.id}`, den, ma)
+    else this.datNghi(nhom ? `np:${nhom}|${model}` : `p:${key.id}|${model}`, den, ma)
     const t = this.tk(key.id)
     t.nghiDen = Math.max(t.nghiDen, den)
   }
@@ -253,8 +259,8 @@ export class Cong {
     const t = this.tk(u.key.id)
     let den = Math.max(this.nghiDen(`k:${u.key.id}`), this.nghiDen(`p:${u.key.id}|${u.model}`))
     const nhom = this.khoaNhom(u.key)
-    if (nhom) den = Math.max(den, this.nghiDen(nhom))
-    for (const c of t.hanMuc) if (c.datLaiLuc > now && cham90(c)) den = Math.max(den, c.datLaiLuc)
+    if (nhom) den = Math.max(den, this.nghiDen(nhom), this.nghiDen(`np:${nhom}|${u.model}`))
+    for (const c of this.hanMucCua(u.key)) if (c.datLaiLuc > now && cham90(c)) den = Math.max(den, c.datLaiLuc)
     // Giới hạn anh nhập cho key (lượt/ngày) so với bộ đếm của cổng.
     if (u.key.gioiHanNgay && cham90({ limit: u.key.gioiHanNgay, remaining: Math.max(0, u.key.gioiHanNgay - t.luot) })) {
       const d = new Date(now)
@@ -376,9 +382,15 @@ export class Cong {
         n += d.length
         if (n > this.cfg.thanToiDa) {
           this.ghi('qua_lon')
+          phan.length = 0
           this.traLoi(res, 'qua_lon', null, null, null, true)
-          req.unpipe()
-          setImmediate(() => req.socket.destroy())
+          // Không hủy socket ngay: khách còn đang gửi mà hủy thì Windows gửi RST và khách không đọc được 413
+          // (phép thử chập chờn, 17/12/2026). Xả bỏ dữ liệu tới, cắt sau khi gửi xong câu trả lời, tối đa 1 giây.
+          const cat = () => {
+            if (!req.socket.destroyed) req.socket.destroy()
+          }
+          res.once('finish', () => this.henGio(cat, 200))
+          this.henGio(cat, 1000)
           return ket(null)
         }
         phan.push(d)
@@ -524,6 +536,8 @@ export class Cong {
       t.luot++
       this.st.theoNha[u.key.nha] = (this.st.theoNha[u.key.nha] ?? 0) + 1
       this.st.tong++
+      // Đánh dấu cần lưu NGAY khi trừ lượt (điểm 5), không đợi lượt kết thúc.
+      this.doiTrangThai()
       nhaCuoi = u.key.nha
       const kq = await this.goiMot(u, yc, stream, modelKhach, ctl, lyDo, res, hetGio)
       if (kq === 'xong') return
@@ -575,7 +589,11 @@ export class Cong {
     }
     // Hạn mức đo được (mọi mã HTTP): chỉ số nguyên không âm.
     const hm = docHanMuc((t) => r.headers.get(t), this.now())
-    if (hm.length) this.tk(u.key.id).hanMuc = hm
+    if (hm.length) {
+      const nhom = this.khoaNhom(u.key)
+      if (nhom) (this.st.hanMucNhom ??= {})[nhom] = hm
+      else this.tk(u.key.id).hanMuc = hm
+    }
     if (r.status >= 200 && r.status < 300) {
       try {
         if (stream) await this.chuyenLuong(r, u, modelKhach, ctl, lyDo, res, hetGio)
@@ -605,9 +623,10 @@ export class Cong {
     const qd = quyetDinhNghi({ status: r.status, message, retryAfterMs }, this.now(), !!nha.ngayPacific)
     if (r.status === 429) this.tk(u.key.id).so429++
     if (!qd) return { ma: r.status >= 400 && r.status < 500 ? 'yeu_cau_sai' : 'nha_5xx', status: r.status, retryAfterMs, thuTiep: false }
-    this.nghiPhamVi(u.key, u.model, qd.phamVi === 'nhom' ? 'key' : qd.phamVi, qd.denLuc, qd.ma)
+    this.nghiPhamVi(u.key, u.model, qd.phamVi, qd.denLuc, qd.ma)
     this.log(`[cong] ${u.key.nha} ${qd.ma} ${r.status}`)
-    return { ma: qd.ma, status: r.status, retryAfterMs, thuTiep: qd.thuTiep }
+    // Quyền thử tiếp chỉ theo mã HTTP, tách khỏi việc phân loại nội dung lỗi (điểm 11).
+    return { ma: qd.ma, status: r.status, retryAfterMs, thuTiep: qd.thuTiep && choThuTiep(r.status) }
   }
 
   private async traDayDu(r: Response, u: UngVien, modelKhach: string, ctl: AbortController, lyDo: () => string | null, res: http.ServerResponse, hetGio: ReturnType<typeof setTimeout>) {
@@ -638,14 +657,36 @@ export class Cong {
     this.ghi('ok')
   }
 
-  /** SSE: KHÔNG chuyển byte nguyên văn. Ghép theo ranh giới sự kiện, dựng lại từng `data:`. */
+  /**
+   * SSE: KHÔNG chuyển byte nguyên văn. Ghép theo ranh giới sự kiện, dựng lại từng `data:`.
+   * - Header 200 chỉ gửi khi có byte dữ liệu đầu tiên cho khách; trước đó hạn giờ chung vẫn chạy và lỗi trả
+   *   thành JSON tự dựng (Codex vòng 1, điểm 7: `writeHead` chưa đẩy byte nào xuống socket).
+   * - Trần 1 MiB mỗi sự kiện tính theo BYTE, kiểm trước khi phân tích (điểm 8).
+   * - Hết luồng mà chưa có `[DONE]` và còn lựa chọn mở: luồng bị cắt, trả sự kiện lỗi, không ghi ok (điểm 9).
+   */
   private async chuyenLuong(r: Response, u: UngVien, modelKhach: string, ctl: AbortController, lyDo: () => string | null, res: http.ServerResponse, hetGio: ReturnType<typeof setTimeout>) {
     const luot = new DungLuot(this.che, modelKhach, this.now)
-    // Đã có mã 2xx: gửi header ngay; từ đây không gọi thêm lần nào.
-    this.huyHen(hetGio)
-    this.dauHeader(res, 200, 'text/event-stream; charset=utf-8', u.key.nha)
-    const gui = (o: unknown) => res.write(`data: ${JSON.stringify(o)}\n\n`)
+    let daGuiHeader = false
+    const batDau = () => {
+      if (daGuiHeader) return
+      this.huyHen(hetGio)
+      this.dauHeader(res, 200, 'text/event-stream; charset=utf-8', u.key.nha)
+      daGuiHeader = true
+    }
+    const gui = (o: unknown) => {
+      batDau()
+      res.write(`data: ${JSON.stringify(o)}\n\n`)
+    }
+    const ket = () => {
+      batDau()
+      const cuoi = luot.chunkXaCuoi()
+      if (cuoi) gui(cuoi)
+      res.end('data: [DONE]\n\n')
+      this.ghi('ok')
+    }
     const guiLoi = (ma: string) => {
+      // Chưa gửi byte nào: trả lỗi JSON tự dựng qua đường lỗi chung (không gọi thêm lần nào: đã có 2xx).
+      if (!daGuiHeader) throw new LoiLuot(ma, u.key.nha)
       if (!res.writableEnded && !res.destroyed) {
         res.write(`data: ${JSON.stringify({ error: { code: ma, nha: u.key.nha, thu_lai_sau: null } })}\n\n`)
         res.end()
@@ -654,8 +695,14 @@ export class Cong {
     }
     const reader = r.body?.getReader()
     if (!reader) return guiLoi('nha_tra_sai_dinh_dang')
-    const dec = new TextDecoder()
-    let dem = ''
+    let dem: Buffer = Buffer.alloc(0)
+    const ranhGioi = (b: Buffer): { i: number; n: number } | null => {
+      const a = b.indexOf('\n\n')
+      const c = b.indexOf('\r\n\r\n')
+      if (a < 0 && c < 0) return null
+      if (c >= 0 && (a < 0 || c < a)) return { i: c, n: 4 }
+      return { i: a, n: 2 }
+    }
     try {
       for (;;) {
         let doc: ReadableStreamReadResult<Uint8Array>
@@ -666,33 +713,28 @@ export class Cong {
           return guiLoi('khong_ro_ket_qua')
         }
         if (doc.done) break
-        dem += dec.decode(doc.value, { stream: true })
+        dem = Buffer.concat([dem, Buffer.from(doc.value.buffer, doc.value.byteOffset, doc.value.byteLength)])
         for (;;) {
-          const m = /\r?\n\r?\n/.exec(dem)
-          if (!m) break
-          const suKien = dem.slice(0, m.index)
-          dem = dem.slice(m.index + m[0].length)
+          const rg = ranhGioi(dem)
+          if (!rg) break
+          if (rg.i > SU_KIEN_TOI_DA) return guiLoi('nha_tra_sai_dinh_dang')
+          const suKien = dem.subarray(0, rg.i).toString('utf8')
+          dem = dem.subarray(rg.i + rg.n)
           const kq = this.motSuKien(suKien, luot, gui)
-          if (kq === 'xong') {
-            const cuoi = luot.chunkXaCuoi()
-            if (cuoi) gui(cuoi)
-            res.end('data: [DONE]\n\n')
-            this.ghi('ok')
-            return
-          }
+          if (kq === 'xong') return ket()
           if (kq) return guiLoi(kq)
         }
         if (dem.length > SU_KIEN_TOI_DA) return guiLoi('nha_tra_sai_dinh_dang')
       }
       // Hết luồng không có [DONE].
-      if (dem.trim()) {
-        const kq = this.motSuKien(dem, luot, gui)
-        if (kq && kq !== 'xong') return guiLoi(kq)
+      if (dem.length) {
+        if (dem.length > SU_KIEN_TOI_DA) return guiLoi('nha_tra_sai_dinh_dang')
+        const kq = this.motSuKien(dem.toString('utf8'), luot, gui)
+        if (kq === 'xong') return ket()
+        if (kq) return guiLoi(kq)
       }
-      const cuoi = luot.chunkXaCuoi()
-      if (cuoi) gui(cuoi)
-      res.end('data: [DONE]\n\n')
-      this.ghi('ok')
+      if (luot.chuaXong) return guiLoi('khong_ro_ket_qua')
+      ket()
     } finally {
       try {
         await reader.cancel()
@@ -732,7 +774,7 @@ export class Cong {
     this.sangNgay()
     const t = this.tk(key.id)
     const now = this.now()
-    const conHieuLuc = t.hanMuc.filter((c) => c.datLaiLuc > now)
+    const conHieuLuc = this.hanMucCua(key).filter((c) => c.datLaiLuc > now)
     let pt = phanTramDung(conHieuLuc)
     if (key.gioiHanNgay) {
       const p2 = Math.floor((t.luot * 100) / key.gioiHanNgay)
@@ -766,6 +808,12 @@ export class Cong {
                 .map((c) => ({ ten: c.ten, limit: so(c.limit), remaining: so(c.remaining), datLaiLuc: so(c.datLaiLuc) }))
             : []
         }
+    const docCuaSo = (x: unknown): CuaSo[] =>
+      Array.isArray(x)
+        ? x.filter((c) => c && typeof c.ten === 'string' && /^[a-z-]{1,24}$/.test(c.ten)).map((c) => ({ ten: c.ten, limit: so(c.limit), remaining: so(c.remaining), datLaiLuc: so(c.datLaiLuc) }))
+        : []
+    st.hanMucNhom = {}
+    for (const [k, v] of Object.entries(o.hanMucNhom ?? {})) if (/^n:[a-z]+:[A-Za-z0-9_.-]{1,40}$/.test(k)) st.hanMucNhom[k] = docCuaSo(v)
     for (const [k, n] of Object.entries(o.nghi ?? {}))
       if (n && typeof n === 'object' && /^[a-z0-9_]{1,32}$/.test(String(n.ma))) st.nghi[k] = { den: so(n.den), ma: String(n.ma) }
     this.st = st

@@ -146,3 +146,14 @@ test('ghi công: THIRD_PARTY_NOTICES.md có toàn văn LICENSE ở 294c23f; mỗ
   assert.deepEqual(kiemGhiCong(notices, { ...tep, 'che.ts': tep['che.ts'].replace(/FreeLLMAPI \(MIT/, 'X (MIT') }), ['che.ts thiếu dòng ghi công'])
   assert.deepEqual(kiemGhiCong(notices.replace('MIT License', 'MIT Licence'), tep), ['LICENSE khác bản 294c23f'])
 })
+
+// Lỗi lặp lại (vòng 1 và vòng sửa Codex, 17/12/2026): sửa tệp bằng Python ở chế độ văn bản trên Windows
+// ghi CRLF, làm hỏng phép kiểm ghi công nhiều dòng. Mọi tệp nguồn Key API phải là LF.
+export const coCR = (s: string) => s.includes('\r')
+test('mọi tệp nguồn key-api/ dùng LF (không có \\r); máy dò bắt được ca cố ý sai', () => {
+  const sai = readdirSync(KEY)
+    .filter((t) => /\.(ts|tsx)$/.test(t))
+    .filter((t) => coCR(docTep(path.join(KEY, t))))
+  assert.deepEqual(sai, [])
+  assert.equal(coCR('a\r\nb'), true)
+})

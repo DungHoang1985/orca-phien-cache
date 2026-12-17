@@ -276,6 +276,28 @@ class TramChuyenTiep(http.server.ThreadingHTTPServer):
         return self.server_address[1]
 
 
+def _theo_doi_khach(khach: socket.socket, len_cong: http.client.HTTPConnection, xong: threading.Event) -> None:
+    import select
+    while not xong.is_set():
+        try:
+            doc, _, loi = select.select([khach], [], [khach], 0.1)
+            if loi:
+                break
+            if doc and khach.recv(1, socket.MSG_PEEK) == b'':
+                break
+        except OSError:
+            break
+    else:
+        return
+    if xong.is_set():
+        return
+    try:
+        if len_cong.sock:
+            len_cong.sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+
+
 class _XuLyTram(http.server.BaseHTTPRequestHandler):
     server: TramChuyenTiep
     protocol_version = 'HTTP/1.1'
@@ -283,7 +305,24 @@ class _XuLyTram(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):  # không ghi đường dẫn/thân ra stderr
         pass
 
+    def _bo_than(self):
+        """Đọc bỏ thân yêu cầu chưa đọc (trong trần) trước khi trả lỗi và đóng: đóng socket còn dữ liệu chưa đọc thì
+        Windows gửi RST, khách không đọc được câu trả lời lỗi (thấy chập chờn khi máy tải nặng, 17/12/2026)."""
+        if getattr(self, '_da_doc_than', False):
+            return
+        self._da_doc_than = True
+        try:
+            n = int(self.headers.get('Content-Length') or 0)
+        except ValueError:
+            return
+        if 0 < n <= THAN_TOI_DA:
+            try:
+                self.rfile.read(n)
+            except OSError:
+                pass
+
     def _loi(self, ma: int, chu: str):
+        self._bo_than()
         b = json.dumps({'error': {'code': chu}}).encode()
         self.send_response(ma)
         self.send_header('Content-Type', 'application/json')
@@ -310,6 +349,7 @@ class _XuLyTram(http.server.BaseHTTPRequestHandler):
         if n < 0 or n > THAN_TOI_DA:
             return self._loi(413, 'qua_lon')
         than = self.rfile.read(n) if n else None
+        self._da_doc_than = True
         c = KetNoiXacMinh(sv.cong_dich, sv.cho_phep)
         try:
             try:
@@ -319,6 +359,12 @@ class _XuLyTram(http.server.BaseHTTPRequestHandler):
             token = sv.lay_token()
             c.request(method, duong, body=than, headers={'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'})
             del token
+            # Khách ngắt (Codex vòng 1, điểm 12): theo dõi socket khách song song; mất khách thì cắt ngay kết nối
+            # lên cổng (cổng thấy `res close` và hủy lệnh gọi lên nhà cung cấp), kể cả khi đang chờ header hay
+            # đang chờ giữa hai sự kiện SSE.
+            xong = threading.Event()
+            threading.Thread(target=_theo_doi_khach, args=(self.connection, c, xong), daemon=True).start()
+            self._xong = xong
             r = c.getresponse()
             self.send_response(r.status)
             for k in ('Content-Type', 'Cache-Control', 'Retry-After'):
@@ -334,7 +380,12 @@ class _XuLyTram(http.server.BaseHTTPRequestHandler):
                 self.wfile.write(b'%x\r\n%s\r\n' % (len(d), d))
                 self.wfile.flush()
             self.wfile.write(b'0\r\n\r\n')
+        except (OSError, http.client.HTTPException):
+            self.close_connection = True  # khách hay cổng đã đóng: dừng lặng lẽ
         finally:
+            x = getattr(self, '_xong', None)
+            if x:
+                x.set()
             c.close()
 
     def do_GET(self):
@@ -347,48 +398,96 @@ class _XuLyTram(http.server.BaseHTTPRequestHandler):
         self._loi(403, 'nguon_cam')
 
 
-def _job_giet_con(p: subprocess.Popen) -> None:
-    """Gắn tiến trình con vào Job Object có KILL_ON_JOB_CLOSE: trạm chết thì OpenCode chết theo,
-    không còn khách nào gửi prompt tới cổng trạm đã đóng (mà tiến trình khác có thể chiếm)."""
-    if sys.platform != 'win32':
-        return
+CREATE_SUSPENDED = 0x00000004
+CREATE_NO_WINDOW = 0x08000000
+JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000
 
-    class _BASIC(ctypes.Structure):
-        _fields_ = [('a', ctypes.c_int64), ('b', ctypes.c_int64), ('LimitFlags', wt.DWORD), ('c', ctypes.c_size_t), ('d', ctypes.c_size_t),
-                    ('e', wt.DWORD), ('f', ctypes.c_size_t), ('g', wt.DWORD), ('h', wt.DWORD)]
 
-    class _EXT(ctypes.Structure):
-        _fields_ = [('Basic', _BASIC), ('Io', ctypes.c_uint64 * 6), ('p1', ctypes.c_size_t), ('p2', ctypes.c_size_t), ('p3', ctypes.c_size_t), ('p4', ctypes.c_size_t)]
+class _BASIC(ctypes.Structure):
+    _fields_ = [('PerProcessUserTimeLimit', ctypes.c_int64), ('PerJobUserTimeLimit', ctypes.c_int64), ('LimitFlags', wt.DWORD),
+                ('MinimumWorkingSetSize', ctypes.c_size_t), ('MaximumWorkingSetSize', ctypes.c_size_t), ('ActiveProcessLimit', wt.DWORD),
+                ('Affinity', ctypes.c_size_t), ('PriorityClass', wt.DWORD), ('SchedulingClass', wt.DWORD)]
 
+
+class _EXT(ctypes.Structure):
+    _fields_ = [('Basic', _BASIC), ('Io', ctypes.c_uint64 * 6), ('ProcessMemoryLimit', ctypes.c_size_t), ('JobMemoryLimit', ctypes.c_size_t),
+                ('PeakProcessMemoryUsed', ctypes.c_size_t), ('PeakJobMemoryUsed', ctypes.c_size_t)]
+
+
+if sys.platform == 'win32':
     _k32.CreateJobObjectW.restype = wt.HANDLE
     _k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wt.LPCWSTR]
     _k32.SetInformationJobObject.argtypes = [wt.HANDLE, ctypes.c_int, ctypes.c_void_p, wt.DWORD]
+    _k32.SetInformationJobObject.restype = wt.BOOL
     _k32.AssignProcessToJobObject.argtypes = [wt.HANDLE, wt.HANDLE]
+    _k32.AssignProcessToJobObject.restype = wt.BOOL
+    _ntdll = ctypes.WinDLL('ntdll')
+    _ntdll.NtResumeProcess.argtypes = [wt.HANDLE]
+    _ntdll.NtResumeProcess.restype = ctypes.c_long
+
+
+def _tao_job():
+    """Tạo Job Object có KILL_ON_JOB_CLOSE; lỗi bất kỳ bước nào thì ném (không chạy OpenCode)."""
     job = _k32.CreateJobObjectW(None, None)
+    if not job:
+        raise KhongXacMinh('job_loi')
     info = _EXT()
-    info.Basic.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-    _k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info))
-    _k32.AssignProcessToJobObject(job, wt.HANDLE(int(p._handle)))
-    _job_giet_con.giu = job  # giữ handle tới khi tiến trình này thoát
+    info.Basic.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    if not _k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
+        _k32.CloseHandle(job)
+        raise KhongXacMinh('job_loi')
+    return job
+
+
+def _gan_vao_job(job, hproc) -> bool:
+    return bool(_k32.AssignProcessToJobObject(job, hproc))
+
+
+def _chay_tiep(hproc) -> bool:
+    return _ntdll.NtResumeProcess(hproc) == 0
+
+
+def _chay_trong_job(lenh: list[str], env: dict) -> tuple[subprocess.Popen, object]:
+    """Vòng đời OpenCode (Codex vòng 1, điểm 4): tạo và kiểm Job TRƯỚC; sinh tiến trình con ở trạng thái
+    TẠM DỪNG; gán vào Job; chỉ cho chạy khi gán thành công. Lỗi thì hủy con, đóng handle, ném lỗi.
+    Nhờ vậy tiến trình con (và mọi tiến trình cháu nó sinh ra) đều ở trong Job: trạm chết thì chết theo,
+    không còn khách nào gửi prompt tới cổng trạm đã đóng (mà tiến trình khác có thể chiếm)."""
+    job = _tao_job()
+    try:
+        p = subprocess.Popen(lenh, env=env, creationflags=CREATE_SUSPENDED)
+    except BaseException:
+        _k32.CloseHandle(job)
+        raise
+    h = wt.HANDLE(int(p._handle))
+    if not _gan_vao_job(job, h) or not _chay_tiep(h):
+        p.kill()
+        p.wait()
+        _k32.CloseHandle(job)
+        raise KhongXacMinh('job_loi')
+    return p, job
 
 
 def chay_opencode(lenh: list[str], *, cong: int = CONG_MAC_DINH, target: str = TARGET_MAC_DINH,
                   cho_phep: Iterable[str] | None = None, lay_token: Callable[[], str] | None = None) -> int:
     """Chạy OpenCode (hay lệnh bất kỳ) qua trạm chuyển tiếp. Biến PHIEN_CACHE_BASE_URL và PHIEN_CACHE_KEY
     CHỈ đặt cho tiến trình con. Cấu hình OpenCode: baseURL "{env:PHIEN_CACHE_BASE_URL}", apiKey "{env:PHIEN_CACHE_KEY}"."""
+    if sys.platform != 'win32':
+        raise KhongXacMinh('chi_ho_tro_windows')
     tram = TramChuyenTiep(cong, lay_token or (lambda: doc_token(target)), cho_phep)
     t = threading.Thread(target=tram.serve_forever, daemon=True)
     t.start()
     env = dict(os.environ)
     env['PHIEN_CACHE_BASE_URL'] = f'http://127.0.0.1:{tram.cong}/v1'
     env['PHIEN_CACHE_KEY'] = tram.ma_phien
+    job = None
     try:
-        p = subprocess.Popen(lenh, env=env)
-        _job_giet_con(p)
+        p, job = _chay_trong_job(lenh, env)
         return p.wait()
     finally:
         tram.shutdown()
         tram.server_close()
+        if job:
+            _k32.CloseHandle(job)  # KILL_ON_JOB_CLOSE: tiến trình cháu còn sót cũng bị dừng
 
 
 def main(argv: list[str]) -> int:

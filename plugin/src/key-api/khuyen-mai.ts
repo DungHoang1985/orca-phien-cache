@@ -104,13 +104,17 @@ export function soClaw(o: unknown, truoc: string[] | null, now: number): { tin: 
   return { tin, chup: ids.slice(0, 2000) }
 }
 
+class DaTat extends Error {}
+
 export class KhuyenMai {
   constructor(
     private goiRa: GoiRa,
     private kho: Kho,
     private batTai: () => Promise<boolean>,
     private now: () => number = Date.now,
-    private log: (s: string) => void = () => {}
+    private log: (s: string) => void = () => {},
+    /** Tín hiệu vòng đời worker: tắt plugin thì hủy nguồn đang tải và không tải nguồn kế (điểm 14). */
+    private song?: AbortSignal
   ) {}
 
   async loc(): Promise<TrangThaiLoc> {
@@ -124,8 +128,11 @@ export class KhuyenMai {
 
   /** Tải một nguồn: chỉ nhận HTTP 200, UTF-8 hợp lệ, < 2 MB, trong 15 giây. */
   private async tai(url: string): Promise<string | null> {
+    if (this.song?.aborted) throw new DaTat()
     const ctl = new AbortController()
     const h = setTimeout(() => ctl.abort(), KM_HAN_GIO)
+    const tat = () => ctl.abort()
+    this.song?.addEventListener('abort', tat, { once: true })
     try {
       const r = await this.goiRa(url, { accept: '*/*', signal: ctl.signal })
       if (r.status !== 200) {
@@ -135,15 +142,26 @@ export class KhuyenMai {
       const b = await docThan(r, KM_TOI_DA - 1)
       return new TextDecoder('utf-8', { fatal: true }).decode(b)
     } catch (e) {
+      if (this.song?.aborted) throw new DaTat()
       this.log(`[km] tai_loi ${e instanceof LoiGoiRa ? e.ma : 'khac'}`)
       return null
     } finally {
       clearTimeout(h)
+      this.song?.removeEventListener('abort', tat)
     }
   }
 
   /** «Kiểm ngay» hoặc lịch hằng ngày. Công tắc tắt: 0 lệnh gọi mạng. `ep`: anh bấm «Nhận bản mới». */
   async kiem(ep = false): Promise<{ ok: boolean; ma?: string; soTinMoi?: number }> {
+    try {
+      return await this.kiemThat(ep)
+    } catch (e) {
+      if (e instanceof DaTat) return { ok: false, ma: 'da_tat' } // không ghi gì sau khi tắt
+      throw e
+    }
+  }
+
+  private async kiemThat(ep: boolean): Promise<{ ok: boolean; ma?: string; soTinMoi?: number }> {
     if (!(await this.batTai())) return { ok: false, ma: 'tat' }
     const now = this.now()
     let st = await this.loc()

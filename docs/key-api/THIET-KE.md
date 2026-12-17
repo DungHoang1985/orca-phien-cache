@@ -3,6 +3,7 @@
 Viết 17/12/2026 (task_156ab98f9ba0). Sửa cùng ngày theo phản biện Codex (`PHAN-BIEN-CODEX.md`, 12 điểm, 5 NẶNG), task_5a79647b7e35.
 Sửa lần 2 theo xác nhận hẹp vòng 1 (task_a1bb86c3ae44), 4 điểm: NẶNG 2 (lọc cả siêu dữ liệu phản hồi thành công), NẶNG 5 (cách nhận biết khách ngắt), VỪA 6 (chỉ còn Bearer, bỏ HMAC), VỪA 9 (giữ blocklist khi bản tải lỗi).
 Sửa lần 3 ngày 17/12/2026 (task_ac7bf4ef07c9) theo xác nhận hẹp vòng 2, điểm VỪA 6: xác minh đầu bên kia **trên chính kết nối gửi dữ liệu** (mục 6.2), kèm mã Đợt 1.
+Sửa lần 4 ngày 17/12/2026 (task_a04125621b5e) theo Codex kiểm mù vòng 1 trên PR #6 (15 điểm): xem mục 13.
 Đã có **mã Đợt 1** (`plugin/src/key-api/`, `cong-cu/key-api/goi_cong.py`), thử bằng key giả và máy chủ giả; **chưa** đo bước 0 trên Orca thật, chưa có key thật.
 **Phiên sau:** kiểm lại trạng thái thật trước khi làm. FreeLLMAPI đổi mã hằng ngày; blocklist và danh mục free đổi hằng tuần; quyền plugin và host API có thể đổi theo bản Orca.
 **Kỹ năng nên gọi:** `orca-cli`; `orca skills get orca-plugin-authoring` (tham chiếu `host-api`, `components`, `testing`); `agent-skills:security-and-hardening` (lưu key và cổng); `claude-api` cùng CHUNG-TT-02 (khi làm `/v1/messages`).
@@ -515,3 +516,19 @@ Nhận ước của Codex: **26–42 giờ cho Đợt 1**. Ước cũ (14–19 g
   - điểm cuối kiểu OpenAI của Gemini với `tools` và stream;
   - nhà nào trả header `x-ratelimit-*` (quyết định ngưỡng 90% đo được ở đâu);
   - hạn mức hiện hành.
+
+## 13. Sửa theo Codex kiểm mù vòng 1 (PR #6 tại 1c43bc6e)
+
+Luật mới thêm vào thiết kế (mỗi luật có phép thử trong `vong1.test.ts` hay `test_vong1.py`, và ca cố ý sai `v1-*` trong `cong-cu/thu-ca-sai-key-api.py`):
+
+- **Mọi trường tự nhập** (nhãn, dự án, tên model, tên và đích của chuỗi, tên miền gỡ chặn) đi qua cùng một luật: không chuỗi chữ/số liền ≥ 16 (với nhãn, dự án), không chứa mảnh ≥ 8 ký tự của key đang nhập hay **bất kỳ** bí mật đã lưu (`BoChe.coManh`). Metadata, model, chuỗi đã lưu từ trước mà chứa mảnh của key mới thì bị lọc khi nạp, khi thêm key và trước khi trả. Bộ dò gọi **mọi** lệnh trong `giao-thuc.ts` với key ở mọi trường chữ; lệnh mới mà thiếu mẫu dò thì phép kiểm trượt.
+- **SSE:** lựa chọn đã có `finish_reason` thì mọi delta có nội dung sau đó bị từ chối (luồng thành sự kiện lỗi); chunk `usage` không có lựa chọn vẫn nhận. Header 200 chỉ gửi khi có byte dữ liệu đầu tiên; trước đó hạn giờ 45 giây vẫn chạy và lỗi trả JSON. Trần 1 MiB mỗi sự kiện tính theo **byte**, kiểm trước khi phân tích. Hết luồng mà chưa có `[DONE]` và còn lựa chọn mở: luồng bị cắt, sự kiện lỗi `khong_ro_ket_qua`, không ghi `ok`, không thử lại. Một phép dò ngẫu nhiên 40 luồng (key chia nhiều mảnh, `finish_reason` ở vị trí bất kỳ, content và arguments) giữ lớp lỗi này.
+- **Token:** Đổi và Thu hồi chạy tuần tự; Thu hồi khóa xác thực **ngay khi lệnh đến** và tăng số thế hệ, lệnh Đổi đang chờ không thể bật lại token.
+- **OpenCode:** tạo và kiểm Job Object trước; sinh tiến trình con ở trạng thái **tạm dừng**; gán vào Job; chỉ cho chạy khi gán thành công; lỗi thì hủy con và đóng handle. Trạm theo dõi socket khách song song, khách ngắt thì cắt ngay kết nối lên cổng (cả khi đang chờ header lẫn giữa hai sự kiện SSE).
+- **Ngân sách:** đánh dấu cần lưu ngay khi trừ lượt; tắt plugin hay đổi cổng thì dừng nhận, hủy lượt đang chạy, ghi trạng thái lần cuối rồi mới bỏ đối tượng cổng; lưu lỗi thì giữ cờ để ghi lại.
+- **Xóa key:** tắt và đánh dấu chờ xóa trước; chỉ bỏ metadata sau khi kho bí mật xóa thành công; lỗi thì trả `xoa_loi`, key chờ xóa không được dùng.
+- **Phạm vi nghỉ** (thay bảng ở §6.6): `cap` (5xx, model bị cấm) · `key` (lỗi xác thực, 402: chỉ riêng key đó) · `nhom` (hết ngày: chung dự án) · `capNhom` (429 theo phút: chung dự án trên cùng model). Hạn mức đo được qua header của key gắn dự án lưu và tra **theo dự án**.
+- **Thử tiếp** chỉ khi nhận HTTP 401/402/403/429/5xx; 400, 404, 413… không gửi lịch sử sang key hay nhà khác, kể cả khi thân lỗi nói «api key not valid».
+- **Bảng:** sửa đích và thứ tự của chuỗi, chọn nhà được nhận khi bật dự phòng, ô ngân sách ngày, giới hạn lượt/ngày cho từng key (lệnh mới `key.gioiHan`), ô gỡ chặn tên miền.
+- **Vòng đời:** một tín hiệu hủy theo vòng đời worker; `key.thu` và tải tin gắn vào đó, tắt plugin thì hủy ngay và không tải nguồn kế. Phép kiểm tĩnh: mọi lệnh gọi `goiRa` trong `worker-key.ts` và `khuyen-mai.ts` có `signal` nối với vòng đời.
+- **Lỗi lặp lại khác đã chặn bằng máy:** tệp nguồn Key API phải là LF (sửa bằng Python chế độ văn bản trên Windows ghi CRLF, gặp hai lần); bộ chạy ca cố ý sai có lượt **đối chứng** (bản sao không sửa gì phải đạt) để ca «trượt vì lỗi môi trường» không bị tính là trượt đúng.

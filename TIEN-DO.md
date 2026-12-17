@@ -5,6 +5,36 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## Sửa theo Codex kiểm mù vòng 1, PR #6 (17/12/2026, task_a04125621b5e)
+
+Phiên sau: kiểm lại trạng thái thật trước khi làm (`git log`, PR #6, các phép thử bên dưới). Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration`.
+
+| # | Mức | Điểm | Xử lý | Phép kiểm (trượt trước khi sửa) |
+|---|---|---|---|---|
+| 1 | NẶNG | Key lọt qua trường dự án / tên model | ĐÃ SỬA: mọi trường tự nhập qua `giongBiMat`/`BoChe.coManh` (mảnh ≥ 8 ký tự của key mới và mọi bí mật đã lưu); lọc metadata, model, chuỗi đã lưu khi nạp, khi thêm key, trước khi trả | `vong1.test.ts` điểm 1 (3 ca) + bộ dò mọi lệnh bảng; ca sai `v1-1` ×3 |
+| 2 | NẶNG | Ghép lại key từ SSE sau `finish_reason` | ĐÃ SỬA: index đã kết thúc thì delta có nội dung bị từ chối (cả tool arguments); chunk usage không choice vẫn nhận | điểm 2 (2 ca) + dò SSE ngẫu nhiên 40 luồng; `v1-2` |
+| 3 | NẶNG | Thu hồi bị Đổi token đang chờ ghi đè | ĐÃ SỬA: Đổi/Thu hồi tuần tự, Thu hồi khóa xác thực ngay và tăng số thế hệ | điểm 3; `v1-3` ×2 |
+| 4 | NẶNG | OpenCode sống lâu hơn trạm | ĐÃ SỬA: tạo/kiểm Job trước, sinh con TẠM DỪNG, gán Job, chỉ chạy khi gán được; lỗi thì hủy con, đóng handle | `test_vong1.py` Diem4 (2 ca); `py v1-4` ×2 |
+| 5 | NẶNG | Mất ngân sách khi tắt/đổi cổng | ĐÃ SỬA: đánh dấu lưu khi trừ lượt; tắt/đổi cổng: dừng, hủy lượt, ghi lần cuối rồi mới bỏ cổng; lưu lỗi giữ cờ | điểm 5 (2 ca); `v1-5` ×2 |
+| 6 | VỪA | Xóa báo thành công dù key còn trong secrets | ĐÃ SỬA: tắt + chờ xóa trước, bỏ metadata chỉ khi xóa được, trả `xoa_loi` | điểm 6; `v1-6` |
+| 7 | VỪA | SSE bỏ hạn giờ trước byte đầu | ĐÃ SỬA: header chỉ gửi khi có byte dữ liệu đầu, hạn giờ chạy tới đó, lỗi trả JSON | điểm 7; `v1-7` |
+| 8 | VỪA | Trần 1 MiB không theo byte | ĐÃ SỬA: ghép đệm bằng Buffer, đo byte từng sự kiện trước khi phân tích | điểm 8; `v1-8` |
+| 9 | VỪA | Luồng bị cắt báo thành công | ĐÃ SỬA: hết luồng thiếu `[DONE]` mà còn choice mở → sự kiện lỗi, không ghi ok, không thử lại | điểm 9; `v1-9` |
+| 10 | VỪA | Nghỉ sai phạm vi dự án | ĐÃ SỬA: phạm vi cap/key/nhom/capNhom; lỗi xác thực chỉ riêng key; hạn mức đo được lưu theo dự án; 429 theo phút chung dự án | điểm 10 (3 ca); `v1-10` ×3 |
+| 11 | VỪA | 400 gửi lại lịch sử sang nhà dự phòng | ĐÃ SỬA: chỉ thử tiếp với HTTP 401/402/403/429/5xx | điểm 11; `v1-11` |
+| 12 | VỪA | Khách ngắt qua trạm chưa hủy kết nối lên cổng | ĐÃ SỬA: luồng theo dõi socket khách, mất khách thì shutdown kết nối lên cổng | Diem12 (2 ca: trước header, giữa SSE); `py v1-12` |
+| 13 | VỪA | Thiếu điều khiển cấu hình trên bảng | ĐÃ SỬA: sửa đích/thứ tự chuỗi, chọn nhà nhận, ngân sách, giới hạn ngày từng key (`key.gioiHan`), gỡ chặn | `panel.test.tsx` điểm 13 (3 ca); `v1-13` ×2 |
+| 14 | VỪA | Deactivate bỏ sót tác vụ mạng | ĐÃ SỬA: tín hiệu hủy theo vòng đời; `key.thu`, tải tin gắn vào; tắt thì không tải nguồn kế | điểm 14 (2 ca) + kiểm tĩnh `signal` mọi lệnh `goiRa`; `v1-14` ×2 |
+| 15 | NHẸ | Phép thử để lại tệp chứa token/prompt giả | ĐÃ SỬA: thư mục tạm tự dọn, đọc bằng context manager, chạy với `-W error::ResourceWarning` | Diem15; `py v1-15` |
+
+Lỗi cùng loại gặp lần hai, đã chặn bằng máy: bộ dò mọi lệnh bảng (key ở mọi trường chữ, lệnh mới thiếu mẫu thì trượt); dò SSE ngẫu nhiên; kiểm tĩnh `signal` cho mọi lệnh `goiRa`; tệp nguồn Key API phải là LF; bộ chạy ca cố ý sai có lượt đối chứng (bản sao không sửa phải đạt; lượt này đã bắt được hai lỗi của chính bộ chạy: `-m unittest` dưới `-I` không nhập được mô-đun, và ghi bản sao ở chế độ văn bản sinh CRLF).
+
+**Kết quả kiểm (17/12/2026):** `orca plugin test plugin` 218/218; `tsc` sạch; Python (máy chưa cài pytest, chạy unittest từng tệp, có `-W error::ResourceWarning`) `test_goi_cong.py` 12/12, `test_vong1.py` 6/6; ca cố ý sai Key API **96/96 trượt đúng** sau 2 lượt đối chứng đạt (71 cũ + 24 vòng 1 + 1 trạm RST; 1 ca trượt bằng quá giờ đúng bản chất: «dong() không đóng máy chủ»); 134 ca cũ của plugin chạy lại với lượt đối chứng đạt.
+
+Thêm ngoài 15 điểm (thấy khi chạy lại): (a) trạm Python trả lỗi sớm mà chưa đọc thân thì Windows gửi RST, khách không đọc được 401 → đọc bỏ thân trước khi trả lỗi, phép thử lặp 20 lần (trượt trên mã cũ) và ca sai; (b) cổng trả 413 rồi hủy socket ngay → cùng loại RST, gặp lần hai → cắt sau khi gửi xong câu trả lời (tối đa 1 giây), phép thử 413 lặp 10 lần. Ca (b) **chưa tái hiện ổn định trên mã cũ** (3/3 lần đạt; chỉ thấy 1/8 lượt chạy cả bộ khi máy tải nặng), nên là sửa phòng ngừa. (c) Ca cũ «Worker không ghi tệp sắp nguội» vẫn **hở sẵn từ `main`** (lần chạy bộ báo trượt là do phép thử 413 chập chờn; chạy riêng thì hở). Không sửa ở đây.
+
+Commit chỉ đổi kết thúc dòng tách riêng (`e2f6af6`, `git diff --ignore-cr-at-eol` rỗng) để diff sửa dễ đọc.
+
 ## Đợt 17/12/2026: tab Key API, Đợt 1 (nhánh `key-api-tab`, task_ac7bf4ef07c9)
 
 Cập nhật 17/12/2026. Phiên sau: kiểm lại trạng thái thật (`git status`, PR trên GitHub, `orca plugin test plugin`, `python -I cong-cu/key-api/test_goi_cong.py`).

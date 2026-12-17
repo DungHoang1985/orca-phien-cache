@@ -79,7 +79,9 @@ def cho_nghe(port: int, pid: int, han: float = 10) -> None:
 
 class May:
     def __init__(self, loai: str, port: int):
-        self.tep = tempfile.mktemp(prefix=f'may-{loai}-')
+        # Thư mục tạm tự dọn: tệp chứa token/prompt giả không còn lại sau khi tắt (Codex vòng 1, điểm 15).
+        self._thu_muc = tempfile.TemporaryDirectory(prefix=f'may-{loai}-')
+        self.tep = os.path.join(self._thu_muc.name, 'nhan.bin')
         open(self.tep, 'wb').close()
         lenh = [NODE, '-e', MAY_NODE, str(port), self.tep] if loai == 'node' else [sys.executable, '-I', '-c', MAY_PY, str(port), self.tep]
         self.p = subprocess.Popen(lenh, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08000000)  # CREATE_NO_WINDOW
@@ -87,11 +89,14 @@ class May:
 
     def nhan(self) -> bytes:
         time.sleep(0.15)
-        return open(self.tep, 'rb').read()
+        with open(self.tep, 'rb') as f:
+            return f.read()
 
     def tat(self):
-        self.p.kill()
+        if self.p.poll() is None:
+            self.p.kill()
         self.p.wait()
+        self._thu_muc.cleanup()
 
 
 def ghi_cred(target: str, token: str) -> None:
@@ -168,11 +173,13 @@ class Diem6(unittest.TestCase):
         """Đúng tình huống Codex nêu ở vòng 2: Orca dừng SAU lúc tra và TRƯỚC lúc kết nối."""
         a = self.mo('node')
         da_tra: list[int | None] = []
+        a_nhan: list[bytes] = []
         thay: list[May] = []
 
         def chen():
             # Cách cũ: tra tiến trình đang nghe — lúc này vẫn là «Orca», cách cũ sẽ cho gửi.
             da_tra.append(g.nguoi_dang_nghe(self.port))
+            a_nhan.append(a.nhan())  # đọc trước khi tắt (tắt thì thư mục tạm bị dọn)
             a.tat()
             thay.append(self.mo('py'))
 
@@ -180,7 +187,7 @@ class Diem6(unittest.TestCase):
             self._goi_chen(chen)
         self.assertEqual(da_tra, [a.p.pid], 'cách tra cũ thấy Orca đang nghe')
         self.assertEqual(thay[0].nhan(), b'', 'máy thay thế phải nhận 0 token và 0 prompt')
-        self.assertEqual(a.nhan(), b'')
+        self.assertEqual(a_nhan, [b''])
 
     def _goi_chen(self, chen):
         c = g.KetNoiXacMinh(self.port, self.cho_phep, timeout=5, truoc_ket_noi=chen)

@@ -22,6 +22,8 @@ export type KeyMeta = {
   duAn?: string
   gioiHanNgay?: number
   them: number
+  /** Xóa khỏi kho bí mật chưa thành công: key bị tắt, chờ thử xóa lại (Codex vòng 1, điểm 6). */
+  choXoa?: boolean
 }
 
 export type BaoVe = { ok: true } | { ok: false; lyDo: 'thieu_api' | 'loi_goi' | 'khong_bao_ve' }
@@ -37,11 +39,21 @@ export const MAU_DU_AN = /^[A-Za-z0-9_.-]{1,32}$/
 /** Kiểm nhãn tự nhập: mẫu cho phép; không có chuỗi chữ/số liền ≥ 16; không chứa phần ≥ 8 ký tự của key. */
 export function kiemNhan(nhan: string, khoa: string, che: BoChe): string | null {
   if (typeof nhan !== 'string' || !MAU_NHAN.test(nhan)) return 'nhan_sai'
-  if (/[\p{L}\p{N}]{16,}/u.test(nhan)) return 'nhan_giong_key'
-  for (let i = 0; i + 8 <= khoa.length; i++) if (nhan.includes(khoa.slice(i, i + 8))) return 'nhan_giong_key'
-  if (che.coBiMat(nhan)) return 'nhan_giong_key'
-  return null
+  return giongBiMat(nhan, khoa, che) ? 'nhan_giong_key' : null
 }
+
+/**
+ * Một trường tự nhập (nhãn, dự án, tên model, tên chuỗi…) có giống bí mật không: chuỗi chữ/số liền ≥ 16, hoặc
+ * chứa mảnh ≥ 8 ký tự của key đang nhập hay của BẤT KỲ bí mật đã lưu nào. Mọi trường tự nhập phải qua hàm này
+ * (Codex vòng 1, điểm 1; bộ dò mọi lệnh bảng trong vong1.test.ts giữ luật).
+ */
+export function giongBiMat(s: string, khoaMoi: string | null, che: BoChe): boolean {
+  if (/[\p{L}\p{N}]{16,}/u.test(s)) return true
+  if (khoaMoi) for (let i = 0; i + 8 <= khoaMoi.length; i++) if (s.includes(khoaMoi.slice(i, i + 8))) return true
+  return che.coManh(s)
+}
+
+const DA_CHE_TRUONG = 'da-che'
 
 function idMoi(): string {
   const b = new Uint8Array(6)
@@ -105,6 +117,23 @@ export class KhoKey {
     }
     this.tk = await this.secrets.get(BM_TOKEN)
     this.che.them(this.tk)
+    if (this.locMeta()) await this.luu()
+  }
+
+  /** Thay mọi trường tự nhập đã lưu có chứa mảnh bí mật (lưu từ trước khi có key đó). Trả true nếu đổi. */
+  private locMeta(): boolean {
+    let doi = false
+    for (const m of this.meta) {
+      if (typeof m.nhan !== 'string' || this.che.coManh(m.nhan)) {
+        m.nhan = DA_CHE_TRUONG
+        doi = true
+      }
+      if (m.duAn !== undefined && (typeof m.duAn !== 'string' || this.che.coManh(m.duAn))) {
+        m.duAn = DA_CHE_TRUONG
+        doi = true
+      }
+    }
+    return doi
   }
 
   private luu() {
@@ -119,12 +148,13 @@ export class KhoKey {
   keyCong(): KeyCong[] {
     if (!this.baoVe.ok) return []
     return this.meta
-      .filter((m) => this.khoa.has(m.id))
+      .filter((m) => this.khoa.has(m.id) && !m.choXoa)
       .map((m) => ({ id: m.id, nha: m.nha, khoa: this.khoa.get(m.id)!, bat: m.bat, duAn: m.duAn, gioiHanNgay: m.gioiHanNgay }))
   }
 
   /** Danh sách đã che cho bảng. */
   ds(): (Omit<KeyMeta, 'duoi'> & { che: string })[] {
+    this.locMeta()
     return this.meta.map(({ duoi, ...m }) => ({ ...m, che: duoi ? '…' + duoi : '****' }))
   }
 
@@ -135,6 +165,7 @@ export class KhoKey {
     const ln = kiemNhan(typeof o.nhan === 'string' ? o.nhan : '', o.khoa, this.che)
     if (ln) return { ok: false, ma: ln }
     if (o.duAn !== undefined && o.duAn !== '' && (typeof o.duAn !== 'string' || !MAU_DU_AN.test(o.duAn))) return { ok: false, ma: 'du_an_sai' }
+    if (typeof o.duAn === 'string' && o.duAn && giongBiMat(o.duAn, o.khoa, this.che)) return { ok: false, ma: 'du_an_giong_key' }
     if (o.gioiHanNgay !== undefined && o.gioiHanNgay !== null && !(Number.isInteger(o.gioiHanNgay) && (o.gioiHanNgay as number) > 0 && (o.gioiHanNgay as number) <= 1e7))
       return { ok: false, ma: 'gioi_han_sai' }
     if ([...this.khoa.values()].includes(o.khoa)) return { ok: false, ma: 'key_trung' }
@@ -146,6 +177,7 @@ export class KhoKey {
     }
     this.khoa.set(id, o.khoa)
     this.che.them(o.khoa)
+    this.locMeta() // key mới có thể trùng mảnh với trường đã lưu của key khác
     const duoi = maskKey(o.khoa) === '****' ? '' : o.khoa.slice(-4)
     const m: KeyMeta = { id, nha: o.nha, nhan: o.nhan as string, duoi, bat: true, them: this.now() }
     // Chỉ JSON thuần (storage từ chối `undefined`).
@@ -156,21 +188,39 @@ export class KhoKey {
     return { ok: true, id }
   }
 
-  async xoa(id: string): Promise<boolean> {
-    const i = this.meta.findIndex((m) => m.id === id)
-    if (i < 0) return false
+  /** Xóa: tắt và đánh dấu chờ xóa TRƯỚC; chỉ bỏ metadata sau khi kho bí mật xóa thành công (điểm 6). */
+  async xoa(id: string): Promise<{ ok: boolean; ma?: string }> {
+    const m = this.meta.find((x) => x.id === id)
+    if (!m) return { ok: false, ma: 'khong_co' }
+    m.bat = false
+    m.choXoa = true
+    await this.luu()
     try {
       await this.secrets.delete(BM_KEY(id))
-    } catch {}
+    } catch {
+      return { ok: false, ma: 'xoa_loi' }
+    }
     this.khoa.delete(id)
-    this.meta.splice(i, 1)
+    this.meta = this.meta.filter((x) => x.id !== id)
     await this.luu()
-    return true
+    return { ok: true }
+  }
+
+  /** Đặt/bỏ giới hạn lượt/ngày anh nhập cho một key (điểm 13). */
+  async gioiHan(id: string, n: unknown): Promise<{ ok: boolean; ma?: string }> {
+    const m = this.meta.find((x) => x.id === id)
+    if (!m) return { ok: false, ma: 'khong_co' }
+    if (n === null) delete m.gioiHanNgay
+    else if (Number.isInteger(n) && (n as number) > 0 && (n as number) <= 1e7) m.gioiHanNgay = n as number
+    else return { ok: false, ma: 'gioi_han_sai' }
+    await this.luu()
+    return { ok: true }
   }
 
   async bat(id: string, bat: boolean): Promise<boolean> {
     const m = this.meta.find((x) => x.id === id)
     if (!m) return false
+    if (m.choXoa) return false
     m.bat = !!bat
     await this.luu()
     return true
@@ -183,34 +233,54 @@ export class KhoKey {
     return m && k && this.baoVe.ok ? { nha: m.nha, khoa: k } : null
   }
 
-  /** Đổi token: ghi Credential Manager trước, rồi secrets, rồi mới đổi trong bộ nhớ (token cũ hết hiệu lực ngay). */
-  async doiToken(): Promise<{ ok: boolean; ma?: string }> {
-    if (!(await this.kiemBaoVe()).ok) return { ok: false, ma: 'kho_khoa' }
-    const t = tokenMoi()
-    if (!(await this.ghiCred('ghi', t))) return { ok: false, ma: 'cred_loi' }
-    try {
-      await this.secrets.set(BM_TOKEN, t)
-    } catch {
-      await this.ghiCred('xoa').catch(() => false)
-      this.tk = null
-      return { ok: false, ma: 'luu_loi' }
-    }
-    this.che.them(t)
-    this.tk = t
-    return { ok: true }
+  /** Hàng đợi tuần tự cho Đổi/Thu hồi token, và số thế hệ: mỗi lần thu hồi tăng một (điểm 3). */
+  private hangDoi: Promise<unknown> = Promise.resolve()
+  private theHe = 0
+  private xepHang<T>(fn: () => Promise<T>): Promise<T> {
+    const p = this.hangDoi.then(fn, fn)
+    this.hangDoi = p.catch(() => {})
+    return p
   }
 
-  /** Thu hồi: xóa cả hai nơi; cổng từ chối mọi yêu cầu tới khi có token mới. */
-  async thuHoi(): Promise<{ ok: boolean; ma?: string }> {
+  /** Đổi token: ghi Credential Manager trước, rồi secrets, rồi mới đổi trong bộ nhớ (token cũ hết hiệu lực ngay).
+   *  Chạy tuần tự với Thu hồi; nếu có lệnh Thu hồi đến SAU lệnh này thì kết quả của lệnh này bị bỏ. */
+  doiToken(): Promise<{ ok: boolean; ma?: string }> {
+    const theHe = this.theHe
+    return this.xepHang(async () => {
+      if (!(await this.kiemBaoVe()).ok) return { ok: false, ma: 'kho_khoa' }
+      if (theHe !== this.theHe) return { ok: false, ma: 'da_thu_hoi' }
+      const t = tokenMoi()
+      if (!(await this.ghiCred('ghi', t))) return { ok: false, ma: 'cred_loi' }
+      try {
+        await this.secrets.set(BM_TOKEN, t)
+      } catch {
+        await this.ghiCred('xoa').catch(() => false)
+        if (theHe === this.theHe) this.tk = null
+        return { ok: false, ma: 'luu_loi' }
+      }
+      this.che.them(t)
+      // Thu hồi đã đến trong lúc chờ: không bật lại token (lệnh thu hồi đang xếp sau sẽ xóa cả hai nơi).
+      if (theHe !== this.theHe) return { ok: false, ma: 'da_thu_hoi' }
+      this.tk = t
+      return { ok: true }
+    })
+  }
+
+  /** Thu hồi: khóa xác thực NGAY khi lệnh đến, rồi (tuần tự) xóa cả hai nơi; cổng từ chối mọi yêu cầu tới khi có token mới. */
+  thuHoi(): Promise<{ ok: boolean; ma?: string }> {
+    this.theHe++
     this.tk = null
-    let ok = true
-    try {
-      await this.secrets.delete(BM_TOKEN)
-    } catch {
-      ok = false
-    }
-    if (!(await this.ghiCred('xoa').catch(() => false))) ok = false
-    return ok ? { ok } : { ok, ma: 'thu_hoi_chua_het' }
+    return this.xepHang(async () => {
+      this.tk = null
+      let ok = true
+      try {
+        await this.secrets.delete(BM_TOKEN)
+      } catch {
+        ok = false
+      }
+      if (!(await this.ghiCred('xoa').catch(() => false))) ok = false
+      return ok ? { ok } : { ok, ma: 'thu_hoi_chua_het' }
+    })
   }
 
   get coToken(): boolean {

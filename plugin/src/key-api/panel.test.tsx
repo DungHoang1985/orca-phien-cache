@@ -115,3 +115,73 @@ test('kho bị khóa: bảng hiện lý do, nút Thêm và Đổi token bị t�
   assert.ok(panel.summary().some((x) => x.includes('Đã khóa kho key và cổng')))
   assert.equal(panel.find({ text: 'Đổi token' })?.props.disabled, true)
 })
+
+// ---------- Codex vòng 1, điểm 13: điều khiển cấu hình trên bảng ----------
+
+function hostGhi(them: Record<string, unknown> = {}) {
+  const nhan: { ten: string; input: unknown }[] = []
+  const ghi = (ten: string) => (input: unknown) => {
+    nhan.push({ ten, input })
+    return { ok: true }
+  }
+  const h = host({
+    'chuoi.ds': {
+      models: [
+        { dich: 'openrouter/m:free', bat: true },
+        { dich: 'groq/llama', bat: true }
+      ],
+      chuoi: { 'mac-dinh': { dich: ['openrouter/m:free'], nhomDuPhong: null } },
+      nha: [
+        { id: 'openrouter', ten: 'OpenRouter', trungGian: true, linkKey: 'https://openrouter.ai/keys' },
+        { id: 'groq', ten: 'Groq', trungGian: false, linkKey: 'https://console.groq.com/keys' }
+      ]
+    },
+    'chuoi.dat': ghi('chuoi.dat'),
+    'cong.nganSach': ghi('cong.nganSach'),
+    'key.gioiHan': ghi('key.gioiHan'),
+    'km.goChan': ghi('km.goChan'),
+    ...them
+  })
+  return { h, nhan }
+}
+
+test('điểm 13: thêm model nhà B vào chuỗi rồi bật dự phòng: chuoi.dat nhận cả hai đích và cả hai nhà', async () => {
+  const { h, nhan } = hostGhi()
+  panel = await mount(panelModule, { host: h })
+  await panel.select({ type: 'Tabs' }, 'chuoi')
+  await panel.press({ type: 'Button', text: 'Thêm đích' })
+  assert.deepEqual(nhan.at(-1), { ten: 'chuoi.dat', input: { ten: 'mac-dinh', dich: ['openrouter/m:free', 'groq/llama'], nhomDuPhong: null } })
+})
+
+test('điểm 13: bật dự phòng gửi nhóm nhận gồm mọi nhà trong chuỗi; bỏ một nhà khỏi nhóm', async () => {
+  const { h, nhan } = hostGhi({
+    'chuoi.ds': {
+      models: [
+        { dich: 'openrouter/m:free', bat: true },
+        { dich: 'groq/llama', bat: true }
+      ],
+      chuoi: { c: { dich: ['openrouter/m:free', 'groq/llama'], nhomDuPhong: ['openrouter', 'groq'] } },
+      nha: [{ id: 'groq', ten: 'Groq', trungGian: false, linkKey: 'https://console.groq.com/keys' }]
+    }
+  })
+  panel = await mount(panelModule, { host: h })
+  await panel.select({ type: 'Tabs' }, 'chuoi')
+  await panel.toggle({ label: 'Cho groq nhận' })
+  assert.deepEqual(nhan.at(-1), { ten: 'chuoi.dat', input: { ten: 'c', dich: ['openrouter/m:free', 'groq/llama'], nhomDuPhong: ['openrouter'] } })
+})
+
+test('điểm 13: lưu ngân sách, đặt giới hạn ngày cho key, gỡ chặn tên miền: đi qua đúng lệnh', async () => {
+  const { h, nhan } = hostGhi()
+  panel = await mount(panelModule, { host: h })
+  await panel.type({ label: 'Toàn cổng' }, '7', { replace: true })
+  await panel.press({ type: 'Button', text: 'Lưu ngân sách' })
+  assert.deepEqual(nhan.at(-1), { ten: 'cong.nganSach', input: { key: 500, nha: 1000, tong: 7 } })
+  await panel.select({ type: 'Tabs' }, 'key')
+  await panel.type({ label: 'Giới hạn lượt/ngày Groq 1' }, '40')
+  await panel.press({ type: 'Button', text: 'Đặt giới hạn' })
+  assert.deepEqual(nhan.at(-1), { ten: 'key.gioiHan', input: { id: 'a', gioiHanNgay: 40 } })
+  await panel.select({ type: 'Tabs' }, 'km')
+  await panel.type({ label: 'Gỡ chặn tên miền' }, 'Xau.Example')
+  await panel.press({ type: 'Button', text: 'Gỡ chặn' })
+  assert.deepEqual(nhan.at(-1), { ten: 'km.goChan', input: { domain: 'xau.example' } })
+})

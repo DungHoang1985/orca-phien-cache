@@ -14,6 +14,8 @@ export function maskKey(key: string): string {
 
 /** Bí mật ngắn hơn mức này không đưa vào so khớp (tránh phá chữ thường); key và token thật đều dài hơn. */
 export const DO_DAI_TOI_THIEU = 8
+/** Độ dài mảnh bí mật coi là lộ (Codex vòng 1, điểm 1). */
+export const MANH = 8
 
 const PATTERNS: Array<[RegExp, string]> = [
   [/\bsk-[A-Za-z0-9_\-/+=]{8,}/g, REDACTED],
@@ -56,8 +58,17 @@ export class BoChe {
   bo(s: string | null | undefined): void {
     if (typeof s === 'string' && this.bm.delete(s)) this.sap()
   }
+  private manh = new Set<string>()
   private sap(): void {
     this.ds = [...this.bm].sort((a, b) => b.length - a.length)
+    this.manh = new Set()
+    for (const b of this.ds) for (let i = 0; i + MANH <= b.length; i++) this.manh.add(b.slice(i, i + MANH))
+  }
+  /** Có chứa một mảnh ≥ 8 ký tự liền của bí mật nào đang giữ không (cho mọi trường tự nhập: nhãn, dự án, model…). */
+  coManh(s: string): boolean {
+    if (typeof s !== 'string') return false
+    for (let i = 0; i + MANH <= s.length; i++) if (this.manh.has(s.slice(i, i + MANH))) return true
+    return false
   }
   /** Độ dài bí mật dài nhất (gồm cả token nội bộ), để giữ phần đuôi khi che luồng. */
   get daiNhat(): number {
