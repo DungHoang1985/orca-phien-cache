@@ -59,7 +59,10 @@ export class BoChe {
     if (typeof s === 'string' && this.bm.delete(s)) this.sap()
   }
   private manh = new Set<string>()
+  /** Tăng mỗi lần danh sách bí mật đổi: kho ghi (json-thuan.ts khoSach) dựa vào đây để quét lại. */
+  phienBan = 0
   private sap(): void {
+    this.phienBan++
     this.ds = [...this.bm].sort((a, b) => b.length - a.length)
     this.manh = new Set()
     this.manhThuong = new Set()

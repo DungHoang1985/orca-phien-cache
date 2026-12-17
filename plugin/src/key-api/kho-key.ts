@@ -49,8 +49,10 @@ export function kiemNhan(nhan: string, khoa: string, che: BoChe): string | null 
  */
 export function giongBiMat(s: string, khoaMoi: string | null, che: BoChe): boolean {
   if (/[\p{L}\p{N}]{16,}/u.test(s)) return true
-  if (khoaMoi) for (let i = 0; i + 8 <= khoaMoi.length; i++) if (s.includes(khoaMoi.slice(i, i + 8))) return true
-  return che.coManh(s)
+  // Không phân biệt hoa thường (Codex xác nhận hẹp lần 3: nhãn `mnopqrstuvwx` của key `MNopQRstUVwx`).
+  const t = s.toLowerCase()
+  if (khoaMoi) for (let i = 0; i + 8 <= khoaMoi.length; i++) if (t.includes(khoaMoi.slice(i, i + 8).toLowerCase())) return true
+  return che.coManh(s) || che.coManhThuong(s)
 }
 
 const DA_CHE_TRUONG = 'da-che'
@@ -103,20 +105,40 @@ export class KhoKey {
     return (this.baoVe = { ok: true })
   }
 
+  /** Danh sách bí mật trong bộ che đã ĐỦ chưa (mọi key trong danh mục và token đã đọc được). Chưa đủ thì
+   *  worker lọc theo hướng chặn: không biết bí mật nào thì không thể nói chuỗi nào sạch (phản biện điểm ra). */
+  napDu = false
+
   /** Nạp danh sách và key vào bộ nhớ worker (chỉ khi bảo vệ đạt). */
   async nap(): Promise<void> {
-    if (!(await this.kiemBaoVe()).ok) return
+    this.napDu = false
+    if (!(await this.kiemBaoVe()).ok) {
+      // Không đọc được kho bí mật: đủ chỉ khi danh mục rỗng (chưa từng có key nào).
+      const v = await this.luuTru.get(KHOA_DS).catch(() => null)
+      this.napDu = Array.isArray(v) && v.length === 0 || v === null
+      return
+    }
     const v = await this.luuTru.get(KHOA_DS)
     this.meta = Array.isArray(v) ? (v as KeyMeta[]).filter((m) => m && typeof m.id === 'string' && laNha(m.nha)) : []
+    let du = true
     for (const m of this.meta) {
-      const k = await this.secrets.get(BM_KEY(m.id))
-      if (k) {
-        this.khoa.set(m.id, k)
-        this.che.them(k)
+      try {
+        const k = await this.secrets.get(BM_KEY(m.id))
+        if (k) {
+          this.khoa.set(m.id, k)
+          this.che.them(k)
+        }
+      } catch {
+        du = false // đọc lỗi một key: đọc tiếp các key khác, nhưng danh sách chưa đủ
       }
     }
-    this.tk = await this.secrets.get(BM_TOKEN)
-    this.che.them(this.tk)
+    try {
+      this.tk = await this.secrets.get(BM_TOKEN)
+      this.che.them(this.tk)
+    } catch {
+      du = false
+    }
+    this.napDu = du
     if (this.locMeta()) await this.luu()
   }
 
@@ -139,6 +161,7 @@ export class KhoKey {
   }
 
   private luu() {
+    this.locMeta() // lọc cả bản ghi vừa push, ngay trước khi lưu
     return this.luuTru.set(KHOA_DS, this.meta)
   }
 

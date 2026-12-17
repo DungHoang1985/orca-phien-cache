@@ -12,7 +12,7 @@ import { docThan, LoiGoiRa, taoGoiRa, type GoiRa } from './goi-ra'
 import { KhoKey, type GhiCred } from './kho-key'
 import { KhuyenMai, KM_DICH } from './khuyen-mai'
 import { MAU_TEN_MIEN } from './km-loc'
-import { khoJson, khoSach } from './json-thuan'
+import { jsonThuan, khoSach, locRa } from './json-thuan'
 import { DS_NHA, laNha, MODEL_MOI, NHA, NHA_MAC_DINH, tachDich, type IdNha } from './nha-cung-cap'
 
 export const PANEL_KEY = 'key-api'
@@ -56,10 +56,14 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   const che = new BoChe()
   const log = (s: string) => orca.log(che.day(s))
   /** Tên model / chuỗi / tên miền tự nhập: không chứa mảnh bí mật nào (điểm 1). */
-  const sach = (s: string) => !che.coManh(s) && !che.coManhThuong(s)
+  // Danh sách bí mật chưa đủ (kho bí mật lỗi lúc nạp): chặn mọi chuỗi ≥ 8 ký tự (fail-closed).
+  let biMatDu = (): boolean => false
+  const sach = (s: string) => !che.coManh(s) && !che.coManhThuong(s) && (biMatDu() || s.length < 8)
   // Mọi lần ghi storage của worker đi qua bộ lọc bí mật, hỏi lại lúc ghi (NẶNG 1, lỗi lặp lại).
-  const luuTru = khoSach(khoJson(orca.storage as any), sach)
-  const kho = new KhoKey(orca as any, che, tc.ghiCred ?? taoGhiCred(), now)
+  // Kho ghi DUY NHẤT (cả danh mục key): lọc điểm ra lúc ghi, quét lại khi danh sách bí mật đổi.
+  const luuTru = khoSach(orca.storage as any, sach, () => che.phienBan)
+  const kho = new KhoKey(new Proxy({} as any, { get: (_o, k) => (k === 'storage' ? luuTru : (orca as any)[k]) }), che, tc.ghiCred ?? taoGhiCred(), now)
+  biMatDu = () => kho.napDu
   const st: The = { cong: null, hen: [], dangChay: true, song: new AbortController(), dongVaLuu: async () => {} }
   the = st
 
@@ -112,7 +116,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   const baoDoi = () => {
     ban = true
     try {
-      orca.panels.post('keyApi.doi', { luc: now() })
+      orca.panels.post('keyApi.doi', locRa({ luc: now() }, sach) as any)
     } catch {}
   }
 
@@ -176,6 +180,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     await kho.nap().catch(() => log('[key] nap_kho_loi'))
     await napCauHinh().catch(() => log('[key] nap_cau_hinh_loi'))
     await km.locBiMat().catch(() => log('[km] loc_loi'))
+    await luuTru.quetLai().catch(() => log('[key] quet_loi'))
     await taoCong()
     if (!st.dangChay) return
     // Ghi trạng thái theo lô, tối đa 10 giây một lần. Chỉ số, mã, giờ.
@@ -196,17 +201,20 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     void km.henNgay().catch(() => {})
   })().catch(() => log('[key] khoi_dong_loi'))
 
-  /** Chỉ nhận từ panel `key-api`; lỗi chỉ thành mã. */
+  /** Chỉ nhận từ panel `key-api`; lỗi chỉ thành mã. Điểm ra bảng: MỌI phản hồi qua `locRa` (lọc cuối),
+   *  hỏi danh sách bí mật hiện hành lúc trả. */
   const xu = <I, O>(ten: string, fn: (input: I) => Promise<O>) =>
     orca.panels.handle(ten as any, async (input: unknown, ctx: { panel: { contributionId: string } }) => {
       if (ctx?.panel?.contributionId !== PANEL_KEY) throw new LoiQuyen()
+      let ra: O
       try {
         await sanSang
-        return await fn((input ?? {}) as I)
+        ra = await fn((input ?? {}) as I)
       } catch {
         log(`[key] ${ten} loi_noi_bo`)
-        return { ok: false, ma: 'loi_noi_bo' } as O
+        ra = { ok: false, ma: 'loi_noi_bo' } as O
       }
+      return locRa(jsonThuan(ra), sach) as O
     })
 
   const dongKey = (): DongKey[] =>
@@ -220,6 +228,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     const kq = await kho.them(i)
     // Key mới: lọc lại model/chuỗi đã lưu từ trước có chứa mảnh của nó (điểm 1).
     if (kq.ok) {
+      // Lọc cuối: quét lại mọi dữ liệu đã lưu với danh sách bí mật mới (cả lần ghi đang dở trước đó).
+      await luuTru.quetLai().catch(() => log('[key] quet_loi'))
       await locLaiCauHinh()
       // Cả dữ liệu dẫn xuất: khóa trạng thái nghỉ, danh sách gỡ chặn (Codex xác nhận hẹp, NẶNG 1).
       await km.locBiMat()

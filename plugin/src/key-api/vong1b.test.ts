@@ -178,16 +178,16 @@ test('NẶNG 1 (Codex lần 2): km.kiem đang tải thì thêm key K: storage kh
 async function ghiQua(boc: typeof khoSach, K: string): Promise<string> {
   const m = new Map<string, unknown>()
   const sach = (s: string) => !s.toLowerCase().includes(K.slice(3, 11).toLowerCase())
-  const kho = boc(khoJson({ get: async (k: string) => m.get(k), set: async (k: string, v: unknown) => void m.set(k, v) }), sach)
+  const kho = boc({ ...khoJson({ get: async (k: string) => m.get(k), set: async (k: string, v: unknown) => void m.set(k, v) }), keys: async () => [...m.keys()] }, sach)
   await kho.set('keyApi.km.loc', { goChan: [`${K}.com`, 'tot.example'], nghi: { [`cap:groq/${K.toUpperCase()}`]: 1, 'cap:groq/m': 2 }, sau: [{ x: [K] }], tin: [{ id: 't1', tieuDe: `trích ${K}` }, { id: 't2', tieuDe: 'sạch' }], so: 3, rong: null })
   return JSON.stringify(m.get('keyApi.km.loc'))
 }
 
-test('khoSach (chặn tổng quát NẶNG 1): mảnh bí mật bị bỏ ở mọi chỗ; phần tử mảng dính mảnh bị bỏ nguyên (không để mục tin thiếu trường); bọc không lọc thì trượt', async () => {
+test('khoSach (chặn tổng quát NẶNG 1): mảnh bí mật bị bỏ ở mọi chỗ; chuỗi dính mảnh thành da-che (mục tin giữ đủ trường); bọc không lọc thì trượt', async () => {
   const K = keyThuong()
   const ra = await ghiQua(khoSach, K)
   assert.equal(ra.toLowerCase().includes(K.slice(3, 11)), false)
-  assert.deepEqual(JSON.parse(ra), { goChan: ['tot.example'], nghi: { 'cap:groq/m': 2 }, sau: [], tin: [{ id: 't2', tieuDe: 'sạch' }], so: 3, rong: null })
+  assert.deepEqual(JSON.parse(ra), { goChan: ['tot.example'], nghi: { 'cap:groq/m': 2 }, sau: [{ x: [] }], tin: [{ id: 't1', tieuDe: 'da-che' }, { id: 't2', tieuDe: 'sạch' }], so: 3, rong: null })
   // Ca cố ý sai: bọc chỉ chuyển tiếp (không lọc) → bản lưu chứa K.
   const khongLoc = ((kho: any) => kho) as unknown as typeof khoSach
   assert.equal((await ghiQua(khongLoc, K)).includes(K), true)
