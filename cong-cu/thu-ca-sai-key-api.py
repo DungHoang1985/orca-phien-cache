@@ -19,7 +19,7 @@ PY = os.path.join(GOC, 'cong-cu', 'key-api')
 K = 'src/key-api/'
 
 # (tên, loại, tệp, đoạn cũ, đoạn mới)
-CA: list[tuple[str, str, str, str, str]] = [
+CA: list[tuple] = [
     # §5 kho key
     ('protection: bỏ nhánh thiếu phương thức', 'plugin', K + 'kho-key.ts',
      "if (!this.host.has('secrets.protection')) return (this.baoVe = { ok: false, lyDo: 'thieu_api' })\n", ''),
@@ -87,7 +87,14 @@ CA: list[tuple[str, str, str, str, str]] = [
     ('hủy theo req close không kiểm req.complete', 'plugin', K + 'cong.ts', '    if (!req.complete) ngat()', '    ngat()'),
     ('không nối res close với abort', 'plugin', K + 'cong.ts', "  res.on('close', () => {\n    if (!res.writableFinished) ngat()\n  })", "  res.on('close', () => {})"),
     ('coi mọi close là ngắt', 'plugin', K + 'cong.ts', '    if (!res.writableFinished) ngat()', '    ngat()'),
-    ('chỉ kiểm ngắt sau khi đọc xong thân', 'plugin', K + 'cong.ts', "  req.on('close', () => {\n    if (!req.complete) ngat()\n  })\n", ''),
+    # Ba lớp chặn chồng nhau (req close, res close, tín hiệu hủy trong lúc đọc thân): ca sai đúng nghĩa
+    # là KHÔNG phát hiện ngắt trong lúc nhận thân và coi `close` là hết thân.
+    ('chỉ kiểm ngắt sau khi đọc xong thân', 'plugin', K + 'cong.ts', [
+        ("  req.on('close', () => {\n    if (!req.complete) ngat()\n  })\n", ''),
+        ("  res.on('close', () => {\n    if (!res.writableFinished) ngat()\n  })\n", ''),
+        ("      req.on('error', () => ket(null))\n      sig.addEventListener('abort', () => ket(null), { once: true })\n",
+         "      req.on('close', () => ket(Buffer.concat(phan)))\n"),
+    ], ''),
     ('cho xoay sau byte đầu', 'plugin', K + 'cong.ts',
      "        else await this.traDayDu(r, u, modelKhach, ctl, lyDo, res, hetGio)\n      } finally {\n        tha()\n      }\n      return 'xong'",
      "        else await this.traDayDu(r, u, modelKhach, ctl, lyDo, res, hetGio)\n      } finally {\n        tha()\n      }\n      return stream ? { ma: 'nha_5xx', status: 500, thuTiep: true } : 'xong'"),
@@ -156,7 +163,7 @@ def chi_trung_chu_thich(s: str, cu: str) -> bool:
     return all(d.strip().startswith(('//', '*', '/*', '#')) or not d.strip() for d in dong)
 
 
-def chay(ca: tuple[str, str, str, str, str]) -> str:
+def chay(ca: tuple) -> str:
     ten, loai, tep, cu, moi = ca
     T = tempfile.mkdtemp(prefix='ca-sai-')
     try:
@@ -168,12 +175,16 @@ def chay(ca: tuple[str, str, str, str, str]) -> str:
             shutil.copytree(PY, dich, ignore=shutil.ignore_patterns('__pycache__'))
         p = os.path.join(dich, tep)
         s = open(p, encoding='utf-8').read()
-        if cu not in s:
-            return f'CA HỎNG: {ten} (không thấy đoạn cần đổi)'
-        if chi_trung_chu_thich(s, cu) and 'ghi công' not in ten:
-            # Gặp 17/12/2026: ca `redirect: 'follow'` đổi nhầm chữ trong chú thích nên phép kiểm vẫn đạt.
-            return f'CA HỎNG: {ten} (đoạn cần đổi chỉ trúng chú thích)'
-        open(p, 'w', encoding='utf-8').write(s.replace(cu, moi, 1))
+        # Ca nhiều chỗ đổi: `cu` là danh sách (cũ, mới).
+        doi = cu if isinstance(cu, list) else [(cu, moi)]
+        for c, m in doi:
+            if c not in s:
+                return f'CA HỎNG: {ten} (không thấy đoạn cần đổi)'
+            if chi_trung_chu_thich(s, c) and 'ghi công' not in ten:
+                # Gặp 17/12/2026: ca `redirect: 'follow'` đổi nhầm chữ trong chú thích nên phép kiểm vẫn đạt.
+                return f'CA HỎNG: {ten} (đoạn cần đổi chỉ trúng chú thích)'
+            s = s.replace(c, m, 1)
+        open(p, 'w', encoding='utf-8').write(s)
         if loai == 'plugin':
             orca = shutil.which('orca') or 'orca'
             thu = os.path.join(dich, 'src', 'key-api')
@@ -185,8 +196,9 @@ def chay(ca: tuple[str, str, str, str, str]) -> str:
         ma = chay_lenh(lenh, dich, 180)
         return f'HỞ  : {ten} (phép kiểm vẫn đạt)' if ma == 0 else f'TRƯỢT đúng: {ten}'
     except subprocess.TimeoutExpired:
-        # Phép thử treo quá 180 giây: KHÔNG tính là trượt đúng (có thể là rò máy chủ giả), báo riêng.
-        return f'QUÁ GIỜ: {ten} (phép thử treo, xem lại dọn dẹp)'
+        # Phép thử không xong trong 180 giây thì không thể là ĐẠT; vẫn báo riêng để xem có rò máy chủ giả không
+        # (ca «dong() không đóng máy chủ» treo là đúng bản chất: máy chủ không đóng thì tiến trình không thoát).
+        return f'TRƯỢT (quá giờ): {ten}'
     finally:
         shutil.rmtree(T, ignore_errors=True)
 

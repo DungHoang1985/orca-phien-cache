@@ -141,8 +141,8 @@ export function goiCong(
       res.on('error', loi)
     })
     req.on('error', loi)
-    // Cổng không trả lời thì phép thử TRƯỢT sau 15 giây, không treo (gặp 17/12/2026 khi chạy ca cố ý sai).
-    req.setTimeout(15_000, () => req.destroy(new Error('goiCong_qua_gio')))
+    // Cổng không trả lời thì phép thử TRƯỢT sau 5 giây, không treo (gặp 17/12/2026 khi chạy ca cố ý sai).
+    req.setTimeout(5_000, () => req.destroy(new Error('goiCong_qua_gio')))
     req.end(than)
   })
 }

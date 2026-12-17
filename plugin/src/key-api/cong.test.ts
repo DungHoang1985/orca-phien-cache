@@ -641,8 +641,13 @@ test('ngắt thật giữa luồng sau sự kiện thứ 3: máy giả thấy h�
         }
       )
       req.on('error', () => {})
+      setTimeout(() => {
+        req.destroy()
+        ok(-1)
+      }, 10_000)
       req.end(than)
     })
+    assert.ok(huyLuc > 0, 'không nhận được 3 sự kiện')
     await cho(300)
     assert.equal(A.nhan.length, 1)
     assert.equal(A.nhan[0].huy, true)
@@ -661,7 +666,7 @@ test('ngắt khi đang gửi thân: nhà cung cấp nhận 0', async () => {
     const than = JSON.stringify(chat())
     await new Promise<void>((ok) => {
       const s = net.connect(b.port, '127.0.0.1', () => {
-        s.write(`POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1:${b.port}\r\nAuthorization: Bearer ${b.token.gia}\r\nContent-Type: application/json\r\nContent-Length: ${than.length + 100}\r\n\r\n${than.slice(0, 10)}`)
+        s.write(`POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1:${b.port}\r\nAuthorization: Bearer ${b.token.gia}\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(than) + 100}\r\n\r\n${than}`)
         setTimeout(() => {
           s.destroy()
           ok()
