@@ -143,7 +143,7 @@ CA: list[tuple] = [
     ('v1-1: nhận dự án chứa mảnh key', 'plugin', K + 'kho-key.ts',
      "    if (typeof o.duAn === 'string' && o.duAn && giongBiMat(o.duAn, o.khoa, this.che)) return { ok: false, ma: 'du_an_giong_key' }\n", ''),
     ('v1-1: nhận tên model chứa mảnh key', 'plugin', K + 'worker-key.ts', "    if (!sach(i.dich)) return { ok: false, ma: 'model_giong_key' }\n", ''),
-    ('v1-1: không dọn dữ liệu cũ khi nạp đủ', 'plugin', K + 'kho-key.ts', '    if (du && (await donCu(', '    if (false && (await donCu('),
+    ('v1-1: không dọn dữ liệu cũ khi nạp đủ', 'plugin', K + 'kho-key.ts', '      if (await donCu(', '      if (false && await donCu('),
     ('v1-2: nhận delta sau finish_reason', 'plugin', K + 'dung-lai.ts', '        if (this.daKetThuc.has(idx)) {', '        if (false) {'),
     # Hàng đợi tuần tự + kiểm thế hệ là hai lớp; ca sai đúng nghĩa bỏ cả hai cho lệnh Đổi.
     ('v1-3: đổi token ghi đè thu hồi', 'plugin', K + 'kho-key.ts', [
@@ -195,15 +195,16 @@ CA: list[tuple] = [
     ('xh-9e: che luồng không giữ ngữ cảnh đã gửi', 'plugin', K + 'che.ts', '    this.ngu = gop.slice(Math.max(0, den - n), den)', "    this.ngu = ''"),
     ('xh-9f: che theo toLowerCase (lệch vị trí với İ)', 'plugin', K + 'che.ts', 'export const haThuong = (s: string) => s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32))', 'export const haThuong = (s: string) => s.toLowerCase()'),
     ('xh-9g: không loại mảnh của từ công khai', 'plugin', K + 'che.ts', '    if (!MANH_CONG_KHAI.has(m)) ra.add(m)', '    ra.add(m)'),
-    ('xh-9h: token chưa có (null) bị coi là nạp thiếu', 'plugin', K + 'kho-key.ts', '      this.tk = await this.secrets.get(BM_TOKEN)\n', "      this.tk = await this.secrets.get(BM_TOKEN)\n      if (this.tk === null) du = false\n"),
-    ('xh-9i: model.dat đổi bộ nhớ trước khi ghi', 'plugin', K + 'worker-key.ts', '    await luuTru.set(KHOA_MODEL, m2)\n    models = m2', '    models = m2\n    await luuTru.set(KHOA_MODEL, m2)'),
+    ('xh-9h: token chưa có (null) bị coi là nạp thiếu', 'plugin', K + 'kho-key.ts', '      this.tk = await hanGio(this.secrets.get(BM_TOKEN))\n', "      this.tk = await hanGio(this.secrets.get(BM_TOKEN))\n      if (this.tk === null) du = false\n"),
+    ('xh-9i: model.dat đổi bộ nhớ trước khi ghi', 'plugin', K + 'worker-key.ts', '      await w.set(KHOA_MODEL, m2)\n      models = m2', '      models = m2\n      await w.set(KHOA_MODEL, m2)'),
     ('xh-9j: thêm key không hoàn tác khi ghi danh mục lỗi', 'plugin', K + 'kho-key.ts', "      this.khoa.delete(id)\n      this.che.bo(khoa)\n      await this.secrets.delete(BM_KEY(id)).catch(() => {})\n", ''),
     ('xh-9k: dọn dữ liệu cũ không bỏ «đã xác minh»', 'plugin', K + 'json-thuan.ts', "        moi = { ...moi, lanTai: { luc: now, ok: false, lyDo: 'du_lieu_cu' } }", '        moi = { ...moi }'),
     ('xh-9l: key mất trong kho bí mật không xóa được (không quên)', 'plugin', K + 'kho-key.ts', '    const quen = this.mat.has(id) || this.loiDoc.has(id)', '    const quen = false'),
     ('xh-9m: blocklist mới dính mảnh vẫn nhận', 'plugin', K + 'khuyen-mai.ts', "      if (kq.ok && !kq.domains.every((d) => this.sach(d))) kq = { ok: false, lyDo: 'giong_bi_mat' }\n", ''),
     ('xh-9n: key trong danh mục đọc ra null coi là đủ', 'plugin', K + 'kho-key.ts', '          mat.add(m.id)\n          du = false\n', '          void 0\n'),
-    ('xh-9o: lệnh bảng không thử nạp lại khi thiếu', 'plugin', K + 'worker-key.ts', '        if (!kho.napDu) {\n          await kho.nap()', '        if (false) {\n          await kho.nap()'),
+    ('xh-9o: lệnh bảng không thử nạp lại khi thiếu', 'plugin', K + 'worker-key.ts', '        if (!kho.napDu || !kho.baoVe.ok) {\n          await kho.nap()', '        if (!kho.baoVe.ok) {\n          await kho.nap()'),
     ('xh-9p: nạp lại lần lỗi đầu sửa storage (lọc kiểu cũ: mọi chuỗi ≥ 8)', 'plugin', K + 'worker-key.ts', "  const sach = (s: string) => !che.coManh(s)\n", "  const sach = (s: string) => !che.coManh(s) && (napDu() || s.length < 8)\n"),
+    ('xh-9u: đổi token gỡ nạp thiếu mà không dọn dữ liệu cũ', 'plugin', K + 'kho-key.ts', '          if (this.napDu) await this.donTrong(w)\n', ''),
     # Phản biện lần 2 sau lần 5.
     ('xh-9q: tên hàm / id công cụ không ghép qua sự kiện SSE', 'plugin', K + 'dung-lai.ts', '    if (this.che.coManh(g)) throw new LoiDinhDang()\n', ''),
     ('xh-9r: trạng thái cổng không được miễn khi nạp thiếu', 'plugin', K + 'worker-key.ts', '() => napDu(), new Set([KHOA_TRANG_THAI]))', '() => napDu(), new Set([]))'),

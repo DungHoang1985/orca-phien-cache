@@ -5,6 +5,13 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 18/12/2026 ~03:45 — chạy trọn ca cố ý sai trên bản cuối (PR #6, task_7a8abdd375c2)
+
+Viết 18/12/2026 ~03:45. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3`, PR #6, các lệnh kiểm ở bàn giao dưới). Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration`.
+Trọn **123 ca** cố ý sai (122 + `xh-9u` mới) một lượt trên bản cuối: **122 trượt đúng**, 1 trượt quá giờ (`dong() không đóng máy chủ`: treo là đúng bản chất ca), **0 HỞ**. Lượt đầu (trên 98dcec89) có 4 ca HỎNG vì đoạn cần đổi không còn khớp mã sau phản biện lần 2 (`v1-1` không dọn dữ liệu cũ, `xh-9h`, `xh-9i`, `xh-9o`): đã sửa định nghĩa ca (không đổi mã), nay trượt đúng; `xh-9o` chỉ bỏ vế `napDu` để vế `baoVe` không đỡ hộ.
+NHẸ §5b mục 5 đã sửa một nửa: `doiToken` gỡ thiếu-do-token nay dọn dữ liệu cũ (`donTrong`, +phép thử, ca `xh-9u`). Để lại: `/v1/models` hiện dữ liệu cũ khi nạp thiếu; bộ dò dùng chung danh sách từ công khai với mã; phép kiểm tĩnh «gọi lại khóa» chỉ xét `napTrong`/`donTrong`.
+Kiểm: `orca plugin test plugin` 255/255; tsc sạch; `test_goi_cong.py` 12/12; `test_vong1.py` 6/6 (có cảnh báo ResourceWarning «Exception ignored» do tệp thử không đóng tệp, không làm trượt).
+
 ## BÀN GIAO 18/12/2026 ~00:30 (lần 5) — NGUYÊN NHÂN GỐC lọt key, đổi sang CỬA VÀO + một khóa ghi (PR #6, task_4b7724cfb8a4)
 
 Viết 18/12/2026 ~00:30 (dừng vì phiên vượt 400K token). **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3`, PR #6, `orca plugin test plugin`, `python -I cong-cu/key-api/test_goi_cong.py`, `python -I cong-cu/thu-ca-sai-key-api.py xh-9`).

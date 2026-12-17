@@ -325,6 +325,14 @@ test('Codex lần 4 ca 4b: cong.token luôn đọc lỗi: chữ mới bị từ 
   assert.deepEqual(await b.rq('model.dat', { dich: 'groq/mot-model-moi', bat: true }), { ok: true })
 })
 
+test('cong.token luôn đọc lỗi: Đổi token gỡ nạp thiếu thì dọn luôn dữ liệu cũ dính mảnh key', async () => {
+  const host = hostMoi({ storage: khoCo({ 'keyApi.models': { 'groq/MNopQRstUVwx': true } }), secrets: { [`key.${ID}`]: K } })
+  const b = await dungWorker(host, { secretsGet: (k) => (k === 'cong.token' ? 'loi' : null) })
+  assert.notDeepEqual(coManh(host.data().storage, [K]), [], 'tiền đề: dữ liệu cũ chưa dọn khi nạp thiếu')
+  assert.equal((await b.rq('cong.doiToken')).ok, true)
+  assert.deepEqual(coManh(host.data().storage, [K]), [])
+})
+
 test('Codex lần 4 ca 4c: key trong danh mục đọc ra null: hiện mất key, chặn chữ mới; xóa key đó thì dùng tiếp', async () => {
   const host = hostMoi({ storage: khoCo(), secrets: {} })
   const b = await dungWorker(host)

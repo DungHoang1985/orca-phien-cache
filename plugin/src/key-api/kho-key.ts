@@ -170,17 +170,19 @@ export class KhoKey {
     this.meta = meta
     this.napDu = du
     if (daXoa.size) await this.luuTrong(w, meta.filter((m) => !daXoa.has(m.id))).catch(() => {})
-    // Dữ liệu ghi bởi bản trước KhoGhi: dọn một lần khi đã biết đủ bí mật (với dữ liệu mới, không đổi gì).
-    if (du) {
-      try {
-        if (await donCu(w, (s) => this.che.coManh(s), await w.keys(), this.now())) {
-          const v2 = await w.get(KHOA_DS)
-          if (Array.isArray(v2)) this.meta = (v2 as KeyMeta[]).filter((m) => m && typeof m.id === 'string' && laNha(m.nha))
-        }
-      } catch {
-        // Dọn lỗi: coi như chưa đủ (không nhận chữ mới), lệnh bảng sau nạp và dọn lại.
-        this.napDu = false
+    if (du) await this.donTrong(w)
+  }
+
+  /** Dữ liệu ghi bởi bản trước KhoGhi: dọn khi đã biết đủ bí mật (với dữ liệu mới, không đổi gì). */
+  private async donTrong(w: Viet): Promise<void> {
+    try {
+      if (await donCu(w, (s) => this.che.coManh(s), await w.keys(), this.now())) {
+        const v2 = await w.get(KHOA_DS)
+        if (Array.isArray(v2)) this.meta = (v2 as KeyMeta[]).filter((m) => m && typeof m.id === 'string' && laNha(m.nha))
       }
+    } catch {
+      // Dọn lỗi: coi như chưa đủ (không nhận chữ mới), lệnh bảng sau nạp và dọn lại.
+      this.napDu = false
     }
   }
 
@@ -370,6 +372,7 @@ export class KhoKey {
         if (this.tokenLoi) {
           this.tokenLoi = false
           this.napDu = this.baoVe.ok && this.mat.size === 0
+          if (this.napDu) await this.donTrong(w)
         }
         // Thu hồi đã đến trong lúc chờ: không bật lại token (lệnh thu hồi đang xếp sau sẽ xóa cả hai nơi).
         if (theHe !== this.theHe) return { ok: false, ma: 'da_thu_hoi' }
