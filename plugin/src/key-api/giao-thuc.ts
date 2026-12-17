@@ -15,6 +15,8 @@ export type DongKey = {
   gioiHanNgay?: number
   them: number
   choXoa?: boolean
+  /** Kho bí mật không đọc được key này (mất hoặc đọc lỗi): plugin không nhận chữ mới tới khi anh xóa nó. */
+  matKhoa: boolean
   phanTram: number | null
   so429: number
   luot: number

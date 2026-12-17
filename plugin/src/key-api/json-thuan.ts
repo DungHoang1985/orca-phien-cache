@@ -1,3 +1,5 @@
+import { TU_CONG_KHAI } from './tu-cong-khai'
+
 // Chỉ JSON thuần đi qua ranh giới bảng ↔ worker và vào storage. Orca từ chối `undefined` (invalid_params /
 // "persist values must be plain JSON"). Lỗi này gặp HAI lần khi viết Key API (17/12/2026: storage của kho
 // key, rồi `plugin.request` của bảng), nên mọi lần ghi storage và gọi worker trong key-api/ phải đi qua
@@ -12,77 +14,139 @@ export function khoJson(kho: { get(k: string): Promise<unknown>; set(k: string, 
   return { get: (k) => kho.get(k), set: (k, v) => kho.set(k, jsonThuan(v)) }
 }
 
-/** Chữ thay cho một chuỗi bị lọc (cùng chữ kho-key.ts dùng cho nhãn/dự án bị che). */
+/** Chữ thay cho một chuỗi bị che khi dọn dữ liệu cũ (cùng chữ kho-key.ts dùng cho nhãn/dự án). */
 export const DA_CHE = 'da-che'
 
+/** Lỗi của kho ghi: lệnh của bảng trả đúng mã này (không trả thông điệp). */
+export class LoiGhi extends Error {
+  constructor(readonly ma: 'khoa_khong_hop_le' | 'giong_key' | 'nap_thieu' | 'quet_loi') {
+    super(ma)
+  }
+}
+
+/** Mọi chữ trong một giá trị JSON: mọi chuỗi và mọi khóa đối tượng. */
+export function chuTrong(v: unknown, ra: string[] = []): string[] {
+  if (typeof v === 'string') ra.push(v)
+  else if (Array.isArray(v)) for (const x of v) chuTrong(x, ra)
+  else if (v && typeof v === 'object')
+    for (const [k, x] of Object.entries(v)) {
+      ra.push(k)
+      chuTrong(x, ra)
+    }
+  return ra
+}
+
+type KhoGoc = KhoThuan & { keys(): Promise<string[]> }
+
+/** Quyền ghi bên trong một đoạn độc quyền của KhoGhi; hết hiệu lực khi đoạn kết thúc. */
+export type Viet = {
+  get(k: string): Promise<unknown>
+  /** Các khóa `keyApi.*` đang lưu. */
+  keys(): Promise<string[]>
+  set(k: string, v: unknown): Promise<void>
+  /** Mọi khóa `keyApi.*` đã lưu có chữ nào chứa mảnh trong tập không. Đọc lỗi → ném LoiGhi('quet_loi'). */
+  coManhTrongKho(co: (s: string) => boolean): Promise<boolean>
+}
+
 /**
- * HÀM LỌC CUỐI ở điểm ra (Codex xác nhận hẹp lần 3, lỗi lọt key lần thứ 4: thôi vá từng đường).
- * Mọi giá trị ghi storage và mọi dữ liệu trả bảng của Key API đi qua đây; `sach` hỏi danh sách bí mật
- * HIỆN HÀNH ngay lúc gọi (không dùng bản chụp), so mảnh không phân biệt hoa thường.
- * - chuỗi không sạch → `da-che` (giữ đủ trường của một mục: tin, metadata key);
- * - khóa đối tượng không sạch → bỏ mục đó (tên model, khóa trạng thái nghỉ…);
- * - phần tử chuỗi của mảng không sạch → bỏ (goChan, danh sách model id);
- * - phần tử khác: lọc đệ quy. Số, boolean, null giữ nguyên.
+ * KHO GHI DUY NHẤT của worker Key API (NGUYEN-NHAN-GOC.md §3). Giữ bất biến «storage `keyApi.*` không chứa mảnh
+ * của bí mật đã nhận» bằng CỬA VÀO, không sửa dữ liệu đã lưu:
+ *  1. mọi lần ghi, và mọi lần nhận bí mật mới (`doc`), chạy tuần tự dưới MỘT khóa;
+ *  2. lần ghi có chữ dính mảnh bí mật hiện hành → từ chối (LoiGhi 'giong_key'), không đổi gì;
+ *  3. danh sách bí mật chưa đủ (`napDu` sai) → chỉ nhận lần ghi không thêm chữ mới so với bản đang lưu
+ *     (bật/tắt, giới hạn, xóa) và khóa trong `mienNapThieu` (trạng thái cổng: chỉ số, mã, ID, tên đã nhận).
  */
-export function locRa(v: unknown, sach: (s: string) => boolean): unknown {
-  if (typeof v === 'string') return sach(v) ? v : DA_CHE
-  if (Array.isArray(v)) return v.filter((x) => typeof x !== 'string' || sach(x)).map((x) => locRa(x, sach))
+export class KhoGhi {
+  private hang: Promise<unknown> = Promise.resolve()
+  constructor(
+    private kho: KhoGoc,
+    private coManh: (s: string) => boolean,
+    private napDu: () => boolean,
+    private mienNapThieu: ReadonlySet<string> = new Set(),
+    private tienTo = 'keyApi.'
+  ) {}
+
+  get(k: string): Promise<unknown> {
+    return this.kho.get(k)
+  }
+  set(k: string, v: unknown): Promise<void> {
+    return this.doc((w) => w.set(k, v))
+  }
+  /** Chạy `fn` độc quyền; `fn` chỉ ghi qua `w` (gọi `set`/`doc` lồng bên trong sẽ chờ mãi, nên không làm). */
+  doc<T>(fn: (w: Viet) => Promise<T>): Promise<T> {
+    const viec = this.hang.then(async () => {
+      let het = false
+      const w: Viet = {
+        get: (k) => this.kho.get(k),
+        keys: async () => (await this.kho.keys()).filter((k) => k.startsWith(this.tienTo)),
+        set: async (k, v) => {
+          if (het) throw new LoiGhi('khoa_khong_hop_le')
+          await this.ghi(k, v)
+        },
+        coManhTrongKho: async (co) => {
+          let ds: string[]
+          try {
+            ds = await this.kho.keys()
+            for (const k of ds) if (k.startsWith(this.tienTo) && chuTrong(await this.kho.get(k)).some(co)) return true
+          } catch {
+            throw new LoiGhi('quet_loi')
+          }
+          return false
+        }
+      }
+      try {
+        return await fn(w)
+      } finally {
+        het = true
+      }
+    })
+    this.hang = viec.catch(() => {})
+    return viec
+  }
+  private async ghi(k: string, v: unknown): Promise<void> {
+    if (typeof k !== 'string' || !k.startsWith(this.tienTo)) throw new LoiGhi('khoa_khong_hop_le')
+    const j = jsonThuan(v) ?? null
+    const chu = chuTrong(j)
+    if (chu.some(this.coManh)) throw new LoiGhi('giong_key')
+    if (!this.napDu() && !this.mienNapThieu.has(k)) {
+      // Chữ mới chỉ được là từ công khai (tên trường như `choXoa` khi đánh dấu chờ xóa), không phải chữ tự nhập.
+      const cu = new Set(chuTrong(await this.kho.get(k)))
+      if (chu.some((s) => !cu.has(s) && !TU_CONG_KHAI.includes(s.replace(/[A-Z]/g, (c) => c.toLowerCase())))) throw new LoiGhi('nap_thieu')
+    }
+    await this.kho.set(k, j)
+  }
+}
+
+/**
+ * Dọn DỮ LIỆU CŨ (ghi bởi bản trước khi có KhoGhi) một lần lúc khởi động, khi đã nạp đủ bí mật. Với dữ liệu ghi
+ * bởi bản này, bất biến đã giữ nên không đổi gì. Chuỗi dính mảnh → `da-che`; khóa đối tượng dính mảnh → bỏ mục;
+ * phần tử chuỗi của mảng → bỏ. Bỏ tên miền khỏi blocklist (`keyApi.km.loc`) thì lần tải gần nhất thành hỏng:
+ * mất «đã xác minh», link không mở được tới lần tải tốt sau (Codex lần 4, NẶNG 5).
+ */
+export function lamSach(v: unknown, co: (s: string) => boolean): unknown {
+  if (typeof v === 'string') return co(v) ? DA_CHE : v
+  if (Array.isArray(v)) return v.filter((x) => typeof x !== 'string' || !co(x)).map((x) => lamSach(x, co))
   if (v && typeof v === 'object') {
     const ra: Record<string, unknown> = {}
-    for (const [k, x] of Object.entries(v)) if (sach(k)) ra[k] = locRa(x, sach)
+    // `id` do mã tự sinh: không bao giờ đổi (đổi thì key mồ côi).
+    for (const [k, x] of Object.entries(v)) if (!co(k)) ra[k] = k === 'id' ? x : lamSach(x, co)
     return ra
   }
   return v
 }
-
-type KhoGoc = KhoThuan & { keys(): Promise<string[]> }
-export type KhoRa = KhoThuan & { quetLai(): Promise<void> }
-
-/**
- * Kho ghi DUY NHẤT của worker Key API (kể cả danh mục key của kho-key.ts). Mọi lần ghi:
- *  1. xếp hàng tuần tự (không hai lần ghi chạy xen nhau);
- *  2. nếu danh sách bí mật đã đổi từ lần quét trước (`phienBan`), quét lại mọi khóa `keyApi.*` đã lưu;
- *  3. lọc giá trị bằng `locRa` NGAY lúc ghi; ghi xong mà danh sách bí mật đã đổi giữa chừng (key thêm trong
- *     lúc storage.set đang chạy) thì lọc lại và ghi lại.
- * `quetLai()` để worker gọi ngay sau khi thêm key.
- */
-export function khoSach(kho: KhoGoc, sach: (s: string) => boolean, phienBan: () => number = () => 0, tienTo = 'keyApi.'): KhoRa {
-  let hang: Promise<unknown> = Promise.resolve()
-  let daQuet = phienBan()
-  const xep = <T>(f: () => Promise<T>): Promise<T> => {
-    const v = hang.then(f)
-    hang = v.catch(() => {})
-    return v
-  }
-  const ghi = async (k: string, v: unknown) => {
-    for (let lan = 0; lan < 5; lan++) {
-      const pb = phienBan()
-      await kho.set(k, locRa(v, sach))
-      if (phienBan() === pb) return
+export async function donCu(w: Viet, co: (s: string) => boolean, khoa: string[], now: number): Promise<boolean> {
+  let doi = false
+  for (const k of khoa) {
+    const v = await w.get(k)
+    if (!chuTrong(v).some(co)) continue
+    let moi = lamSach(v, co) as Record<string, any>
+    if (k === 'keyApi.km.loc' && moi && typeof moi === 'object') {
+      const cu = v as Record<string, any>
+      if (JSON.stringify(cu.banTot ?? null) !== JSON.stringify(moi.banTot ?? null) || JSON.stringify(cu.tungChan ?? {}) !== JSON.stringify(moi.tungChan ?? {}))
+        moi = { ...moi, lanTai: { luc: now, ok: false, lyDo: 'du_lieu_cu' } }
     }
+    await w.set(k, moi)
+    doi = true
   }
-  // Chỉ đánh dấu đã quét khi quét TRỌN; lỗi giữa chừng thì lần ghi sau quét lại.
-  const quet = async () => {
-    const pb = phienBan()
-    for (const k of await kho.keys()) {
-      if (!k.startsWith(tienTo)) continue
-      const v = await kho.get(k)
-      if (JSON.stringify(locRa(v, sach)) !== JSON.stringify(v)) await ghi(k, v)
-    }
-    daQuet = pb
-  }
-  return {
-    get: (k) => kho.get(k),
-    set: (k, v) => {
-      // Chỉ khóa `keyApi.*` (đúng phạm vi quét lại) và khóa sạch.
-      if (!k.startsWith(tienTo) || !sach(k)) return Promise.reject(new Error('khoa_khong_hop_le'))
-      const j = jsonThuan(v) ?? null
-      return xep(async () => {
-        // Quét lỗi không được làm mất lần ghi này (vd. danh mục key ngay sau khi thêm key).
-        if (phienBan() !== daQuet) await quet().catch(() => {})
-        await ghi(k, j)
-      })
-    },
-    quetLai: () => xep(quet)
-  }
+  return doi
 }

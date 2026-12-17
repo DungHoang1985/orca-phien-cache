@@ -1,9 +1,21 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 17/12/2026 ~20:15 (worker của Thủy Còi, lọc ở điểm ra). Trước đó: ~18:20 (3 chỗ sau phản biện 70a26208). Trước đó: 17/12/2026 tối (NẶNG 1 Codex lần 2). Trước đó: 17/12/2026 (tab Key API Đợt 1). Trước đó: 16/12/2026, khoảng 09:55.
+Cập nhật: 18/12/2026 ~00:30 (lần 5, nguyên nhân gốc lọt key). Trước đó: 17/12/2026 ~20:15 (lọc ở điểm ra).
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
+
+## BÀN GIAO 18/12/2026 ~00:30 (lần 5) — NGUYÊN NHÂN GỐC lọt key, đổi sang CỬA VÀO + một khóa ghi (PR #6, task_4b7724cfb8a4)
+
+Viết 18/12/2026 ~00:30 (dừng vì phiên vượt 400K token). **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3`, PR #6, `orca plugin test plugin`, `python -I cong-cu/key-api/test_goi_cong.py`, `python -I cong-cu/thu-ca-sai-key-api.py xh-9`).
+Kỹ năng nên gọi: `orca-plugin-authoring` (testing), `agent-skills:security-and-hardening`, `orchestration` (gửi Codex soát). Nhánh `DungHoang1985/key-api-tab`, PR #6 nháp, **chưa gộp**. SHA trước `4b87cfce`; SHA sau: `git log -1`. Nhãn `cho-duet` đã được gỡ từ 17/12 13:21 (thay bằng `duet-chua-duyet`, không đụng).
+
+**Nguyên nhân gốc (docs/key-api/NGUYEN-NHAN-GOC.md):** bất biến «không đâu chứa mảnh key» đặt trên nội dung và giữ bằng bộ lọc chạy SAU (quét lại, sửa dữ liệu đã lưu khi danh sách bí mật đổi), trong khi danh sách bí mật đổi bất đồng bộ với lần ghi và bộ lọc không phân biệt cấu trúc với dữ liệu → ba họ lỗi: đua, lọc phá dữ liệu, lọc thiếu ở HTTP.
+**Cách mới:** `KhoGhi` (json-thuan.ts) là kho ghi duy nhất; mọi lần ghi `keyApi.*` và mọi lần nhận bí mật (`key.them`, `doiToken`) chạy dưới MỘT khóa; lần ghi dính mảnh → từ chối, không sửa; nhận key → quét storage trước, có mảnh thì `key_trung_du_lieu`; nạp thiếu bí mật → không nhận chữ mới (trừ `keyApi.trangThai`); mảnh của từ công khai (`tu-cong-khai.ts`) loại khỏi tập mảnh; HTTP che MẢNH không phân biệt hoa thường, luồng giữ 7+7 ký tự, tên hàm/id công cụ kiểm trên chuỗi ghép; dữ liệu cũ dọn một lần khi nạp đủ. Bỏ `locRa`, `khoSach`, `quetLai`, `locBiMat`, `locMeta`.
+**Phản biện Opus chỉ đọc:** lần 1 (trước mã) 4 NẶNG 5 VỪA 3 NHẸ, lần 2 (trên mã) 1 NẶNG 3 VỪA 3 NHẸ — xử lý và phần chưa sửa ghi ở NGUYEN-NHAN-GOC.md §5, §5b, §6.
+
+**Kiểm (18/12 ~00:25, không qua `cho_may` theo lệnh Thủy Còi vì máy bận pytest dự án khác):** `orca plugin test plugin` **254/254**; tsc sạch (TypeScript 5 + `@types/node@22` + kiểu Orca, cấu hình tạm ở `%TEMP%/tsc-key-api/tsconfig.kiem.json`); `test_goi_cong.py` 12/12, `test_vong1.py` 6/6. Ca cố ý sai: trọn bộ 118 ca chạy một lượt trên bản giữa chừng → 114 trượt đúng, 4 HỞ (đã làm chặt phép thử, chạy riêng lại: trượt đúng); thêm `xh-9q..t` (4 ca, trượt đúng). **Chưa chạy lại trọn 122 ca trên bản cuối** — việc đầu tiên của phiên sau.
+**Việc còn lại:** chạy trọn ca cố ý sai; mục «chưa sửa» ở §5b; gửi Codex soát (Claude viết thì Codex soát).
 
 ## BÀN GIAO 17/12/2026 (lần 4) — LỌC Ở ĐIỂM RA sau Codex xác nhận hẹp lần 3 (PR #6, task_3691ea5bd407)
 

@@ -4,7 +4,8 @@
 // - RSS và hai danh mục chỉ là ĐẦU MỐI, chưa kiểm ưu đãi có thật.
 // - Không tự đăng ký, không tự mở trang, không đưa trang lạ cho tác tử AI.
 import { docThan, LoiGoiRa, type GoiRa } from './goi-ra'
-import { apBlocklist, apWatchlist, docBlocklist, docWatchlist, NGAY, tenMienTrongChu, trangThaiLocRong, xetBanMoi, type TrangThaiLoc } from './km-loc'
+import { chuTrong } from './json-thuan'
+import { apBlocklist, apWatchlist, docBlocklist, docWatchlist, NGAY, tenMienTrongChu, trangThaiLocRong, xetBanMoi, type KetQuaNhan, type TrangThaiLoc } from './km-loc'
 
 export const KM_URL = {
   rss: 'https://www.youtube.com/feeds/videos.xml?channel_id=UC30RbSbz2RSeYSQ_1SeAUHg',
@@ -115,11 +116,13 @@ export class KhuyenMai {
     private log: (s: string) => void = () => {},
     /** Tín hiệu vòng đời worker: tắt plugin thì hủy nguồn đang tải và không tải nguồn kế (điểm 14). */
     private song?: AbortSignal,
-    /** Tên miền gỡ chặn được phép lưu (không chứa mảnh bí mật); hỏi lại NGAY trước mỗi lần ghi (NẶNG 1). */
+    /** Chữ MỚI (tải về, anh nhập) được nhận khi không chứa mảnh bí mật. Chỉ xét dữ liệu mới ở cửa vào; dữ liệu
+     *  đã lưu không bao giờ bị sửa. Kho ghi (KhoGhi) kiểm lại lúc ghi, dưới cùng khóa với lúc nhận key. */
     private sach: (s: string) => boolean = () => true
   ) {}
 
-  /** Hàng đợi ghi `keyApi.km.loc`: mỗi lần cập nhật đọc bản MỚI NHẤT, áp `fn`, lọc `goChan` rồi mới ghi.
+  /** Hàng đợi ghi `keyApi.km.loc`: mỗi lần cập nhật đọc bản MỚI NHẤT, áp `fn` rồi ghi (thứ tự khóa: hàng đợi
+   *  này NGOÀI, khóa của KhoGhi TRONG; việc giữ khóa KhoGhi không bao giờ gọi vào đây).
    *  Mọi lần ghi khóa này đều đi qua đây (phép kiểm tĩnh); không giữ bản đọc từ trước khi tải mạng. */
   private hangGhi: Promise<unknown> = Promise.resolve()
   /** Một hàng đợi cho mọi lần đọc-sửa-ghi của mục này (`km.loc`, `km.tin`, `km.chup`). */
@@ -133,9 +136,8 @@ export class KhuyenMai {
       const cu = await this.loc()
       const moi = fn(cu)
       if (moi === null) return cu
-      const ghi = { ...moi, goChan: moi.goChan.filter((d) => this.sach(d)) }
-      await this.kho.set(KHOA_LOC, ghi)
-      return ghi
+      await this.kho.set(KHOA_LOC, moi)
+      return moi
     })
   }
   /** `keyApi.km.tin`: áp `fn` lên bản mới nhất trong hàng đợi (daXem không bị kiem ghi đè). */
@@ -204,9 +206,15 @@ export class KhuyenMai {
     const bl = await this.tai(KM_URL.blocklist)
     const wl = await this.tai(KM_URL.watchlist)
     // Blocklist: bỏ cả bản mới nếu sai một điều kiện bất kỳ. Áp lên bản mới nhất, trong hàng đợi ghi.
+    // Bản mới có tên miền chứa mảnh bí mật: coi như tải hỏng (giữ bản cũ, mất «đã xác minh»; không xóa tên miền
+    // nào đã chặn — Codex lần 4, NẶNG 5).
+    const wlMoi = wl === null ? null : docWatchlist(wl)
+    const wlSach = wlMoi && chuTrong(wlMoi).every((x) => this.sach(x)) ? wlMoi : null
     const st = await this.capNhatLoc((cu) => {
-      const s1 = apBlocklist(cu, bl === null ? { ok: false, lyDo: 'tai_loi' } : xetBanMoi(docBlocklist(bl), cu.banTot?.domains.length ?? null, ep), now)
-      return apWatchlist(s1, wl === null ? null : docWatchlist(wl), now, ep)
+      let kq: KetQuaNhan = bl === null ? { ok: false, lyDo: 'tai_loi' } : xetBanMoi(docBlocklist(bl), cu.banTot?.domains.length ?? null, ep)
+      if (kq.ok && !kq.domains.every((d) => this.sach(d))) kq = { ok: false, lyDo: 'giong_bi_mat' }
+      const s1 = apBlocklist(cu, kq, now)
+      return apWatchlist(s1, wlSach, now, ep)
     })
     if (!st.lanTai?.ok) this.log(`[km] bo_ban_moi ${st.lanTai?.lyDo}`)
 
@@ -221,7 +229,7 @@ export class KhuyenMai {
       try {
         const k = soFreeLlm(JSON.parse(fl), chup.nha ?? null, now)
         moi.push(...k.tin)
-        chupMoi.nha = k.chup
+        chupMoi.nha = Object.fromEntries(Object.entries(k.chup).filter(([slug, v]) => [slug, v.free, v.web].every((x) => this.sach(x))))
       } catch {
         this.log('[km] free_llm_sai_dinh_dang')
       }
@@ -230,7 +238,7 @@ export class KhuyenMai {
       try {
         const k = soClaw(JSON.parse(cl), chup.claw ?? null, now)
         moi.push(...k.tin)
-        chupMoi.claw = k.chup
+        chupMoi.claw = k.chup.filter((x) => this.sach(x))
       } catch {
         this.log('[km] claw_sai_dinh_dang')
       }
@@ -238,7 +246,8 @@ export class KhuyenMai {
     let soTinMoi = 0
     await this.capNhatTin((cu) => {
       const daCo = new Set(cu.map((t) => t.id))
-      const them = moi.filter((t) => !daCo.has(t.id)).map((t) => ({ ...t, daXem: false }))
+      // Mục tin mới có chữ chứa mảnh bí mật: bỏ mục (chỉ dữ liệu mới; tin đã lưu không bị sửa).
+      const them = moi.filter((t) => !daCo.has(t.id) && chuTrong(t).every((x) => this.sach(x))).map((t) => ({ ...t, daXem: false }))
       soTinMoi = them.length
       return [...them, ...cu].filter((t) => now - (t.luc || now) <= GIU_TIN_MS || !t.luc).slice(0, 300)
     })
@@ -252,11 +261,6 @@ export class KhuyenMai {
       t.daXem = true
       return ds
     })
-  }
-
-  /** Bỏ khỏi danh sách gỡ chặn mọi tên miền chứa mảnh bí mật (NẶNG 1); ghi lại nếu đổi. */
-  async locBiMat(): Promise<void> {
-    await this.capNhatLoc((st) => (st.goChan.every((d) => this.sach(d)) ? null : st))
   }
 
   async goChan(d: string): Promise<void> {

@@ -8,7 +8,7 @@ import { afterEach, assert, mockHost, mountWorker, test, type TestWorker } from 
 import { BoChe } from './che'
 import { KhoKey, type GhiCred } from './kho-key'
 import { KhuyenMai, KM_URL } from './khuyen-mai'
-import { cho, choiceOk, dungCong, donDep, goiCong, keyCua, keyGia, maLoiCua, mayGia, traJson } from './thu-chung'
+import { cho, choiceOk, dungCong, donDep, goiCong, keyCua, keyGia, maLoiCua, mayGia, traJson, khoKeyThu } from './thu-chung'
 import { congHienTai, kichHoatKeyApi, tatKeyApi, type TuyChonKeyApi } from './worker-key'
 
 afterEach(async () => {
@@ -61,7 +61,8 @@ test('điểm 1: dự án chứa key (hay phần ≥ 8 ký tự của key) bị 
   const k = keyGia().slice(0, 30)
   for (const duAn of [k, 'x' + k.slice(3, 12)]) {
     const kq = await w.request('key.them', { nha: 'groq', nhan: 'nhan', khoa: k, duAn }, KEY_PANEL)
-    assert.equal(kq.ok, false, duAn)
+    // Đúng mã của lớp kiểm nhập (KhoGhi cũng chặn lúc ghi, nhưng mỗi lớp có phép kiểm riêng).
+    assert.deepEqual(kq, { ok: false, ma: 'du_an_giong_key' }, duAn)
   }
   const toanBo = JSON.stringify(await w.request('key.ds', undefined, KEY_PANEL)) + JSON.stringify(w.host.data().storage)
   assert.equal(toanBo.includes(k), false)
@@ -70,8 +71,11 @@ test('điểm 1: dự án chứa key (hay phần ≥ 8 ký tự của key) bị 
 test('điểm 1: tên model chứa key (mới hay đã lưu) bị từ chối và không hiện ở /v1/models, chuoi.ds', async () => {
   const k = keyGia()
   const A = await mayGia((_q, r) => traJson(r, 200, choiceOk()))
-  const { w } = await dungWorker({ tc: { cfg: { baseUrl: { groq: A.url } }, dichThem: [A.url] }, storage: { 'keyApi.models': { [`groq/${k}`]: true, 'groq/m': true } } })
-  await w.request('key.them', { nha: 'groq', nhan: 'a', khoa: k }, KEY_PANEL)
+  const k2 = keyGia()
+  const { w } = await dungWorker({ tc: { cfg: { baseUrl: { groq: A.url } }, dichThem: [A.url] }, storage: { 'keyApi.models': { [`groq/${k2}`]: true, 'groq/m': true } } })
+  // Tên model đã lưu chứa key k2: k2 không được nhận (lần 5; trước đây nhận rồi lọc bảng model).
+  assert.deepEqual(await w.request('key.them', { nha: 'groq', nhan: 'a', khoa: k2 }, KEY_PANEL), { ok: false, ma: 'key_trung_du_lieu' })
+  assert.equal((await w.request('key.them', { nha: 'groq', nhan: 'a', khoa: k }, KEY_PANEL)).ok, true)
   const kq = await w.request('model.dat', { dich: `groq/x${k.slice(4, 20)}`, bat: true }, KEY_PANEL)
   assert.equal(kq.ok, false)
   await w.request('cong.doiToken', undefined, KEY_PANEL)
@@ -83,7 +87,7 @@ test('điểm 1: tên model chứa key (mới hay đã lưu) bị từ chối v�
   assert.equal(JSON.stringify(w.host.data().storage).includes(k), false)
 })
 
-test('điểm 1: metadata đã lưu từ trước chứa key: nạp lại thì lọc khỏi storage và key.ds', async () => {
+test('điểm 1: metadata đã lưu từ trước chứa key (dữ liệu cũ): nạp lại thì dọn khỏi storage và key.ds', async () => {
   const k = keyGia()
   const { w } = await dungWorker({
     storage: { 'keyApi.keys': [{ id: 'a1', nha: 'groq', nhan: 'ok', duoi: k.slice(-4), bat: true, them: 1, duAn: k.slice(0, 30) }] }
@@ -94,8 +98,8 @@ test('điểm 1: metadata đã lưu từ trước chứa key: nạp lại thì l
       capabilities: ['storage:own', 'settings:own', 'secrets:own'],
       results: { 'secrets.protection': { status: 'os-keyring' } },
       settings: { taiTinKhuyenMai: false },
-      storage: { 'keyApi.keys': [{ id: 'a1', nha: 'groq', nhan: 'ok', duoi: k.slice(-4), bat: true, them: 1, duAn: k.slice(0, 30) }] } as any,
-      secrets: { 'key.a1': k }
+      storage: { 'keyApi.keys': [{ id: 'a1a1a1a1a1a1', nha: 'groq', nhan: 'ok', duoi: k.slice(-4), bat: true, them: 1, duAn: k.slice(0, 30) }] } as any,
+      secrets: { 'key.a1a1a1a1a1a1': k }
     })
   })
   assert.equal(JSON.stringify(await w2.request('key.ds', undefined, KEY_PANEL)).includes(k.slice(0, 30)), false)
@@ -164,6 +168,30 @@ test('điểm 2: delta sau finish_reason của cùng index bị từ chối; kh�
     .replace(/[^A-Za-z0-9]/g, '')
   assert.equal(ghep.includes(k1.khoa), false)
   assert.equal(t.body.includes(k1.khoa.slice(20)), false)
+  await b.dong()
+  await A.dong()
+})
+
+test('điểm 2 (che mảnh, lần 5): key chia mảnh 7 ký tự, có finish_reason giữa chừng: khách không nhận mảnh 8 ký tự nào', async () => {
+  const k1 = keyCua('groq', 'k1')
+  const ev = (o: unknown) => `data: ${JSON.stringify(o)}\n\n`
+  const A = await mayGia((_q, r) => {
+    r.writeHead(200, { 'Content-Type': 'text/event-stream' })
+    r.end(ev({ choices: [{ index: 0, delta: { content: k1.khoa.slice(0, 7) }, finish_reason: 'stop' }] }) + ev({ choices: [{ index: 0, delta: { content: k1.khoa.slice(7, 14) } }] }) + 'data: [DONE]\n\n')
+  })
+  const b = await dungCong({ baseUrl: { groq: A.url }, keys: [k1], models: [M] })
+  try {
+    const t = await goiCong(b, { body: chat(M, { stream: true }) })
+    const chu = t.body
+      .split('\n\n')
+      .filter((x) => x.startsWith('data: {'))
+      .map((x) => (JSON.parse(x.slice(6)).choices ?? []).map((c: { delta?: { content?: string } }) => c.delta?.content ?? '').join(''))
+      .join('')
+    for (let i = 0; i + 8 <= 14; i++) assert.equal(chu.toLowerCase().includes(k1.khoa.slice(i, i + 8).toLowerCase()), false, chu)
+  } finally {
+    await b.dong()
+    await A.dong()
+  }
 })
 
 test('điểm 2: chunk usage không có choice sau finish_reason vẫn được nhận', async () => {
@@ -191,7 +219,7 @@ test('điểm 3: đổi token đang chờ Credential Manager, thu hồi xen vào
     return Promise.resolve(true)
   }
   const bm = new Map<string, string>([['cong.token', 'token-cu-' + keyGia()]])
-  const kho = new KhoKey(
+  const kho = khoKeyThu(
     {
       host: { has: () => true, call: async () => ({ status: 'os-keyring' }) },
       secrets: { get: async (k) => bm.get(k) ?? null, set: async (k, v) => void bm.set(k, v), delete: async (k) => void bm.delete(k) },
@@ -262,7 +290,7 @@ test('điểm 5: đổi cổng (khởi động lại cổng) không nạp lại 
 test('điểm 6: secrets.delete lỗi: xóa trả mã lỗi, key bị tắt và chờ xóa, thử lại được', async () => {
   let loi = true
   const bm = new Map<string, string>()
-  const kho = new KhoKey(
+  const kho = khoKeyThu(
     {
       host: { has: () => true, call: async () => ({ status: 'os-keyring' }) },
       secrets: {

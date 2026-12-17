@@ -227,6 +227,7 @@ Nguyên tắc: **dữ liệu trả lại cho khách do cổng tự dựng.** Kh�
   - `[DONE]`: gửi.
   - Sự kiện có `error`, không phân tích được, hay vượt 1 MB: thay bằng một sự kiện lỗi tự dựng có mã, rồi đóng luồng.
   - Dòng `event:`, `id:`, `retry:` và chú thích `:` của nhà cung cấp: bỏ.
+- **Đổi ở lần 5 (17/12/2026, `NGUYEN-NHAN-GOC.md`):** storage và bảng không còn lớp lọc ở điểm ra; bất biến giữ ở cửa vào dưới một khóa ghi (`KhoGhi`). Phản hồi cho khách che MẢNH ≥ 8 ký tự không phân biệt hoa thường (không chỉ nguyên key). Đoạn dưới là thiết kế cũ.
 - **Lớp che cuối** chạy trên **mọi chuỗi đi ra**: phản hồi thành công (kể cả `content`, `arguments`, `tool_calls[].id`), phản hồi lỗi, `orca.log`, `storage`, thông báo panel.
   1. Thay **mọi key đã lưu và token nội bộ** đang có trong bộ nhớ bằng so khớp chính xác.
   2. Sau đó, riêng với log, `storage` và panel, chạy thêm bảng `PATTERNS`. Phản hồi cho khách không chạy `PATTERNS`, để không làm hỏng mã hay văn bản bình thường do model viết ra.

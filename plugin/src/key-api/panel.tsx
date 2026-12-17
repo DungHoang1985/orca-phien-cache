@@ -89,6 +89,12 @@ const MA_CHU: Record<string, string> = {
   khong_ket_noi: 'Không kết nối được.',
   tat: 'Công tắc «Tải tin khuyến mại» đang tắt (Cài đặt của plugin).',
   model_sai: 'Tên phải dạng nhà/model.',
+  key_trung_du_lieu: 'Dữ liệu đã lưu (nhãn, tên model/chuỗi, tên miền, tin) có một đoạn ≥ 8 ký tự trùng key này. Không thêm key; đổi hay xóa chỗ đó (có thể đã dán nhầm key) rồi thêm lại.',
+  quet_loi: 'Không đọc được dữ liệu đã lưu để kiểm trước khi nhận key: chưa thêm. Thử lại.',
+  nap_thieu: 'Kho bí mật chưa đọc được hết key (xem dòng «mất key»): tạm không nhận chữ mới. Xóa key đó, hoặc thử lại sau.',
+  giong_key: 'Chữ này trùng một đoạn của key đã lưu: không ghi.',
+  model_giong_key: 'Tên model trùng một đoạn của key đã lưu.',
+  ten_mien_sai: 'Tên miền không hợp lệ hoặc trùng một đoạn của key đã lưu.',
   cong_dang_ban: 'Cổng đang bận (chương trình khác đang nghe). Đổi cổng trong Cài đặt; plugin không tự dò cổng khác.'
 }
 /** Chỗ DUY NHẤT trong bảng gọi worker: đầu vào làm sạch về JSON thuần. */
@@ -144,6 +150,7 @@ export async function moLink(url: string): Promise<void> {
 }
 
 function mauKey(d: DongKey): { tone: Tone; chu: string } {
+  if (d.matKhoa) return { tone: 'danger', chu: 'mất key trong kho bí mật (xóa để dùng tiếp)' }
   if (!d.bat) return { tone: 'neutral', chu: 'tạm tắt' }
   if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { tone: 'danger', chu: d.maLoi === 'key_hong' ? 'key hỏng' : 'hết tiền/ngày' }
   if (d.nghiDen || d.cham90) return { tone: 'warning', chu: d.cham90 ? 'đã dùng ≥ 90%' : 'đang nghỉ' }
@@ -405,7 +412,7 @@ function TabKhuyenMai() {
         RSS DEVKIT AI và hai danh mục free chỉ là đầu mối; ưu đãi chưa được kiểm. Không tự đăng ký, không tự mở trang.
       </Callout>
       {!km.bat ? <Text muted>Công tắc «Tải tin khuyến mại» đang tắt (Cài đặt của plugin). Tắt thì không có lệnh gọi mạng nào cho mục này.</Text> : null}
-      {loc.lanTai && !loc.lanTai.ok ? <Callout tone="warning">Lần tải blocklist gần nhất bị bỏ ({loc.lanTai.lyDo}); chỉ mở link nhà chính chủ.</Callout> : null}
+      {loc.lanTai && !loc.lanTai.ok ? <Callout tone="warning">Lần tải blocklist gần nhất bị bỏ ({loc.lanTai.lyDo === 'giong_bi_mat' ? 'có tên miền trùng một đoạn key đã lưu' : loc.lanTai.lyDo}); chỉ mở link nhà chính chủ.</Callout> : null}
       <Row gap="sm">
         <Button icon="refresh" disabled={!km.bat} onPress={() => lenh(yeuCau('km.kiem', {}), 'Đã kiểm.')}>
           Kiểm ngay

@@ -4,7 +4,6 @@
 import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { cho, choiceOk, donDep, goiCong, maLoiCua, mayGia, traJson } from './thu-chung'
 import { congHienTai, kichHoatKeyApi, tatKeyApi, type TuyChonKeyApi } from './worker-key'
-import { khoJson, khoSach } from './json-thuan'
 
 afterEach(async () => {
   await tatKeyApi()
@@ -80,17 +79,13 @@ test('NẶNG 1: model groq/K bị 403 (nghỉ cặp key+model), rồi thêm key 
   const token = await chuanBi(w, host)
   await goiCong({ port: congHienTai()!.diaChi!.port, token }, { body: { model: `groq/${K}`, messages: [{ role: 'user', content: 'x' }] } })
   assert.equal(A.nhan.length, 1)
-  assert.equal((await w.request('key.them', { nha: 'groq', nhan: 'b', khoa: K }, KEY_PANEL)).ok, true)
-  const banDangNghi = JSON.stringify(await w.request('key.ds', undefined, KEY_PANEL)) + JSON.stringify(await w.request('cong.trangThai', undefined, KEY_PANEL))
-  assert.equal(banDangNghi.includes(K), false)
-  // Lớp Cong.locBiMat riêng (storage còn được khoSach lọc lần nữa nên không đủ để kiểm lớp này).
-  assert.equal(JSON.stringify(congHienTai()!.xuat()).includes(K), false, 'trạng thái cổng trong bộ nhớ chứa key')
+  // Trạng thái nghỉ và bảng model đã có chữ K: K không được nhận (lần 5), dữ liệu không bị sửa.
+  assert.deepEqual(await w.request('key.them', { nha: 'groq', nhan: 'b', khoa: K }, KEY_PANEL), { ok: false, ma: 'key_trung_du_lieu' })
+  assert.equal(Object.values(host.data().secrets).includes(K), false)
   await w.deactivate()
-  assert.equal(JSON.stringify(host.data().storage).includes(K), false, 'trạng thái đã lưu chứa key')
   const { w: w2 } = await dungWorker(host, tc)
-  await w2.request('key.ds', undefined, KEY_PANEL)
+  assert.equal(JSON.stringify(await w2.request('key.ds', undefined, KEY_PANEL)).includes(K.slice(-4)), false)
   await w2.deactivate()
-  assert.equal(JSON.stringify(host.data().storage).includes(K), false, 'sau khởi động lại vẫn chứa key')
 })
 
 test('NẶNG 1: gỡ chặn K.com trước khi lưu key K: km.ds và storage không chứa K', async () => {
@@ -98,9 +93,8 @@ test('NẶNG 1: gỡ chặn K.com trước khi lưu key K: km.ds và storage kh�
   const host = hostMoi()
   const { w } = await dungWorker(host, {})
   assert.equal((await w.request('km.goChan', { domain: `${K}.com` }, KEY_PANEL)).ok, true)
-  assert.equal((await w.request('key.them', { nha: 'groq', nhan: 'a', khoa: K }, KEY_PANEL)).ok, true)
-  assert.equal(JSON.stringify(await w.request('km.ds', undefined, KEY_PANEL)).includes(K), false)
-  assert.equal(JSON.stringify(host.data().storage).includes(K), false)
+  assert.deepEqual(await w.request('key.them', { nha: 'groq', nhan: 'a', khoa: K }, KEY_PANEL), { ok: false, ma: 'key_trung_du_lieu' })
+  assert.equal(Object.values(host.data().secrets).includes(K), false)
 })
 
 test('NẶNG 5: lần ghi cuối khi đổi cổng bị lỗi: cổng mới vẫn giữ lượt đã trừ (ngân sách tổng 1 → het_ngan_sach, máy giả nhận 1)', async () => {
@@ -151,7 +145,7 @@ test('NẶNG 1 (Codex lần 2): km.kiem đang tải thì thêm key K: storage kh
   globalThis.fetch = (async (_url: string) => {
     if (lan++ === 0) {
       daGoi()
-      await dangGiu
+      await Promise.race([dangGiu, cho(2000).then(() => assert.fail('không giữ được secrets.set của A'))])
     }
     return new Response('khong co', { status: 404 })
   }) as typeof fetch
@@ -162,38 +156,20 @@ test('NẶNG 1 (Codex lần 2): km.kiem đang tải thì thêm key K: storage kh
     await cho(20)
     const kiem = w.request('km.kiem', undefined, KEY_PANEL)
     await daGoiDau
-    assert.equal((await w.request('key.them', { nha: 'groq', nhan: 'a', khoa: K }, KEY_PANEL)).ok, true)
+    assert.deepEqual(await w.request('key.them', { nha: 'groq', nhan: 'a', khoa: K }, KEY_PANEL), { ok: false, ma: 'key_trung_du_lieu' })
     tha()
     await kiem
-    assert.equal(JSON.stringify(await w.request('km.ds', undefined, KEY_PANEL)).includes(K), false)
-    assert.equal(JSON.stringify(host.data().storage).includes(K), false, 'storage chứa key sau km.kiem')
+    // Lần kiem không làm mất lần gỡ chặn (không ghi lại bản đọc trước khi tải); K không được nhận.
+    assert.deepEqual((host.data().storage['keyApi.km.loc'] as any).goChan, [`${K}.com`])
+    assert.equal(Object.values(host.data().secrets).includes(K), false)
     await w.deactivate()
-    assert.equal(JSON.stringify(host.data().storage).includes(K), false, 'storage chứa key sau khi tắt worker')
   } finally {
     globalThis.fetch = fetchGoc
   }
 })
 
-/** Ghi một trạng thái có mảnh K ở mọi chỗ (khóa, giá trị, phần tử mảng, lồng sâu) qua `boc`; trả bản đã lưu. */
-async function ghiQua(boc: typeof khoSach, K: string): Promise<string> {
-  const m = new Map<string, unknown>()
-  const sach = (s: string) => !s.toLowerCase().includes(K.slice(3, 11).toLowerCase())
-  const kho = boc({ ...khoJson({ get: async (k: string) => m.get(k), set: async (k: string, v: unknown) => void m.set(k, v) }), keys: async () => [...m.keys()] }, sach)
-  await kho.set('keyApi.km.loc', { goChan: [`${K}.com`, 'tot.example'], nghi: { [`cap:groq/${K.toUpperCase()}`]: 1, 'cap:groq/m': 2 }, sau: [{ x: [K] }], tin: [{ id: 't1', tieuDe: `trích ${K}` }, { id: 't2', tieuDe: 'sạch' }], so: 3, rong: null })
-  return JSON.stringify(m.get('keyApi.km.loc'))
-}
-
-test('khoSach (chặn tổng quát NẶNG 1): mảnh bí mật bị bỏ ở mọi chỗ; chuỗi dính mảnh thành da-che (mục tin giữ đủ trường); bọc không lọc thì trượt', async () => {
-  const K = keyThuong()
-  const ra = await ghiQua(khoSach, K)
-  assert.equal(ra.toLowerCase().includes(K.slice(3, 11)), false)
-  assert.deepEqual(JSON.parse(ra), { goChan: ['tot.example'], nghi: { 'cap:groq/m': 2 }, sau: [{ x: [] }], tin: [{ id: 't1', tieuDe: 'da-che' }, { id: 't2', tieuDe: 'sạch' }], so: 3, rong: null })
-  // Ca cố ý sai: bọc chỉ chuyển tiếp (không lọc) → bản lưu chứa K.
-  const khongLoc = ((kho: any) => kho) as unknown as typeof khoSach
-  assert.equal((await ghiQua(khongLoc, K)).includes(K), true)
-})
-
-// Thủy Còi giao thêm (sau phản biện 70a26208): kho-key.ts không qua khoSach.
+// Thủy Còi giao thêm (sau phản biện 70a26208). Từ lần 5 (NGUYEN-NHAN-GOC.md): dữ liệu đã lưu có mảnh key thì key
+// không được nhận (không dọn dữ liệu sau khi nhận).
 test('kho-key: hai key.them đồng thời: nhãn của key A không được lưu kèm mảnh key B thêm xen giữa', async () => {
   const B = keyThuong()
   const A = keyThuong()
@@ -210,23 +186,23 @@ test('kho-key: hai key.them đồng thời: nhãn của key A không được l�
   } })
   const manh = B.slice(5, 13)
   const pA = w.request('key.them', { nha: 'groq', nhan: `nhan-${manh}`, khoa: A }, KEY_PANEL)
-  await dangGiu
+  await Promise.race([dangGiu, cho(2000).then(() => assert.fail('không giữ được secrets.set của A'))])
   // Mã cũ: B chạy xong trong lúc A còn bị giữ. Mã mới: B chờ A trong hàng đợi, nên chỉ chờ tối đa 300 ms rồi thả A.
   const pB = w.request('key.them', { nha: 'groq', nhan: 'b', khoa: B }, KEY_PANEL)
   await Promise.race([pB, cho(300)])
   tha()
-  await pA
-  assert.equal((await pB).ok, true)
-  assert.equal(JSON.stringify(host.data().storage).includes(manh), false, 'keyApi.keys chứa mảnh key B')
-  assert.equal(JSON.stringify(await w.request('key.ds', undefined, KEY_PANEL)).includes(manh), false)
+  assert.equal((await pA).ok, true)
+  // A lưu xong (nhãn có mảnh B, khi ấy B chưa là bí mật) rồi B mới được xét: B không được nhận.
+  assert.deepEqual(await pB, { ok: false, ma: 'key_trung_du_lieu' })
+  assert.equal(Object.values(host.data().secrets).includes(B), false)
 })
 
-test('kho-key: nhãn lưu trước chứa mảnh key viết thường (key có chữ hoa): thêm key thì nhãn bị che trong storage', async () => {
+test('kho-key: nhãn lưu trước chứa mảnh key viết thường (key có chữ hoa): thêm key bị từ chối, nhãn không bị sửa', async () => {
   const B = 'AbCdEfGh' + keyThuong()
   const manh = B.slice(0, 8).toLowerCase()
   const host = hostMoi()
   const { w } = await dungWorker(host, {})
   assert.equal((await w.request('key.them', { nha: 'groq', nhan: `n-${manh}`, khoa: keyThuong() }, KEY_PANEL)).ok, true)
-  assert.equal((await w.request('key.them', { nha: 'groq', nhan: 'b', khoa: B }, KEY_PANEL)).ok, true)
-  assert.equal(JSON.stringify(host.data().storage).toLowerCase().includes(manh), false, 'keyApi.keys chứa mảnh key (khác hoa thường)')
+  assert.deepEqual(await w.request('key.them', { nha: 'groq', nhan: 'b', khoa: B }, KEY_PANEL), { ok: false, ma: 'key_trung_du_lieu' })
+  assert.equal(JSON.stringify(host.data().storage).includes(`n-${manh}`), true)
 })

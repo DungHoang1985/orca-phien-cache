@@ -7,6 +7,8 @@ import { BoChe } from './che'
 import { Cong, type Chuoi, type KeyCong, type NguonCong, CAU_HINH_MAC_DINH, type CauHinhCong } from './cong'
 import { taoGoiRa } from './goi-ra'
 import type { IdNha } from './nha-cung-cap'
+import { KhoKey, type BiMat, type GhiCred, type HostKho } from './kho-key'
+import { KhoGhi } from './json-thuan'
 
 /** Key giả KHÔNG có tiền tố quen: 40 ký tự ngẫu nhiên. */
 export const keyGia = () => randomBytes(30).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 40).padEnd(40, 'q')
@@ -168,3 +170,18 @@ export const maLoiCua = (t: TraVe) => {
 }
 
 export const keyCua = (nha: IdNha, id: string, them: Partial<KeyCong> = {}): KeyCong => ({ id, nha, khoa: keyGia(), bat: true, ...them })
+
+/** KhoKey cho phép thử đơn vị: dựng kho ghi (KhoGhi) quanh storage giả như worker làm. */
+export function khoKeyThu(
+  orca: { host: HostKho; secrets: BiMat; storage: { get(k: string): Promise<unknown>; set(k: string, v: any): Promise<void>; keys?(): Promise<string[]> } },
+  che: BoChe,
+  ghiCred: GhiCred,
+  now?: () => number
+): KhoKey {
+  const st = orca.storage
+  const goc = { get: (k: string) => st.get(k), set: (k: string, v: any) => st.set(k, v), keys: async () => (st.keys ? st.keys() : []) }
+  let kho: KhoKey | null = null
+  const luu = new KhoGhi(goc, (s) => che.coManh(s), () => kho?.napDu ?? false, new Set(['keyApi.trangThai']))
+  kho = new KhoKey({ host: orca.host, secrets: orca.secrets }, luu, che, ghiCred, now)
+  return kho
+}

@@ -12,7 +12,7 @@ import { docThan, LoiGoiRa, taoGoiRa, type GoiRa } from './goi-ra'
 import { KhoKey, type GhiCred } from './kho-key'
 import { KhuyenMai, KM_DICH } from './khuyen-mai'
 import { MAU_TEN_MIEN } from './km-loc'
-import { jsonThuan, khoSach, locRa } from './json-thuan'
+import { jsonThuan, KhoGhi, LoiGhi } from './json-thuan'
 import { DS_NHA, laNha, MODEL_MOI, NHA, NHA_MAC_DINH, tachDich, type IdNha } from './nha-cung-cap'
 
 export const PANEL_KEY = 'key-api'
@@ -55,15 +55,14 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   const now = tc.now ?? Date.now
   const che = new BoChe()
   const log = (s: string) => orca.log(che.day(s))
-  /** Tên model / chuỗi / tên miền tự nhập: không chứa mảnh bí mật nào (điểm 1). */
-  // Danh sách bí mật chưa đủ (kho bí mật lỗi lúc nạp): chặn mọi chuỗi ≥ 8 ký tự (fail-closed).
-  let biMatDu = (): boolean => false
-  const sach = (s: string) => !che.coManh(s) && !che.coManhThuong(s) && (biMatDu() || s.length < 8)
-  // Mọi lần ghi storage của worker đi qua bộ lọc bí mật, hỏi lại lúc ghi (NẶNG 1, lỗi lặp lại).
-  // Kho ghi DUY NHẤT (cả danh mục key): lọc điểm ra lúc ghi, quét lại khi danh sách bí mật đổi.
-  const luuTru = khoSach(orca.storage as any, sach, () => che.phienBan)
-  const kho = new KhoKey(new Proxy({} as any, { get: (_o, k) => (k === 'storage' ? luuTru : (orca as any)[k]) }), che, tc.ghiCred ?? taoGhiCred(), now)
-  biMatDu = () => kho.napDu
+  /** Chữ tự nhập hay tải về: không chứa mảnh bí mật nào đang giữ (kiểm ở cửa vào, cho mã lỗi dễ hiểu). */
+  const sach = (s: string) => !che.coManh(s)
+  // KHO GHI DUY NHẤT (NGUYEN-NHAN-GOC.md §3): mọi lần ghi `keyApi.*` và mọi lần nhận bí mật mới chạy dưới một
+  // khóa; lần ghi dính mảnh bí mật bị từ chối; nạp thiếu bí mật thì không nhận chữ mới. Không sửa dữ liệu đã lưu.
+  let napDu = (): boolean => false
+  const luuTru = new KhoGhi(orca.storage as any, (s) => che.coManh(s), () => napDu(), new Set([KHOA_TRANG_THAI]))
+  const kho = new KhoKey(orca, luuTru, che, tc.ghiCred ?? taoGhiCred(), now)
+  napDu = () => kho.napDu
   const st: The = { cong: null, hen: [], dangChay: true, song: new AbortController(), dongVaLuu: async () => {} }
   the = st
 
@@ -81,42 +80,25 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   let models: Record<string, boolean> = {}
   let chuoi: Record<string, Chuoi> = {}
   let nganSach = { ...NGAN_SACH_MAC_DINH }
+  // Chỉ kiểm cấu trúc (không lọc bí mật, không ghi lại): dữ liệu đã lưu sạch theo bất biến của KhoGhi.
   const locChuoi = (c: Record<string, Chuoi>) =>
-    Object.fromEntries(Object.entries(c).filter(([ten, v]) => sach(ten) && Array.isArray(v?.dich) && v.dich.every((d) => tachDich(d) && sach(d)))) as Record<string, Chuoi>
+    Object.fromEntries(Object.entries(c).filter(([ten, v]) => MAU_TEN_CHUOI.test(ten) && Array.isArray(v?.dich) && v.dich.every((d) => tachDich(d)))) as Record<string, Chuoi>
   const napCauHinh = async () => {
-    const m = await orca.storage.get(KHOA_MODEL)
-    if (m && typeof m === 'object' && !Array.isArray(m)) {
-      models = Object.fromEntries(Object.entries(m).filter(([k, v]) => tachDich(k) && sach(k) && typeof v === 'boolean')) as Record<string, boolean>
-      if (Object.keys(models).length !== Object.keys(m).length) await luuTru.set(KHOA_MODEL, models)
-    }
+    const m = await luuTru.get(KHOA_MODEL)
+    if (m && typeof m === 'object' && !Array.isArray(m)) models = Object.fromEntries(Object.entries(m).filter(([k, v]) => tachDich(k) && typeof v === 'boolean')) as Record<string, boolean>
     else models = Object.fromEntries(DS_NHA.flatMap((n) => MODEL_MOI[n].map((x) => [`${n}/${x}`, n === NHA_MAC_DINH]))) as Record<string, boolean>
-    const c = await orca.storage.get(KHOA_CHUOI)
-    if (c && typeof c === 'object' && !Array.isArray(c)) {
-      chuoi = locChuoi(c as unknown as Record<string, Chuoi>)
-      if (Object.keys(chuoi).length !== Object.keys(c).length) await luuTru.set(KHOA_CHUOI, chuoi as any)
-    }
+    const c = await luuTru.get(KHOA_CHUOI)
+    if (c && typeof c === 'object' && !Array.isArray(c)) chuoi = locChuoi(c as unknown as Record<string, Chuoi>)
     else chuoi = { 'mac-dinh': { dich: [`${NHA_MAC_DINH}/${MODEL_MOI[NHA_MAC_DINH][0]}`], nhomDuPhong: null } }
-    const ns = (await orca.storage.get(KHOA_NGAN_SACH)) as typeof nganSach | null
+    const ns = (await luuTru.get(KHOA_NGAN_SACH)) as typeof nganSach | null
     if (ns && [ns.key, ns.nha, ns.tong].every((x) => Number.isInteger(x) && x >= 0 && x <= 1e6)) nganSach = { key: ns.key, nha: ns.nha, tong: ns.tong }
   }
-  const locLaiCauHinh = async () => {
-    const m2 = Object.fromEntries(Object.entries(models).filter(([k]) => sach(k)))
-    if (Object.keys(m2).length !== Object.keys(models).length) {
-      models = m2
-      await luuTru.set(KHOA_MODEL, models)
-    }
-    const c2 = locChuoi(chuoi)
-    if (Object.keys(c2).length !== Object.keys(chuoi).length) {
-      chuoi = c2
-      await luuTru.set(KHOA_CHUOI, chuoi as any)
-    }
-  }
-  const daBat = () => new Set(Object.entries(models).filter(([k, b]) => b && sach(k)).map(([k]) => k))
+  const daBat = () => new Set(Object.entries(models).filter(([, b]) => b).map(([k]) => k))
   let ban = false
   const baoDoi = () => {
     ban = true
     try {
-      orca.panels.post('keyApi.doi', locRa({ luc: now() }, sach) as any)
+      orca.panels.post('keyApi.doi', { luc: now() } as any)
     } catch {}
   }
 
@@ -138,7 +120,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       log,
       () => (ban = true)
     )
-    c.nap(trangThaiNho ?? (await orca.storage.get(KHOA_TRANG_THAI).catch(() => null)))
+    c.nap(trangThaiNho ?? (await luuTru.get(KHOA_TRANG_THAI).catch(() => null)))
     if (!st.dangChay || the !== st) return
     st.cong = c
     try {
@@ -179,8 +161,6 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     // Nạp kho trước để bộ che biết bí mật, rồi mới lọc cấu hình (model/chuỗi chứa mảnh key thì bỏ).
     await kho.nap().catch(() => log('[key] nap_kho_loi'))
     await napCauHinh().catch(() => log('[key] nap_cau_hinh_loi'))
-    await km.locBiMat().catch(() => log('[km] loc_loi'))
-    await luuTru.quetLai().catch(() => log('[key] quet_loi'))
     await taoCong()
     if (!st.dangChay) return
     // Ghi trạng thái theo lô, tối đa 10 giây một lần. Chỉ số, mã, giờ.
@@ -201,20 +181,30 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     void km.henNgay().catch(() => {})
   })().catch(() => log('[key] khoi_dong_loi'))
 
-  /** Chỉ nhận từ panel `key-api`; lỗi chỉ thành mã. Điểm ra bảng: MỌI phản hồi qua `locRa` (lọc cuối),
-   *  hỏi danh sách bí mật hiện hành lúc trả. */
+  /** Chỉ nhận từ panel `key-api`; lỗi chỉ thành mã (lần ghi bị KhoGhi từ chối: đúng mã của nó). Không lọc
+   *  phản hồi: dữ liệu bảng lấy từ storage và bộ nhớ đã qua cửa vào (lọc ở đây từng làm mất `nganSach`). */
   const xu = <I, O>(ten: string, fn: (input: I) => Promise<O>) =>
     orca.panels.handle(ten as any, async (input: unknown, ctx: { panel: { contributionId: string } }) => {
       if (ctx?.panel?.contributionId !== PANEL_KEY) throw new LoiQuyen()
       let ra: O
       try {
         await sanSang
+        // Nạp thiếu bí mật (đọc lỗi lúc khởi động): thử nạp lại trước mỗi lệnh; đủ rồi thì nạp lại cấu hình.
+        // Cả khi kho bí mật chưa đạt bảo vệ (lỗi thoáng qua lúc khởi động): nạp lại để token vào bộ che và cổng chạy.
+        if (!kho.napDu || !kho.baoVe.ok) {
+          await kho.nap().catch(() => log('[key] nap_kho_loi'))
+          if (kho.napDu) await napCauHinh().catch(() => log('[key] nap_cau_hinh_loi'))
+          if (kho.baoVe.ok && !st.cong && st.dangChay) await khoiDongLai()
+        }
         ra = await fn((input ?? {}) as I)
-      } catch {
-        log(`[key] ${ten} loi_noi_bo`)
-        ra = { ok: false, ma: 'loi_noi_bo' } as O
+      } catch (e) {
+        if (e instanceof LoiGhi) ra = { ok: false, ma: e.ma } as O
+        else {
+          log(`[key] ${ten} loi_noi_bo`)
+          ra = { ok: false, ma: 'loi_noi_bo' } as O
+        }
       }
-      return locRa(jsonThuan(ra), sach) as O
+      return jsonThuan(ra)
     })
 
   const dongKey = (): DongKey[] =>
@@ -225,16 +215,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
 
   xu('key.ds', async () => ({ khoa: kho.baoVe.ok ? null : (kho.baoVe as { lyDo: string }).lyDo, keys: dongKey() }))
   xu('key.them', async (i: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number }) => {
+    // Trọn gói dưới khóa ghi: dữ liệu đã lưu có mảnh của key mới thì không nhận key (không dọn gì sau đó).
     const kq = await kho.them(i)
-    // Key mới: lọc lại model/chuỗi đã lưu từ trước có chứa mảnh của nó (điểm 1).
-    if (kq.ok) {
-      // Lọc cuối: quét lại mọi dữ liệu đã lưu với danh sách bí mật mới (cả lần ghi đang dở trước đó).
-      await luuTru.quetLai().catch(() => log('[key] quet_loi'))
-      await locLaiCauHinh()
-      // Cả dữ liệu dẫn xuất: khóa trạng thái nghỉ, danh sách gỡ chặn (Codex xác nhận hẹp, NẶNG 1).
-      await km.locBiMat()
-      if (st.cong?.locBiMat()) await luuTru.set(KHOA_TRANG_THAI, st.cong.xuat() as any).catch(() => (ban = true))
-    }
     baoDoi()
     if (kq.ok && !st.cong?.diaChi && kho.baoVe.ok) await khoiDongLai()
     return kq.ok ? { ok: true } : { ok: false, ma: kq.ma }
@@ -279,17 +261,20 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   })
 
   xu('chuoi.ds', async () => ({
-    models: Object.entries(models)
-      .filter(([dich]) => sach(dich))
-      .map(([dich, bat]) => ({ dich, bat })),
+    models: Object.entries(models).map(([dich, bat]) => ({ dich, bat })),
     chuoi: locChuoi(chuoi),
     nha: DS_NHA.map((id) => ({ id, ten: NHA[id].ten, trungGian: NHA[id].trungGian, linkKey: NHA[id].linkKey }))
   }))
   xu('model.dat', async (i: { dich: string; bat: boolean }) => {
     if (!tachDich(i.dich)) return { ok: false, ma: 'model_sai' }
     if (!sach(i.dich)) return { ok: false, ma: 'model_giong_key' }
-    models[i.dich] = i.bat === true
-    await luuTru.set(KHOA_MODEL, models)
+    // Ghi RỒI mới đổi bộ nhớ: bị từ chối thì /v1/models và bảng giữ bản khớp storage.
+    // Tính bản mới TRONG khóa ghi (hai lệnh song song không ghi đè nhau).
+    await luuTru.doc(async (w) => {
+      const m2 = { ...models, [i.dich]: i.bat === true }
+      await w.set(KHOA_MODEL, m2)
+      models = m2
+    })
     baoDoi()
     return { ok: true }
   })
@@ -302,8 +287,11 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       if (!Array.isArray(i.nhomDuPhong) || !i.nhomDuPhong.every(laNha)) return { ok: false, ma: 'nhom_sai' }
       nhom = [...new Set(i.nhomDuPhong as IdNha[])]
     }
-    chuoi[i.ten] = { dich: i.dich, nhomDuPhong: nhom }
-    await luuTru.set(KHOA_CHUOI, chuoi as any)
+    await luuTru.doc(async (w) => {
+      const c2 = { ...chuoi, [i.ten]: { dich: i.dich, nhomDuPhong: nhom } }
+      await w.set(KHOA_CHUOI, c2)
+      chuoi = c2
+    })
     baoDoi()
     return { ok: true }
   })
@@ -334,15 +322,17 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   })
   xu('cong.nganSach', async (i: { key: number; nha: number; tong: number }) => {
     if (![i.key, i.nha, i.tong].every((x) => Number.isInteger(x) && x >= 0 && x <= 1e6)) return { ok: false, ma: 'so_sai' }
-    nganSach = { key: i.key, nha: i.nha, tong: i.tong }
-    await luuTru.set(KHOA_NGAN_SACH, nganSach)
+    const ns = { key: i.key, nha: i.nha, tong: i.tong }
+    await luuTru.doc(async (w) => {
+      await w.set(KHOA_NGAN_SACH, ns)
+      nganSach = ns
+    })
     baoDoi()
     return { ok: true }
   })
 
   xu('km.ds', async () => {
-    const loc = await km.loc()
-    return { bat: await batTai(), tin: await km.tin(), loc: { ...loc, goChan: loc.goChan.filter(sach) } }
+    return { bat: await batTai(), tin: await km.tin(), loc: await km.loc() }
   })
   xu('km.kiem', async (i: { ep?: boolean }) => {
     const kq = await km.kiem(i.ep === true)

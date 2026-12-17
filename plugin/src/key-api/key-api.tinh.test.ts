@@ -158,31 +158,50 @@ test('mọi tệp nguồn key-api/ dùng LF (không có \\r); máy dò bắt đ�
   assert.equal(coCR('a\r\nb'), true)
 })
 
-// Lỗi lặp lại (Codex vòng 1 điểm 1, xác nhận hẹp lần 1 và lần 2 NẶNG 1, PR #6): mảnh key lọt vào storage
-// qua một đường ghi trạng thái mới hay một bản đọc cũ. Chặn tổng quát: worker chỉ có MỘT kho ghi, dựng bằng
-// khoSach (lọc bí mật lúc ghi); không tệp nào khác ngoài kho-key.ts dựng kho storage; `keyApi.km.loc` chỉ
-// ghi trong hàng đợi capNhatLoc.
+// Lỗi lặp lại 5 lần (Codex vòng 1 điểm 1 … xác nhận hẹp lần 4, PR #6): mảnh key lọt vào storage. Từ lần 5
+// (NGUYEN-NHAN-GOC.md) bất biến giữ bằng CỬA VÀO dưới một khóa ghi, không sửa dữ liệu đã lưu. Máy dò giữ cấu trúc:
+// - worker dựng ĐÚNG MỘT `new KhoGhi(orca.storage`, không dùng `orca.storage` ở chỗ nào khác; KhoKey ghi qua kho đó;
+// - không tệp nào khác dựng kho ghi (khoJson/KhoGhi) hay chạm `orca.storage`;
+// - KhoKey: thêm key và đổi token chạy trong `this.luuTru.doc(`, có bước quét `coManhTrongKho` trước `secrets.set`;
+// - KhoGhi: kiểm mảnh lúc ghi, đúng một `kho.set(`; không còn hàm sửa dữ liệu đã lưu nào ngoài `donCu` (gọi từ nap);
+// - bảng không ghi `keyApi.km.loc` (atom `locAtom` chỉ đọc); `keyApi.km.*` chỉ ghi trong hàng đợi của KhuyenMai.
 export function viPhamGhiSach(tep: Record<string, string>): string[] {
   const sai: string[] = []
   for (const [p, s0] of Object.entries(tep)) {
     const s = boChuThich(s0)
     const ten = path.basename(p)
-    const dung = (s.match(/\bkhoJson\(/g) ?? []).length
+    const dungKho = (s.match(/\bkhoJson\(|\bnew KhoGhi\(/g) ?? []).length
     if (ten === 'worker-key.ts') {
-      // Điểm ra 1 — storage: một kho duy nhất, lọc lúc ghi, quét lại khi danh sách bí mật đổi; kho-key dùng chung kho này.
-      if (!s.includes('const luuTru = khoSach(orca.storage as any, sach, () => che.phienBan)')) sai.push(`${ten}: luuTru không qua khoSach`)
-      if (dung !== 0) sai.push(`${ten}: khoJson ×${dung}`)
-      if (/\borca\.storage\b(?!\.get\()(?! as any, sach, \(\) => che\.phienBan\))/.test(s)) sai.push(`${ten}: dùng orca.storage ngoài get/khoSach`)
-      if ((s.match(/new KhoKey\(/g) ?? []).length !== 1 || !s.includes("new KhoKey(new Proxy({} as any, { get: (_o, k) => (k === 'storage' ? luuTru : (orca as any)[k]) })")) sai.push(`${ten}: KhoKey không ghi qua luuTru`)
-      if (!s.includes('const sach = (s: string) => !che.coManh(s) && !che.coManhThuong(s)')) sai.push(`${ten}: sach không so hoa thường`)
-      // Điểm ra 2 — bảng: một chỗ đăng ký lệnh, mọi phản hồi và mọi bài đăng qua locRa.
-      if ((s.match(/panels\.handle\(/g) ?? []).length !== 1 || !s.includes('return locRa(jsonThuan(ra), sach) as O')) sai.push(`${ten}: trả bảng không qua locRa`)
-      const post = (s.match(/panels\.post\(/g) ?? []).length
-      if (post !== (s.match(/panels\.post\('[^']+', locRa\(/g) ?? []).length) sai.push(`${ten}: panels.post không qua locRa`)
-    } else if (!['json-thuan.ts', 'kho-key.ts'].includes(ten) && dung > 0) sai.push(`${ten}: khoJson`)
+      if ((s.match(/new KhoGhi\(orca\.storage as any, \(s\) => che\.coManh\(s\), \(\) => napDu\(\)/g) ?? []).length !== 1 || dungKho !== 1) sai.push(`${ten}: kho ghi không duy nhất`)
+      if ((s.match(/\borca\.storage\b/g) ?? []).length !== 1) sai.push(`${ten}: dùng orca.storage ngoài KhoGhi`)
+      if ((s.match(/new KhoKey\(/g) ?? []).length !== 1 || !s.includes('new KhoKey(orca, luuTru,')) sai.push(`${ten}: KhoKey không ghi qua luuTru`)
+      if (!s.includes('const sach = (s: string) => !che.coManh(s)')) sai.push(`${ten}: sach không dùng bộ che`)
+      if ((s.match(/panels\.handle\(/g) ?? []).length !== 1) sai.push(`${ten}: hơn một chỗ đăng ký lệnh bảng`)
+    } else {
+      if (dungKho > 0 && ten !== 'json-thuan.ts') sai.push(`${ten}: dựng kho ghi`)
+      if (/\borca\.storage\b|\bstorage\.set\(/.test(s) && ten !== 'json-thuan.ts') sai.push(`${ten}: chạm storage ngoài KhoGhi`)
+    }
+    if (ten === 'kho-key.ts') {
+      const them = s.slice(s.indexOf('private async themThat('), s.indexOf('async xoa('))
+      if (!s.includes('return this.luuTru.doc((w) => this.themThat(o, w))')) sai.push(`${ten}: them không trong khóa ghi`)
+      const iQuet = them.indexOf('w.coManhTrongKho(')
+      const iSet = them.indexOf('this.secrets.set(')
+      if (iQuet < 0 || iSet < 0 || iQuet > iSet) sai.push(`${ten}: them không quét trước khi nhận key`)
+      const doi = s.slice(s.indexOf('doiToken():'), s.indexOf('thuHoi():'))
+      if (!doi.includes('this.luuTru.doc(') || !doi.includes('w.coManhTrongKho(')) sai.push(`${ten}: doiToken không quét trong khóa ghi`)
+      if (/\bthis\.luuTru\.(?:set|doc)\(/.test(s.slice(s.indexOf('private async napTrong('), s.indexOf('private async luuTrong(')))) sai.push(`${ten}: gọi lại khóa ghi bên trong khóa`)
+    }
+    if (ten === 'json-thuan.ts') {
+      const ghi = s.slice(s.indexOf('private async ghi('))
+      if (!/if \(chu\.some\(this\.coManh\)\) throw new LoiGhi\('giong_key'\)/.test(ghi)) sai.push(`${ten}: KhoGhi không kiểm mảnh lúc ghi`)
+      if ((s.match(/this\.kho\.set\(/g) ?? []).length !== 1) sai.push(`${ten}: KhoGhi có hơn một đường ghi`)
+      if (/export function (?:locRa|khoSach)\b/.test(s)) sai.push(`${ten}: còn hàm lọc sửa dữ liệu (locRa/khoSach)`)
+    }
+    if (/\b(?:locRa|quetLai|locBiMat|locMeta)\(/.test(s)) sai.push(`${ten}: còn đường lọc sửa dữ liệu đã lưu`)
+    if (ten === 'panel.tsx' && /\bset\(locAtom\b/.test(s)) sai.push(`${ten}: bảng ghi keyApi.km.loc`)
     if (ten === 'khuyen-mai.ts') {
       const n = (s.match(/\.set\(KHOA_LOC\b/g) ?? []).length
-      const trong = /private capNhatLoc\([\s\S]*?this\.kho\.set\(KHOA_LOC, ghi\)/.test(s)
+      const trong = /private capNhatLoc\([\s\S]*?this\.kho\.set\(KHOA_LOC, moi\)/.test(s)
       if (n !== 1 || !trong) sai.push(`${ten}: ghi KHOA_LOC ngoài capNhatLoc`)
       for (const [khoa, ham] of [['KHOA_TIN', 'capNhatTin'], ['KHOA_CHUP', 'capNhatChup']]) {
         const so = (s.match(new RegExp(`\\.set\\(${khoa}\\b`, 'g')) ?? []).length
@@ -190,35 +209,37 @@ export function viPhamGhiSach(tep: Record<string, string>): string[] {
         if (so !== 1 || !trongHam) sai.push(`${ten}: ghi ${khoa} ngoài ${ham}`)
       }
     }
-    if (ten === 'json-thuan.ts' && (!s.includes('await kho.set(k, locRa(v, sach))') || (s.slice(s.indexOf('export function khoSach(')).match(/kho\.set\(/g) ?? []).length !== 1)) sai.push(`${ten}: khoSach không lọc lúc ghi`)
     if (/\bpanels\.(?:handle|post)\(/.test(s) && ten !== 'worker-key.ts') sai.push(`${ten}: trả bảng ngoài worker-key`)
-    if (ten === 'kho-key.ts' && (!s.includes('const viec = this.hangThem.then(() => this.themThat(o))') || /async them\(/.test(s))) sai.push(`${ten}: them không qua hàng đợi`)
   }
   return sai
 }
 
-test('mọi đường ghi trạng thái của worker Key API qua khoSach; keyApi.km.loc chỉ ghi qua capNhatLoc; máy dò bắt ca cố ý sai', () => {
+test('mọi đường ghi storage của worker Key API qua MỘT KhoGhi; nhận key/token quét trong khóa; không còn đường lọc sửa dữ liệu; máy dò bắt ca cố ý sai', () => {
   const tep: Record<string, string> = {}
   for (const p of tepNguon(KEY)) tep[p] = docTep(p)
   assert.deepEqual(viPhamGhiSach(tep), [])
   const w = path.join(KEY, 'worker-key.ts')
   const km = path.join(KEY, 'khuyen-mai.ts')
-  // Ca cố ý sai: bỏ bọc khoSach; dựng kho thứ hai; ghi KHOA_LOC thẳng ngoài hàng đợi.
-  assert.deepEqual(viPhamGhiSach({ [w]: tep[w].replace('khoSach(orca.storage as any, sach, () => che.phienBan)', 'khoJson(orca.storage as any)') }), ['worker-key.ts: luuTru không qua khoSach', 'worker-key.ts: khoJson ×1', 'worker-key.ts: dùng orca.storage ngoài get/khoSach'])
-  assert.deepEqual(viPhamGhiSach({ [w]: tep[w].replace("new Proxy({} as any, { get: (_o, k) => (k === 'storage' ? luuTru : (orca as any)[k]) })", 'orca as any') }), ['worker-key.ts: KhoKey không ghi qua luuTru'])
-  assert.deepEqual(viPhamGhiSach({ [w]: tep[w].replace('!che.coManh(s) && !che.coManhThuong(s)', '!che.coManh(s)') }), ['worker-key.ts: sach không so hoa thường'])
-  assert.deepEqual(viPhamGhiSach({ [w]: tep[w].replace('return locRa(jsonThuan(ra), sach) as O', 'return ra') }), ['worker-key.ts: trả bảng không qua locRa'])
-  assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + "\norca.panels.post('x', { a: 1 })\n" }), ['worker-key.ts: panels.post không qua locRa'])
-  assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + "\norca.panels.handle('x', async () => 1)\n" }), ['worker-key.ts: trả bảng không qua locRa'])
-  const jt = path.join(KEY, 'json-thuan.ts')
-  assert.deepEqual(viPhamGhiSach({ [jt]: tep[jt].replace('await kho.set(k, locRa(v, sach))', 'await kho.set(k, v)') }), ['json-thuan.ts: khoSach không lọc lúc ghi'])
-  assert.deepEqual(viPhamGhiSach({ [path.join(KEY, 'cong.ts')]: "orca.panels.post('x', 1)" }), ['cong.ts: trả bảng ngoài worker-key'])
-  assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + '\nconst k2 = khoJson(orca.storage as any)\n' }), ['worker-key.ts: khoJson ×1', 'worker-key.ts: dùng orca.storage ngoài get/khoSach'])
-  assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + '\nvoid orca.storage.set("x", 1)\n' }), ['worker-key.ts: dùng orca.storage ngoài get/khoSach'])
-  assert.deepEqual(viPhamGhiSach({ [km]: tep[km].replace('  async goChan(d: string): Promise<void> {', '  async goChan(d: string): Promise<void> {\n    await this.kho.set(KHOA_LOC, await this.loc())') }), ['khuyen-mai.ts: ghi KHOA_LOC ngoài capNhatLoc'])
-  assert.deepEqual(viPhamGhiSach({ [path.join(KEY, 'cong.ts')]: 'const k = khoJson(x)' }), ['cong.ts: khoJson'])
-  assert.deepEqual(viPhamGhiSach({ [km]: tep[km].replace('  async daXem(id: string): Promise<void> {', '  async daXem(id: string): Promise<void> {\n    await this.kho.set(KHOA_TIN, await this.tin())') }), ['khuyen-mai.ts: ghi KHOA_TIN ngoài capNhatTin'])
-  assert.deepEqual(viPhamGhiSach({ [km]: tep[km].replace('    await this.capNhatChup(chupMoi)', '    await this.kho.set(KHOA_CHUP, chupMoi)') }), ['khuyen-mai.ts: ghi KHOA_CHUP ngoài capNhatChup'])
   const kk = path.join(KEY, 'kho-key.ts')
-  assert.deepEqual(viPhamGhiSach({ [kk]: tep[kk].replace('this.hangThem.then(() => this.themThat(o))', 'this.themThat(o)') }), ['kho-key.ts: them không qua hàng đợi'])
+  const jt = path.join(KEY, 'json-thuan.ts')
+  const doi = (p: string, a: string, b: string) => {
+    assert.ok(tep[p].includes(a), `ca cố ý sai không khớp: ${a}`)
+    return viPhamGhiSach({ [p]: tep[p].replace(a, b) })
+  }
+  assert.deepEqual(doi(w, 'new KhoGhi(orca.storage as any', 'new KhoGhi({ get: async () => null, set: async () => {}, keys: async () => [] } as any'), ['worker-key.ts: kho ghi không duy nhất', 'worker-key.ts: dùng orca.storage ngoài KhoGhi'])
+  assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + '\nvoid orca.storage.set("keyApi.x", 1)\n' }), ['worker-key.ts: dùng orca.storage ngoài KhoGhi'])
+  assert.deepEqual(doi(w, 'new KhoKey(orca, luuTru,', 'new KhoKey(orca, khac as any,'), ['worker-key.ts: KhoKey không ghi qua luuTru'])
+  assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + "\norca.panels.handle('x', async () => 1)\n" }), ['worker-key.ts: hơn một chỗ đăng ký lệnh bảng'])
+  assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + '\nconst f = (x: unknown) => locRa(x)\n' }), ['worker-key.ts: còn đường lọc sửa dữ liệu đã lưu'])
+  assert.deepEqual(doi(kk, 'return this.luuTru.doc((w) => this.themThat(o, w))', 'return this.themThat(o, null as any)'), ['kho-key.ts: them không trong khóa ghi'])
+  assert.deepEqual(doi(kk, 'if (await w.coManhTrongKho((s) => coManhTrong(s, manh))) return', 'if (manh.size < 0) return'), ['kho-key.ts: them không quét trước khi nhận key'])
+  assert.deepEqual(doi(kk, 'if (!(await w.coManhTrongKho((s) => coManhTrong(s, manh)))) t = thu', 't = thu'), ['kho-key.ts: doiToken không quét trong khóa ghi'])
+  assert.deepEqual(doi(kk, 'if (daXoa.size) await this.luuTrong(w,', 'if (daXoa.size) await this.luuTru.doc((w) => this.luuTrong(w,'), ['kho-key.ts: gọi lại khóa ghi bên trong khóa'])
+  assert.deepEqual(doi(jt, "if (chu.some(this.coManh)) throw new LoiGhi('giong_key')", ''), ['json-thuan.ts: KhoGhi không kiểm mảnh lúc ghi'])
+  assert.deepEqual(viPhamGhiSach({ [path.join(KEY, 'cong.ts')]: 'const k = new KhoGhi(x as any, () => false, () => true)' }), ['cong.ts: dựng kho ghi'])
+  assert.deepEqual(viPhamGhiSach({ [path.join(KEY, 'cong.ts')]: 'void orca.storage.get("x")' }), ['cong.ts: chạm storage ngoài KhoGhi'])
+  assert.deepEqual(viPhamGhiSach({ [path.join(KEY, 'panel.tsx')]: tep[path.join(KEY, 'panel.tsx')] + '\nset(locAtom, null)\n' }), ['panel.tsx: bảng ghi keyApi.km.loc'])
+  assert.deepEqual(doi(km, '  async goChan(d: string): Promise<void> {', '  async goChan(d: string): Promise<void> {\n    await this.kho.set(KHOA_LOC, await this.loc())'), ['khuyen-mai.ts: ghi KHOA_LOC ngoài capNhatLoc'])
+  assert.deepEqual(doi(km, '    await this.capNhatChup(chupMoi)', '    await this.kho.set(KHOA_CHUP, chupMoi)'), ['khuyen-mai.ts: ghi KHOA_CHUP ngoài capNhatChup'])
+  assert.deepEqual(viPhamGhiSach({ [path.join(KEY, 'cong.ts')]: "orca.panels.post('x', 1)" }), ['cong.ts: trả bảng ngoài worker-key'])
 })

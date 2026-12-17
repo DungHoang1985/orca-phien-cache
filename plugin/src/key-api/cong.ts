@@ -322,7 +322,7 @@ export class Cong {
     if (thuLaiSau !== null) them['Retry-After'] = String(thuLaiSau)
     if (dong) them.Connection = 'close'
     this.dauHeader(res, MA_HTTP[ma] ?? 500, 'application/json', nha, them)
-    res.end(this.che.chinhXac(JSON.stringify({ error: body })))
+    res.end(this.che.che(JSON.stringify({ error: body })))
   }
 
   private ghi(ma: string) {
@@ -796,27 +796,9 @@ export class Cong {
 
   /** Bản lưu theo lô vào storage: chỉ số, mã và giờ. */
   xuat(): TrangThaiLuu {
-    this.locBiMat()
     return JSON.parse(JSON.stringify(this.st))
   }
 
-  /** Bỏ mọi khóa trạng thái dẫn xuất từ chữ tự nhập (tên model trong khóa nghỉ, tên dự án) có chứa mảnh bí
-   *  mật đang giữ (Codex xác nhận hẹp vòng 1, NẶNG 1). Gọi khi nạp, khi thêm key và trước khi lưu. */
-  locBiMat(): boolean {
-    const ban = (k: string) => this.che.coManh(k) || this.che.coManhThuong(k)
-    let doi = false
-    for (const k of Object.keys(this.st.nghi))
-      if (ban(k)) {
-        delete this.st.nghi[k]
-        doi = true
-      }
-    for (const k of Object.keys(this.st.hanMucNhom ?? {}))
-      if (ban(k)) {
-        delete this.st.hanMucNhom![k]
-        doi = true
-      }
-    return doi
-  }
   nap(v: unknown): void {
     if (!v || typeof v !== 'object') return
     const o = v as Partial<TrangThaiLuu>
@@ -846,7 +828,6 @@ export class Cong {
     for (const [k, n] of Object.entries(o.nghi ?? {}))
       if (n && typeof n === 'object' && /^[a-z0-9_]{1,32}$/.test(String(n.ma))) st.nghi[k] = { den: so(n.den), ma: String(n.ma) }
     this.st = st
-    this.locBiMat()
   }
   /** Xóa trạng thái của key đã xóa. */
   boKey(id: string): void {

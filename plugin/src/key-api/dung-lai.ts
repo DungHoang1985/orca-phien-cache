@@ -1,7 +1,8 @@
 // Dựng lại phản hồi thành công theo danh sách trắng (THIET-KE.md §6.4, NẶNG 2). Cả không stream lẫn SSE
 // đi qua CÙNG một hàm `dungLai(obj, cheDo)`: dựng đối tượng MỚI, kiểm kiểu từng trường con, trường lạ
 // ở mọi tầng bị bỏ. `id` và `model` do cổng đặt; `usage` chỉ ba số nguyên 0–10⁹.
-// Lớp che chính xác chạy trên `content`, `arguments`, `tool_calls[].id` (luồng: giữ đuôi giữa các sự kiện).
+// Lớp che MẢNH ≥ 8 ký tự, không phân biệt hoa thường, chạy trên `content`, `arguments`, `tool_calls[].id`, tên hàm
+// (luồng: giữ 7 ký tự cuối và 7 ký tự ngữ cảnh giữa các sự kiện; NGUYEN-NHAN-GOC.md §3 mục 7).
 import { BoChe, CheLuong } from './che'
 
 export class LoiDinhDang extends Error {
@@ -31,6 +32,16 @@ export class DungLuot {
   readonly id = `pc-${hex16()}`
   private idCongCu = new Map<string, string>()
   private luong = new Map<string, CheLuong>()
+  /** Tên hàm và id công cụ đã nhận theo từng (lựa chọn, công cụ) trong luồng: khách ghép các mảnh lại, nên
+   *  kiểm mảnh bí mật trên chuỗi ĐÃ GHÉP (phản biện lần 2 sau lần 5, NẶNG 1). */
+  private gop = new Map<string, string>()
+  private kiemGop(k: string, phan: string, cheDo: CheDo): void {
+    // Mảnh tự nó dính bí mật: bị thay ở dưới (id cổng tạo, `ten_da_che`), khách không nhận chữ gốc nên không ghép.
+    if (cheDo !== 'chunk' || this.che.coManh(phan)) return
+    const g = (this.gop.get(k) ?? '') + phan
+    this.gop.set(k, g)
+    if (this.che.coManh(g)) throw new LoiDinhDang()
+  }
   /** Lựa chọn đã thấy, và đã kết thúc (có finish_reason) trong luồng (Codex vòng 1, điểm 2 và 9). */
   private daMo = new Set<number>()
   private daKetThuc = new Set<number>()
@@ -54,14 +65,14 @@ export class DungLuot {
     const g = typeof goc === 'string' ? goc : ''
     const daCo = this.idCongCu.get(g)
     if (daCo) return daCo
-    // Nhận id của nhà khi khớp mẫu VÀ không chứa bí mật (so khớp chính xác không đổi gì).
-    const nhan = MAU_ID_CONG_CU.test(g) && this.che.chinhXac(g) === g ? g : `call_pc${hex16()}`
+    // Nhận id của nhà khi khớp mẫu VÀ không chứa mảnh bí mật nào.
+    const nhan = MAU_ID_CONG_CU.test(g) && !this.che.coManh(g) ? g : `call_pc${hex16()}`
     if (g) this.idCongCu.set(g, nhan)
     return nhan
   }
 
   private chu(x: string, cheDo: CheDo, k: string): string {
-    return cheDo === 'chunk' ? this.cheLuong(k).day(x) : this.che.chinhXac(x)
+    return cheDo === 'chunk' ? this.cheLuong(k).day(x) : this.che.che(x)
   }
 
   private toolCalls(tc: unknown, cheDo: CheDo, ci: number): unknown[] | undefined {
@@ -72,6 +83,7 @@ export class DungLuot {
       if (!laObj(t)) throw new LoiDinhDang()
       const idx = soNguyenTrong(t.index, 0, 63) ? t.index : j
       const o: Record<string, unknown> = { index: idx }
+      if (typeof t.id === 'string') this.kiemGop(`i:${ci}:${idx}`, t.id, cheDo)
       if (t.id !== undefined) o.id = this.idCongCuMoi(t.id)
       else if (cheDo === 'day-du') o.id = this.idCongCuMoi('')
       if (t.type !== undefined || cheDo === 'day-du') o.type = 'function'
@@ -80,7 +92,8 @@ export class DungLuot {
         const f: Record<string, unknown> = {}
         if (t.function.name !== undefined) {
           if (typeof t.function.name !== 'string' || !MAU_TEN_HAM.test(t.function.name)) throw new LoiDinhDang()
-          f.name = this.che.chinhXac(t.function.name) === t.function.name ? t.function.name : 'ten_da_che'
+          this.kiemGop(`n:${ci}:${idx}`, t.function.name, cheDo)
+          f.name = !this.che.coManh(t.function.name) ? t.function.name : 'ten_da_che'
         }
         if (t.function.arguments !== undefined) {
           if (typeof t.function.arguments !== 'string') throw new LoiDinhDang()

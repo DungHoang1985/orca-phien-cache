@@ -226,8 +226,9 @@ test('lưu tin: storage chỉ có tin và trạng thái lọc, không có thân 
 })
 
 // Codex xác nhận hẹp lần 2 (NẶNG 1): kiem() giữ bản `keyApi.km.loc` đọc TRƯỚC khi tải rồi ghi đè. Lớp
-// KhuyenMai tự lọc (kho thô, không qua khoSach) và không làm mất lần gỡ chặn xảy ra trong lúc tải.
-test('NẶNG 1 (Codex lần 2): kiem() ghi bản mới nhất, lọc goChan theo bí mật lúc ghi, không mất gỡ chặn đồng thời', async () => {
+// Từ lần 5 (NGUYEN-NHAN-GOC.md): KhuyenMai không sửa danh sách đã lưu (kiểm mảnh là việc của KhoGhi lúc ghi và
+// lúc nhận key); kiem() vẫn áp lên bản mới nhất nên không làm mất lần gỡ chặn xảy ra trong lúc tải.
+test('NẶNG 1 (Codex lần 2): kiem() ghi bản mới nhất, không sửa danh sách gỡ chặn đã lưu, không mất gỡ chặn đồng thời', async () => {
   const kho = khoGia({ [KHOA_LOC]: { ...trangThaiLocRong(), goChan: ['bimat123456.com'] } })
   const biMat = new Set<string>()
   const sach = (d: string) => ![...biMat].some((b) => d.includes(b))
@@ -252,7 +253,7 @@ test('NẶNG 1 (Codex lần 2): kiem() ghi bản mới nhất, lọc goChan theo
   tha()
   assert.equal((await dang).ok, true)
   const st = kho.m.get(KHOA_LOC) as TrangThaiLoc
-  assert.deepEqual(st.goChan, ['them.example'])
+  assert.deepEqual(st.goChan, ['bimat123456.com', 'them.example'])
   assert.ok(st.banTot, 'kết quả tải vẫn được ghi')
 })
 

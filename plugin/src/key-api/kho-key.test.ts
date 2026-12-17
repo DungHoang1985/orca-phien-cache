@@ -6,7 +6,7 @@ import { afterEach, assert, mockHost, mountWorker, test, type TestWorker } from 
 import { BoChe, maskKey } from './che'
 import { taoGhiCred } from './cred'
 import { kiemNhan, KhoKey, tokenMoi, type GhiCred } from './kho-key'
-import { cho, choiceOk, goiCong, keyGia, mayGia, traJson, donDep } from './thu-chung'
+import { cho, choiceOk, goiCong, keyGia, mayGia, traJson, donDep, khoKeyThu } from './thu-chung'
 import { congHienTai, kichHoatKeyApi, tatKeyApi, type TuyChonKeyApi } from './worker-key'
 
 afterEach(async () => {
@@ -55,7 +55,7 @@ test('protection: thiếu phương thức, ném lỗi, hay khác os-keyring: key
     ['khong_bao_ve', { has: () => true, call: async () => ({ status: 'unavailable' }) }]
   ] as const) {
     const ghi: string[] = []
-    const kho = new KhoKey(
+    const kho = khoKeyThu(
       { host, secrets: { get: async () => null, set: async (k) => void ghi.push(k), delete: async () => {} }, storage: { get: async () => null, set: async () => {} } },
       new BoChe(),
       credGia().fn

@@ -605,7 +605,13 @@ test('không ngắt: POST đủ thân rồi chờ SSE chậm (10 sự kiện): k
   const b = await dungCong({ baseUrl: { groq: A.url }, keys: [keyCua('groq', 'k1')], models: [M] })
   try {
     const t = await goiCong(b, { body: chat(M, { stream: true }) })
-    for (let i = 0; i < 10; i++) assert.ok(t.body.includes(`s${i} `), `thiếu s${i}`)
+    // Nội dung có thể dồn khác ranh giới sự kiện (cổng giữ 7 ký tự cuối để che mảnh key): ghép lại rồi so.
+    const chu = t.body
+      .split('\n\n')
+      .filter((x) => x.startsWith('data: {'))
+      .map((x) => JSON.parse(x.slice(6)).choices.map((c: { delta: { content?: string } }) => c.delta?.content ?? '').join(''))
+      .join('')
+    for (let i = 0; i < 10; i++) assert.ok(chu.includes(`s${i} `), `thiếu s${i}`)
     assert.match(t.body, /data: \[DONE\]\n\n$/)
     assert.equal(A.nhan[0].huy, false)
     assert.equal(b.cong.nhatKy.some((x) => x.ma === 'khach_ngat'), false)

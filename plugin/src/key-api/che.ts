@@ -1,7 +1,9 @@
-// Lớp che (THIET-KE.md §6.4): 1) so khớp chính xác mọi key đã lưu và token nội bộ đang giữ;
-// 2) riêng log, storage và panel chạy thêm bảng PATTERNS.
+// Lớp che (THIET-KE.md §6.4, đổi ở lần 5 theo NGUYEN-NHAN-GOC.md): 1) mảnh ≥ 8 ký tự, không phân biệt hoa thường,
+// của mọi key đã nhận và token nội bộ (trừ mảnh của từ công khai); 2) riêng log chạy thêm bảng PATTERNS.
 // PATTERNS chép/chỉnh từ FreeLLMAPI (MIT, © 2026 Tashfeen Ahmed), server/src/lib/log-redaction.ts@294c23f (dòng 31–84).
 // maskKey KHÔNG chép nguyên server/src/lib/crypto.ts@294c23f (bản gốc lộ 4 ký tự đầu): chỉ hiện `…` + 4 ký tự cuối.
+
+import { TU_CONG_KHAI } from './tu-cong-khai'
 
 export const DA_CHE = '[da-che]'
 const REDACTED = '[redacted-key]'
@@ -45,10 +47,52 @@ export function chayPatterns(s: string): string {
   return out
 }
 
-/** Tập bí mật đang giữ trong bộ nhớ (key đã lưu + token nội bộ). Một bản dùng chung toàn worker. */
+/** Hạ chữ thường CHỈ chữ ASCII: giữ nguyên độ dài chuỗi để vị trí mảnh khớp vị trí trong chuỗi gốc
+ *  (`toLowerCase` của Unicode có thể đổi độ dài, vd. «İ»). Key và token đều là ASCII in được. */
+export const haThuong = (s: string) => s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32))
+
+/** Mảnh 8 ký tự của các từ công khai (tu-cong-khai.ts): không phải bí mật, không đưa vào so khớp. */
+const MANH_CONG_KHAI = new Set(TU_CONG_KHAI.flatMap((w) => Array.from({ length: Math.max(0, w.length - 7) }, (_, i) => w.slice(i, i + 8))))
+
+/** Mọi mảnh MANH ký tự (chữ thường ASCII) của một bí mật, trừ mảnh nằm trọn trong một từ công khai. */
+export function manhCua(b: string): Set<string> {
+  const t = haThuong(b)
+  const ra = new Set<string>()
+  for (let i = 0; i + MANH <= t.length; i++) {
+    const m = t.slice(i, i + MANH)
+    if (!MANH_CONG_KHAI.has(m)) ra.add(m)
+  }
+  return ra
+}
+
+/** Chuỗi có chứa mảnh nào trong tập không (không phân biệt hoa thường). */
+export function coManhTrong(s: string, manh: Set<string>): boolean {
+  if (typeof s !== 'string' || !manh.size) return false
+  const t = haThuong(s)
+  for (let i = 0; i + MANH <= t.length; i++) if (manh.has(t.slice(i, i + MANH))) return true
+  return false
+}
+
+/** Đánh dấu mọi vị trí của `s` nằm trong một mảnh bí mật; thay mỗi đoạn liền bị đánh dấu bằng DA_CHE.
+ *  `tu`: chỉ trả phần từ vị trí này (phần trước là ngữ cảnh đã gửi). */
+function cheDoan(s: string, manh: Set<string>, tu = 0, den = s.length): string {
+  const t = haThuong(s)
+  const dau = new Uint8Array(s.length)
+  for (let i = 0; i + MANH <= t.length; i++) if (manh.has(t.slice(i, i + MANH))) dau.fill(1, i, i + MANH)
+  let out = ''
+  for (let i = tu; i < den; i++) {
+    if (!dau[i]) out += s[i]
+    // Đầu một đoạn bị che (vị trí trước nằm trong ngữ cảnh đã gửi mà cũng bị che: đã gửi DA_CHE rồi).
+    else if (i === 0 || !dau[i - 1]) out += DA_CHE
+  }
+  return out
+}
+
+/** Tập bí mật đang giữ trong bộ nhớ (key đã nhận + token nội bộ). Một bản dùng chung toàn worker.
+ *  Mọi phép so là theo MẢNH ≥ 8 ký tự, không phân biệt hoa thường (NGUYEN-NHAN-GOC.md §3). */
 export class BoChe {
   private bm = new Set<string>()
-  private ds: string[] = []
+  private manh = new Set<string>()
 
   them(s: string | null | undefined): void {
     if (typeof s !== 'string' || s.length < DO_DAI_TOI_THIEU || this.bm.has(s)) return
@@ -58,74 +102,65 @@ export class BoChe {
   bo(s: string | null | undefined): void {
     if (typeof s === 'string' && this.bm.delete(s)) this.sap()
   }
-  private manh = new Set<string>()
-  /** Tăng mỗi lần danh sách bí mật đổi: kho ghi (json-thuan.ts khoSach) dựa vào đây để quét lại. */
-  phienBan = 0
   private sap(): void {
-    this.phienBan++
-    this.ds = [...this.bm].sort((a, b) => b.length - a.length)
     this.manh = new Set()
-    this.manhThuong = new Set()
-    for (const b of this.ds)
-      for (let i = 0; i + MANH <= b.length; i++) {
-        this.manh.add(b.slice(i, i + MANH))
-        this.manhThuong.add(b.slice(i, i + MANH).toLowerCase())
-      }
+    for (const b of this.bm) for (const m of manhCua(b)) this.manh.add(m)
   }
-  private manhThuong = new Set<string>()
-  /** Như coManh nhưng không phân biệt hoa thường (tên miền bị hạ chữ thường). */
-  coManhThuong(s: string): boolean {
-    if (typeof s !== 'string') return false
-    const t = s.toLowerCase()
-    for (let i = 0; i + MANH <= t.length; i++) if (this.manhThuong.has(t.slice(i, i + MANH))) return true
-    return false
-  }
-  /** Có chứa một mảnh ≥ 8 ký tự liền của bí mật nào đang giữ không (cho mọi trường tự nhập: nhãn, dự án, model…). */
+  /** Có chứa một mảnh ≥ 8 ký tự liền (không phân biệt hoa thường) của bí mật nào đang giữ không. */
   coManh(s: string): boolean {
-    if (typeof s !== 'string') return false
-    for (let i = 0; i + MANH <= s.length; i++) if (this.manh.has(s.slice(i, i + MANH))) return true
-    return false
+    return coManhTrong(s, this.manh)
   }
-  /** Độ dài bí mật dài nhất (gồm cả token nội bộ), để giữ phần đuôi khi che luồng. */
-  get daiNhat(): number {
-    return this.ds[0]?.length ?? 0
+  /** Thay mọi đoạn thuộc mảnh bí mật bằng `[da-che]`. Dùng cho mọi chuỗi trả khách HTTP và log. */
+  che(s: string): string {
+    return this.manh.size ? cheDoan(s, this.manh) : s
   }
-  /** Lớp 1: thay mọi bí mật bằng so khớp chính xác. Dùng cho mọi chuỗi trả khách. */
-  chinhXac(s: string): string {
-    let out = s
-    for (const b of this.ds) if (out.includes(b)) out = out.split(b).join(DA_CHE)
-    return out
-  }
-  /** Lớp 1 + lớp 2 (PATTERNS): cho log, storage và panel. Không dùng cho nội dung trả khách. */
+  /** Lớp mảnh + PATTERNS: cho log. Không dùng cho nội dung trả khách. */
   day(s: string): string {
-    return chayPatterns(this.chinhXac(s))
-  }
-  /** Có chứa bí mật nào không (dùng trong kiểm nhãn). */
-  coBiMat(s: string): boolean {
-    return this.ds.some((b) => s.includes(b))
+    return chayPatterns(this.che(s))
   }
   /** Bộ che cho một dòng văn bản bị chia nhiều đoạn (SSE). */
   luong(): CheLuong {
     return new CheLuong(this)
   }
+  /** Tập mảnh hiện hành (cho CheLuong). */
+  manhHienTai(): Set<string> {
+    return this.manh
+  }
 }
 
-/** Che một dòng văn bản bị chia qua nhiều sự kiện: giữ lại đuôi dài bằng bí mật dài nhất trừ 1. */
+/**
+ * Che một dòng văn bản bị chia qua nhiều sự kiện. Vị trí p chỉ xác định được khi mọi mảnh phủ p đã đủ ký tự:
+ * mảnh bắt đầu từ p−7 tới p, nên GIỮ LẠI 7 ký tự cuối chưa gửi, và giữ thêm 7 ký tự NGỮ CẢNH đã gửi để mảnh
+ * bắt đầu trong phần đã gửi vẫn phủ được phần đang giữ.
+ */
 export class CheLuong {
-  private giu = ''
+  private ngu = '' // ngữ cảnh đã gửi (≤ MANH-1 ký tự)
+  private giu = '' // chưa gửi
   constructor(private bo: BoChe) {}
   day(doan: string): string {
-    const gop = this.bo.chinhXac(this.giu + doan)
-    const n = Math.max(0, this.bo.daiNhat - 1)
-    if (gop.length <= n) {
-      this.giu = gop
+    const gop = this.ngu + this.giu + doan
+    const n = MANH - 1
+    const tu = this.ngu.length
+    if (gop.length - tu <= n) {
+      this.giu = gop.slice(tu)
       return ''
     }
-    this.giu = n ? gop.slice(gop.length - n) : ''
-    return n ? gop.slice(0, gop.length - n) : gop
+    let den = gop.length - n
+    // Không cắt đôi một cặp surrogate UTF-16 (khách sẽ nhận nửa ký tự).
+    if (/[\uD800-\uDBFF]/.test(gop[den - 1])) den--
+    if (den <= tu) {
+      this.giu = gop.slice(tu)
+      return ''
+    }
+    const ra = cheDoan(gop, this.bo.manhHienTai(), tu, den)
+    this.ngu = gop.slice(Math.max(0, den - n), den)
+    this.giu = gop.slice(den)
+    return ra
   }
   xa(): string {
-    const r = this.bo.chinhXac(this.giu)
+    const gop = this.ngu + this.giu
+    const r = cheDoan(gop, this.bo.manhHienTai(), this.ngu.length)
+    this.ngu = ''
     this.giu = ''
     return r
   }
