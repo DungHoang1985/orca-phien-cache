@@ -13,10 +13,10 @@ import { BoChe } from './che'
 import { DungLuot, LoiDinhDang } from './dung-lai'
 import { docThan, LoiGoiRa, type GoiRa } from './goi-ra'
 import { cham90, choThuTiep, docHanMuc, parseRetryAfterMs, parseStatedRetryMs, phanTramDung, quyetDinhNghi, RetryHintTracker, retryAfterSeconds, type CuaSo, type MaLoi, type PhamVi } from './loi'
-import { NHA, tachDich, type IdNha } from './nha-cung-cap'
+import { baseCua, nhaCua, tachDich, type IdNha } from './nha-cung-cap'
 
 /** Key trong bộ nhớ worker (khóa đầy đủ chỉ ở đây, không bao giờ trả ra). */
-export type KeyCong = { id: string; nha: IdNha; khoa: string; bat: boolean; duAn?: string; gioiHanNgay?: number }
+export type KeyCong = { id: string; nha: IdNha; khoa: string; bat: boolean; duAn?: string; gioiHanNgay?: number; taiKhoan?: string }
 export type Chuoi = { dich: string[]; nhomDuPhong: IdNha[] | null }
 
 export interface NguonCong {
@@ -411,6 +411,12 @@ export class Cong {
     })
   }
 
+  /** Gốc URL gửi key này (null: không được gửi). Phép thử ghi đè bằng `cfg.baseUrl` nhưng vẫn qua luật của baseCua. */
+  private gocCua(key: KeyCong): string | null {
+    const goc = baseCua(key.nha, key.taiKhoan)
+    return goc === null ? null : (this.cfg.baseUrl?.[key.nha] ?? goc)
+  }
+
   /** Danh sách ứng viên đã bỏ trùng, theo luật chọn đích §6.3. Null: đích không rõ. */
   ungVien(modelKhach: unknown): { ds: UngVien[]; nhaDau: IdNha } | null {
     const models = this.nguon.models()
@@ -438,6 +444,8 @@ export class Cong {
       if (!d || !models.has(x) || !nhaChoPhep.has(d.nha)) continue
       for (const key of this.nguon.keys()) {
         if (key.nha !== d.nha || !key.bat) continue
+        // Nhà không còn, nhà tự nhập chưa được anh xác nhận tên miền, hay thiếu mã tài khoản: không gửi key này.
+        if (!this.gocCua(key)) continue
         const k = `${key.id}|${d.model}`
         if (da.has(k)) continue
         da.add(k)
@@ -578,8 +586,9 @@ export class Cong {
     res: http.ServerResponse,
     hetGio: ReturnType<typeof setTimeout>
   ): Promise<'xong' | { ma: MaLoi; status: number; retryAfterMs?: number; thuTiep: boolean }> {
-    const nha = NHA[u.key.nha]
-    const base = this.cfg.baseUrl?.[u.key.nha] ?? nha.baseUrl
+    const nha = nhaCua(u.key.nha)
+    const base = this.gocCua(u.key)
+    if (!nha || !base) throw new LoiLuot('loi_noi_bo', u.key.nha)
     const than = JSON.stringify({ ...yc, model: u.model, stream })
     this.dongThoi++
     this.dongThoiTheoKey.set(u.key.id, (this.dongThoiTheoKey.get(u.key.id) ?? 0) + 1)

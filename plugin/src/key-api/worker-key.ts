@@ -9,17 +9,39 @@ import { BoChe } from './che'
 import { Cong, CAU_HINH_MAC_DINH, type CauHinhCong, type Chuoi } from './cong'
 import { taoGhiCred } from './cred'
 import { docThan, LoiGoiRa, taoGoiRa, type GoiRa } from './goi-ra'
-import { KhoKey, type GhiCred } from './kho-key'
+import { giongBiMat, KhoKey, type GhiCred } from './kho-key'
 import { KhuyenMai, KM_DICH } from './khuyen-mai'
 import { MAU_TEN_MIEN } from './km-loc'
 import { jsonThuan, KhoGhi, LoiGhi } from './json-thuan'
-import { DS_NHA, laNha, MAC_DINH_DA_GO, MODEL_MOI, NHA, NHA_MAC_DINH, tachDich, type IdNha } from './nha-cung-cap'
+import {
+  baseCua,
+  canTaiKhoan,
+  datNhaKhac,
+  dichNha,
+  DS_NHA,
+  dsNhaDayDu,
+  idTuHost,
+  kiemBaseKhac,
+  kiemLinkKhac,
+  laNha,
+  MAC_DINH_DA_GO,
+  MAU_ID_KHAC,
+  MAU_TEN_NHA,
+  MODEL_MOI,
+  NHA_MAC_DINH,
+  tachDich,
+  TOI_DA_NHA_KHAC,
+  type IdNha,
+  type NhaKhacLuu
+} from './nha-cung-cap'
 
 export const PANEL_KEY = 'key-api'
 const KHOA_MODEL = 'keyApi.models'
 const KHOA_CHUOI = 'keyApi.chuoi'
 const KHOA_NGAN_SACH = 'keyApi.nganSach'
 const KHOA_TRANG_THAI = 'keyApi.trangThai'
+/** Cấu hình «nhà khác» anh tự nhập (không có key): tên, URL gốc, link lấy key, đã xác nhận tên miền chưa. */
+export const KHOA_NHA_KHAC = 'keyApi.nhaKhac'
 const NGAN_SACH_MAC_DINH = { key: 500, nha: 1000, tong: 2000 }
 const MAU_TEN_CHUOI = /^[a-z0-9-]{1,32}$/
 /** Lệnh chỉ đọc (bảng hỏi thường xuyên): không ghi log mỗi lần. */
@@ -74,7 +96,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     if (c.key === 'taiTinKhuyenMai') taiBat = await batTai().catch(() => false)
     if (c.key === 'congKeyApi') await khoiDongLai()
   })
-  const dich = () => [...DS_NHA.map((n) => NHA[n].baseUrl), ...(taiBat ? KM_DICH : []), ...(tc.dichThem ?? [])]
+  // Đích gọi ra: chỉ nhà ĐƯỢC gửi key (nhà tự nhập phải được anh xác nhận tên miền trước), cộng nguồn tin khi bật.
+  const dich = () => [...dichNha(), ...(taiBat ? KM_DICH : []), ...(tc.dichThem ?? [])]
   const goiRa: GoiRa = taoGoiRa(dich)
   const km = new KhuyenMai(goiRa, luuTru, batTai, now, log, st.song.signal, sach)
 
@@ -85,6 +108,21 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   // Chỉ kiểm cấu trúc (không lọc bí mật, không ghi lại): dữ liệu đã lưu sạch theo bất biến của KhoGhi.
   const locChuoi = (c: Record<string, Chuoi>) =>
     Object.fromEntries(Object.entries(c).filter(([ten, v]) => MAU_TEN_CHUOI.test(ten) && Array.isArray(v?.dich) && v.dich.every((d) => tachDich(d)))) as Record<string, Chuoi>
+  /** Nhà tự nhập đã lưu: chỉ nhận mục đúng mọi luật lúc thêm (URL kiểm lại; sai thì bỏ, không gửi key tới đó). */
+  let nhaKhac: NhaKhacLuu[] = []
+  const docNhaKhac = (v: unknown): NhaKhacLuu[] =>
+    (Array.isArray(v) ? v : [])
+      .filter((n): n is NhaKhacLuu => {
+        if (!n || typeof n !== 'object') return false
+        const b = kiemBaseKhac(n.baseUrl)
+        return MAU_ID_KHAC.test(n.id) && typeof n.ten === 'string' && MAU_TEN_NHA.test(n.ten) && b.ok && b.url === n.baseUrl && kiemLinkKhac(n.linkKey).ok && typeof n.daXacNhan === 'boolean'
+      })
+      .slice(0, TOI_DA_NHA_KHAC)
+      .map((n) => ({ id: n.id, ten: n.ten, baseUrl: n.baseUrl, linkKey: n.linkKey, daXacNhan: n.daXacNhan }))
+  const napNhaKhac = async () => {
+    nhaKhac = docNhaKhac(await luuTru.get(KHOA_NHA_KHAC))
+    datNhaKhac(nhaKhac)
+  }
   const napCauHinh = async () => {
     const m = await luuTru.get(KHOA_MODEL)
     if (m && typeof m === 'object' && !Array.isArray(m)) models = Object.fromEntries(Object.entries(m).filter(([k, v]) => tachDich(k) && typeof v === 'boolean')) as Record<string, boolean>
@@ -167,6 +205,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   // không gặp `unknown_method` (thấy qua `orca plugin check` 17/12/2026).
   const sanSang = (async () => {
     taiBat = await batTai().catch(() => false)
+    // Nhà tự nhập trước (chuỗi/model của nhà đó mới qua được tachDich).
+    await napNhaKhac().catch(() => log('[key] nap_nha_khac_loi'))
     // Nạp kho trước để bộ che biết bí mật, rồi mới lọc cấu hình (model/chuỗi chứa mảnh key thì bỏ).
     await kho.nap().catch(() => log('[key] nap_kho_loi'))
     await napCauHinh().catch(() => log('[key] nap_cau_hinh_loi'))
@@ -229,7 +269,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     })
 
   xu('key.ds', async () => ({ khoa: kho.baoVe.ok ? null : (kho.baoVe as { lyDo: string }).lyDo, keys: dongKey() }))
-  xu('key.them', async (i: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number }) => {
+  xu('key.them', async (i: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number; taiKhoan?: string }) => {
     // Trọn gói dưới khóa ghi: dữ liệu đã lưu có mảnh của key mới thì không nhận key (không dọn gì sau đó).
     const kq = await kho.them(i)
     baoDoi()
@@ -255,7 +295,10 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   xu('key.thu', async (i: { id: string }) => {
     const k = kho.khoaCua(String(i.id))
     if (!k) return { ok: false, ma: 'khong_co' }
-    const base = tc.cfg?.baseUrl?.[k.nha] ?? NHA[k.nha].baseUrl
+    // Cùng luật với cổng: nhà tự nhập chưa xác nhận, nhà không còn, thiếu mã tài khoản → không gửi key.
+    const goc = baseCua(k.nha, k.taiKhoan)
+    if (goc === null) return { ok: false, ma: 'nha_chua_xac_nhan' }
+    const base = tc.cfg?.baseUrl?.[k.nha] ?? goc
     const ctl = new AbortController()
     const h = setTimeout(() => ctl.abort(), 15_000)
     // Tắt plugin thì hủy ngay (điểm 14).
@@ -266,7 +309,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       const r = await goiRa(`${base}/models`, { khoa: k.khoa, signal: ctl.signal })
       await docThan(r, 4 * 1024 * 1024).catch(() => null) // đọc rồi bỏ: không trả thân cho bảng
       if (r.ok) return { ok: true }
-      return { ok: false, ma: r.status === 401 || r.status === 403 ? 'key_hong' : r.status === 429 ? 'nha_429' : r.status === 402 ? 'nha_402' : 'nha_5xx' }
+      // 404: nhà không có trang /models để thử (Cloudflare, Cohere…): không kết luận key hỏng.
+      return { ok: false, ma: r.status === 401 || r.status === 403 ? 'key_hong' : r.status === 429 ? 'nha_429' : r.status === 402 ? 'nha_402' : r.status === 404 || r.status === 405 ? 'thu_khong_ho_tro' : 'nha_5xx' }
     } catch (e) {
       return { ok: false, ma: e instanceof LoiGoiRa ? (e.ma === 'chuyen_huong' ? 'chuyen_huong' : 'khong_ket_noi') : 'loi_noi_bo' }
     } finally {
@@ -278,8 +322,59 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   xu('chuoi.ds', async () => ({
     models: Object.entries(models).map(([dich, bat]) => ({ dich, bat })),
     chuoi: locChuoi(chuoi),
-    nha: DS_NHA.map((id) => ({ id, ten: NHA[id].ten, trungGian: NHA[id].trungGian, linkKey: NHA[id].linkKey }))
+    nha: dsNhaDayDu().map((n) => ({
+      id: n.id,
+      ten: n.ten,
+      trungGian: n.trungGian,
+      linkKey: n.linkKey,
+      ghiChu: n.ghiChu ?? null,
+      tuNhap: !!n.tuNhap,
+      daXacNhan: !n.tuNhap || !!n.daXacNhan,
+      // Tên máy sẽ nhận key (hiện rõ trên bảng trước khi anh xác nhận).
+      host: new URL(n.baseUrl.replace('{taiKhoan}', 'x')).hostname,
+      canTaiKhoan: canTaiKhoan(n.id)
+    }))
   }))
+
+  // ---------- nhà anh tự nhập (5b) ----------
+  /** Đổi danh sách nhà tự nhập: tính bản mới trong khóa ghi, ghi RỒI mới đổi bộ nhớ. */
+  const suaNhaKhac = (f: (ds: NhaKhacLuu[]) => NhaKhacLuu[] | string) =>
+    luuTru.doc(async (w): Promise<{ ok: boolean; ma?: string }> => {
+      const moi = f(nhaKhac)
+      if (typeof moi === 'string') return { ok: false, ma: moi }
+      await w.set(KHOA_NHA_KHAC, moi)
+      nhaKhac = moi
+      datNhaKhac(moi)
+      return { ok: true }
+    })
+  xu('nha.them', async (i: { ten: string; baseUrl: string; linkKey?: string }) => {
+    if (typeof i.ten !== 'string' || !MAU_TEN_NHA.test(i.ten.trim())) return { ok: false, ma: 'ten_nha_sai' }
+    const ten = i.ten.trim()
+    if (giongBiMat(ten, null, che)) return { ok: false, ma: 'giong_key' }
+    const b = kiemBaseKhac(i.baseUrl)
+    if (!b.ok) return b
+    const l = kiemLinkKhac(i.linkKey)
+    if (!l.ok) return l
+    if (!sach(b.url) || !sach(l.url)) return { ok: false, ma: 'giong_key' }
+    const id = idTuHost(b.host)
+    if (!MAU_ID_KHAC.test(id)) return { ok: false, ma: 'url_ten_mien_sai' }
+    const kq = await suaNhaKhac((ds) =>
+      ds.some((n) => n.id === id) ? 'nha_trung' : ds.length >= TOI_DA_NHA_KHAC ? 'qua_nhieu_nha' : [...ds, { id, ten, baseUrl: b.url, linkKey: l.url, daXacNhan: false }]
+    )
+    baoDoi()
+    return kq
+  })
+  xu('nha.xacNhan', async (i: { id: string }) => {
+    const kq = await suaNhaKhac((ds) => (ds.some((n) => n.id === i.id) ? ds.map((n) => (n.id === i.id ? { ...n, daXacNhan: true } : n)) : 'khong_co'))
+    baoDoi()
+    return kq
+  })
+  xu('nha.xoa', async (i: { id: string }) => {
+    // Còn key của nhà này: không xóa. Kiểm TRONG khóa ghi (cùng khóa với key.them, không lọt key thêm xen giữa).
+    const kq = await suaNhaKhac((ds) => (!ds.some((n) => n.id === i.id) ? 'khong_co' : kho.coKeyCua(String(i.id)) ? 'nha_con_key' : ds.filter((n) => n.id !== i.id)))
+    baoDoi()
+    return kq
+  })
   xu('model.dat', async (i: { dich: string; bat: boolean }) => {
     if (!tachDich(i.dich)) return { ok: false, ma: 'model_sai' }
     if (!sach(i.dich)) return { ok: false, ma: 'model_giong_key' }

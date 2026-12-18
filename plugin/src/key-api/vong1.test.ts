@@ -111,7 +111,7 @@ test('điểm 1: metadata đã lưu từ trước chứa key (dữ liệu cũ): 
 /** Mẫu đầu vào của MỌI lệnh trong giao-thuc.ts. Thêm lệnh mới mà quên mẫu thì phép kiểm trượt. */
 const MAU_DAU_VAO: Record<string, (k: string) => unknown> = {
   'key.ds': () => undefined,
-  'key.them': (k) => ({ nha: 'groq', nhan: k, khoa: k, duAn: k }),
+  'key.them': (k) => ({ nha: 'cloudflare', nhan: k, khoa: k, duAn: k, taiKhoan: k }),
   'key.xoa': (k) => ({ id: k }),
   'key.bat': (k) => ({ id: k, bat: true }),
   'key.thu': (k) => ({ id: k }),
@@ -126,7 +126,10 @@ const MAU_DAU_VAO: Record<string, (k: string) => unknown> = {
   'km.ds': () => undefined,
   'km.kiem': () => ({}),
   'km.daXem': (k) => ({ id: k }),
-  'km.goChan': (k) => ({ domain: `${k.slice(0, 20).toLowerCase()}.com` })
+  'km.goChan': (k) => ({ domain: `${k.slice(0, 20).toLowerCase()}.com` }),
+  'nha.them': (k) => ({ ten: k.slice(0, 20), baseUrl: `https://api.${k.slice(0, 20).toLowerCase()}.com/${k}/v1`, linkKey: `https://x.com/${k}` }),
+  'nha.xacNhan': (k) => ({ id: `khac-${k.slice(0, 20).toLowerCase()}` }),
+  'nha.xoa': (k) => ({ id: k })
 }
 
 test('mọi lệnh bảng: đưa key đã lưu vào mọi trường chữ → không lệnh nào trả, lưu hay ghi log key', async () => {

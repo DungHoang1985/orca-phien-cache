@@ -359,7 +359,8 @@ test('key đọc lỗi mãi + secrets.delete lỗi: xóa trả xoa_loi, key KHÔ
   assert.equal(con.length, 1, 'key phải còn trong danh sách')
   assert.equal(con[0].bat, false)
   assert.equal(host.data().secrets[`key.${ID}`], K, 'key còn trong kho bí mật')
-  assert.deepEqual(await b.rq('model.dat', { dich: 'groq/m2', bat: true }), { ok: false, ma: 'nap_thieu' })
+  // Duet nợ 2 (18/12/2026): key đã chờ xóa không còn treo việc nhận chữ mới (trước đây: nap_thieu tới khi kho chạy lại).
+  assert.deepEqual(await b.rq('model.dat', { dich: 'groq/m2', bat: true }), { ok: true })
   hong = false
   assert.deepEqual(await b.rq('key.xoa', { id: ID }), { ok: true })
   assert.equal(host.data().secrets[`key.${ID}`], undefined)

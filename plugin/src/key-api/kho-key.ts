@@ -4,7 +4,7 @@
 // Không handler nào trả key đầy đủ: `ds()` trả bản che; phần không bí mật để trong storage.
 import { BoChe, coManhTrong, manhCua, maskKey } from './che'
 import type { KeyCong } from './cong'
-import { laNha, type IdNha } from './nha-cung-cap'
+import { canTaiKhoan, laNha, MAU_TAI_KHOAN, type IdNha } from './nha-cung-cap'
 import { donCu, LoiGhi, type KhoGhi, type Viet } from './json-thuan'
 
 export type HostKho = { has(method: string): boolean; call(method: string, params?: unknown): Promise<unknown> }
@@ -23,6 +23,8 @@ export type KeyMeta = {
   them: number
   /** Xóa khỏi kho bí mật chưa thành công: key bị tắt, chờ thử xóa lại (Codex vòng 1, điểm 6). */
   choXoa?: boolean
+  /** Mã tài khoản (Cloudflare: 32 hex) thay vào `{taiKhoan}` của baseUrl. Không bí mật. */
+  taiKhoan?: string
 }
 
 export type BaoVe = { ok: true } | { ok: false; lyDo: 'thieu_api' | 'loi_goi' | 'khong_bao_ve' }
@@ -62,6 +64,9 @@ export function giongBiMat(s: string, khoaMoi: string | null, che: BoChe): boole
 }
 
 const MAU_ID = /^[0-9a-f]{12}$/
+/** Mục danh mục đọc được. KHÔNG lọc theo nhà còn có hay không (nhà tự nhập có thể bị xóa/mất cấu hình): lọc thì
+ *  key vẫn nằm trong kho bí mật mà plugin thôi nạp nó vào bộ che. Key của nhà không còn thì cổng bỏ qua (baseCua). */
+const laMeta = (m: KeyMeta) => !!m && typeof m.id === 'string' && typeof m.nha === 'string'
 
 /** Lời gọi kho bí mật / host chạy TRONG khóa ghi: quá hạn thì bỏ, để một lời gọi treo không khóa cả worker
  *  (phản biện lần 2 sau lần 5, VỪA 2). */
@@ -141,7 +146,7 @@ export class KhoKey {
       return
     }
     const v = await w.get(KHOA_DS)
-    const meta = Array.isArray(v) ? (v as KeyMeta[]).filter((m) => m && typeof m.id === 'string' && laNha(m.nha)) : []
+    const meta = Array.isArray(v) ? (v as KeyMeta[]).filter(laMeta) : []
     let du = true
     const khoa = new Map<string, string>()
     const mat = new Set<string>()
@@ -160,7 +165,19 @@ export class KhoKey {
         }
       } catch {
         loiDoc.add(m.id)
-        du = false // đọc lỗi một key: đọc tiếp các key khác, nhưng danh sách chưa đủ
+        // Đọc lỗi một key: đọc tiếp các key khác, nhưng danh sách chưa đủ — TRỪ key anh đã bấm xóa (chờ xóa): key đó
+        // không bao giờ được dùng hay hiện lại, nên không treo việc nhận chữ mới vì nó (Duet nợ 2, 18/12/2026). Cùng
+        // đánh đổi như khi xóa được một key đọc lỗi: plugin không biết giá trị của nó nên không so mảnh với nó.
+        if (!m.choXoa) du = false
+      }
+      // Key chờ xóa: thử xóa lại ở kho bí mật mỗi lần nạp; được thì bỏ nốt metadata.
+      if (m.choXoa && !daXoa.has(m.id) && MAU_ID.test(m.id)) {
+        try {
+          await hanGio(this.secrets.delete(BM_KEY(m.id)))
+          daXoa.add(m.id)
+          khoa.delete(m.id)
+          loiDoc.delete(m.id)
+        } catch {}
       }
     }
     // Token CHƯA CÓ (mới cài, vừa thu hồi) là bình thường: null không làm nạp thiếu; chỉ đọc lỗi mới thiếu.
@@ -186,7 +203,7 @@ export class KhoKey {
     try {
       if (await donCu(w, (s) => this.che.coManh(s), await w.keys(), this.now())) {
         const v2 = await w.get(KHOA_DS)
-        if (Array.isArray(v2)) this.meta = (v2 as KeyMeta[]).filter((m) => m && typeof m.id === 'string' && laNha(m.nha))
+        if (Array.isArray(v2)) this.meta = (v2 as KeyMeta[]).filter(laMeta)
       }
     } catch {
       // Dọn lỗi: coi như chưa đủ (không nhận chữ mới), lệnh bảng sau nạp và dọn lại.
@@ -209,7 +226,7 @@ export class KhoKey {
     if (!this.baoVe.ok) return []
     return this.meta
       .filter((m) => this.khoa.has(m.id) && !m.choXoa)
-      .map((m) => ({ id: m.id, nha: m.nha, khoa: this.khoa.get(m.id)!, bat: m.bat, duAn: m.duAn, gioiHanNgay: m.gioiHanNgay }))
+      .map((m) => ({ id: m.id, nha: m.nha, khoa: this.khoa.get(m.id)!, bat: m.bat, duAn: m.duAn, gioiHanNgay: m.gioiHanNgay, taiKhoan: m.taiKhoan }))
   }
 
   /** Danh sách đã che cho bảng. `matKhoa`: kho bí mật không đọc được key này (mất hoặc đọc lỗi). */
@@ -229,11 +246,11 @@ export class KhoKey {
 
   /** Thêm key, trọn gói dưới khóa ghi (NGUYEN-NHAN-GOC.md §3 mục 3): kiểm mọi dữ liệu đã lưu không chứa mảnh của
    *  key mới, rồi mới ghi kho bí mật; ghi danh mục lỗi thì hoàn tác (xóa khỏi kho bí mật, bỏ khỏi bộ che). */
-  them(o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown }): Promise<{ ok: true; id: string } | { ok: false; ma: string }> {
+  them(o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown; taiKhoan?: unknown }): Promise<{ ok: true; id: string } | { ok: false; ma: string }> {
     return this.luuTru.doc((w) => this.themThat(o, w))
   }
 
-  private async themThat(o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown }, w: Viet): Promise<{ ok: true; id: string } | { ok: false; ma: string }> {
+  private async themThat(o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown; taiKhoan?: unknown }, w: Viet): Promise<{ ok: true; id: string } | { ok: false; ma: string }> {
     if (!(await this.kiemBaoVe()).ok) return { ok: false, ma: 'kho_khoa' }
     if (!this.napDu) return { ok: false, ma: 'nap_thieu' }
     if (!laNha(o.nha)) return { ok: false, ma: 'nha_sai' }
@@ -248,6 +265,15 @@ export class KhoKey {
     if (typeof o.duAn === 'string' && o.duAn && giongBiMat(o.duAn, o.khoa, this.che)) return { ok: false, ma: 'du_an_giong_key' }
     if (o.gioiHanNgay !== undefined && o.gioiHanNgay !== null && !(Number.isInteger(o.gioiHanNgay) && (o.gioiHanNgay as number) > 0 && (o.gioiHanNgay as number) <= 1e7))
       return { ok: false, ma: 'gioi_han_sai' }
+    // Mã tài khoản: chỉ nhà cần nó; đúng mẫu; không chứa mảnh của key đang nhập hay bí mật đã lưu (không dùng luật
+    // «≥ 16 chữ/số liền» của giongBiMat: mã tài khoản Cloudflare là 32 hex).
+    let taiKhoan: string | undefined
+    if (canTaiKhoan(o.nha)) {
+      const t = typeof o.taiKhoan === 'string' ? o.taiKhoan.trim().toLowerCase() : ''
+      if (!MAU_TAI_KHOAN.test(t)) return { ok: false, ma: 'tai_khoan_sai' }
+      if (coManhTrong(t, manhCua(o.khoa)) || this.che.coManh(t)) return { ok: false, ma: 'tai_khoan_giong_key' }
+      taiKhoan = t
+    } else if (o.taiKhoan !== undefined && o.taiKhoan !== '') return { ok: false, ma: 'tai_khoan_sai' }
     if ([...this.khoa.values()].includes(o.khoa)) return { ok: false, ma: 'key_trung' }
     const khoa = o.khoa
     // Dữ liệu đã lưu có chữ chứa mảnh của key mới: không nhận key (không sửa dữ liệu). Đọc lỗi: không nhận.
@@ -273,6 +299,7 @@ export class KhoKey {
     // Chỉ JSON thuần (storage từ chối `undefined`).
     if (typeof o.duAn === 'string' && o.duAn) m.duAn = o.duAn
     if (typeof o.gioiHanNgay === 'number') m.gioiHanNgay = o.gioiHanNgay
+    if (taiKhoan) m.taiKhoan = taiKhoan
     try {
       await this.luuTrong(w, [...this.meta, m])
     } catch (e) {
@@ -294,6 +321,8 @@ export class KhoKey {
       return { kq: true, meta: meta.map((x) => (x.id === id ? { ...x, bat: false, choXoa: true } : x)) }
     })
     if (!co) return { ok: false, ma: 'khong_co' }
+    // Xóa lỗi: key đã tắt và đánh dấu chờ xóa, không bao giờ được dùng; lần nạp sau thử xóa lại. Nếu chỉ vì key này
+    // mà nạp thiếu (đọc lỗi), lệnh bảng kế tiếp nạp lại và hết treo việc nhận chữ mới (Duet nợ 2).
     try {
       await hanGio(this.secrets.delete(BM_KEY(id)))
     } catch {
@@ -332,12 +361,17 @@ export class KhoKey {
     })
   }
 
+  /** Có key nào (kể cả chờ xóa) thuộc nhà này không: còn thì không cho xóa nhà. */
+  coKeyCua(nha: string): boolean {
+    return this.meta.some((m) => m.nha === nha)
+  }
+
   /** Khóa đầy đủ của một key (chỉ cho `key.thu` trong worker). */
-  khoaCua(id: string): { nha: IdNha; khoa: string } | null {
+  khoaCua(id: string): { nha: IdNha; khoa: string; taiKhoan?: string } | null {
     const m = this.meta.find((x) => x.id === id)
     const k = this.khoa.get(id)
     // Key chờ xóa (xóa khỏi kho bí mật lỗi) không được dùng cho bất cứ lệnh nào (Codex xác nhận hẹp, VỪA 6).
-    return m && k && !m.choXoa && this.baoVe.ok ? { nha: m.nha, khoa: k } : null
+    return m && k && !m.choXoa && this.baoVe.ok ? { nha: m.nha, khoa: k, taiKhoan: m.taiKhoan } : null
   }
 
   /** Hàng đợi tuần tự cho Đổi/Thu hồi token, và số thế hệ: mỗi lần thu hồi tăng một (điểm 3). */
