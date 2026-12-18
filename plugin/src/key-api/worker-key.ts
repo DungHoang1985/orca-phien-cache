@@ -22,6 +22,8 @@ const KHOA_NGAN_SACH = 'keyApi.nganSach'
 const KHOA_TRANG_THAI = 'keyApi.trangThai'
 const NGAN_SACH_MAC_DINH = { key: 500, nha: 1000, tong: 2000 }
 const MAU_TEN_CHUOI = /^[a-z0-9-]{1,32}$/
+/** Lệnh chỉ đọc (bảng hỏi thường xuyên): không ghi log mỗi lần. */
+const LENH_DOC = new Set(['key.ds', 'chuoi.ds', 'cong.trangThai', 'km.ds'])
 
 export type TuyChonKeyApi = {
   /** Ghi đè cổng (phép thử dùng 0 = cổng ngẫu nhiên). */
@@ -197,8 +199,14 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
           if (kho.baoVe.ok && !st.cong && st.dangChay) await khoiDongLai()
         }
         ra = await fn((input ?? {}) as I)
+        // Ghi log MÃ kết quả của lệnh đổi dữ liệu (không ghi đầu vào): tra được vì sao bảng báo lỗi (anh Dũng 18/12/2026:
+        // thêm key không được mà log trống).
+        if (!LENH_DOC.has(ten)) log(`[key] ${ten} ${(ra as { ok?: unknown; ma?: unknown })?.ok === false ? String((ra as { ma?: unknown }).ma ?? 'loi') : 'ok'}`)
       } catch (e) {
-        if (e instanceof LoiGhi) ra = { ok: false, ma: e.ma } as O
+        if (e instanceof LoiGhi) {
+          ra = { ok: false, ma: e.ma } as O
+          log(`[key] ${ten} ${e.ma}`)
+        }
         else {
           log(`[key] ${ten} loi_noi_bo`)
           ra = { ok: false, ma: 'loi_noi_bo' } as O

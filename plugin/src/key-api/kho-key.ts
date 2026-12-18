@@ -230,7 +230,9 @@ export class KhoKey {
     if (!this.napDu) return { ok: false, ma: 'nap_thieu' }
     if (!laNha(o.nha)) return { ok: false, ma: 'nha_sai' }
     if (typeof o.khoa !== 'string' || !MAU_KHOA.test(o.khoa)) return { ok: false, ma: 'key_sai_dinh_dang' }
-    const ln = kiemNhan(typeof o.nhan === 'string' ? o.nhan : '', o.khoa, this.che)
+    // Nhãn để trống: tự đặt «<nhà> <số>» (người không chuyên không phải đoán ô nào bắt buộc; anh Dũng 18/12/2026).
+    const nhan = typeof o.nhan === 'string' && o.nhan.trim() ? o.nhan : `${o.nha} ${this.meta.filter((m) => m.nha === o.nha).length + 1}`.slice(0, 32)
+    const ln = kiemNhan(nhan, o.khoa, this.che)
     if (ln) return { ok: false, ma: ln }
     if (o.duAn !== undefined && o.duAn !== '' && (typeof o.duAn !== 'string' || !MAU_DU_AN.test(o.duAn))) return { ok: false, ma: 'du_an_sai' }
     if (typeof o.duAn === 'string' && o.duAn && giongBiMat(o.duAn, o.khoa, this.che)) return { ok: false, ma: 'du_an_giong_key' }
@@ -257,7 +259,7 @@ export class KhoKey {
     this.che.them(khoa)
     this.khoa.set(id, khoa)
     const duoi = maskKey(khoa) === '****' ? '' : khoa.slice(-4)
-    const m: KeyMeta = { id, nha: o.nha, nhan: o.nhan as string, duoi, bat: true, them: this.now() }
+    const m: KeyMeta = { id, nha: o.nha, nhan, duoi, bat: true, them: this.now() }
     // Chỉ JSON thuần (storage từ chối `undefined`).
     if (typeof o.duAn === 'string' && o.duAn) m.duAn = o.duAn
     if (typeof o.gioiHanNgay === 'number') m.gioiHanNgay = o.gioiHanNgay

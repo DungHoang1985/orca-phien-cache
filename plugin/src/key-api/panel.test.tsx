@@ -55,8 +55,8 @@ test('thêm key thất bại: ô key bị xóa, thông báo chỉ là chữ theo
   })
   await panel.select({ type: 'Tabs' }, 'key')
   await panel.type({ label: 'Key' }, k)
-  await panel.type({ label: 'Nhãn' }, 'nhãn')
-  await panel.press({ type: 'Button', text: 'Thêm' })
+  await panel.type({ label: 'Nhãn (tùy chọn)' }, 'nhãn')
+  await panel.press({ type: 'Button', text: 'Lưu key' })
   assert.equal((nhan as { khoa: string }).khoa, k)
   assert.equal(panel.valueOf({ label: 'Key' }), '')
   const s = JSON.stringify(panel.tree())
@@ -112,6 +112,10 @@ test('kho bị khóa: bảng hiện lý do, nút Thêm và Đổi token bị t�
       'key.ds': { khoa: 'khong_bao_ve', keys: [] }
     })
   })
+  // Thẻ Key (mở đầu): nút «Lưu key» tắt và nói lý do ngay cạnh nút.
+  assert.equal(panel.find({ type: 'Button', text: 'Lưu key' })?.props.disabled, true)
+  assert.ok(JSON.stringify(panel.tree()).includes('Chưa lưu được'))
+  await panel.select({ type: 'Tabs' }, 'cong')
   assert.ok(panel.summary().some((x) => x.includes('Đã khóa kho key và cổng')))
   assert.equal(panel.find({ text: 'Đổi token' })?.props.disabled, true)
 })
@@ -173,6 +177,7 @@ test('điểm 13: bật dự phòng gửi nhóm nhận gồm mọi nhà trong ch
 test('điểm 13: lưu ngân sách, đặt giới hạn ngày cho key, gỡ chặn tên miền: đi qua đúng lệnh', async () => {
   const { h, nhan } = hostGhi()
   panel = await mount(panelModule, { host: h })
+  await panel.select({ type: 'Tabs' }, 'cong')
   await panel.type({ label: 'Toàn cổng' }, '7', { replace: true })
   await panel.press({ type: 'Button', text: 'Lưu ngân sách' })
   assert.deepEqual(nhan.at(-1), { ten: 'cong.nganSach', input: { key: 500, nha: 1000, tong: 7 } })

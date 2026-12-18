@@ -216,6 +216,14 @@ CA: list[tuple] = [
     ('xh-5: cổng mới nạp lại bản đã lưu (không giữ bản trong bộ nhớ)', 'plugin', K + 'worker-key.ts', '    c.nap(trangThaiNho ?? (await', '    c.nap(null ?? (await'),
     ('xh-6: Thử key đang chờ xóa', 'plugin', K + 'kho-key.ts', 'return m && k && !m.choXoa && this.baoVe.ok', 'return m && k && this.baoVe.ok'),
     ('py: trạm trả lỗi sớm không đọc bỏ thân (RST)', 'py', 'goi_cong.py', '        self._bo_than()\n        b = json.dumps', '        b = json.dumps'),
+    # Luồng bảng cho người không chuyên (anh Dũng 18/12/2026: thêm key OpenRouter «không hiện gì, không có nút lưu»).
+    ('lb-1: log ghi đầu vào lệnh (lọt key, không qua bộ che)', 'plugin', K + 'worker-key.ts',
+     "        if (!LENH_DOC.has(ten)) log(`[key] ${ten} ", "        if (!LENH_DOC.has(ten)) orca.log(`[key] ${ten} ${JSON.stringify(input)}`)\n        if (!LENH_DOC.has(ten)) log(`[key] ${ten} "),
+    ('lb-2: không ghi log mã kết quả lệnh', 'plugin', K + 'worker-key.ts', "        if (!LENH_DOC.has(ten)) log(`[key] ${ten} ", "        if (false) log(`[key] ${ten} "),
+    ('lb-3: bảng mở ở thẻ Cổng', 'plugin', K + 'panel.tsx', '<Tabs label="Key API" defaultValue="key">', '<Tabs label="Key API" defaultValue="cong">'),
+    ('lb-4: nhãn trống không tự đặt', 'plugin', K + 'kho-key.ts', "    const nhan = typeof o.nhan === 'string' && o.nhan.trim() ? o.nhan : ", "    const nhan = typeof o.nhan === 'string' ? o.nhan : ''\n    void "),
+    ('lb-5: kết quả lưu không hiện cạnh nút', 'plugin', K + 'panel.tsx', '          {read(ketQuaLuu) ? <Callout tone={read(ketQuaLuu)!.tone}>{read(ketQuaLuu)!.chu}</Callout> : null}\n', ''),
+    ('lb-6: «Thử key» không báo ĐẠT/LỖI', 'plugin', K + 'panel.tsx', "  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma) } })", '  void kq'),
 ]
 
 
