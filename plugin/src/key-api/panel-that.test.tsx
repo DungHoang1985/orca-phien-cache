@@ -202,7 +202,14 @@ test('VỪA 3: chặn key Cerebras (csk-) dưới OpenRouter, dạng TÊN_BIẾN
     ['"gsk_' + keyGia() + '"', 'dấu nháy'],
     ["'sk-or-v1-" + keyGia() + "'", 'dấu nháy'],
     ['sk-proj-' + keyGia(), 'không hỗ trợ'],
-    ['ghp_' + keyGia(), 'không hỗ trợ']
+    ['ghp_' + keyGia(), 'không hỗ trợ'],
+    // Duet vòng 1 + Sonnet xác nhận hẹp
+    ['sk-' + keyGia(), 'Chọn đúng nhà cung cấp'],
+    ['$env:GROQ_API_KEY=gsk_' + keyGia(), 'tên biến'],
+    ['apikey=' + keyGia(), 'tên biến'],
+    ['api-key: ' + keyGia(), 'tên biến'],
+    ['Bearer ' + keyGia(), 'Bearer'],
+    ['Bearer' + keyGia(), 'Bearer']
   ]
   for (const [k, cau] of ca) {
     await p.type({ label: 'Key' }, k)
@@ -302,4 +309,20 @@ test('NHẸ 4: xóa key → câu «Đã lưu key (dòng mới…)» không còn 
   const s = chuCua(p)
   assert.equal(s.includes('dòng mới ở bảng'), false)
   assert.ok(s.includes('Đã xóa key'))
+})
+
+test('NHẸ 7: có nút «Trang lấy key» cho nhà đang chọn', async () => {
+  const { p } = await dung()
+  assert.ok(p.find({ type: 'Button', text: 'Trang lấy key' }), 'không có nút «Trang lấy key»')
+})
+
+test('Duet 2: nhãn tự đặt không trùng sau khi xóa key giữa chừng (số lớn nhất + 1)', async () => {
+  const { w } = await dung()
+  const rq = (t: string, i?: unknown) => (w.request as any)(t, i, { panel: 'key-api' })
+  for (let i = 0; i < 2; i++) assert.deepEqual(await rq('key.them', { nha: 'groq', nhan: '', khoa: 'gsk_' + keyGia() }), { ok: true })
+  const ds1 = (await rq('key.ds')).keys
+  await rq('key.xoa', { id: ds1.find((k: any) => k.nhan === 'groq 1').id })
+  assert.deepEqual(await rq('key.them', { nha: 'groq', nhan: '', khoa: 'gsk_' + keyGia() }), { ok: true })
+  const nhan = (await rq('key.ds')).keys.map((k: any) => k.nhan).sort()
+  assert.deepEqual(nhan, ['groq 2', 'groq 3'])
 })

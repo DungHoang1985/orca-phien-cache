@@ -86,6 +86,7 @@ const MA_CHU: Record<string, string> = {
   key_trung: 'Key này đã có.',
   key_khac_nha: 'Key này trông như key của nhà khác (theo phần đầu của key). Chọn đúng nhà cung cấp ở ô trên.',
   key_dang_bien: 'Bạn đã dán cả tên biến (dạng TÊN_BIẾN=…). Chỉ dán phần key phía sau dấu =.',
+  key_dang_bearer: 'Bạn đã dán cả chữ «Bearer». Chỉ dán phần key phía sau.',
   key_co_nhay: 'Key có dấu nháy (" hoặc \'). Chỉ dán phần key, bỏ dấu nháy hai đầu.',
   key_nha_khong_ho_tro: 'Đây là key của dịch vụ plugin không hỗ trợ (OpenAI, Anthropic, GitHub, Hugging Face, xAI). Lấy key ở trang của một nhà trong danh sách.',
   thu_chua_kiem_duoc: 'Nhà này không có cách kiểm key mà không tốn lượt, nên chưa kiểm được. Key vẫn đã lưu; gọi thử qua cổng để biết key đúng hay sai.',
@@ -249,6 +250,9 @@ function TabCong() {
           Thu hồi
         </Button>
       </Row>
+      <Text muted size="sm">
+        Thu hồi: mọi chương trình đang dùng cổng bị từ chối. Lần «Lưu key» kế tiếp sẽ tự tạo token mới (cổng dùng lại được); muốn tắt hẳn thì tạm tắt hay xóa các key.
+      </Text>
       <OSoNganSach ns={c.nganSach} />
       <Text muted size="sm">
         Script Python đọc token bằng goi_cong.py (Credential Manager) và chỉ gửi sau khi xác minh đầu bên kia của chính kết nối là Orca.
@@ -260,15 +264,19 @@ function TabCong() {
 /** Hướng dẫn 3 bước cho người không chuyên: lấy key ở đâu, dán ở đâu, dùng thế nào. */
 function HuongDan() {
   const c = read(congAtom)
-  const dc = c?.diaChi ?? '127.0.0.1:3101'
+  // Cổng chưa chạy: lấy số cổng trong Cài đặt (không ghi cứng 3101: Duet vòng 1).
+  const dc = c?.diaChi ?? `127.0.0.1:${c?.congCaiDat ?? 3101}`
   return (
     <Callout tone="neutral" title="Cách dùng (3 bước)">
       <Stack gap="xs">
         <Text size="sm">Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key.</Text>
         <Text size="sm">Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.</Text>
-        <Text size="sm">Bước 3 — Dùng: mở OpenCode bằng lệnh «python cong-cu\key-api\goi_cong.py opencode -- opencode», gõ trong thư mục dự án orca-phien-cache (thư mục chứa «plugin» và «cong-cu»). Lệnh này tự lấy token nội bộ (đã tạo sẵn khi lưu key đầu tiên) và nối OpenCode vào cổng: bạn không phải chép token nào.</Text>
-        <Text size="sm">{`Chỉ làm một lần: trong cấu hình OpenCode, thêm nhà cung cấp kiểu OpenAI với baseURL «{env:PHIEN_CACHE_BASE_URL}» và apiKey «{env:PHIEN_CACHE_KEY}»; chọn model dạng «nhà/model» (thẻ «Chuỗi») hoặc «chuoi:mac-dinh».`}</Text>
-        <Text size="sm" muted>{c?.dangNghe ? `Cổng đang nghe ${dc}.` : c?.loi ? `Cổng chưa chạy: ${chu(c.loi)}` : `Cổng chưa chạy (thường do chưa có key). Địa chỉ dự kiến: ${dc}.`}</Text>
+        <Text size="sm">{`Bước 3 — Dùng với OpenCode: mở cửa sổ lệnh ở thư mục dự án bạn muốn làm, gõ «python D:\\orca-phien-cache\\cong-cu\\key-api\\goi_cong.py opencode -- opencode» (dự án phien-cache ở chỗ khác thì thay phần đầu đường dẫn). Lệnh này tự lấy token nội bộ và nối OpenCode vào cổng: bạn không phải chép token.`}</Text>
+        <Text size="sm">{`Chỉ làm một lần — thêm vào tệp cấu hình OpenCode (opencode.json) một nhà cung cấp: "provider": { "phien-cache": { "npm": "@ai-sdk/openai-compatible", "options": { "baseURL": "{env:PHIEN_CACHE_BASE_URL}", "apiKey": "{env:PHIEN_CACHE_KEY}" }, "models": { "chuoi:mac-dinh": {} } } }. Thêm model khác dạng «nhà/model» (thẻ «Chuỗi») vào mục "models" nếu cần.`}</Text>
+        {c && !c.coToken ? (
+          <Text size="sm" tone="warning">Chưa có token nội bộ: lưu một key sẽ tự tạo, hoặc mở thẻ «Cổng» bấm «Đổi token».</Text>
+        ) : null}
+        <Text size="sm" muted>{c?.dangNghe ? `Cổng đang nghe ${dc}.` : c?.loi ? `Cổng chưa chạy: ${chu(c.loi)}` : `Cổng chưa chạy (thường do chưa có key). Địa chỉ theo Cài đặt: ${dc}.`}</Text>
       </Stack>
     </Callout>
   )
@@ -295,7 +303,16 @@ async function thuKey(id: string): Promise<void> {
 function NhanThu({ t }: { t: { ok: boolean; chu: string; dang?: boolean; chuaKiem?: boolean } }) {
   if (t.dang) return <Badge tone="neutral">đang thử…</Badge>
   if (t.ok) return <Badge tone="success">ĐẠT: key dùng được</Badge>
-  if (t.chuaKiem) return <Badge tone="warning">{`CHƯA KIỂM ĐƯỢC: ${t.chu}`}</Badge>
+  // Badge chỉ giữ chữ ngắn; lời giải thích dài để ở dòng chữ bên cạnh (không bị cắt).
+  if (t.chuaKiem)
+    return (
+      <Row gap="xs">
+        <Badge tone="warning">CHƯA KIỂM ĐƯỢC</Badge>
+        <Text size="sm" muted>
+          {t.chu}
+        </Text>
+      </Row>
+    )
   return <Badge tone="danger">{`LỖI: ${t.chu}`}</Badge>
 }
 

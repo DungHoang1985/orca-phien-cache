@@ -34,6 +34,8 @@ export type TrangThaiCong = {
   diaChi: string | null
   loi: string | null
   coToken: boolean
+  /** Cổng ghi trong Cài đặt của plugin (cổng sẽ nghe khi chạy). */
+  congCaiDat: number
   luotHomNay: number
   nganSach: { key: number; nha: number; tong: number }
   conTong: number

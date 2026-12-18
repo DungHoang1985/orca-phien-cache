@@ -113,15 +113,19 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
 
   /** Bản trạng thái cổng cũ trong bộ nhớ (NẶNG 5). */
   let trangThaiNho: unknown = null
+  /** Cổng trong Cài đặt của plugin (mặc định 3101); bảng hiện số này ở Bước 3 khi cổng chưa chạy. */
+  const congCaiDat = async (): Promise<number> => {
+    const n = tc.cong ?? Number((await orca.settings.get('congKeyApi').catch(() => 3101)) ?? 3101)
+    return Number.isInteger(n) && n >= 0 && n <= 65535 ? n : 3101
+  }
   const taoCong = async (): Promise<void> => {
     if (!st.dangChay) return
     if (!kho.baoVe.ok) {
       log(`[cong] khoa ${(kho.baoVe as { lyDo: string }).lyDo}`)
       return
     }
-    const congSo = tc.cong ?? Number((await orca.settings.get('congKeyApi').catch(() => 3101)) ?? 3101)
     const c = new Cong(
-      { ...CAU_HINH_MAC_DINH, cong: Number.isInteger(congSo) && congSo >= 0 && congSo <= 65535 ? congSo : 3101, ...tc.cfg },
+      { ...CAU_HINH_MAC_DINH, cong: await congCaiDat(), ...tc.cfg },
       { token: () => kho.token, keys: () => kho.keyCong(), models: daBat, chuoi: () => chuoi, nganSach: () => nganSach },
       goiRa,
       che,
@@ -335,6 +339,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       diaChi: d ? `${d.address}:${d.port}` : null,
       loi: c?.loiNghe ?? null,
       coToken: kho.coToken,
+      congCaiDat: await congCaiDat(),
       luotHomNay: c?.st.tong ?? 0,
       nganSach,
       conTong: Math.max(0, nganSach.tong - (c?.st.tong ?? 0))
