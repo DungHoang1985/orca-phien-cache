@@ -226,7 +226,26 @@ CA: list[tuple] = [
     ('lb-7: không cắt khoảng trắng khi dán key', 'plugin', K + 'panel.tsx', '  const khoa = read(khoaNhap).trim()', '  const khoa = read(khoaNhap)'),
     ('lb-8: nhận key mang tiền tố của nhà khác', 'plugin', K + 'kho-key.ts', "    if (nhaTienTo && nhaTienTo !== o.nha) return { ok: false, ma: 'key_khac_nha' }\n", ''),
     ('lb-9: chuỗi mặc định vẫn trỏ model đã bị gỡ', 'plugin', K + 'worker-key.ts', '    if (md && md.dich.length === 1 && MAC_DINH_DA_GO.includes(md.dich[0])) {', '    if (false) {'),
-    ('lb-6: «Thử key» không báo ĐẠT/LỖI', 'plugin', K + 'panel.tsx', "  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma) } })", '  void kq'),
+    ('lb-6: «Thử key» không báo ĐẠT/LỖI', 'plugin', K + 'panel.tsx', "  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' } })", '  void kq'),
+    # Sửa theo kiểm mù PR #7 (18/12/2026).
+    ('lb-10: «Thử key» quay về GET /models (OpenRouter trả 200 cho key bịa)', 'plugin', K + 'worker-key.ts', '    const diem = NHA[k.nha].diemThu\n', "    const diem = '/models'\n"),
+    ('lb-11: OpenRouter dùng /models làm điểm kiểm', 'plugin', K + 'nha-cung-cap.ts', "trungGian: true, diemThu: '/key' }", "trungGian: true, diemThu: '/models' }"),
+    ('lb-12: NVIDIA (không có điểm kiểm cần xác thực) vẫn thử /models', 'plugin', K + 'nha-cung-cap.ts', '    diemThu: null\n', "    diemThu: '/models'\n"),
+    ('lb-13: «chưa kiểm được» hiện như ĐẠT', 'plugin', K + 'panel.tsx', '  if (t.ok) return <Badge tone="success">ĐẠT: key dùng được</Badge>', '  if (t.ok || t.chuaKiem) return <Badge tone="success">ĐẠT: key dùng được</Badge>'),
+    ('lb-14: Google 400 không coi là key hỏng', 'plugin', K + 'worker-key.ts', " || (r.status === 400 && NHA[k.nha].ma400LaKeyHong === true)", ''),
+    ('lb-15: thiếu tiền tố csk- (Cerebras)', 'plugin', K + 'kho-key.ts', ", cerebras: ['csk-'] }", ' }'),
+    ('lb-16: không chặn dạng TÊN_BIẾN= / có nháy / key dịch vụ lạ', 'plugin', K + 'kho-key.ts', '    if (dangDan) return { ok: false, ma: dangDan }\n', ''),
+    ('lb-17: bắt nhầm key base64 có = đệm là tên biến', 'plugin', K + 'kho-key.ts', '[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]*\\s*=/', '[A-Za-z][A-Za-z0-9_]*\\s*=/'),
+    ('lb-18: lưu key không tự tạo token nội bộ', 'plugin', K + 'worker-key.ts', '    if (!kho.coToken && kho.baoVe.ok) {', '    if (false) {'),
+    ('lb-19: tạo token lỗi mà không báo', 'plugin', K + 'worker-key.ts', '      if (!t.ok) maToken = ', '      if (!t.ok) void '),
+    ('lb-20: Bước 3 không chỉ lệnh OpenCode', 'plugin', K + 'panel.tsx', 'goi_cong.py opencode -- opencode', 'goi_cong.py'),
+    ('lb-21: lưu lỗi không nói ô key đã bị xóa', 'plugin', K + 'panel.tsx', ' Ô «Key» đã được xóa để key không nằm lại trên màn hình: dán lại key rồi bấm «Lưu key».', ''),
+    ('lb-22: nút tắt không nói vì sao', 'plugin', K + 'panel.tsx', ' : !read(khoaNhap) ? <Text size="sm" muted>Nút «Lưu key» bật khi ô «Key» có chữ: dán key vào ô trên.</Text> : null}', ' : null}'),
+    ('lb-23: nút «Lưu key» không tắt khi ô key trống', 'plugin', K + 'panel.tsx', 'disabled={!!k.khoa || !read(khoaNhap)}', 'disabled={!!k.khoa}'),
+    ('lb-24: lỗi Đặt giới hạn hiện ở đầu bảng', 'plugin', K + 'panel.tsx', "return set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: 'Giới hạn", "return set(thongBao, { tone: 'danger', chu: 'Giới hạn"),
+    ('lb-25: Tạm tắt / Bật báo ở đầu bảng', 'plugin', K + 'panel.tsx', "onPress={() => lenhDong(d.id, yeuCau('key.bat'", "onPress={() => lenh(yeuCau('key.bat'"),
+    ('lb-26: kết quả dòng không hiện', 'plugin', K + 'panel.tsx', "          {read(kqDong)[d.id] ? (", "          {false ? ("),
+    ('lb-27: xóa key mà câu «Đã lưu key (dòng mới…)» còn nguyên', 'plugin', K + 'panel.tsx', "                  set(ketQuaLuu, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })\n", ''),
 ]
 
 

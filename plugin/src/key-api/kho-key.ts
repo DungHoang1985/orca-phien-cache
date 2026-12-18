@@ -37,9 +37,21 @@ export const MAU_DU_AN = /^[A-Za-z0-9_.-]{1,32}$/
 
 /** Tiền tố công khai của key một số nhà: key mang tiền tố của nhà KHÁC thì không nhận (chọn nhầm nhà sẽ gửi key
  *  sang máy chủ của nhà khác khi «Thử key» / gọi cổng). Muse soát sơ bộ PR #7. */
-export const TIEN_TO_NHA: Record<string, readonly string[]> = { openrouter: ['sk-or-'], groq: ['gsk_'], nvidia: ['nvapi-'], google: ['AIza'] }
+export const TIEN_TO_NHA: Record<string, readonly string[]> = { openrouter: ['sk-or-'], groq: ['gsk_'], nvidia: ['nvapi-'], google: ['AIza'], cerebras: ['csk-'] }
+/** Tiền tố key của dịch vụ plugin KHÔNG hỗ trợ (OpenAI, Anthropic, GitHub, Hugging Face, xAI): nhận dưới nhà nào cũng là
+ *  gửi nhầm key sang máy chủ khác (kiểm mù PR #7, VỪA 3). */
+export const TIEN_TO_LA: readonly string[] = ['sk-proj-', 'sk-svcacct-', 'sk-admin-', 'sk-ant-', 'ghp_', 'gho_', 'github_pat_', 'hf_', 'xai-']
 export function nhaCuaTienTo(khoa: string): string | null {
   for (const [nha, ds] of Object.entries(TIEN_TO_NHA)) if (ds.some((t) => khoa.startsWith(t))) return nha
+  return null
+}
+/** Key dán kèm thứ không phải key: dạng biến môi trường `TÊN_BIẾN=…` (hay `export TÊN=…`), hoặc có dấu nháy.
+ *  Trả mã lỗi để bảng nói rõ phải bỏ phần nào; không tự cắt (không âm thầm đổi chữ người dùng dán). */
+export function kiemDangDan(khoa: string): string | null {
+  // Tên biến phải có `_` (GROQ_API_KEY, api_key) hoặc đứng sau export/set: key thật dạng base64 có `=` đệm ở cuối không bị bắt nhầm.
+  if (/^(export|set)\s+[A-Za-z_][A-Za-z0-9_]*\s*=/i.test(khoa) || /^[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]*\s*=/.test(khoa)) return 'key_dang_bien'
+  if (/["'`]/.test(khoa)) return 'key_co_nhay'
+  if (TIEN_TO_LA.some((t) => khoa.startsWith(t))) return 'key_nha_khong_ho_tro'
   return null
 }
 
@@ -237,6 +249,9 @@ export class KhoKey {
     if (!(await this.kiemBaoVe()).ok) return { ok: false, ma: 'kho_khoa' }
     if (!this.napDu) return { ok: false, ma: 'nap_thieu' }
     if (!laNha(o.nha)) return { ok: false, ma: 'nha_sai' }
+    // Dạng biến / có nháy xét TRƯỚC mẫu định dạng: `GROQ_API_KEY= gsk_…` có khoảng trắng vẫn nhận đúng mã.
+    const dangDan = typeof o.khoa === 'string' ? kiemDangDan(o.khoa) : null
+    if (dangDan) return { ok: false, ma: dangDan }
     if (typeof o.khoa !== 'string' || !MAU_KHOA.test(o.khoa)) return { ok: false, ma: 'key_sai_dinh_dang' }
     const nhaTienTo = nhaCuaTienTo(o.khoa)
     if (nhaTienTo && nhaTienTo !== o.nha) return { ok: false, ma: 'key_khac_nha' }

@@ -15,6 +15,13 @@ export type Nha = {
   trungGian: boolean
   /** Hạn mức ngày đặt lại lúc nửa đêm Pacific (Gemini). */
   ngayPacific?: boolean
+  /** Điểm «Thử key» (GET, nối sau baseUrl) mà nhà CHỈ trả 2xx khi key đúng. `null`: nhà không có điểm kiểm cần xác thực
+   *  mà không tốn lượt → bảng báo «chưa kiểm được key», KHÔNG báo ĐẠT (kiểm mù PR #7, NẶNG 1).
+   *  Đo 18/12/2026 bằng key bịa và không key: OpenRouter /models 200 cả hai (không dùng được), /key 401;
+   *  NVIDIA /models 200 cả hai; Groq, Mistral /models 401; Cerebras 401/403; Google 400/404. */
+  diemThu: string | null
+  /** Nhà trả 400 (không phải 401) khi key sai: Google («API key not valid», đo 18/12/2026). */
+  ma400LaKeyHong?: boolean
 }
 
 export const NHA: Record<IdNha, Nha> = {
@@ -24,19 +31,23 @@ export const NHA: Record<IdNha, Nha> = {
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     linkKey: 'https://aistudio.google.com/apikey',
     trungGian: false,
-    ngayPacific: true
+    ngayPacific: true,
+    diemThu: '/models',
+    ma400LaKeyHong: true
   },
-  groq: { id: 'groq', ten: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', linkKey: 'https://console.groq.com/keys', trungGian: false },
+  groq: { id: 'groq', ten: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', linkKey: 'https://console.groq.com/keys', trungGian: false, diemThu: '/models' },
   nvidia: {
     id: 'nvidia',
     ten: 'NVIDIA NIM',
     baseUrl: 'https://integrate.api.nvidia.com/v1',
     linkKey: 'https://build.nvidia.com/settings/api-keys',
-    trungGian: false
+    trungGian: false,
+    // /models mở cho mọi người; tài liệu NVIDIA không có điểm xem key. Gọi model để kiểm sẽ tốn lượt: không làm.
+    diemThu: null
   },
-  openrouter: { id: 'openrouter', ten: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', linkKey: 'https://openrouter.ai/keys', trungGian: true },
-  cerebras: { id: 'cerebras', ten: 'Cerebras', baseUrl: 'https://api.cerebras.ai/v1', linkKey: 'https://cloud.cerebras.ai', trungGian: false },
-  mistral: { id: 'mistral', ten: 'Mistral', baseUrl: 'https://api.mistral.ai/v1', linkKey: 'https://console.mistral.ai/api-keys/', trungGian: false }
+  openrouter: { id: 'openrouter', ten: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', linkKey: 'https://openrouter.ai/keys', trungGian: true, diemThu: '/key' },
+  cerebras: { id: 'cerebras', ten: 'Cerebras', baseUrl: 'https://api.cerebras.ai/v1', linkKey: 'https://cloud.cerebras.ai', trungGian: false, diemThu: '/models' },
+  mistral: { id: 'mistral', ten: 'Mistral', baseUrl: 'https://api.mistral.ai/v1', linkKey: 'https://console.mistral.ai/api-keys/', trungGian: false, diemThu: '/models' }
 }
 
 export const DS_NHA = Object.keys(NHA) as IdNha[]

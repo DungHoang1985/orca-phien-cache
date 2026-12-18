@@ -232,9 +232,20 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   xu('key.them', async (i: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number }) => {
     // Trọn gói dưới khóa ghi: dữ liệu đã lưu có mảnh của key mới thì không nhận key (không dọn gì sau đó).
     const kq = await kho.them(i)
+    if (!kq.ok) {
+      baoDoi()
+      return { ok: false, ma: kq.ma }
+    }
+    // Chưa có token nội bộ thì tạo luôn: không có token mọi yêu cầu tới cổng bị từ chối, người dùng không biết phải
+    // sang thẻ «Cổng» bấm «Đổi token» (kiểm mù PR #7, VỪA 1). Tạo lỗi: key vẫn đã lưu, báo mã để bảng hướng dẫn.
+    let maToken: string | undefined
+    if (!kho.coToken && kho.baoVe.ok) {
+      const t = await kho.doiToken().catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+      if (!t.ok) maToken = t.ma ?? 'loi_noi_bo'
+    }
     baoDoi()
-    if (kq.ok && !st.cong?.diaChi && kho.baoVe.ok) await khoiDongLai()
-    return kq.ok ? { ok: true } : { ok: false, ma: kq.ma }
+    if (!st.cong?.diaChi && kho.baoVe.ok) await khoiDongLai()
+    return maToken ? { ok: true, maToken } : { ok: true }
   })
   xu('key.xoa', async (i: { id: string }) => {
     const kq = await kho.xoa(String(i.id))
@@ -256,6 +267,9 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     const k = kho.khoaCua(String(i.id))
     if (!k) return { ok: false, ma: 'khong_co' }
     const base = tc.cfg?.baseUrl?.[k.nha] ?? NHA[k.nha].baseUrl
+    // Chỉ điểm kiểm CÓ xác thực mới cho ra ĐẠT; nhà không có thì không gửi key đi, báo «chưa kiểm được».
+    const diem = NHA[k.nha].diemThu
+    if (!diem) return { ok: false, ma: 'thu_chua_kiem_duoc' }
     const ctl = new AbortController()
     const h = setTimeout(() => ctl.abort(), 15_000)
     // Tắt plugin thì hủy ngay (điểm 14).
@@ -263,10 +277,11 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     st.song.signal.addEventListener('abort', tat, { once: true })
     try {
       if (st.song.signal.aborted) return { ok: false, ma: 'da_tat' }
-      const r = await goiRa(`${base}/models`, { khoa: k.khoa, signal: ctl.signal })
+      const r = await goiRa(`${base}${diem}`, { khoa: k.khoa, signal: ctl.signal })
       await docThan(r, 4 * 1024 * 1024).catch(() => null) // đọc rồi bỏ: không trả thân cho bảng
       if (r.ok) return { ok: true }
-      return { ok: false, ma: r.status === 401 || r.status === 403 ? 'key_hong' : r.status === 429 ? 'nha_429' : r.status === 402 ? 'nha_402' : 'nha_5xx' }
+      const keyHong = r.status === 401 || r.status === 403 || (r.status === 400 && NHA[k.nha].ma400LaKeyHong === true)
+      return { ok: false, ma: keyHong ? 'key_hong' : r.status === 429 ? 'nha_429' : r.status === 402 ? 'nha_402' : 'nha_5xx' }
     } catch (e) {
       return { ok: false, ma: e instanceof LoiGoiRa ? (e.ma === 'chuyen_huong' ? 'chuyen_huong' : 'khong_ket_noi') : 'loi_noi_bo' }
     } finally {
