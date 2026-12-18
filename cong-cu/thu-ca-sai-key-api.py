@@ -225,6 +225,7 @@ CA: list[tuple] = [
     ('lb-5: kết quả lưu không hiện cạnh nút', 'plugin', K + 'panel.tsx', '          {read(ketQuaLuu) ? <Callout tone={read(ketQuaLuu)!.tone}>{read(ketQuaLuu)!.chu}</Callout> : null}\n', ''),
     ('lb-7: không cắt khoảng trắng khi dán key', 'plugin', K + 'panel.tsx', '  const khoa = read(khoaNhap).trim()', '  const khoa = read(khoaNhap)'),
     ('lb-8: nhận key mang tiền tố của nhà khác', 'plugin', K + 'kho-key.ts', "    if (nhaTienTo && nhaTienTo !== o.nha) return { ok: false, ma: 'key_khac_nha' }\n", ''),
+    ('lb-9: chuỗi mặc định vẫn trỏ model đã bị gỡ', 'plugin', K + 'worker-key.ts', '    if (md && md.dich.length === 1 && MAC_DINH_DA_GO.includes(md.dich[0])) {', '    if (false) {'),
     ('lb-6: «Thử key» không báo ĐẠT/LỖI', 'plugin', K + 'panel.tsx', "  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma) } })", '  void kq'),
 ]
 

@@ -13,7 +13,7 @@ import { KhoKey, type GhiCred } from './kho-key'
 import { KhuyenMai, KM_DICH } from './khuyen-mai'
 import { MAU_TEN_MIEN } from './km-loc'
 import { jsonThuan, KhoGhi, LoiGhi } from './json-thuan'
-import { DS_NHA, laNha, MODEL_MOI, NHA, NHA_MAC_DINH, tachDich, type IdNha } from './nha-cung-cap'
+import { DS_NHA, laNha, MAC_DINH_DA_GO, MODEL_MOI, NHA, NHA_MAC_DINH, tachDich, type IdNha } from './nha-cung-cap'
 
 export const PANEL_KEY = 'key-api'
 const KHOA_MODEL = 'keyApi.models'
@@ -92,6 +92,13 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     const c = await luuTru.get(KHOA_CHUOI)
     if (c && typeof c === 'object' && !Array.isArray(c)) chuoi = locChuoi(c as unknown as Record<string, Chuoi>)
     else chuoi = { 'mac-dinh': { dich: [`${NHA_MAC_DINH}/${MODEL_MOI[NHA_MAC_DINH][0]}`], nhomDuPhong: null } }
+    // Chuỗi mặc định còn trỏ model mặc định cũ đã bị nhà gỡ (anh chưa sửa): dùng model mặc định mới, bật nó.
+    const md = chuoi['mac-dinh']
+    if (md && md.dich.length === 1 && MAC_DINH_DA_GO.includes(md.dich[0])) {
+      const moi = `${NHA_MAC_DINH}/${MODEL_MOI[NHA_MAC_DINH][0]}`
+      chuoi = { ...chuoi, 'mac-dinh': { dich: [moi], nhomDuPhong: md.nhomDuPhong } }
+      models = { ...models, [moi]: true }
+    }
     const ns = (await luuTru.get(KHOA_NGAN_SACH)) as typeof nganSach | null
     if (ns && [ns.key, ns.nha, ns.tong].every((x) => Number.isInteger(x) && x >= 0 && x <= 1e6)) nganSach = { key: ns.key, nha: ns.nha, tong: ns.tong }
   }

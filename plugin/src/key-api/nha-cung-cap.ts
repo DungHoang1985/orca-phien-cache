@@ -47,13 +47,18 @@ export const NHA_MAC_DINH: IdNha = 'openrouter'
 
 /** Model mồi cho bảng (anh thêm/bớt trên bảng). Tên model của nhà, không có tiền tố nhà. */
 export const MODEL_MOI: Record<IdNha, string[]> = {
-  openrouter: ['meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-4-31b-it:free'],
+  // Kiểm openrouter.ai/models?max_price=0 ngày 18/12/2026: llama-3.3-70b-instruct:free đã bị gỡ; hai model dưới còn.
+  openrouter: ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free'],
   google: ['gemini-2.5-flash'],
   groq: ['llama-3.3-70b-versatile'],
   nvidia: ['meta/llama-3.3-70b-instruct'],
   cerebras: ['llama-3.3-70b'],
   mistral: ['mistral-small-latest']
 }
+
+/** Model mặc định cũ đã bị nhà gỡ: chuỗi `mac-dinh` còn đúng nguyên bản cũ (anh chưa sửa) thì dùng mặc định mới
+ *  (chỉ trong bộ nhớ, không sửa storage; lần anh sửa chuỗi sau sẽ ghi bản mới). */
+export const MAC_DINH_DA_GO: readonly string[] = ['openrouter/meta-llama/llama-3.3-70b-instruct:free']
 
 /** Tên model hợp lệ (không chứa khoảng trắng, không có `..`). */
 export const MAU_MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/

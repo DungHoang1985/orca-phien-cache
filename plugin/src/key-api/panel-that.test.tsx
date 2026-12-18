@@ -119,3 +119,21 @@ test('chọn nhầm nhà (Groq) mà dán key OpenRouter → không lưu, câu h�
   assert.ok(s.includes('Chưa lưu') && s.includes('Chọn đúng nhà cung cấp'))
   assert.ok(s.includes('Chưa có key'))
 })
+
+test('model mặc định cũ (llama-3.3-70b:free) đã bị OpenRouter gỡ: chuỗi mac-dinh còn nguyên bản cũ thì chuyển sang mặc định mới', async () => {
+  const hw = mockHost({
+    capabilities: ['storage:own', 'settings:own', 'secrets:own'],
+    results: { 'secrets.protection': { status: 'os-keyring' } },
+    settings: { taiTinKhuyenMai: false },
+    storage: {
+      'keyApi.models': { 'openrouter/meta-llama/llama-3.3-70b-instruct:free': true },
+      'keyApi.chuoi': { 'mac-dinh': { dich: ['openrouter/meta-llama/llama-3.3-70b-instruct:free'], nhomDuPhong: null } }
+    } as any
+  })
+  let cho: Promise<void> = Promise.resolve()
+  const w = await mountWorker({ default: (orca: any) => void (cho = kichHoatKeyApi(orca, { cong: 0, ghiCred: async () => true })), deactivate: tatKeyApi } as any, { host: hw })
+  await cho
+  const ds = (await (w.request as any)('chuoi.ds', undefined, { panel: 'key-api' })) as any
+  assert.deepEqual(ds.chuoi['mac-dinh'].dich, ['openrouter/nvidia/nemotron-3-ultra-550b-a55b:free'])
+  assert.ok(ds.models.some((m: any) => m.dich === 'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' && m.bat))
+})
