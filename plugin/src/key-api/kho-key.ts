@@ -281,7 +281,7 @@ export class KhoKey {
     const nhaTienTo = nhaCuaTienTo(o.khoa)
     if (nhaTienTo && nhaTienTo !== o.nha) return { ok: false, ma: 'key_khac_nha' }
     // `sk-…` trơn (OpenAI, DeepSeek… không phải `sk-or-`): không nhà nào trong danh sách dùng tiền tố này (Duet vòng 1).
-    if (o.khoa.startsWith('sk-') && !nhaTienTo && !nhanSkTron(String(o.nha))) return { ok: false, ma: 'key_khac_nha' }
+    if (o.khoa.startsWith('sk-') && !nhaTienTo && !nhanSkTron(String(o.nha))) return { ok: false, ma: 'key_sk_tron' }
     // Nhãn để trống: tự đặt «<nhà> <số>» (người không chuyên không phải đoán ô nào bắt buộc; anh Dũng 18/12/2026).
     // Số = số lớn nhất đang có + 1 (đếm số dòng thì xóa key giữa chừng sẽ đặt trùng nhãn: kiểm mù NHẸ 3, Duet vòng 1).
     const soCo = this.meta.map((m) => (m.nhan.startsWith(`${o.nha} `) ? Number(m.nhan.slice(String(o.nha).length + 1)) : 0)).filter((x) => Number.isInteger(x) && x > 0)

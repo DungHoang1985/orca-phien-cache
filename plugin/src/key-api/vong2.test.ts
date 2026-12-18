@@ -203,6 +203,6 @@ test('Alibaba (DashScope) dùng key sk-…: lưu được; cùng key đó dướ
   const host = hostMoi()
   const w = await dungWorker(host)
   const k = 'sk-' + keyThuong()
-  assert.deepEqual(await w.request('key.them', { nha: 'groq', nhan: 'g', khoa: k }, KEY_PANEL), { ok: false, ma: 'key_khac_nha' })
+  assert.deepEqual(await w.request('key.them', { nha: 'groq', nhan: 'g', khoa: k }, KEY_PANEL), { ok: false, ma: 'key_sk_tron' })
   assert.deepEqual(await w.request('key.them', { nha: 'alibaba', nhan: 'a', khoa: k }, KEY_PANEL), { ok: true })
 })

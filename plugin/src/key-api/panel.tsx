@@ -93,6 +93,7 @@ export const MA_CHU: Record<string, string> = {
   du_an_sai: 'Tên dự án chỉ gồm chữ không dấu, số, _ . -',
   key_trung: 'Key này đã có.',
   key_khac_nha: 'Key này trông như key của nhà khác (theo phần đầu của key). Chọn đúng nhà cung cấp ở ô trên.',
+  key_sk_tron: 'Key bắt đầu bằng «sk-» là dạng key của OpenAI, DeepSeek hay Alibaba, không phải của nhà đang chọn. Chọn đúng nhà cung cấp ở ô trên (Alibaba nhận dạng key này); key OpenAI, DeepSeek thì plugin chưa hỗ trợ.',
   key_dang_bien: 'Bạn đã dán cả tên biến (dạng TÊN_BIẾN=…). Chỉ dán phần key phía sau dấu =.',
   key_dang_bearer: 'Bạn đã dán cả chữ «Bearer». Chỉ dán phần key phía sau.',
   key_co_nhay: 'Key có dấu nháy (" hoặc \'). Chỉ dán phần key, bỏ dấu nháy hai đầu.',
@@ -329,8 +330,8 @@ function HuongDan() {
       <Stack gap="xs">
         <Text size="sm">Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key.</Text>
         <Text size="sm">Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.</Text>
-        <Text size="sm">{`Bước 3 — Dùng với OpenCode: mở cửa sổ lệnh ở thư mục dự án bạn muốn làm, gõ «python D:\\orca-phien-cache\\cong-cu\\key-api\\goi_cong.py opencode -- opencode» (dự án phien-cache ở chỗ khác thì thay phần đầu đường dẫn). Lệnh này tự lấy token nội bộ và nối OpenCode vào cổng: bạn không phải chép token.`}</Text>
-        <Text size="sm">{`Chỉ làm một lần — thêm vào tệp cấu hình OpenCode (opencode.json) một nhà cung cấp: "provider": { "phien-cache": { "npm": "@ai-sdk/openai-compatible", "options": { "baseURL": "{env:PHIEN_CACHE_BASE_URL}", "apiKey": "{env:PHIEN_CACHE_KEY}" }, "models": { "chuoi:mac-dinh": {} } } }. Thêm model khác dạng «nhà/model» (thẻ «Chuỗi») vào mục "models" nếu cần.`}</Text>
+        <Text size="sm">{`Bước 3 — Dùng với OpenCode: mở cửa sổ lệnh ở thư mục dự án bạn muốn làm, gõ «python D:\\orca-phien-cache\\cong-cu\\key-api\\goi_cong.py opencode -- opencode». Đường dẫn này là chỗ đặt plugin phien-cache trên máy này; chép plugin sang máy hay thư mục khác thì thay phần «D:\\orca-phien-cache». Lệnh tự lấy token nội bộ và nối OpenCode vào cổng: bạn không phải chép token.`}</Text>
+        <Text size="sm">{`Chỉ làm một lần — tạo tệp opencode.json ở thư mục dự án (hoặc sửa tệp chung %USERPROFILE%\\.config\\opencode\\opencode.json) với nội dung: { "$schema": "https://opencode.ai/config.json", "provider": { "phien-cache": { "npm": "@ai-sdk/openai-compatible", "name": "Phiên & cache", "options": { "baseURL": "{env:PHIEN_CACHE_BASE_URL}", "apiKey": "{env:PHIEN_CACHE_KEY}" }, "models": { "chuoi:mac-dinh": {}, "chuoi:viet-ma": {}, "chuoi:tieng-viet": {}, "chuoi:doc-dai": {} } } }, "model": "phien-cache/chuoi:mac-dinh" }. Tệp đã có nội dung thì chỉ thêm mục "phien-cache" vào "provider".`}</Text>
         {c && !c.coToken ? (
           <Text size="sm" tone="warning">Chưa có token nội bộ: lưu một key sẽ tự tạo, hoặc mở thẻ «Cổng» bấm «Đổi token».</Text>
         ) : null}

@@ -206,7 +206,7 @@ test('VỪA 3: chặn key Cerebras (csk-) dưới OpenRouter, dạng TÊN_BIẾN
     ['sk-proj-' + keyGia(), 'không hỗ trợ'],
     ['ghp_' + keyGia(), 'không hỗ trợ'],
     // Duet vòng 1 + Sonnet xác nhận hẹp
-    ['sk-' + keyGia(), 'Chọn đúng nhà cung cấp'],
+    ['sk-' + keyGia(), 'dạng key của OpenAI, DeepSeek hay Alibaba'],
     ['$env:GROQ_API_KEY=gsk_' + keyGia(), 'tên biến'],
     ['apikey=' + keyGia(), 'tên biến'],
     ['api-key: ' + keyGia(), 'tên biến'],

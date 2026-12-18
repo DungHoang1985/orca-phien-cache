@@ -105,6 +105,28 @@ test('tệp ghi lại mỗi phút và ngay khi danh sách đổi; ghi trọn (t�
   assert.deepEqual((await fs.readdir(path.dirname(thu))).filter((f) => f.endsWith('.tam')), [])
 })
 
+test('ghi đồng thời nhiều lần cùng một tệp (capNhat chạy chồng): không lỗi ENOENT, tệp cuối đọc được, không sót tệp tạm', async () => {
+  const thu = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'pc-may-')), 'sap-nguoi.json')
+  const t = new TepSapNguoi(thu, ghiNguyenTu, 0)
+  const kq = await Promise.allSettled(Array.from({ length: 20 }, (_, i) => t.capNhat([], NOW + i)))
+  assert.deepEqual(kq.filter((x) => x.status === 'rejected').map((x) => String((x as PromiseRejectedResult).reason?.code)), [])
+  assert.equal(JSON.parse(await fs.readFile(thu, 'utf8')).soSapNguoi, 0)
+  assert.deepEqual((await fs.readdir(path.dirname(thu))).filter((f) => f.endsWith('.tam')), [])
+})
+
+test('TepSapNguoi: hai capNhat gọi chồng nhau thì ghi lần lượt, không chồng lên nhau', async () => {
+  let dangGhi = 0
+  let chong = 0
+  const t = new TepSapNguoi('x', async () => {
+    dangGhi++
+    if (dangGhi > 1) chong++
+    await new Promise((r) => setTimeout(r, 5))
+    dangGhi--
+  }, 0)
+  await Promise.all([t.capNhat([], NOW), t.capNhat([], NOW + 1), t.capNhat([], NOW + 2)])
+  assert.equal(chong, 0, 'hai lần ghi chạy chồng')
+})
+
 test('đường tệp: %LOCALAPPDATA%\\phien-cache\\sap-nguoi.json; biến thử thay được', () => {
   assert.equal(duongSapNguoi({ LOCALAPPDATA: 'C:\\U\\AppData\\Local' }), path.join('C:\\U\\AppData\\Local', 'phien-cache', 'sap-nguoi.json'))
   assert.equal(duongSapNguoi({ PHIEN_CACHE_SAP_NGUOI: 'D:\\t\\a.json', LOCALAPPDATA: 'x' }), 'D:\\t\\a.json')

@@ -250,7 +250,7 @@ CA: list[tuple] = [
     ('lb-27: xóa key mà câu «Đã lưu key (dòng mới…)» còn nguyên', 'plugin', K + 'panel.tsx', "                  set(ketQuaLuu, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })\n", ''),
     ('py-2: chạy OpenCode không tìm đuôi .cmd (npm)', 'py', 'goi_cong.py', 'subprocess.Popen(phan_giai_lenh(lenh, env), env=env', 'subprocess.Popen(lenh, env=env'),
     # Xác nhận hẹp PR #7 (Sonnet) + Duet vòng 1.
-    ('xn-1: nhận key sk- trơn dưới nhà không dùng sk-', 'plugin', K + 'kho-key.ts', "    if (o.khoa.startsWith('sk-') && !nhaTienTo && !nhanSkTron(String(o.nha))) return { ok: false, ma: 'key_khac_nha' }\n", ''),
+    ('xn-1: nhận key sk- trơn dưới nhà không dùng sk-', 'plugin', K + 'kho-key.ts', "    if (o.khoa.startsWith('sk-') && !nhaTienTo && !nhanSkTron(String(o.nha))) return { ok: false, ma: 'key_sk_tron' }\n", ''),
     ('xn-2: nhận dạng $env: / apikey= / token=', 'plugin', K + 'kho-key.ts', " || /^(api[-_]?key|key|token|secret)\\s*[:=]/i.test(khoa)) return 'key_dang_bien'", ") return 'key_dang_bien'"),
     ('xn-3: nhận dạng Bearer', 'plugin', K + 'kho-key.ts', "  if (/^bearer\\b|^bearer(?=[A-Za-z0-9])/i.test(khoa)) return 'key_dang_bearer'\n", ''),
     ('xn-4: nhãn tự đặt đếm số dòng (trùng sau khi xóa)', 'plugin', K + 'kho-key.ts', '`${o.nha} ${Math.max(0, ...soCo) + 1}`', '`${o.nha} ${this.meta.filter((m) => m.nha === o.nha).length + 1}`'),
