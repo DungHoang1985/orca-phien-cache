@@ -3,10 +3,12 @@ Mỗi ca chạy trên BẢN SAO TẠM (không sửa thư mục dùng chung), đ�
   - ca plugin: `orca plugin test <bản sao>/src/key-api` (và src/hoan-thien.test.ts cho ca đồ thị nhập);
   - ca py: `python -I test_goi_cong.py` trong bản sao của cong-cu/key-api.
 Ca nào vẫn ĐẠT là phép kiểm hở ("HỞ"); không thấy đoạn cần đổi thì "CA HỎNG" (mã đã đổi mà ca chưa sửa theo).
-Dùng: python -I cong-cu/thu-ca-sai-key-api.py [tên-ca-chứa-chuỗi]
+Dùng: python -I cong-cu/thu-ca-sai-key-api.py [tên-ca-chứa-chuỗi] [--nhom i/n] [--kiem-doan] [--liet-ke]
+Chạy trọn bộ theo NHÓM NHỎ, mỗi nhóm một lượt qua `cho_may.py --nhe` (không khóa máy 126 ca một lượt).
 """
 from __future__ import annotations
 
+import argparse
 import os
 import shutil
 import subprocess
@@ -155,7 +157,7 @@ CA: list[tuple] = [
     ('py v1-4: sinh tiến trình con không tạm dừng', 'py', 'goi_cong.py', 'creationflags=CREATE_SUSPENDED)', 'creationflags=0)'),
     ('v1-5: tắt plugin không lưu lần cuối', 'plugin', K + 'worker-key.ts', '  await st.dongVaLuu()\n  st.cong = null\n}', '  await st.cong?.dong()\n  st.cong = null\n}'),
     ('v1-5: đổi cổng không lưu trước khi nạp lại', 'plugin', K + 'worker-key.ts', '    await dongVaLuu()\n    if (st.dangChay) await taoCong()', '    await st.cong?.dong()\n    st.cong = null\n    if (st.dangChay) await taoCong()'),
-    ('v1-6: xóa lỗi vẫn bỏ metadata', 'plugin', K + 'kho-key.ts', "      if (!quen) return { ok: false, ma: 'xoa_loi' }", ''),
+    # v1-6 «xóa lỗi vẫn bỏ metadata» đã bỏ 18/12/2026: đoạn cần đổi không còn từ lần sửa Duet NHẸ 2; `xh-9l` phủ đúng ý đó.
     ('v1-7: gửi header SSE ngay khi có 2xx', 'plugin', K + 'cong.ts',
      "    if (!reader) return guiLoi('nha_tra_sai_dinh_dang')\n    let dem: Buffer", "    if (!reader) return guiLoi('nha_tra_sai_dinh_dang')\n    batDau()\n    let dem: Buffer"),
     ('v1-8: không kiểm cỡ sự kiện hoàn chỉnh theo byte', 'plugin', K + 'cong.ts', "          if (rg.i > SU_KIEN_TOI_DA) return guiLoi('nha_tra_sai_dinh_dang')\n", ''),
@@ -228,11 +230,11 @@ CA: list[tuple] = [
     ('lb-9: chuỗi mặc định vẫn trỏ model đã bị gỡ', 'plugin', K + 'worker-key.ts', '    if (md && md.dich.length === 1 && MAC_DINH_DA_GO.includes(md.dich[0])) {', '    if (false) {'),
     ('lb-6: «Thử key» không báo ĐẠT/LỖI', 'plugin', K + 'panel.tsx', "  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' } })", '  void kq'),
     # Sửa theo kiểm mù PR #7 (18/12/2026).
-    ('lb-10: «Thử key» quay về GET /models (OpenRouter trả 200 cho key bịa)', 'plugin', K + 'worker-key.ts', '    const diem = NHA[k.nha].diemThu\n', "    const diem = '/models'\n"),
+    ('lb-10: «Thử key» quay về GET /models (OpenRouter trả 200 cho key bịa)', 'plugin', K + 'worker-key.ts', '    const diem = nha?.diemThu\n', "    const diem = '/models'\n"),
     ('lb-11: OpenRouter dùng /models làm điểm kiểm', 'plugin', K + 'nha-cung-cap.ts', "trungGian: true, diemThu: '/key' }", "trungGian: true, diemThu: '/models' }"),
     ('lb-12: NVIDIA (không có điểm kiểm cần xác thực) vẫn thử /models', 'plugin', K + 'nha-cung-cap.ts', '    diemThu: null\n', "    diemThu: '/models'\n"),
     ('lb-13: «chưa kiểm được» hiện như ĐẠT', 'plugin', K + 'panel.tsx', '  if (t.ok) return <Badge tone="success">ĐẠT: key dùng được</Badge>', '  if (t.ok || t.chuaKiem) return <Badge tone="success">ĐẠT: key dùng được</Badge>'),
-    ('lb-14: Google 400 không coi là key hỏng', 'plugin', K + 'worker-key.ts', " || (r.status === 400 && NHA[k.nha].ma400LaKeyHong === true)", ''),
+    ('lb-14: Google 400 không coi là key hỏng', 'plugin', K + 'worker-key.ts', " || (r.status === 400 && nha?.ma400LaKeyHong === true)", ''),
     ('lb-15: thiếu tiền tố csk- (Cerebras)', 'plugin', K + 'kho-key.ts', ", cerebras: ['csk-'] }", ' }'),
     ('lb-16: không chặn dạng TÊN_BIẾN= / có nháy / key dịch vụ lạ', 'plugin', K + 'kho-key.ts', '    if (dangDan) return { ok: false, ma: dangDan }\n', ''),
     ('lb-17: bắt nhầm key base64 có = đệm là tên biến', 'plugin', K + 'kho-key.ts', '[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]*\\s*=/', '[A-Za-z][A-Za-z0-9_]*\\s*=/'),
@@ -285,6 +287,66 @@ def chi_trung_chu_thich(s: str, cu: str) -> bool:
     return all(d.strip().startswith(('//', '*', '/*', '#')) or not d.strip() for d in dong)
 
 
+def cac_doan(ca: tuple) -> list[tuple[str, str]]:
+    """Các cặp (đoạn cũ, đoạn mới) của một ca (ca nhiều chỗ đổi: `cu` là danh sách)."""
+    _, _, _, cu, moi = ca
+    return cu if isinstance(cu, list) else ([(cu, moi)] if cu else [])
+
+
+def loi_doan(ca: tuple, s: str) -> str | None:
+    """Lý do ca HỎNG trên nội dung tệp `s` (áp lần lượt từng chỗ đổi như lúc chạy thật), None nếu dùng được."""
+    ten = ca[0]
+    for c, m in cac_doan(ca):
+        if c not in s:
+            return 'không thấy đoạn cần đổi'
+        if chi_trung_chu_thich(s, c) and 'ghi công' not in ten:
+            # Gặp 17/12/2026: ca `redirect: 'follow'` đổi nhầm chữ trong chú thích nên phép kiểm vẫn đạt.
+            return 'đoạn cần đổi chỉ trúng chú thích'
+        s = s.replace(c, m, 1)
+    return None
+
+
+def doc_tep(p: str) -> str:
+    """Đọc tệp về dạng LF: bản lấy ra bằng git trên Windows có thể là CRLF (core.autocrlf) trong khi đoạn cần đổi
+    viết bằng LF — gặp 18/12/2026, 5 ca py nhiều dòng hỏng chỉ vì kiểu xuống dòng. Ghi lại cũng bằng LF."""
+    return open(p, encoding='utf-8', newline='').read().replace('\r\n', '\n')
+
+
+def tep_goc(ca: tuple) -> str:
+    return os.path.join(PLUGIN if ca[1] == 'plugin' else PY, ca[2])
+
+
+def kiem_doan(ds: list[tuple]) -> list[str]:
+    """Phép kiểm NHANH (không chạy phép thử nào): mọi ca tìm thấy đoạn cần đổi trong mã hiện tại.
+    Chặn bằng máy lỗi «ca hỏng âm thầm khi mã đổi» (gặp 16/12 và lần hai 18/12/2026 với `v1-6`)."""
+    hong = []
+    for ca in ds:
+        try:
+            s = doc_tep(tep_goc(ca))
+        except OSError:
+            hong.append(f'CA HỎNG: {ca[0]} (không có tệp {ca[2]})')
+            continue
+        ly_do = loi_doan(ca, s)
+        if ly_do:
+            hong.append(f'CA HỎNG: {ca[0]} ({ly_do})')
+    return hong
+
+
+# Ca cố ý sai CỦA CHÍNH phép kiểm nhanh: mỗi ca phải bị `kiem_doan` báo hỏng.
+CA_HONG_MAU = [
+    ('mẫu: đoạn không có', 'plugin', K + 'cong.ts', 'ĐOẠN-NÀY-KHÔNG-CÓ-TRONG-MÃ', ''),
+    ('mẫu: tệp không có', 'plugin', K + 'khong-co.ts', 'x', ''),
+    ('mẫu: đoạn thứ hai không có', 'plugin', K + 'cong.ts', [("s.listen(this.cfg.cong, '127.0.0.1'", 'x'), ('ĐOẠN-NÀY-KHÔNG-CÓ', '')], ''),
+    ('mẫu: chỉ trúng chú thích', 'plugin', K + 'goi-ra.ts', "//  2. luôn `redirect: 'manual'`", ''),
+]
+
+
+def tu_kiem() -> list[str]:
+    """Phép kiểm nhanh tự kiểm: ca mẫu hỏng phải bị bắt, ca thật phải không ca nào hỏng."""
+    loi = [f'phép kiểm nhanh BỎ SÓT ca mẫu: {c[0]}' for c in CA_HONG_MAU if not kiem_doan([c])]
+    return loi + kiem_doan(CA)
+
+
 def chay(ca: tuple) -> str:
     ten, loai, tep, cu, moi = ca
     T = tempfile.mkdtemp(prefix='ca-sai-')
@@ -296,15 +358,12 @@ def chay(ca: tuple) -> str:
             dich = os.path.join(T, 'key-api')
             shutil.copytree(PY, dich, ignore=shutil.ignore_patterns('__pycache__'))
         p = os.path.join(dich, tep)
-        s = open(p, encoding='utf-8', newline='').read()  # giữ nguyên LF (ghi chế độ văn bản sinh CRLF)
-        # Ca nhiều chỗ đổi: `cu` là danh sách (cũ, mới).
-        doi = cu if isinstance(cu, list) else ([(cu, moi)] if cu else [])
+        s = doc_tep(p)
+        ly_do = loi_doan(ca, s)
+        if ly_do:
+            return f'CA HỎNG: {ten} ({ly_do})'
+        doi = cac_doan(ca)
         for c, m in doi:
-            if c not in s:
-                return f'CA HỎNG: {ten} (không thấy đoạn cần đổi)'
-            if chi_trung_chu_thich(s, c) and 'ghi công' not in ten:
-                # Gặp 17/12/2026: ca `redirect: 'follow'` đổi nhầm chữ trong chú thích nên phép kiểm vẫn đạt.
-                return f'CA HỎNG: {ten} (đoạn cần đổi chỉ trúng chú thích)'
             s = s.replace(c, m, 1)
         if doi:
             open(p, 'w', encoding='utf-8', newline='').write(s)
@@ -340,23 +399,45 @@ DOI_CHUNG = [('ĐỐI CHỨNG plugin (không đổi gì)', 'plugin', K + 'cong.t
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
-    loc = sys.argv[1] if len(sys.argv) > 1 else ''
+    ts = argparse.ArgumentParser(description='Ca cố ý sai của Key API')
+    ts.add_argument('loc', nargs='?', default='', help='chỉ chạy ca có tên chứa chuỗi này')
+    ts.add_argument('--kiem-doan', action='store_true', help='chỉ kiểm nhanh: mọi ca tìm thấy đoạn cần đổi (vài giây, không chạy phép thử)')
+    ts.add_argument('--nhom', default='', help='i/n: chạy nhóm thứ i (1..n) trong n nhóm nhỏ (chạy dần qua cho_may.py --nhe)')
+    ts.add_argument('--liet-ke', action='store_true', help='in tên các ca sẽ chạy rồi thôi')
+    a = ts.parse_args()
+    # Luôn kiểm nhanh TRƯỚC: một ca hỏng thì dừng, không tốn lượt chạy nặng nào.
+    loi = tu_kiem()
+    for x in loi:
+        print(x, flush=True)
+    if loi:
+        return 1
+    print(f'kiểm nhanh đạt: {len(CA)} ca đều thấy đoạn cần đổi; {len(CA_HONG_MAU)} ca mẫu hỏng đều bị bắt', flush=True)
+    if a.kiem_doan:
+        return 0
+    loc = a.loc
+    ds = [c for c in CA if not loc or loc in c[0]]
+    if a.nhom:
+        i, n = (int(x) for x in a.nhom.split('/'))
+        if not 1 <= i <= n:
+            print('--nhom phải là i/n với 1 <= i <= n', flush=True)
+            return 2
+        ds = ds[(i - 1) * len(ds) // n:i * len(ds) // n]
+    if a.liet_ke:
+        for c in ds:
+            print(c[0])
+        return 0
     hong = 0
     # Đối chứng: bản sao KHÔNG sửa gì phải ĐẠT. Nếu trượt thì mọi «TRƯỢT đúng» bên dưới vô nghĩa (lỗi môi
     # trường, lỗi nhập mô-đun…), nên dừng ngay (gặp 17/12/2026: `-m unittest` dưới `-I` trượt vì lỗi nhập).
     for dc in DOI_CHUNG:
-        if loc and dc[1] == 'py' and not any(loc in c[0] and c[1] == 'py' for c in CA):
-            continue
-        if loc and dc[1] == 'plugin' and not any(loc in c[0] and c[1] == 'plugin' for c in CA):
+        if not any(c[1] == dc[1] for c in ds):
             continue
         kq = chay(dc)
         if not kq.startswith('HỞ'):
             print(f'ĐỐI CHỨNG HỎNG: {dc[0]} ({kq})', flush=True)
             return 1
         print(f'đối chứng đạt: {dc[0]}', flush=True)
-    for ca in CA:
-        if loc and loc not in ca[0]:
-            continue
+    for ca in ds:
         kq = chay(ca)
         print(kq, flush=True)
         if not kq.startswith('TRƯỢT'):

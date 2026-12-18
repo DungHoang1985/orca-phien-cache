@@ -243,3 +243,52 @@ test('mọi đường ghi storage của worker Key API qua MỘT KhoGhi; nhận 
   assert.deepEqual(doi(km, '    await this.capNhatChup(chupMoi)', '    await this.kho.set(KHOA_CHUP, chupMoi)'), ['khuyen-mai.ts: ghi KHOA_CHUP ngoài capNhatChup'])
   assert.deepEqual(viPhamGhiSach({ [path.join(KEY, 'cong.ts')]: "orca.panels.post('x', 1)" }), ['cong.ts: trả bảng ngoài worker-key'])
 })
+
+// ---------- Duet nợ 1 (18/12/2026): mọi mã worker trả bảng có câu giải thích tiếng Việt ----------
+
+/** Mã lỗi/lý do trong mã nguồn worker mà bảng có thể hiện: `ma: '…'`, `LoiGhi('…')`, `LoiLuot('…'`, `lyDo: '…'`,
+ *  mã nghe cổng, và các mã của bảng MA_HTTP. */
+export function maTrongNguon(tep: Record<string, string>): Set<string> {
+  const ra = new Set<string>()
+  for (const s0 of Object.values(tep)) {
+    const s = boChuThich(s0)
+    for (const m of s.matchAll(/\b(?:ma|lyDo): '([a-z0-9_]+)'|\b(?:LoiGhi|LoiLuot)\('([a-z0-9_]+)'|loiNghe = [^\n]*/g)) {
+      if (m[1] ?? m[2]) ra.add((m[1] ?? m[2])!)
+      else for (const x of m[0].matchAll(/'([a-z_]+)'/g)) if (x[1] !== 'EADDRINUSE') ra.add(x[1])
+    }
+    for (const m of s.matchAll(/lyDo: [^,\n]*\? '([a-z_]+)' : '([a-z_]+)'/g)) ra.add(m[1]).add(m[2])
+    const http = /const MA_HTTP[^{]*\{([\s\S]*?)\n\}/.exec(s)
+    if (http) for (const m of http[1].matchAll(/^\s*([a-z_0-9]+):/gm)) ra.add(m[1])
+  }
+  ra.delete('ok')
+  return ra
+}
+export function maThieuCau(tep: Record<string, string>, maChu: Record<string, string>): string[] {
+  return [...maTrongNguon(tep)].filter((m) => !Object.prototype.hasOwnProperty.call(maChu, m)).sort()
+}
+
+test('mọi mã worker trả bảng có câu giải thích (MA_CHU); máy dò bắt ca cố ý sai', async () => {
+  const { MA_CHU } = await import('./panel')
+  const tep: Record<string, string> = {}
+  for (const p of tepNguon(KEY)) if (!p.endsWith('.tsx') && !p.endsWith('khuyen-mai-du-lieu.ts')) tep[p] = docTep(p)
+  assert.ok(maTrongNguon(tep).size > 60, 'máy dò không thấy mã nào: mẫu dò hỏng')
+  assert.deepEqual(maThieuCau(tep, MA_CHU), [])
+  // Ca cố ý sai: mã mới trong worker mà quên câu; bỏ câu của xoa_loi (đúng lỗi Duet nêu).
+  assert.deepEqual(maThieuCau({ ...tep, x: "return { ok: false, ma: 'ma_moi_quen_cau' }" }, MA_CHU), ['ma_moi_quen_cau'])
+  const { xoa_loi: _, ...thieu } = MA_CHU
+  assert.deepEqual(maThieuCau(tep, thieu), ['xoa_loi'])
+})
+
+// ---------- 5b: key chỉ đi tới nhà được phép — mọi chỗ lấy baseUrl qua baseCua ----------
+
+test('tĩnh: không chỗ nào lấy baseUrl nhà ngoài nha-cung-cap.ts (mọi lần gửi key qua baseCua); máy dò bắt ca cố ý sai', () => {
+  const tep: Record<string, string> = {}
+  for (const p of tepNguon(KEY)) tep[p] = docTep(p)
+  const vp = (t: Record<string, string>) =>
+    Object.entries(t)
+      .filter(([p, s]) => !p.endsWith('nha-cung-cap.ts') && /\bNHA(?:\.\w+|\[[^\]]+\])\.baseUrl|\bnhaCua\([^)]*\)!?\??\.baseUrl/.test(boChuThich(s)))
+      .map(([p]) => path.basename(p))
+  assert.deepEqual(vp(tep), [])
+  const w = path.join(KEY, 'worker-key.ts')
+  assert.deepEqual(vp({ [w]: tep[w] + '\nconst x = NHA.groq.baseUrl\n' }), ['worker-key.ts'])
+})
