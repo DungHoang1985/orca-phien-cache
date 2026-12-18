@@ -206,3 +206,10 @@ test('Alibaba (DashScope) dùng key sk-…: lưu được; cùng key đó dướ
   assert.deepEqual(await w.request('key.them', { nha: 'groq', nhan: 'g', khoa: k }, KEY_PANEL), { ok: false, ma: 'key_sk_tron' })
   assert.deepEqual(await w.request('key.them', { nha: 'alibaba', nhan: 'a', khoa: k }, KEY_PANEL), { ok: true })
 })
+
+test('5a: baseCua chỉ nhận Account ID đúng mẫu 32 hex (sai mẫu → không gửi key)', () => {
+  assert.equal(baseCua('cloudflare', 'khong-phai-hex'), null)
+  assert.equal(baseCua('cloudflare', '0123456789abcdef0123456789abcde'), null) // 31 ký tự
+  assert.equal(baseCua('cloudflare', '../../evil'), null)
+  assert.ok(baseCua('cloudflare', '0123456789abcdef0123456789abcdef'))
+})

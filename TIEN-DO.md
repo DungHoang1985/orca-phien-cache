@@ -16,8 +16,9 @@ Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration`, `agent-skills:s
   3. Ca cố ý sai mới: `vt-1..16` («Nhà khác…», khuyến mại, key chờ xóa, SambaNova), `md-1..8` (model đề xuất), `xn-13` neo lại; `--kiem-doan` 190 ca đều thấy đoạn cần đổi. `thu-ca-sai.sh`: ca «sap-nguoi: capNhat không xếp hàng».
   4. 3 NHẸ chữ của Sonnet (câu riêng cho `sk-` trơn, nói rõ đường dẫn, mẫu `opencode.json` đầy đủ).
   5. `[loi] sapNguoi.json ENOENT`: do `capNhat` chạy chồng, dùng chung tệp tạm → `TepSapNguoi` xếp hàng (may.ts). Không phải «thiếu tệp lần đầu».
-- Kiểm: `orca plugin test plugin` 302/302 (trước mục 4–5; cần chạy lại). Trọn ca cố ý sai 12 nhóm đang chạy: kết quả ở `C:/Users/Admin/AppData/Local/Temp/claude/s/434113075034/scratchpad/vt2-nhom.txt` (dòng `== nhom i/12`; tìm `HỞ`/`HỎNG`).
-- **Còn lại:** đọc kết quả 12 nhóm, bịt ca HỞ; chạy lại `orca plugin test plugin`; cập nhật số trong PR nháp; kiểm mù (Codex phần A; phần B «Nhà khác…» riêng). Chụp giao diện sáng 19/12.
+- Kiểm (19/12 ~01:30): `orca plugin test plugin` **304/304** trên bản cuối (trước khi thêm 3 phép thử bịt HỞ; các phép thử mới chạy trong lượt ca cố ý sai). tsc sạch. Trọn **190 ca cố ý sai** theo 12 nhóm: 189 trượt đúng, 1 trượt vì quá giờ (`dong() không đóng máy chủ`, đúng bản chất ca). 3 ca HỞ lần đầu (`vt-9`, `vt-12`, `vt-13`) đã bịt (phép thử `baseCua` mẫu Account ID; `khuyen-mai-kieu.test.ts`) và nay trượt đúng. Ca `sap-nguoi` trong `thu-ca-sai.sh` trượt đúng (chạy riêng).
+- **Bài học (19/12):** đối chứng nhóm 11 hỏng vì mã được chép GIỮA LÚC REBASE (rebase áp lại từng commit, thư mục làm việc mang mã cũ tạm thời). Đang chạy ca cố ý sai thì không rebase, không sửa worktree đó. Phép thử 413 chunked (`cong.test.ts`) vẫn chập chờn (một lần làm hỏng đối chứng; chạy lại đạt).
+- PR nháp **#8** (base main). **Còn lại:** kiểm mù (Codex phần A; phần B «Nhà khác…» riêng); chụp giao diện sáng 19/12 khi anh thu nhỏ Orca.
 
 ## 18/12/2026 ~23:40 — PR #7 ĐÃ GỘP (luồng bảng Key API), đã nạp vào Orca (task_ced373f21096)
 
