@@ -314,3 +314,12 @@ Anh Dũng chọn A lúc khoảng 11:18.
 
 - Hai dự án thật chưa bật được làm ấm cho tới khi dòng quy tắc vào nhánh mà agent đang chạy (xem mục "Bật làm ấm cho dự án").
 - Khi muốn: bảng giá theo model (chi phí $), chụp lại bộ ảnh dữ liệu giả lúc anh không dùng Orca.
+
+## Dừng 18/12/2026 06:47 (anh Dũng tắt máy 07:00) — PR #6 CHƯA gộp
+Head vẫn 46a7209b. Chưa chạy cổng nào xong: `orca plugin test plugin` xếp hàng qua `cho_may.py` ~10 phút chưa ra kết quả, đã dừng. Chưa `gh pr ready`, chưa gộp.
+**Phiên sau: kiểm lại trạng thái thật (head còn 46a7209b không), rồi:** cổng qua `cho_may.py --cho-phut 180 --chay --` (`orca plugin test plugin`; tsc theo `%TEMP%/tsc-key-api/tsconfig.kiem.json`; `test_goi_cong.py`; `test_vong1.py`; trọn `cong-cu/thu-ca-sai-key-api.py`), đạt hết thì `gh pr ready 6` + `gh pr merge 6 --merge` (không squash, không xóa nhánh). Không nạp plugin vào Orca của anh.
+**Nợ Duet nêu:** (1) bảng chỉ hiện «Mã: xoa_loi», chưa có câu giải thích; (2) key vừa đọc lỗi vừa xóa lỗi kéo dài thì plugin tạm không nhận chữ mới tới khi kho mật khẩu Windows chạy lại.
+
+## Cập nhật 18/12/2026 ~09:10 (dừng vì anh Dũng sắp tắt máy) — PR #6 CHƯA gộp
+Head PR trên GitHub vẫn 46a7209b (commit WIP này chỉ ở máy, chưa push). Cổng đã chạy qua `cho_may.py` trên 46a7209b: `orca plugin test plugin` **257/257** (91s gồm chờ hàng; lần treo trước là chờ hàng, không phải test treo); tsc sạch (61s, chủ yếu chờ hàng); `test_goi_cong.py` 12/12 (8s); `test_vong1.py` 6/6 (7s), cả hai với `-W error::ResourceWarning`.
+**Còn lại:** trọn bộ `python -I cong-cu/thu-ca-sai-key-api.py` (một lượt, qua `cho_may.py`, chưa chạy); đạt thì `gh pr ready 6` + `gh pr merge 6 --merge` (không squash, không xóa nhánh) khi head còn 46a7209b; rồi push commit TIEN-DO.md riêng.
