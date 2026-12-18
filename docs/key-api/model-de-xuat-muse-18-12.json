@@ -1,0 +1,429 @@
+[
+  {
+    "provider": "openrouter",
+    "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "rank": 1,
+    "good_for": [
+      "code",
+      "long_context"
+    ],
+    "context": 1000000,
+    "free_limit": "20 RPM, 50 RPD (1,000 RPD after buying $10 credits)",
+    "source_url": "https://openrouter.ai/collections/free-models",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "openrouter",
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "rank": 2,
+    "good_for": [
+      "code",
+      "long_context"
+    ],
+    "context": 1000000,
+    "free_limit": "20 RPM, 50 RPD (1,000 RPD after buying $10 credits)",
+    "source_url": "https://openrouter.ai/collections/free-models",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "openrouter",
+    "model": "cohere/north-mini-code:free",
+    "rank": 3,
+    "good_for": [
+      "code",
+      "long_context"
+    ],
+    "context": 256000,
+    "free_limit": "20 RPM, 50 RPD (1,000 RPD after buying $10 credits)",
+    "source_url": "https://docs.cohere.com/docs/cohere-on-openrouter",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "openrouter",
+    "model": "z-ai/glm-4.7-flash:free",
+    "rank": 4,
+    "good_for": [
+      "code",
+      "vietnamese"
+    ],
+    "context": 200000,
+    "free_limit": "20 RPM, 50 RPD (1,000 RPD after buying $10 credits)",
+    "source_url": "https://openrouter.ai/z-ai/glm-4.7-flash:free",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "google",
+    "model": "gemini-4-hydrogen",
+    "rank": 1,
+    "good_for": [
+      "code",
+      "vietnamese",
+      "long_context"
+    ],
+    "context": 1000000,
+    "free_limit": "Free tier; 5 RPM / 20 RPD / 250K TPM reported on official forum, verify per project in AI Studio",
+    "source_url": "https://ai.google.dev/gemini-api/docs/pricing",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "google",
+    "model": "gemini-3.8-flash",
+    "rank": 2,
+    "good_for": [
+      "code",
+      "vietnamese",
+      "long_context"
+    ],
+    "context": 1048576,
+    "free_limit": "Free tier; exact RPM/RPD «chưa kiểm được» - check AI Studio Rate Limits per project",
+    "source_url": "https://ai.google.dev/gemini-api/docs/pricing",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "google",
+    "model": "gemini-3.6-flash",
+    "rank": 3,
+    "good_for": [
+      "code",
+      "vietnamese",
+      "long_context"
+    ],
+    "context": 1048576,
+    "free_limit": "Free tier; exact RPM/RPD «chưa kiểm được» - check AI Studio Rate Limits per project",
+    "source_url": "https://ai.google.dev/gemini-api/docs/pricing",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "google",
+    "model": "gemini-3.5-flash-lite",
+    "rank": 4,
+    "good_for": [
+      "vietnamese",
+      "long_context"
+    ],
+    "context": null,
+    "free_limit": "Free tier; exact RPM/RPD/context «chưa kiểm được» - check AI Studio Rate Limits per project",
+    "source_url": "https://ai.google.dev/gemini-api/docs/pricing",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "groq",
+    "model": "qwen/qwen3.8-27b",
+    "rank": 1,
+    "good_for": [
+      "code",
+      "vietnamese"
+    ],
+    "context": 131072,
+    "free_limit": "Free plan: 10 RPM, 100 RPD, 8K TPM, 200K TPD",
+    "source_url": "https://console.groq.com/docs/model/qwen/qwen3.8-27b",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "groq",
+    "model": "openai/gpt-oss-120b",
+    "rank": 2,
+    "good_for": [
+      "code"
+    ],
+    "context": 131072,
+    "free_limit": "Free plan: 10 RPM, 100 RPD, 8K TPM, 200K TPD",
+    "source_url": "https://console.groq.com/docs/model/openai/gpt-oss-120b",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "rank": 3,
+    "good_for": [
+      "code"
+    ],
+    "context": 131072,
+    "free_limit": "Free plan: 10 RPM, 100 RPD, 8K TPM, 200K TPD",
+    "source_url": "https://console.groq.com/docs/rate-limits",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "nvidia",
+    "model": "z-ai/glm-5.3-flash",
+    "rank": 1,
+    "good_for": [
+      "code",
+      "vietnamese",
+      "long_context"
+    ],
+    "context": 1048576,
+    "free_limit": "Free Endpoint (trial/prototyping); official RPM/RPD «chưa kiểm được»",
+    "source_url": "https://build.nvidia.com/z-ai/glm-5-3-flash/modelcard",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "nvidia",
+    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "rank": 2,
+    "good_for": [
+      "code",
+      "long_context"
+    ],
+    "context": 1000000,
+    "free_limit": "Free Endpoint (trial/prototyping); official RPM/RPD «chưa kiểm được»",
+    "source_url": "https://build.nvidia.com/models",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "nvidia",
+    "model": "minimaxai/minimax-m3.1-flash",
+    "rank": 3,
+    "good_for": [
+      "code",
+      "long_context"
+    ],
+    "context": 1048576,
+    "free_limit": "Free Endpoint (trial/prototyping); official RPM/RPD «chưa kiểm được»",
+    "source_url": "https://build.nvidia.com/models",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "nvidia",
+    "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "rank": 4,
+    "good_for": [
+      "code",
+      "long_context"
+    ],
+    "context": 1000000,
+    "free_limit": "Free Endpoint (trial/prototyping); official RPM/RPD «chưa kiểm được»",
+    "source_url": "https://build.nvidia.com/models",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "cerebras",
+    "model": "qwen-3.8-27b",
+    "rank": 1,
+    "good_for": [
+      "code",
+      "vietnamese"
+    ],
+    "context": 64000,
+    "free_limit": "Free Trial: $5 credits/30 days after verified payment method; 300 RPM, 150K uncached TPM",
+    "source_url": "https://inference-docs.cerebras.ai/models/qwen-3.8-27b",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "cerebras",
+    "model": "gpt-oss-120b",
+    "rank": 2,
+    "good_for": [
+      "code"
+    ],
+    "context": 65000,
+    "free_limit": "Free Trial: $5 credits/30 days after verified payment method; 5 RPM, 30K uncached TPM, 1M TPD",
+    "source_url": "https://inference-docs.cerebras.ai/models/openai-oss",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "cerebras",
+    "model": "inkling-2-small",
+    "rank": 3,
+    "good_for": [
+      "code"
+    ],
+    "context": 64000,
+    "free_limit": "Free Trial: $5 credits/30 days after verified payment method; 15 RPM, 30K uncached TPM, 1M TPD",
+    "source_url": "https://inference-docs.cerebras.ai/models/inkling-2-small",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "zai",
+    "model": "glm-4.7-flash",
+    "rank": 1,
+    "good_for": [
+      "code",
+      "vietnamese",
+      "long_context"
+    ],
+    "context": 200000,
+    "free_limit": "Free ($0 input/output on Z.ai pricing); RPM/RPD «chưa kiểm được»",
+    "source_url": "https://docs.z.ai/guides/llm/glm-4.7",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "zai",
+    "model": "glm-4.5-flash",
+    "rank": 2,
+    "good_for": [
+      "code",
+      "vietnamese"
+    ],
+    "context": 128000,
+    "free_limit": "Free ($0 input/output on Z.ai pricing); RPM/RPD «chưa kiểm được»",
+    "source_url": "https://docs.z.ai/guides/llm/glm-4.5",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "zai",
+    "model": "glm-4.6v-flash",
+    "rank": 3,
+    "good_for": [
+      "vietnamese"
+    ],
+    "context": null,
+    "free_limit": "Free ($0 input/output on Z.ai pricing); RPM/RPD «chưa kiểm được»",
+    "source_url": "https://docs.z.ai/guides/overview/overview",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "sambanova",
+    "model": "MiniMax-M3.1-Flash",
+    "rank": 1,
+    "good_for": [
+      "code",
+      "long_context"
+    ],
+    "context": 1000000,
+    "free_limit": "Free Tier (no payment method): 20 RPD per model per official integration docs",
+    "source_url": "https://docs.sambanova.ai/docs/en/models/sambacloud-models",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "sambanova",
+    "model": "GLM-5.3",
+    "rank": 2,
+    "good_for": [
+      "code",
+      "vietnamese",
+      "long_context"
+    ],
+    "context": 1000000,
+    "free_limit": "Free Tier (no payment method): 20 RPD per model per official integration docs",
+    "source_url": "https://docs.sambanova.ai/docs/en/models/sambacloud-models",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "sambanova",
+    "model": "gpt-oss-120b",
+    "rank": 3,
+    "good_for": [
+      "code"
+    ],
+    "context": 128000,
+    "free_limit": "Free Tier (no payment method): 20 RPD per model per official integration docs",
+    "source_url": "https://docs.sambanova.ai/docs/en/models/sambacloud-models",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "sambanova",
+    "model": "gemma-4-31B-it",
+    "rank": 4,
+    "good_for": [
+      "vietnamese"
+    ],
+    "context": 128000,
+    "free_limit": "Free Tier (no payment method): 20 RPD per model per official integration docs",
+    "source_url": "https://docs.sambanova.ai/docs/en/models/sambacloud-models",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "cohere",
+    "model": "command-a-plus-05-2026",
+    "rank": 1,
+    "good_for": [
+      "code",
+      "vietnamese"
+    ],
+    "context": 128000,
+    "free_limit": "Trial key: 20 req/min per model, 1,000 API calls/month",
+    "source_url": "https://docs.cohere.com/docs/command-a-plus",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "cohere",
+    "model": "north-mini-code-1.0",
+    "rank": 2,
+    "good_for": [
+      "code",
+      "long_context"
+    ],
+    "context": 256000,
+    "free_limit": "Trial key: 20 req/min per model, 1,000 API calls/month",
+    "source_url": "https://docs.cohere.com/docs/cohere-on-openrouter",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "cohere",
+    "model": "command-a-reasoning-08-2025",
+    "rank": 3,
+    "good_for": [
+      "code",
+      "vietnamese",
+      "long_context"
+    ],
+    "context": 256000,
+    "free_limit": "Trial key: 20 req/min per model, 1,000 API calls/month",
+    "source_url": "https://docs.cohere.com/docs/command-a-reasoning",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "cohere",
+    "model": "command-a-vision-07-2025",
+    "rank": 4,
+    "good_for": [
+      "vietnamese"
+    ],
+    "context": 128000,
+    "free_limit": "Trial key: 20 req/min per model, 1,000 API calls/month",
+    "source_url": "https://docs.cohere.com/docs/command-a-vision",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "cloudflare",
+    "model": "@cf/qwen/qwen3.8-27b",
+    "rank": 1,
+    "good_for": [
+      "code",
+      "vietnamese",
+      "long_context"
+    ],
+    "context": 262144,
+    "free_limit": "10,000 Neurons/day free allocation shared across account, resets 00:00 UTC",
+    "source_url": "https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "cloudflare",
+    "model": "@cf/openai/gpt-oss-120b",
+    "rank": 2,
+    "good_for": [
+      "code"
+    ],
+    "context": 128000,
+    "free_limit": "10,000 Neurons/day free allocation shared across account, resets 00:00 UTC",
+    "source_url": "https://developers.cloudflare.com/workers-ai/models/gpt-oss-120b/",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "cloudflare",
+    "model": "@cf/google/gemma-4-26b-a4b-it",
+    "rank": 3,
+    "good_for": [
+      "vietnamese",
+      "long_context"
+    ],
+    "context": 256000,
+    "free_limit": "10,000 Neurons/day free allocation shared across account, resets 00:00 UTC",
+    "source_url": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+    "checked_at": "2026-12-18"
+  },
+  {
+    "provider": "cloudflare",
+    "model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "rank": 4,
+    "good_for": [
+      "vietnamese"
+    ],
+    "context": 24000,
+    "free_limit": "10,000 Neurons/day free allocation shared across account, resets 00:00 UTC",
+    "source_url": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+    "checked_at": "2026-12-18"
+  }
+]

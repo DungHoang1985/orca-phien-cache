@@ -1,0 +1,140 @@
+
+===== 1. Mở tab lần đầu (chưa có key) =====
+  [Callout neutral] nhãn «Cách dùng (3 bước)» chữ «Cách dùng (3 bước) Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key. Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm. Bước 3 — Dùng: OpenCode hay script gọi http://127.0.0.1:56340/v1 (kiểu OpenAI) với token nội bộ (thẻ «Cổng»; script Python dùng goi_cong.p»
+      [Text] chữ «Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key.»
+      [Text] chữ «Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.»
+      [Text] chữ «Bước 3 — Dùng: OpenCode hay script gọi http://127.0.0.1:56340/v1 (kiểu OpenAI) với token nội bộ (thẻ «Cổng»; script Python dùng goi_cong.py), model dạng «nhà/model» (thẻ «Chuỗi») hoặc «chuoi:mac-dinh» để tự xoay model.»
+  [Card] nhãn «Lưu key mới»
+      [Select] nhãn «Nhà cung cấp» giá trị «openrouter»
+      [Button] chữ «Trang lấy key»
+      [Input] nhãn «Key» giá trị «» gợi ý «Dán key vào đây»
+      [Input] nhãn «Nhãn (tùy chọn)» giá trị «» gợi ý «để trống: tự đặt»
+      [Input] nhãn «Dự án chung hạn mức (tùy chọn)» giá trị «»
+      [Button accent TẮT] chữ «Lưu key»
+  [EmptyState] nhãn «Chưa có key» chữ «Chưa có key Lấy key ở trang chính chủ của nhà cung cấp rồi dán vào đây.»
+
+===== 2. Lỗi nhập: key sai định dạng =====
+  [Callout neutral] nhãn «Cách dùng (3 bước)» chữ «Cách dùng (3 bước) Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key. Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm. Bước 3 — Dùng: OpenCode hay script gọi http://127.0.0.1:56340/v1 (kiểu OpenAI) với token nội bộ (thẻ «Cổng»; script Python dùng goi_cong.p»
+      [Text] chữ «Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key.»
+      [Text] chữ «Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.»
+      [Text] chữ «Bước 3 — Dùng: OpenCode hay script gọi http://127.0.0.1:56340/v1 (kiểu OpenAI) với token nội bộ (thẻ «Cổng»; script Python dùng goi_cong.py), model dạng «nhà/model» (thẻ «Chuỗi») hoặc «chuoi:mac-dinh» để tự xoay model.»
+  [Card] nhãn «Lưu key mới»
+      [Select] nhãn «Nhà cung cấp» giá trị «openrouter»
+      [Button] chữ «Trang lấy key»
+      [Input] nhãn «Key» giá trị «» gợi ý «Dán key vào đây»
+      [Input] nhãn «Nhãn (tùy chọn)» giá trị «» gợi ý «để trống: tự đặt»
+      [Input] nhãn «Dự án chung hạn mức (tùy chọn)» giá trị «»
+      [Button accent TẮT] chữ «Lưu key»
+      [Callout danger] chữ «Chưa lưu: Key không đúng định dạng: cần 12–512 ký tự, không có khoảng trắng ở giữa. Chép lại nguyên key từ trang của nhà cung cấp rồi dán.»
+  [EmptyState] nhãn «Chưa có key» chữ «Chưa có key Lấy key ở trang chính chủ của nhà cung cấp rồi dán vào đây.»
+
+===== 3. Lỗi nhập: chọn Groq mà dán key OpenRouter =====
+  [Callout neutral] nhãn «Cách dùng (3 bước)» chữ «Cách dùng (3 bước) Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key. Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm. Bước 3 — Dùng: OpenCode hay script gọi http://127.0.0.1:56340/v1 (kiểu OpenAI) với token nội bộ (thẻ «Cổng»; script Python dùng goi_cong.p»
+      [Text] chữ «Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key.»
+      [Text] chữ «Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.»
+      [Text] chữ «Bước 3 — Dùng: OpenCode hay script gọi http://127.0.0.1:56340/v1 (kiểu OpenAI) với token nội bộ (thẻ «Cổng»; script Python dùng goi_cong.py), model dạng «nhà/model» (thẻ «Chuỗi») hoặc «chuoi:mac-dinh» để tự xoay model.»
+  [Card] nhãn «Lưu key mới»
+      [Select] nhãn «Nhà cung cấp» giá trị «groq»
+      [Button] chữ «Trang lấy key»
+      [Input] nhãn «Key» giá trị «» gợi ý «Dán key vào đây»
+      [Input] nhãn «Nhãn (tùy chọn)» giá trị «» gợi ý «để trống: tự đặt»
+      [Input] nhãn «Dự án chung hạn mức (tùy chọn)» giá trị «»
+      [Button accent TẮT] chữ «Lưu key»
+      [Callout danger] chữ «Chưa lưu: Key này trông như key của nhà khác (theo phần đầu của key). Chọn đúng nhà cung cấp ở ô trên rồi bấm «Lưu key» lại.»
+  [EmptyState] nhãn «Chưa có key» chữ «Chưa có key Lấy key ở trang chính chủ của nhà cung cấp rồi dán vào đây.»
+
+===== 4. Lưu xong =====
+  [Callout neutral] nhãn «Cách dùng (3 bước)» chữ «Cách dùng (3 bước) Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key. Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm. Bước 3 — Dùng: OpenCode hay script gọi http://127.0.0.1:56340/v1 (kiểu OpenAI) với token nội bộ (thẻ «Cổng»; script Python dùng goi_cong.p»
+      [Text] chữ «Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key.»
+      [Text] chữ «Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.»
+      [Text] chữ «Bước 3 — Dùng: OpenCode hay script gọi http://127.0.0.1:56340/v1 (kiểu OpenAI) với token nội bộ (thẻ «Cổng»; script Python dùng goi_cong.py), model dạng «nhà/model» (thẻ «Chuỗi») hoặc «chuoi:mac-dinh» để tự xoay model.»
+  [Card] nhãn «Lưu key mới»
+      [Select] nhãn «Nhà cung cấp» giá trị «openrouter»
+      [Button] chữ «Trang lấy key»
+      [Input] nhãn «Key» giá trị «» gợi ý «Dán key vào đây»
+      [Input] nhãn «Nhãn (tùy chọn)» giá trị «» gợi ý «để trống: tự đặt»
+      [Input] nhãn «Dự án chung hạn mức (tùy chọn)» giá trị «»
+      [Button accent TẮT] chữ «Lưu key»
+      [Callout success] chữ «Đã lưu key (dòng mới ở bảng bên dưới). Bấm «Thử key» để kiểm.»
+  [Table] nhãn «Danh sách key» chữ «openrouter openrouter 1 …rneN dùng được không đo được 0 —»
+    [Text] chữ «openrouter 1 …rneN»
+    [Button] chữ «Tạm tắt»
+    [Button] chữ «Thử key»
+    [Input] nhãn «Giới hạn lượt/ngày openrouter 1» giá trị «» gợi ý «giới hạn/ngày»
+    [Button] chữ «Đặt giới hạn»
+    [Button danger] chữ «Xóa»
+
+===== 5. Thử key: ĐẠT =====
+  [Callout neutral] nhãn «Cách dùng (3 bước)» chữ «Cách dùng (3 bước) Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key. Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm. Bước 3 — Dùng: OpenCode hay script gọi http://127.0.0.1:56340/v1 (kiểu OpenAI) với token nội bộ (thẻ «Cổng»; script Python dùng goi_cong.p»
+      [Text] chữ «Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key.»
+      [Text] chữ «Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.»
+      [Text] chữ «Bước 3 — Dùng: OpenCode hay script gọi http://127.0.0.1:56340/v1 (kiểu OpenAI) với token nội bộ (thẻ «Cổng»; script Python dùng goi_cong.py), model dạng «nhà/model» (thẻ «Chuỗi») hoặc «chuoi:mac-dinh» để tự xoay model.»
+  [Card] nhãn «Lưu key mới»
+      [Select] nhãn «Nhà cung cấp» giá trị «openrouter»
+      [Button] chữ «Trang lấy key»
+      [Input] nhãn «Key» giá trị «» gợi ý «Dán key vào đây»
+      [Input] nhãn «Nhãn (tùy chọn)» giá trị «» gợi ý «để trống: tự đặt»
+      [Input] nhãn «Dự án chung hạn mức (tùy chọn)» giá trị «»
+      [Button accent TẮT] chữ «Lưu key»
+      [Callout success] chữ «Đã lưu key (dòng mới ở bảng bên dưới). Bấm «Thử key» để kiểm.»
+  [Table] nhãn «Danh sách key» chữ «openrouter openrouter 1 …rneN dùng được không đo được 0 —»
+    [Text] chữ «openrouter 1 …rneN»
+    [Button] chữ «Tạm tắt»
+    [Button] chữ «Thử key»
+    [Badge success] chữ «ĐẠT: key dùng được»
+    [Input] nhãn «Giới hạn lượt/ngày openrouter 1» giá trị «» gợi ý «giới hạn/ngày»
+    [Button] chữ «Đặt giới hạn»
+    [Button danger] chữ «Xóa»
+
+===== 6. Thử key: LỖI (nhà trả 401) =====
+  [Callout neutral] nhãn «Cách dùng (3 bước)» chữ «Cách dùng (3 bước) Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key. Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm. Bước 3 — Dùng: OpenCode hay script gọi http://127.0.0.1:56340/v1 (kiểu OpenAI) với token nội bộ (thẻ «Cổng»; script Python dùng goi_cong.p»
+      [Text] chữ «Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key.»
+      [Text] chữ «Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.»
+      [Text] chữ «Bước 3 — Dùng: OpenCode hay script gọi http://127.0.0.1:56340/v1 (kiểu OpenAI) với token nội bộ (thẻ «Cổng»; script Python dùng goi_cong.py), model dạng «nhà/model» (thẻ «Chuỗi») hoặc «chuoi:mac-dinh» để tự xoay model.»
+  [Card] nhãn «Lưu key mới»
+      [Select] nhãn «Nhà cung cấp» giá trị «openrouter»
+      [Button] chữ «Trang lấy key»
+      [Input] nhãn «Key» giá trị «» gợi ý «Dán key vào đây»
+      [Input] nhãn «Nhãn (tùy chọn)» giá trị «» gợi ý «để trống: tự đặt»
+      [Input] nhãn «Dự án chung hạn mức (tùy chọn)» giá trị «»
+      [Button accent TẮT] chữ «Lưu key»
+      [Callout success] chữ «Đã lưu key (dòng mới ở bảng bên dưới). Bấm «Thử key» để kiểm.»
+  [Table] nhãn «Danh sách key» chữ «openrouter openrouter 1 …rneN dùng được không đo được 0 —»
+    [Text] chữ «openrouter 1 …rneN»
+    [Button] chữ «Tạm tắt»
+    [Button] chữ «Thử key»
+    [Badge danger] chữ «LỖI: Key bị từ chối (401/403).»
+    [Input] nhãn «Giới hạn lượt/ngày openrouter 1» giá trị «» gợi ý «giới hạn/ngày»
+    [Button] chữ «Đặt giới hạn»
+    [Button danger] chữ «Xóa»
+
+===== 7. Thẻ Cổng =====
+  [KeyValue] chữ «Cổng đang nghe 127.0.0.1:56340 Token nội bộ có (trong Credential Manager: phien-cache-cong) Lượt hôm nay 0 Ngân sách còn (toàn cổng) 2000/2000»
+    [Button] chữ «Đổi token»
+    [Button danger] chữ «Thu hồi»
+  [Card] nhãn «Ngân sách lượt/ngày»
+      [Input] nhãn «Mỗi key» giá trị «500»
+      [Input] nhãn «Mỗi nhà» giá trị «1000»
+      [Input] nhãn «Toàn cổng» giá trị «2000»
+      [Button] chữ «Lưu ngân sách»
+  [Text] chữ «Script Python đọc token bằng goi_cong.py (Credential Manager) và chỉ gửi sau khi xác minh đầu bên kia của chính kết nối là Orca.»
+
+===== 8. Thẻ Chuỗi =====
+  [Text] chữ «Khách phải gọi rõ «nhà/model» hoặc «chuoi:tên». Model lạ bị từ chối; không có «auto».»
+    [Input] nhãn «Thêm model (nhà/model)» giá trị «»
+    [Button] chữ «Thêm»
+    [Switch] nhãn «cerebras/llama-3.3-70b»
+    [Switch] nhãn «google/gemini-2.5-flash»
+    [Switch] nhãn «groq/llama-3.3-70b-versatile»
+    [Switch] nhãn «mistral/mistral-small-latest»
+      [Switch] nhãn «nvidia/meta/llama-3.3-70b-instruct»
+      [Switch] nhãn «openrouter/google/gemma-4-31b-it:free (trung gian: chuyển prompt cho bên thứ ba)»
+      [Switch] nhãn «openrouter/nvidia/nemotron-3-ultra-550b-a55b:free (trung gian: chuyển prompt cho bên thứ ba)»
+  [Card] nhãn «chuoi:mac-dinh»
+            [Text] chữ «1. openrouter/nvidia/nemotron-3-ultra-550b-a55b:free»
+            [Button TẮT] chữ «Lên»
+            [Button danger TẮT] chữ «Bỏ»
+        [Select] nhãn «Thêm đích vào chuoi:mac-dinh» giá trị «openrouter/google/gemma-4-31b-it:free»
+        [Button] chữ «Thêm đích»
+      [Switch] nhãn «Nhóm dự phòng (sang nhà khác khi lỗi)»
+      [Text warning] chữ «Chuyển nhà là gửi CẢ lịch sử hội thoại và kết quả công cụ sang nhà khác.»
