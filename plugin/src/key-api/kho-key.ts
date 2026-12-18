@@ -1,0 +1,403 @@
+// Kho key (THIET-KE.md §5). Tệp DUY NHẤT trong plugin được gọi `secrets.*` (phép kiểm tĩnh giữ luật này).
+// Bước 0: gọi `secrets.protection` qua host; thiếu phương thức, lỗi, hay status khác `os-keyring` thì khóa
+// cả GHI KEY lẫn KHỞI ĐỘNG CỔNG, không lùi về chữ trần.
+// Không handler nào trả key đầy đủ: `ds()` trả bản che; phần không bí mật để trong storage.
+import { BoChe, coManhTrong, manhCua, maskKey } from './che'
+import type { KeyCong } from './cong'
+import { laNha, type IdNha } from './nha-cung-cap'
+import { donCu, LoiGhi, type KhoGhi, type Viet } from './json-thuan'
+
+export type HostKho = { has(method: string): boolean; call(method: string, params?: unknown): Promise<unknown> }
+export type BiMat = { get(k: string): Promise<string | null>; set(k: string, v: string): Promise<void>; delete(k: string): Promise<void> }
+/** Ghi/xóa token trong Windows Credential Manager (token qua stdin). */
+export type GhiCred = (lenh: 'ghi' | 'xoa', token?: string) => Promise<boolean>
+
+export type KeyMeta = {
+  id: string
+  nha: IdNha
+  nhan: string
+  duoi: string
+  bat: boolean
+  duAn?: string
+  gioiHanNgay?: number
+  them: number
+  /** Xóa khỏi kho bí mật chưa thành công: key bị tắt, chờ thử xóa lại (Codex vòng 1, điểm 6). */
+  choXoa?: boolean
+}
+
+export type BaoVe = { ok: true } | { ok: false; lyDo: 'thieu_api' | 'loi_goi' | 'khong_bao_ve' }
+
+const KHOA_DS = 'keyApi.keys'
+const BM_KEY = (id: string) => `key.${id}`
+const BM_TOKEN = 'cong.token'
+
+export const MAU_NHAN = /^[\p{L}\p{N} _.-]{1,32}$/u
+export const MAU_KHOA = /^[\x21-\x7E]{12,512}$/
+export const MAU_DU_AN = /^[A-Za-z0-9_.-]{1,32}$/
+
+/** Kiểm nhãn tự nhập: mẫu cho phép; không có chuỗi chữ/số liền ≥ 16; không chứa phần ≥ 8 ký tự của key. */
+export function kiemNhan(nhan: string, khoa: string, che: BoChe): string | null {
+  if (typeof nhan !== 'string' || !MAU_NHAN.test(nhan)) return 'nhan_sai'
+  return giongBiMat(nhan, khoa, che) ? 'nhan_giong_key' : null
+}
+
+/**
+ * Một trường tự nhập (nhãn, dự án, tên model, tên chuỗi…) có giống bí mật không: chuỗi chữ/số liền ≥ 16, hoặc
+ * chứa mảnh ≥ 8 ký tự của key đang nhập hay của BẤT KỲ bí mật đã lưu nào. Mọi trường tự nhập phải qua hàm này
+ * (Codex vòng 1, điểm 1; bộ dò mọi lệnh bảng trong vong1.test.ts giữ luật).
+ */
+export function giongBiMat(s: string, khoaMoi: string | null, che: BoChe): boolean {
+  if (/[\p{L}\p{N}]{16,}/u.test(s)) return true
+  // Không phân biệt hoa thường (Codex xác nhận hẹp lần 3: nhãn `mnopqrstuvwx` của key `MNopQRstUVwx`).
+  if (khoaMoi && coManhTrong(s, manhCua(khoaMoi))) return true
+  return che.coManh(s)
+}
+
+const MAU_ID = /^[0-9a-f]{12}$/
+
+/** Lời gọi kho bí mật / host chạy TRONG khóa ghi: quá hạn thì bỏ, để một lời gọi treo không khóa cả worker
+ *  (phản biện lần 2 sau lần 5, VỪA 2). */
+export const HAN_BI_MAT = { ms: 15_000 }
+function hanGio<T>(p: Promise<T>, ms = HAN_BI_MAT.ms): Promise<T> {
+  let h: ReturnType<typeof setTimeout> | undefined
+  return Promise.race([p, new Promise<T>((_, loi) => (h = setTimeout(() => loi(new Error('qua_gio')), ms)))]).finally(() => clearTimeout(h))
+}
+
+function idMoi(): string {
+  const b = new Uint8Array(6)
+  crypto.getRandomValues(b)
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
+}
+
+export function tokenMoi(): string {
+  const b = new Uint8Array(32)
+  crypto.getRandomValues(b)
+  let s = ''
+  for (const x of b) s += String.fromCharCode(x)
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+export class KhoKey {
+  private meta: KeyMeta[] = []
+  private khoa = new Map<string, string>()
+  private tk: string | null = null
+  /** Key trong danh mục mà kho bí mật trả null (mất): chặn chữ mới tới khi anh xóa key này. */
+  private mat = new Set<string>()
+  private tokenLoi = false
+  /** Key trong danh mục mà kho bí mật ném lỗi khi đọc. */
+  private loiDoc = new Set<string>()
+  baoVe: BaoVe = { ok: false, lyDo: 'thieu_api' }
+
+  private host: HostKho
+  private secrets: BiMat
+  /** `luuTru`: kho ghi DUY NHẤT của worker (json-thuan.ts KhoGhi), dùng chung khóa ghi với mọi khóa khác. */
+  constructor(
+    orca: { host: HostKho; secrets: BiMat },
+    private luuTru: KhoGhi,
+    private che: BoChe,
+    private ghiCred: GhiCred,
+    private now: () => number = Date.now
+  ) {
+    this.host = orca.host
+    this.secrets = orca.secrets
+  }
+
+  /** Cổng kiểm `protection` (§5.2 mục 1). Đọc trường `status` từ host, không dùng tiện ích SecretsApi. */
+  async kiemBaoVe(): Promise<BaoVe> {
+    if (!this.host.has('secrets.protection')) return (this.baoVe = { ok: false, lyDo: 'thieu_api' })
+    let r: unknown
+    try {
+      r = await hanGio(this.host.call('secrets.protection'))
+    } catch {
+      return (this.baoVe = { ok: false, lyDo: 'loi_goi' })
+    }
+    if (!r || typeof r !== 'object' || (r as { status?: unknown }).status !== 'os-keyring') return (this.baoVe = { ok: false, lyDo: 'khong_bao_ve' })
+    return (this.baoVe = { ok: true })
+  }
+
+  /** Danh sách bí mật trong bộ che đã ĐỦ chưa: mọi key trong danh mục (không chờ xóa) đọc ra giá trị, và đọc
+   *  token không lỗi. Chưa đủ thì KhoGhi không nhận chữ mới (NGUYEN-NHAN-GOC.md §3 mục 5); không lọc gì. */
+  napDu = false
+
+  /** Nạp danh sách và key vào bộ nhớ worker, dưới khóa ghi. Gọi lại được (worker thử lại khi chưa đủ). */
+  nap(): Promise<void> {
+    return this.luuTru.doc((w) => this.napTrong(w))
+  }
+
+  private async napTrong(w: Viet): Promise<void> {
+    this.napDu = false
+    if (!(await this.kiemBaoVe()).ok) {
+      // Không đọc được kho bí mật: đủ chỉ khi danh mục rỗng (chưa từng có key nào).
+      const v = await w.get(KHOA_DS).catch(() => undefined)
+      this.napDu = (Array.isArray(v) && v.length === 0) || v === null
+      return
+    }
+    const v = await w.get(KHOA_DS)
+    const meta = Array.isArray(v) ? (v as KeyMeta[]).filter((m) => m && typeof m.id === 'string' && laNha(m.nha)) : []
+    let du = true
+    const khoa = new Map<string, string>()
+    const mat = new Set<string>()
+    const loiDoc = new Set<string>()
+    const daXoa = new Set<string>()
+    for (const m of meta) {
+      try {
+        const k = MAU_ID.test(m.id) ? await hanGio(this.secrets.get(BM_KEY(m.id))) : null
+        if (typeof k === 'string' && k) {
+          khoa.set(m.id, k)
+          this.che.them(k)
+        } else if (m.choXoa) daXoa.add(m.id) // xóa khỏi kho bí mật đã xong ở lần trước: bỏ nốt metadata
+        else {
+          mat.add(m.id)
+          du = false
+        }
+      } catch {
+        loiDoc.add(m.id)
+        du = false // đọc lỗi một key: đọc tiếp các key khác, nhưng danh sách chưa đủ
+      }
+    }
+    // Token CHƯA CÓ (mới cài, vừa thu hồi) là bình thường: null không làm nạp thiếu; chỉ đọc lỗi mới thiếu.
+    this.tokenLoi = false
+    try {
+      this.tk = await hanGio(this.secrets.get(BM_TOKEN))
+      this.che.them(this.tk)
+    } catch {
+      this.tokenLoi = true
+      du = false
+    }
+    this.khoa = khoa
+    this.mat = new Set([...mat, ...loiDoc])
+    this.loiDoc = loiDoc
+    this.meta = meta
+    this.napDu = du
+    if (daXoa.size) await this.luuTrong(w, meta.filter((m) => !daXoa.has(m.id))).catch(() => {})
+    if (du) await this.donTrong(w)
+  }
+
+  /** Dữ liệu ghi bởi bản trước KhoGhi: dọn khi đã biết đủ bí mật (với dữ liệu mới, không đổi gì). */
+  private async donTrong(w: Viet): Promise<void> {
+    try {
+      if (await donCu(w, (s) => this.che.coManh(s), await w.keys(), this.now())) {
+        const v2 = await w.get(KHOA_DS)
+        if (Array.isArray(v2)) this.meta = (v2 as KeyMeta[]).filter((m) => m && typeof m.id === 'string' && laNha(m.nha))
+      }
+    } catch {
+      // Dọn lỗi: coi như chưa đủ (không nhận chữ mới), lệnh bảng sau nạp và dọn lại.
+      this.napDu = false
+    }
+  }
+
+  /** Ghi danh mục RỒI mới đổi bộ nhớ (ghi bị từ chối thì bộ nhớ giữ bản cũ, khớp storage). */
+  private async luuTrong(w: Viet, meta: KeyMeta[]): Promise<void> {
+    await w.set(KHOA_DS, meta)
+    this.meta = meta
+  }
+
+  get token(): string | null {
+    return this.baoVe.ok ? this.tk : null
+  }
+
+  /** Key cho cổng (khóa đầy đủ, chỉ dùng trong worker). */
+  keyCong(): KeyCong[] {
+    if (!this.baoVe.ok) return []
+    return this.meta
+      .filter((m) => this.khoa.has(m.id) && !m.choXoa)
+      .map((m) => ({ id: m.id, nha: m.nha, khoa: this.khoa.get(m.id)!, bat: m.bat, duAn: m.duAn, gioiHanNgay: m.gioiHanNgay }))
+  }
+
+  /** Danh sách đã che cho bảng. `matKhoa`: kho bí mật không đọc được key này (mất hoặc đọc lỗi). */
+  ds(): (Omit<KeyMeta, 'duoi'> & { che: string; matKhoa: boolean })[] {
+    return this.meta.map(({ duoi, ...m }) => ({ ...m, che: duoi ? '…' + duoi : '****', matKhoa: this.mat.has(m.id) }))
+  }
+
+  /** Sửa danh mục: tính bản MỚI từ bản hiện hành NGAY TRONG khóa ghi (không mất lần thêm key chạy xen), ghi, rồi
+   *  mới đổi bộ nhớ. `f` trả null: không đổi gì. */
+  private sua<T>(f: (meta: KeyMeta[]) => { meta: KeyMeta[]; kq: T } | { kq: T }): Promise<T> {
+    return this.luuTru.doc(async (w) => {
+      const r = f(this.meta)
+      if ('meta' in r) await this.luuTrong(w, r.meta)
+      return r.kq
+    })
+  }
+
+  /** Thêm key, trọn gói dưới khóa ghi (NGUYEN-NHAN-GOC.md §3 mục 3): kiểm mọi dữ liệu đã lưu không chứa mảnh của
+   *  key mới, rồi mới ghi kho bí mật; ghi danh mục lỗi thì hoàn tác (xóa khỏi kho bí mật, bỏ khỏi bộ che). */
+  them(o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown }): Promise<{ ok: true; id: string } | { ok: false; ma: string }> {
+    return this.luuTru.doc((w) => this.themThat(o, w))
+  }
+
+  private async themThat(o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown }, w: Viet): Promise<{ ok: true; id: string } | { ok: false; ma: string }> {
+    if (!(await this.kiemBaoVe()).ok) return { ok: false, ma: 'kho_khoa' }
+    if (!this.napDu) return { ok: false, ma: 'nap_thieu' }
+    if (!laNha(o.nha)) return { ok: false, ma: 'nha_sai' }
+    if (typeof o.khoa !== 'string' || !MAU_KHOA.test(o.khoa)) return { ok: false, ma: 'key_sai_dinh_dang' }
+    const ln = kiemNhan(typeof o.nhan === 'string' ? o.nhan : '', o.khoa, this.che)
+    if (ln) return { ok: false, ma: ln }
+    if (o.duAn !== undefined && o.duAn !== '' && (typeof o.duAn !== 'string' || !MAU_DU_AN.test(o.duAn))) return { ok: false, ma: 'du_an_sai' }
+    if (typeof o.duAn === 'string' && o.duAn && giongBiMat(o.duAn, o.khoa, this.che)) return { ok: false, ma: 'du_an_giong_key' }
+    if (o.gioiHanNgay !== undefined && o.gioiHanNgay !== null && !(Number.isInteger(o.gioiHanNgay) && (o.gioiHanNgay as number) > 0 && (o.gioiHanNgay as number) <= 1e7))
+      return { ok: false, ma: 'gioi_han_sai' }
+    if ([...this.khoa.values()].includes(o.khoa)) return { ok: false, ma: 'key_trung' }
+    const khoa = o.khoa
+    // Dữ liệu đã lưu có chữ chứa mảnh của key mới: không nhận key (không sửa dữ liệu). Đọc lỗi: không nhận.
+    const manh = manhCua(khoa)
+    try {
+      if (await w.coManhTrongKho((s) => coManhTrong(s, manh))) return { ok: false, ma: 'key_trung_du_lieu' }
+    } catch (e) {
+      return { ok: false, ma: e instanceof LoiGhi ? e.ma : 'quet_loi' }
+    }
+    const id = idMoi()
+    try {
+      await hanGio(this.secrets.set(BM_KEY(id), khoa))
+    } catch {
+      // Quá hạn mà sau đó vẫn ghi được: key mồ côi trong kho bí mật (không trong danh mục, không được dùng).
+      await this.secrets.delete(BM_KEY(id)).catch(() => {})
+      return { ok: false, ma: 'luu_loi' }
+    }
+    // Vào bộ che TRƯỚC lần ghi danh mục: lần ghi được kiểm với cả key mới.
+    this.che.them(khoa)
+    this.khoa.set(id, khoa)
+    const duoi = maskKey(khoa) === '****' ? '' : khoa.slice(-4)
+    const m: KeyMeta = { id, nha: o.nha, nhan: o.nhan as string, duoi, bat: true, them: this.now() }
+    // Chỉ JSON thuần (storage từ chối `undefined`).
+    if (typeof o.duAn === 'string' && o.duAn) m.duAn = o.duAn
+    if (typeof o.gioiHanNgay === 'number') m.gioiHanNgay = o.gioiHanNgay
+    try {
+      await this.luuTrong(w, [...this.meta, m])
+    } catch (e) {
+      this.khoa.delete(id)
+      this.che.bo(khoa)
+      await this.secrets.delete(BM_KEY(id)).catch(() => {})
+      return { ok: false, ma: e instanceof LoiGhi ? e.ma : 'luu_loi' }
+    }
+    return { ok: true, id }
+  }
+
+  /** Xóa: tắt và đánh dấu chờ xóa TRƯỚC; chỉ bỏ metadata sau khi kho bí mật xóa thành công (điểm 6).
+   *  Kể cả key mà kho bí mật đọc lỗi hay không thấy: `secrets.delete` lỗi thì KHÔNG quên key (không bỏ metadata,
+   *  không bỏ khỏi bộ che) — nếu quên, key vẫn nằm trong kho bí mật mà bảng hết đường xóa và plugin thôi kiểm mảnh
+   *  của nó (Duet NHẸ 2). Xóa được ở kho bí mật thì bỏ metadata, dù đọc key đó từng lỗi: đó là đường gỡ nạp thiếu. */
+  async xoa(id: string): Promise<{ ok: boolean; ma?: string }> {
+    const co = await this.sua((meta) => {
+      if (!meta.some((x) => x.id === id)) return { kq: false }
+      return { kq: true, meta: meta.map((x) => (x.id === id ? { ...x, bat: false, choXoa: true } : x)) }
+    })
+    if (!co) return { ok: false, ma: 'khong_co' }
+    try {
+      await hanGio(this.secrets.delete(BM_KEY(id)))
+    } catch {
+      return { ok: false, ma: 'xoa_loi' }
+    }
+    await this.sua((meta) => ({ kq: null, meta: meta.filter((x) => x.id !== id) }))
+    this.khoa.delete(id)
+    this.mat.delete(id)
+    this.loiDoc.delete(id)
+    // Key đọc lỗi/mất đã xóa được: KHÔNG tự đặt «đủ»; lệnh bảng sau nạp lại (có dọn dữ liệu cũ, nạp cấu hình).
+    // Không bỏ khỏi bộ che: dữ liệu nhận trong phiên vẫn được kiểm với key đã xóa tới khi khởi động lại (thừa, an toàn).
+    return { ok: true }
+  }
+
+  /** Đặt/bỏ giới hạn lượt/ngày anh nhập cho một key (điểm 13). */
+  async gioiHan(id: string, n: unknown): Promise<{ ok: boolean; ma?: string }> {
+    if (n !== null && !(Number.isInteger(n) && (n as number) > 0 && (n as number) <= 1e7)) return { ok: false, ma: 'gioi_han_sai' }
+    return this.sua<{ ok: boolean; ma?: string }>((meta) => {
+      if (!meta.some((x) => x.id === id)) return { kq: { ok: false, ma: 'khong_co' } }
+      return {
+        kq: { ok: true },
+        meta: meta.map((x) => {
+          if (x.id !== id) return x
+          const { gioiHanNgay: _, ...y } = x
+          return n === null ? y : { ...y, gioiHanNgay: n as number }
+        })
+      }
+    })
+  }
+
+  async bat(id: string, bat: boolean): Promise<boolean> {
+    return this.sua((meta) => {
+      const m = meta.find((x) => x.id === id)
+      if (!m || m.choXoa) return { kq: false }
+      return { kq: true, meta: meta.map((x) => (x.id === id ? { ...x, bat: !!bat } : x)) }
+    })
+  }
+
+  /** Khóa đầy đủ của một key (chỉ cho `key.thu` trong worker). */
+  khoaCua(id: string): { nha: IdNha; khoa: string } | null {
+    const m = this.meta.find((x) => x.id === id)
+    const k = this.khoa.get(id)
+    // Key chờ xóa (xóa khỏi kho bí mật lỗi) không được dùng cho bất cứ lệnh nào (Codex xác nhận hẹp, VỪA 6).
+    return m && k && !m.choXoa && this.baoVe.ok ? { nha: m.nha, khoa: k } : null
+  }
+
+  /** Hàng đợi tuần tự cho Đổi/Thu hồi token, và số thế hệ: mỗi lần thu hồi tăng một (điểm 3). */
+  private hangDoi: Promise<unknown> = Promise.resolve()
+  private theHe = 0
+  private xepHang<T>(fn: () => Promise<T>): Promise<T> {
+    const p = this.hangDoi.then(fn, fn)
+    this.hangDoi = p.catch(() => {})
+    return p
+  }
+
+  /** Đổi token: ghi Credential Manager trước, rồi secrets, rồi mới đổi trong bộ nhớ (token cũ hết hiệu lực ngay).
+   *  Chạy tuần tự với Thu hồi; nếu có lệnh Thu hồi đến SAU lệnh này thì kết quả của lệnh này bị bỏ. */
+  doiToken(): Promise<{ ok: boolean; ma?: string }> {
+    const theHe = this.theHe
+    return this.xepHang(() =>
+      // Nhận bí mật mới dưới khóa ghi (NGUYEN-NHAN-GOC.md §3 mục 3): token không trùng mảnh dữ liệu đã lưu.
+      this.luuTru.doc(async (w) => {
+        if (!(await this.kiemBaoVe()).ok) return { ok: false, ma: 'kho_khoa' }
+        if (theHe !== this.theHe) return { ok: false, ma: 'da_thu_hoi' }
+        let t = ''
+        try {
+          for (let lan = 0; lan < 5 && !t; lan++) {
+            const thu = tokenMoi()
+            const manh = manhCua(thu)
+            if (!(await w.coManhTrongKho((s) => coManhTrong(s, manh)))) t = thu
+          }
+        } catch {
+          return { ok: false, ma: 'quet_loi' }
+        }
+        if (!t) return { ok: false, ma: 'key_trung_du_lieu' }
+        if (!(await this.ghiCred('ghi', t))) return { ok: false, ma: 'cred_loi' }
+        try {
+          await this.secrets.set(BM_TOKEN, t)
+        } catch {
+          await this.ghiCred('xoa').catch(() => false)
+          if (theHe === this.theHe) this.tk = null
+          return { ok: false, ma: 'luu_loi' }
+        }
+        this.che.them(t)
+        // Token đọc lỗi lúc nạp nay đã được thay: nếu chỉ thiếu token thì danh sách bí mật đã đủ.
+        if (this.tokenLoi) {
+          this.tokenLoi = false
+          this.napDu = this.baoVe.ok && this.mat.size === 0
+          if (this.napDu) await this.donTrong(w)
+        }
+        // Thu hồi đã đến trong lúc chờ: không bật lại token (lệnh thu hồi đang xếp sau sẽ xóa cả hai nơi).
+        if (theHe !== this.theHe) return { ok: false, ma: 'da_thu_hoi' }
+        this.tk = t
+        return { ok: true }
+      })
+    )
+  }
+
+  /** Thu hồi: khóa xác thực NGAY khi lệnh đến, rồi (tuần tự) xóa cả hai nơi; cổng từ chối mọi yêu cầu tới khi có token mới. */
+  thuHoi(): Promise<{ ok: boolean; ma?: string }> {
+    this.theHe++
+    this.tk = null
+    return this.xepHang(async () => {
+      this.tk = null
+      let ok = true
+      try {
+        await this.secrets.delete(BM_TOKEN)
+      } catch {
+        ok = false
+      }
+      if (!(await this.ghiCred('xoa').catch(() => false))) ok = false
+      return ok ? { ok } : { ok, ma: 'thu_hoi_chua_het' }
+    })
+  }
+
+  get coToken(): boolean {
+    return this.tk !== null
+  }
+}

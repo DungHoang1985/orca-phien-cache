@@ -1,0 +1,65 @@
+// Hợp đồng bảng «Key API» ↔ worker. Không có trường nào mang key đầy đủ hay token.
+import type { IdNha } from './nha-cung-cap'
+import type { Tin } from './khuyen-mai'
+import type { TrangThaiLoc } from './km-loc'
+export {}
+
+export type DongKey = {
+  id: string
+  nha: IdNha
+  nhan: string
+  /** `…abcd` hoặc `****`. */
+  che: string
+  bat: boolean
+  duAn?: string
+  gioiHanNgay?: number
+  them: number
+  choXoa?: boolean
+  /** Kho bí mật không đọc được key này (mất hoặc đọc lỗi): plugin không nhận chữ mới tới khi anh xóa nó. */
+  matKhoa: boolean
+  phanTram: number | null
+  so429: number
+  luot: number
+  maLoi: string | null
+  nghiDen: number | null
+  cham90: boolean
+}
+export type KetQua = { ok: boolean; ma?: string }
+export type ChuoiBang = { dich: string[]; nhomDuPhong: IdNha[] | null }
+export type TrangThaiCong = {
+  /** null: kho đạt bảo vệ; khác: lý do khóa ghi key và không khởi động cổng. */
+  khoa: string | null
+  dangNghe: boolean
+  diaChi: string | null
+  loi: string | null
+  coToken: boolean
+  luotHomNay: number
+  nganSach: { key: number; nha: number; tong: number }
+  conTong: number
+}
+
+declare module 'orca' {
+  interface PluginRequests {
+    'key.ds': { output: { khoa: string | null; keys: DongKey[] } }
+    'key.them': { input: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number }; output: KetQua }
+    'key.xoa': { input: { id: string }; output: KetQua }
+    'key.gioiHan': { input: { id: string; gioiHanNgay: number | null }; output: KetQua }
+    'key.bat': { input: { id: string; bat: boolean }; output: KetQua }
+    'key.thu': { input: { id: string }; output: KetQua }
+    'chuoi.ds': { output: { models: { dich: string; bat: boolean }[]; chuoi: Record<string, ChuoiBang>; nha: { id: IdNha; ten: string; trungGian: boolean; linkKey: string }[] } }
+    'chuoi.dat': { input: { ten: string; dich: string[]; nhomDuPhong: string[] | null }; output: KetQua }
+    'model.dat': { input: { dich: string; bat: boolean }; output: KetQua }
+    'cong.trangThai': { output: TrangThaiCong }
+    'cong.doiToken': { output: KetQua }
+    'cong.thuHoi': { output: KetQua }
+    'cong.nganSach': { input: { key: number; nha: number; tong: number }; output: KetQua }
+    'km.ds': { output: { bat: boolean; tin: Tin[]; loc: TrangThaiLoc } }
+    'km.kiem': { input: { ep?: boolean }; output: KetQua & { soTinMoi?: number } }
+    'km.daXem': { input: { id: string }; output: KetQua }
+    'km.goChan': { input: { domain: string }; output: KetQua }
+  }
+  interface PluginPanelEvents {
+    /** Worker báo dữ liệu Key API đổi; bảng hỏi lại. */
+    'keyApi.doi': { luc: number }
+  }
+}

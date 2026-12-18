@@ -1,9 +1,153 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 16/12/2026, khoảng 09:55 (worker của Thủy Còi, việc "làm cho xong plugin").
+Cập nhật: 18/12/2026 ~00:30 (lần 5, nguyên nhân gốc lọt key). Trước đó: 17/12/2026 ~20:15 (lọc ở điểm ra).
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
+
+## BÀN GIAO 18/12/2026 ~03:45 — chạy trọn ca cố ý sai trên bản cuối (PR #6, task_7a8abdd375c2)
+
+Viết 18/12/2026 ~03:45. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3`, PR #6, các lệnh kiểm ở bàn giao dưới). Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration`.
+Trọn **123 ca** cố ý sai (122 + `xh-9u` mới) một lượt trên bản cuối: **122 trượt đúng**, 1 trượt quá giờ (`dong() không đóng máy chủ`: treo là đúng bản chất ca), **0 HỞ**. Lượt đầu (trên 98dcec89) có 4 ca HỎNG vì đoạn cần đổi không còn khớp mã sau phản biện lần 2 (`v1-1` không dọn dữ liệu cũ, `xh-9h`, `xh-9i`, `xh-9o`): đã sửa định nghĩa ca (không đổi mã), nay trượt đúng; `xh-9o` chỉ bỏ vế `napDu` để vế `baoVe` không đỡ hộ.
+NHẸ §5b mục 5 đã sửa một nửa: `doiToken` gỡ thiếu-do-token nay dọn dữ liệu cũ (`donTrong`, +phép thử, ca `xh-9u`). Để lại: `/v1/models` hiện dữ liệu cũ khi nạp thiếu; bộ dò dùng chung danh sách từ công khai với mã; phép kiểm tĩnh «gọi lại khóa» chỉ xét `napTrong`/`donTrong`.
+Kiểm: `orca plugin test plugin` 255/255; tsc sạch; `test_goi_cong.py` 12/12; `test_vong1.py` 6/6 (có cảnh báo ResourceWarning «Exception ignored» do tệp thử không đóng tệp, không làm trượt).
+
+## BÀN GIAO 18/12/2026 ~00:30 (lần 5) — NGUYÊN NHÂN GỐC lọt key, đổi sang CỬA VÀO + một khóa ghi (PR #6, task_4b7724cfb8a4)
+
+Viết 18/12/2026 ~00:30 (dừng vì phiên vượt 400K token). **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3`, PR #6, `orca plugin test plugin`, `python -I cong-cu/key-api/test_goi_cong.py`, `python -I cong-cu/thu-ca-sai-key-api.py xh-9`).
+Kỹ năng nên gọi: `orca-plugin-authoring` (testing), `agent-skills:security-and-hardening`, `orchestration` (gửi Codex soát). Nhánh `DungHoang1985/key-api-tab`, PR #6 nháp, **chưa gộp**. SHA trước `4b87cfce`; SHA sau: `git log -1`. Nhãn `cho-duet` đã được gỡ từ 17/12 13:21 (thay bằng `duet-chua-duyet`, không đụng).
+
+**Nguyên nhân gốc (docs/key-api/NGUYEN-NHAN-GOC.md):** bất biến «không đâu chứa mảnh key» đặt trên nội dung và giữ bằng bộ lọc chạy SAU (quét lại, sửa dữ liệu đã lưu khi danh sách bí mật đổi), trong khi danh sách bí mật đổi bất đồng bộ với lần ghi và bộ lọc không phân biệt cấu trúc với dữ liệu → ba họ lỗi: đua, lọc phá dữ liệu, lọc thiếu ở HTTP.
+**Cách mới:** `KhoGhi` (json-thuan.ts) là kho ghi duy nhất; mọi lần ghi `keyApi.*` và mọi lần nhận bí mật (`key.them`, `doiToken`) chạy dưới MỘT khóa; lần ghi dính mảnh → từ chối, không sửa; nhận key → quét storage trước, có mảnh thì `key_trung_du_lieu`; nạp thiếu bí mật → không nhận chữ mới (trừ `keyApi.trangThai`); mảnh của từ công khai (`tu-cong-khai.ts`) loại khỏi tập mảnh; HTTP che MẢNH không phân biệt hoa thường, luồng giữ 7+7 ký tự, tên hàm/id công cụ kiểm trên chuỗi ghép; dữ liệu cũ dọn một lần khi nạp đủ. Bỏ `locRa`, `khoSach`, `quetLai`, `locBiMat`, `locMeta`.
+**Phản biện Opus chỉ đọc:** lần 1 (trước mã) 4 NẶNG 5 VỪA 3 NHẸ, lần 2 (trên mã) 1 NẶNG 3 VỪA 3 NHẸ — xử lý và phần chưa sửa ghi ở NGUYEN-NHAN-GOC.md §5, §5b, §6.
+
+**Kiểm (18/12 ~00:25, không qua `cho_may` theo lệnh Thủy Còi vì máy bận pytest dự án khác):** `orca plugin test plugin` **254/254**; tsc sạch (TypeScript 5 + `@types/node@22` + kiểu Orca, cấu hình tạm ở `%TEMP%/tsc-key-api/tsconfig.kiem.json`); `test_goi_cong.py` 12/12, `test_vong1.py` 6/6. Ca cố ý sai: trọn bộ 118 ca chạy một lượt trên bản giữa chừng → 114 trượt đúng, 4 HỞ (đã làm chặt phép thử, chạy riêng lại: trượt đúng); thêm `xh-9q..t` (4 ca, trượt đúng). **Chưa chạy lại trọn 122 ca trên bản cuối** — việc đầu tiên của phiên sau.
+**Việc còn lại:** chạy trọn ca cố ý sai; mục «chưa sửa» ở §5b; gửi Codex soát (Claude viết thì Codex soát).
+
+## BÀN GIAO 17/12/2026 (lần 4) — LỌC Ở ĐIỂM RA sau Codex xác nhận hẹp lần 3 (PR #6, task_3691ea5bd407)
+
+Viết 17/12/2026 ~20:15. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3`, PR #6, `orca plugin test plugin`, hai tệp `test_*.py`, `python -I cong-cu/thu-ca-sai-key-api.py xh-`). Trước mỗi lượt kiểm nặng: `python -I C:/Users/Admin/AppData/Local/thuy-coi/cho_may.py` (mã 0 mới chạy).
+Kỹ năng nên gọi: `orca-plugin-authoring` (testing), `agent-skills:security-and-hardening`. Nhánh `DungHoang1985/key-api-tab`, **chưa gộp**, nhãn `cho-duet`: **lượt soát cuối là Duet kiểm mù, không gửi Codex nữa** (Thủy Còi, 17/12 tối). SHA trước `2a27126b`; SHA sau: `git log -1`.
+
+**Vì sao đổi cách:** lỗi lọt mảnh key gặp lần thứ 4 (Codex lần 3: metadata mới khác hoa thường; tin/bản chụp đang ghi dở khi thêm key; tin trả bảng chưa lọc). Thôi vá từng đường, chặn ở hai điểm ra:
+- **Hàm lọc cuối `locRa`** (`json-thuan.ts`): chuỗi dính mảnh ≥ 8 ký tự của bất kỳ bí mật nào (so không phân biệt hoa thường, hỏi danh sách bí mật HIỆN HÀNH lúc gọi) → `da-che`; khóa đối tượng dính mảnh → bỏ mục; phần tử chuỗi của mảng → bỏ.
+- **Điểm ra storage — `khoSach`**: kho ghi DUY NHẤT của worker (cả danh mục key, `KhoKey` nhận qua proxy `orca` có `storage = luuTru`); ghi tuần tự; lọc lúc ghi; ghi xong mà danh sách bí mật đổi giữa chừng thì ghi lại; danh sách bí mật đổi (`BoChe.phienBan`) thì quét lại mọi khóa `keyApi.*` (chỉ đánh dấu xong khi quét trọn; quét lỗi không làm mất lần ghi); chỉ nhận khóa `keyApi.*`. `key.them` gọi `quetLai()`.
+- **Điểm ra bảng**: `xu` (chỗ đăng ký lệnh duy nhất) trả `locRa(jsonThuan(ra), sach)`; `panels.post` qua `locRa`.
+- **Nạp thiếu bí mật → chặn** (phản biện Opus): `KhoKey.napDu`; đọc lỗi một key/token hay kho bí mật không mở được mà danh mục có key thì `sach` từ chối mọi chuỗi ≥ 8 ký tự.
+- Kiểm nhập `giongBiMat` không phân biệt hoa thường (ví dụ Codex `MNopQRstUVwx`/`mnopqrstuvwx`); `luu()` của kho-key chạy `locMeta` trước khi ghi.
+
+**Phép kiểm:** `diem-ra.test.ts`: (1) ngẫu nhiên 8 lượt có hạt giống: mảnh key đổi hoa thường ở nhãn, dự án, model, chuỗi, goChan, tin RSS, danh mục Free-LLM/Claw; một lần ghi storage (`km.tin`/`km.chup`/`km.loc`/`models`) bị giữ SAU khi lọc trong lúc thêm K; một `key.them` song song; khẳng định lần giữ có xảy ra, storage sạch ngay sau khi thêm K, mọi lệnh đọc của bảng sạch, storage sau khi tắt sạch — **trượt trên 2a27126b** (thấy mảnh K trong storage); (2) ca Codex nhập metadata; (3) ba phép thử đơn vị `khoSach` (quét lại, ghi dở không có lần ghi sau, quét lỗi + khóa ngoài phạm vi); (4) nạp bí mật lỗi → chặn; (5) `KhoKey` thô (lớp riêng). Phép kiểm tĩnh `viPhamGhiSach` mở rộng: kho duy nhất, `KhoKey` qua proxy, `sach` so hoa thường, mọi `panels.handle`/`post` qua `locRa`, `khoSach` chỉ ghi qua `locRa`, không tệp nào khác gọi `panels.*`; 9 ca cố ý sai trong phép kiểm.
+**Ca cố ý sai mới:** `xh-8a` (tắt hàm lọc cuối — phép kiểm ngẫu nhiên trượt), `xh-8b` (không quét lại), `xh-8c` (không ghi lại lần ghi dở), `xh-8d` (trả bảng không lọc), `xh-8e` (kiểm nhập phân biệt hoa thường); `xh-1d/1e/1f` viết lại theo kho mới.
+
+**Phản biện Opus chỉ đọc (mức suy nghĩ cao nhất, tìm mọi đường ra):** 0 nghiêm trọng, 0 cao, 3 VỪA (đã sửa cả 3: nạp thiếu bí mật fail-open; `quet` đánh dấu xong trước khi quét và nuốt lỗi; phép kiểm ngẫu nhiên có thể đạt suông), 5 NHẸ. Đã sửa NHẸ 5 (khóa ngoài `keyApi.*`). **Nợ (NHẸ):** (4) bảng đọc thẳng `keyApi.km.loc` từ storage (panel.tsx ~44, 136, 399) nên có thể thấy giá trị trung gian trước lần ghi lại/quét lại; (6) phép kiểm tĩnh có thể bị lách cố ý (`host.call('storage.set')`, `orca['storage']`), `src/worker.ts` không được dò; (7) `locRa` có thể đổi `id`/`nha` thành `da-che` khi trùng tình cờ (vd. tiền tố chung `sk-or-v1`) làm mồ côi key; (8) nhãn/dự án dán nhầm key không bị xóa khỏi ô nhập khi bị từ chối. Mã hóa (base64, hex, đảo ngược): phản biện xác nhận không có mã nào sinh dạng đó, nên chưa lọc.
+
+Kết quả kiểm (17/12/2026 ~20:16, mỗi lượt sau `cho_may.py` mã 0; không chạy trong khoảng lặng 19:25–19:55): `orca plugin test plugin` **238/238 hai lượt liền**; `tsc` sạch (`@types/node@22`); `test_goi_cong.py` 12/12, `test_vong1.py` 6/6 (`-W error::ResourceWarning`); nhóm ca cố ý sai `xh-` **19/19 trượt đúng**, đối chứng đạt (`xh-7b` lúc đầu HỞ vì lọc cuối che lớp `locMeta` → thêm phép thử `KhoKey` thô, nay trượt đúng). Phép thử mới chạy trên mã 2a27126b: 6/6 trượt. **Chưa chạy lại trọn bộ ~115 ca cố ý sai** (theo quy tắc mỗi lúc một lượt nặng); lần trọn gần nhất ở 70a26208: 105/106.
+
+## BÀN GIAO 17/12/2026 (lần 3) — 3 chỗ phản biện nêu sau 70a26208 (PR #6, task_459c4596b72b)
+
+Viết 17/12/2026 khoảng 18:20. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3`, PR #6, `orca plugin test plugin`, hai tệp `test_*.py`, `python -I cong-cu/thu-ca-sai-key-api.py xh-`).
+Kỹ năng nên gọi: `orca-plugin-authoring` (testing), `orchestration` (Codex xác nhận một lượt cho cả 4 điểm). Nhánh `DungHoang1985/key-api-tab`, **chưa gộp**. SHA trước `70a26208`; SHA sau: `git log -1` / tin báo Thủy Còi.
+
+Thủy Còi quyết (quyền anh Dũng giao) sửa luôn 3 chỗ phản biện nêu ngoài phạm vi, để Codex xác nhận một lượt cùng NẶNG 1:
+
+| Chỗ | Sửa | Phép thử (trượt trên 70a26208) · ca cố ý sai |
+|---|---|---|
+| `kho-key.ts`: hai `key.them` đồng thời, nhãn key A lưu kèm mảnh key B thêm xen giữa | `them` qua hàng đợi `hangThem` (thân cũ thành `themThat`) | `vong1b` «kho-key: hai key.them đồng thời…» (giữ `secrets.set` của A) · `xh-7a` |
+| `locMeta` chỉ dùng `coManh` | thêm `coManhThuong` (cùng luật `sach` của worker) | `vong1b` «nhãn lưu trước chứa mảnh key viết thường…» · `xh-7b` |
+| `keyApi.km.tin` / `keyApi.km.chup` chưa tuần tự | một hàng đợi `xepHang` chung cho `km.loc`, `km.tin`, `km.chup`; `capNhatTin` (kiem, daXem) áp lên bản mới nhất; `capNhatChup` chỉ thay phần tải được | `khuyen-mai.test` «daXem chen giữa…», «lần kiem cũ tải hỏng free-llm không ghi đè bản chụp mới hơn…» · `xh-7c`, `xh-7d` |
+
+Phép kiểm tĩnh `viPhamGhiSach` mở rộng: `KHOA_TIN`/`KHOA_CHUP` chỉ ghi trong `capNhatTin`/`capNhatChup` qua `xepHang`; `kho-key.ts` `them` phải qua hàng đợi; có ca cố ý sai cho từng luật. `xh-7a`, `xh-7c` đã xem riêng: phép thử chạy thật cũng trượt (không chỉ phép kiểm tĩnh). `xh-1c` đổi theo hàng đợi chung.
+
+Kết quả kiểm (17/12/2026 ~18:18): `orca plugin test plugin` 231/231 ở 2/3 lượt, lượt còn lại trượt phép thử 413 chunked (chập chờn đã biết, cũng trượt trên 70a26208 khi chạy bộ mới); `tsc` sạch (`@types/node@22`); `test_goi_cong.py` 12/12, `test_vong1.py` 6/6 (`-W error::ResourceWarning`); nhóm ca cố ý sai `xh-` 14/14 trượt đúng, đối chứng đạt (lượt đối chứng đầu từng trượt một lần, chạy lại đạt — nhiều khả năng do phép thử 413). **Chưa chạy lại trọn 110 ca** (tránh khoảng lặng đo thời gian 19:25–19:55 của Thủy Còi); lần trọn gần nhất ở 70a26208: 105/106.
+
+**Việc nợ thêm:** phép thử 413 chunked chập chờn đã gặp nhiều lần (17/12: 2/5 và 1/3 lượt) → cần cách đo chắc hơn hoặc chặn bằng máy; ca Python RST chập chờn vẫn là nợ.
+
+## BÀN GIAO 17/12/2026 (lần 2) — NẶNG 1 còn lại sau Codex xác nhận hẹp lần 2 (PR #6, task_41f49c267fdc)
+
+Viết 17/12/2026 tối. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3`, PR #6 trên GitHub, `orca plugin test plugin`, hai tệp `test_*.py`, `python -I cong-cu/thu-ca-sai-key-api.py xh-`).
+Kỹ năng nên gọi: `orca-plugin-authoring` (testing), `orchestration` (Codex xác nhận hẹp lần 3), `agent-skills:security-and-hardening`.
+Nhánh `DungHoang1985/key-api-tab`, PR #6 nháp, **chưa gộp**. SHA trước: `351ffe13`; SHA sau: xem `git log -1` / tin báo Thủy Còi.
+
+- **Lỗi (Codex lần 2):** `km.kiem` đọc `keyApi.km.loc` TRƯỚC khi tải mạng rồi ghi đè sau khi tải; nếu giữa chừng anh thêm key K thì danh sách gỡ chặn cũ chứa `K.com` bị ghi lại.
+- **Sửa (lớp riêng):** `KhuyenMai.capNhatLoc()` là hàng đợi ghi duy nhất của `keyApi.km.loc`: mỗi lần đọc bản MỚI NHẤT, áp thay đổi, lọc `goChan` bằng `sach` hỏi ngay lúc ghi, rồi mới ghi. `kiem` tải xong mới áp; `goChan`, `locBiMat` cũng qua hàng đợi (hết mất lần gỡ chặn đồng thời).
+- **Chặn tổng quát (lỗi lọt key gặp lần thứ ba):** `khoSach()` (json-thuan.ts) bọc kho storage DUY NHẤT của worker Key API, lọc sâu mọi chuỗi/khóa chứa mảnh bí mật lúc ghi. Phép kiểm tĩnh `viPhamGhiSach`: worker phải dựng `luuTru` qua `khoSach`, chỉ một `khoJson`, không dùng `orca.storage` ngoài `get`; chỉ `kho-key.ts` được dựng kho riêng (danh mục key); `KHOA_LOC` chỉ ghi trong `capNhatLoc`. Có 4 ca cố ý sai trong chính phép kiểm.
+- **Phép thử:** `vong1b.test.ts` «NẶNG 1 (Codex lần 2)» đúng kịch bản Codex (giữ lần tải đầu bằng fetch giả) — **trượt trên 351ffe13** (`storage chứa key sau km.kiem`); «khoSach … bọc không lọc thì trượt»; ca NẶNG 1 cũ thêm kiểm `congHienTai().xuat()` (để lớp `Cong.locBiMat` có phép kiểm riêng, vì storage giờ được khoSach lọc lần nữa). `khuyen-mai.test.ts`: kiem ghi bản mới nhất + lọc lúc ghi; ba lần gỡ chặn đồng thời đều giữ.
+- **Ca cố ý sai mới:** `xh-1` (KhuyenMai), `xh-1b` (áp lên bản đọc trước khi tải), `xh-1c` (bỏ tuần tự), `xh-1d` (khoSach không lọc), `xh-1e` (bỏ bọc khoSach), `xh-1f` (bỏ cả hai lớp: ca Codex ở mức worker trượt, đã xem riêng). Tất cả trượt đúng; `xh-1` cũ (Cong) lúc đầu HỞ vì khoSach che → đã thêm kiểm bản trong bộ nhớ, nay trượt đúng.
+
+- **Sau phản biện (tác tử phụ Opus, chỉ đọc):** không có lỗi nghiêm trọng ở phần sửa. Đã sửa ngay một điểm do chính lần sửa này gây ra: `locSach` cắt từng trường làm mục tin thiếu `id`/`tieuDe` → phần tử mảng dính mảnh bí mật bị bỏ NGUYÊN phần tử (phép thử + ca `xh-1g`). Chưa sửa (ngoài phạm vi «đúng một điểm», báo Thủy Còi quyết):
+  1. `kho-key.ts` ~170–190 (kho danh mục key, không qua khoSach): hai `key.them` chạy cùng lúc → nhãn/dự án của key A không được xét với key B thêm xen giữa (`locMeta()` chạy trước khi `push`), mảnh key B có thể vào `keyApi.keys` tới lần `nap()` sau.
+  2. `kho-key.ts` ~124–133: `locMeta` chỉ dùng `coManh`, không dùng `coManhThuong` như chỗ khác.
+  3. `KHOA_TIN`/`KHOA_CHUP` chưa tuần tự (mất cập nhật `daXem` khi `kiem` chạy cùng lúc; không lộ key).
+  4. Phép kiểm tĩnh bắt hồi quy thật thà, không chặn cố ý lách (`orca['storage']`, hằng khóa gán lại…).
+  5. Ca Codex dùng `cho(20)` chờ công tắc tải tin; chậm thì phép thử treo (không đạt giả).
+
+Kết quả kiểm (17/12/2026 tối): `orca plugin test plugin` 227/227 (10 lượt cuối xen kẽ với bản 351ffe13: cả hai sạch; 2 lượt sớm hơn trượt phép thử 413 chunked khi máy đang tải nặng, đúng loại chập chờn đã ghi); `tsc` sạch (TypeScript + `@types/node@22`; với `@types/node@26` có một lỗi sẵn ở `thu-chung.ts:155`, tệp không đổi); `test_goi_cong.py` 12/12, `test_vong1.py` 6/6 (cả hai với `-W error::ResourceWarning`); **trọn bộ ca cố ý sai Key API 106 ca, 2 đối chứng đạt: 105 trượt đúng** (1 trượt bằng quá giờ như trước: «dong() không đóng máy chủ»), **1 HỞ chập chờn**: `py: trạm trả lỗi sớm không đọc bỏ thân (RST)` — chạy riêng 3 lần: 2 trượt đúng, 1 hở. Phần Python không đổi trong lần này; ghi vào nợ.
+
+## BÀN GIAO 17/12/2026 — sửa 3 điểm Codex xác nhận hẹp vòng 1 (PR #6, task_27834dd88325)
+
+Viết 17/12/2026 cuối ngày. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3`, PR #6 trên GitHub, `orca plugin test plugin`, `python -I cong-cu/key-api/test_goi_cong.py`, `python -I cong-cu/key-api/test_vong1.py`, `python -I cong-cu/thu-ca-sai-key-api.py`).
+Kỹ năng nên gọi: `orca-plugin-authoring` (host-api, testing), `orchestration` (Codex xác nhận hẹp), `agent-skills:security-and-hardening`.
+Nhánh `DungHoang1985/key-api-tab`, PR #6 nháp, **chưa gộp**. SHA trước: `19b8f79`; SHA sau lần sửa này: xem `git log -1` (ghi trong tin báo Thủy Còi).
+
+| Điểm | Codex nói | Đã sửa | Phép thử (trượt trên 19b8f799) · ca cố ý sai |
+|---|---|---|---|
+| NẶNG 1 | Key nguyên văn còn trong `keyApi.trangThai.nghi` (model `groq/K` bị 403 rồi mới thêm key K) và trong danh sách gỡ chặn (`K.com`) | `Cong.locBiMat()` bỏ khóa nghỉ / hạn mức nhóm chứa mảnh bí mật khi nạp, trước khi lưu, và ngay khi thêm key (lưu lại ngay); `KhuyenMai.locBiMat()` lọc `goChan` khi khởi động và khi thêm key; `km.ds` lọc lần nữa; so khớp không phân biệt hoa thường cho tên miền (`BoChe.coManhThuong`) | `vong1b.test.ts` NẶNG 1 (2 ca, gồm qua khởi động lại) · `xh-1` ×2 (lớp lọc ở `km.ds` là lớp thứ hai, không có ca riêng) |
+| NẶNG 5 | Lần ghi cuối khi đổi cổng lỗi → cổng mới nạp bản cũ, ngân sách tổng 1 mà nhận 200 lần hai | Giữ bản đếm trong bộ nhớ (`trangThaiNho`) cho cổng mới nạp; ghi lỗi thì dựng cờ để lịch theo lô ghi lại | NẶNG 5 (storage.set của `keyApi.trangThai` lỗi đúng lúc đổi cổng) · `xh-5` |
+| VỪA 6 | `key.thu` vẫn gửi key đang chờ xóa | `khoaCua` trả null khi `choXoa` | VỪA 6 · `xh-6` |
+
+Kết quả kiểm (17/12/2026): `orca plugin test plugin` 222/222 (3 lượt liền); `tsc` sạch; `test_goi_cong.py` 12/12; `test_vong1.py` 6/6; ca cố ý sai mới `xh-*` 4/4 trượt đúng, đối chứng đạt.
+
+Ngoài phạm vi nhưng phải chỉnh để lượt đối chứng chạy được: phép thử «thân > 4 MB → 413» vẫn chập chờn (RST). Nguyên nhân: header `Connection: close` làm Node tự hủy socket ngay sau câu trả lời khi khách còn gửi. Đã bỏ header đó cho 413, xả dữ liệu tới khi khách gửi xong (tối đa thêm 8 MB hoặc 5 giây) rồi đóng; 9 lượt chạy liền sạch. Ca cũ «chỉ đọc Content-Length» vẫn trượt đúng.
+
+**Việc nợ:**
+- Ca cố ý sai `py: trạm trả lỗi sớm không đọc bỏ thân (RST)` chập chờn (17/12 tối: 2/3 trượt đúng): phép thử RST phụ thuộc thời điểm; cần cách tái hiện chắc chắn hơn.
+- `cong-cu/key-api/test_vong1.py` dòng ~95, 98, 155 dùng `open(...).read()` khi đọc PID/trạng thái → `ResourceWarning` dưới `-W error::ResourceWarning` (Codex nêu). Đổi sang `with` hay `Path.read_text()`. Chưa sửa (anh/Thủy Còi dặn để lần sau).
+- Ca cũ «Worker không ghi tệp sắp nguội» hở sẵn từ `main`.
+- Chưa chạy lại trọn 96 ca Key API + 134 ca cũ sau lần sửa này (chỉ chạy các ca `xh-*`, ca Content-Length và đối chứng).
+
+**Bước 0 trên Orca thật (chưa đo, cần anh cho nạp bản dev và duyệt `secrets:own`):** `secrets.protection` thật và lưu/đọc qua khởi động lại; `listen`/`fetch` trong worker; `contributionId` thật của panel (`orca plugin check` dùng `panel` nên tab báo `not_permitted` ở đó; sai thì sửa hằng `PANEL_KEY`); tắt plugin giải phóng cổng; ghi Credential Manager từ worker; thử key thật và OpenCode thật.
+
+## Sửa theo Codex kiểm mù vòng 1, PR #6 (17/12/2026, task_a04125621b5e)
+
+Phiên sau: kiểm lại trạng thái thật trước khi làm (`git log`, PR #6, các phép thử bên dưới). Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration`.
+
+| # | Mức | Điểm | Xử lý | Phép kiểm (trượt trước khi sửa) |
+|---|---|---|---|---|
+| 1 | NẶNG | Key lọt qua trường dự án / tên model | ĐÃ SỬA: mọi trường tự nhập qua `giongBiMat`/`BoChe.coManh` (mảnh ≥ 8 ký tự của key mới và mọi bí mật đã lưu); lọc metadata, model, chuỗi đã lưu khi nạp, khi thêm key, trước khi trả | `vong1.test.ts` điểm 1 (3 ca) + bộ dò mọi lệnh bảng; ca sai `v1-1` ×3 |
+| 2 | NẶNG | Ghép lại key từ SSE sau `finish_reason` | ĐÃ SỬA: index đã kết thúc thì delta có nội dung bị từ chối (cả tool arguments); chunk usage không choice vẫn nhận | điểm 2 (2 ca) + dò SSE ngẫu nhiên 40 luồng; `v1-2` |
+| 3 | NẶNG | Thu hồi bị Đổi token đang chờ ghi đè | ĐÃ SỬA: Đổi/Thu hồi tuần tự, Thu hồi khóa xác thực ngay và tăng số thế hệ | điểm 3; `v1-3` ×2 |
+| 4 | NẶNG | OpenCode sống lâu hơn trạm | ĐÃ SỬA: tạo/kiểm Job trước, sinh con TẠM DỪNG, gán Job, chỉ chạy khi gán được; lỗi thì hủy con, đóng handle | `test_vong1.py` Diem4 (2 ca); `py v1-4` ×2 |
+| 5 | NẶNG | Mất ngân sách khi tắt/đổi cổng | ĐÃ SỬA: đánh dấu lưu khi trừ lượt; tắt/đổi cổng: dừng, hủy lượt, ghi lần cuối rồi mới bỏ cổng; lưu lỗi giữ cờ | điểm 5 (2 ca); `v1-5` ×2 |
+| 6 | VỪA | Xóa báo thành công dù key còn trong secrets | ĐÃ SỬA: tắt + chờ xóa trước, bỏ metadata chỉ khi xóa được, trả `xoa_loi` | điểm 6; `v1-6` |
+| 7 | VỪA | SSE bỏ hạn giờ trước byte đầu | ĐÃ SỬA: header chỉ gửi khi có byte dữ liệu đầu, hạn giờ chạy tới đó, lỗi trả JSON | điểm 7; `v1-7` |
+| 8 | VỪA | Trần 1 MiB không theo byte | ĐÃ SỬA: ghép đệm bằng Buffer, đo byte từng sự kiện trước khi phân tích | điểm 8; `v1-8` |
+| 9 | VỪA | Luồng bị cắt báo thành công | ĐÃ SỬA: hết luồng thiếu `[DONE]` mà còn choice mở → sự kiện lỗi, không ghi ok, không thử lại | điểm 9; `v1-9` |
+| 10 | VỪA | Nghỉ sai phạm vi dự án | ĐÃ SỬA: phạm vi cap/key/nhom/capNhom; lỗi xác thực chỉ riêng key; hạn mức đo được lưu theo dự án; 429 theo phút chung dự án | điểm 10 (3 ca); `v1-10` ×3 |
+| 11 | VỪA | 400 gửi lại lịch sử sang nhà dự phòng | ĐÃ SỬA: chỉ thử tiếp với HTTP 401/402/403/429/5xx | điểm 11; `v1-11` |
+| 12 | VỪA | Khách ngắt qua trạm chưa hủy kết nối lên cổng | ĐÃ SỬA: luồng theo dõi socket khách, mất khách thì shutdown kết nối lên cổng | Diem12 (2 ca: trước header, giữa SSE); `py v1-12` |
+| 13 | VỪA | Thiếu điều khiển cấu hình trên bảng | ĐÃ SỬA: sửa đích/thứ tự chuỗi, chọn nhà nhận, ngân sách, giới hạn ngày từng key (`key.gioiHan`), gỡ chặn | `panel.test.tsx` điểm 13 (3 ca); `v1-13` ×2 |
+| 14 | VỪA | Deactivate bỏ sót tác vụ mạng | ĐÃ SỬA: tín hiệu hủy theo vòng đời; `key.thu`, tải tin gắn vào; tắt thì không tải nguồn kế | điểm 14 (2 ca) + kiểm tĩnh `signal` mọi lệnh `goiRa`; `v1-14` ×2 |
+| 15 | NHẸ | Phép thử để lại tệp chứa token/prompt giả | ĐÃ SỬA: thư mục tạm tự dọn, đọc bằng context manager, chạy với `-W error::ResourceWarning` | Diem15; `py v1-15` |
+
+Lỗi cùng loại gặp lần hai, đã chặn bằng máy: bộ dò mọi lệnh bảng (key ở mọi trường chữ, lệnh mới thiếu mẫu thì trượt); dò SSE ngẫu nhiên; kiểm tĩnh `signal` cho mọi lệnh `goiRa`; tệp nguồn Key API phải là LF; bộ chạy ca cố ý sai có lượt đối chứng (bản sao không sửa phải đạt; lượt này đã bắt được hai lỗi của chính bộ chạy: `-m unittest` dưới `-I` không nhập được mô-đun, và ghi bản sao ở chế độ văn bản sinh CRLF).
+
+**Kết quả kiểm (17/12/2026):** `orca plugin test plugin` 218/218; `tsc` sạch; Python (máy chưa cài pytest, chạy unittest từng tệp, có `-W error::ResourceWarning`) `test_goi_cong.py` 12/12, `test_vong1.py` 6/6; ca cố ý sai Key API **96/96 trượt đúng** sau 2 lượt đối chứng đạt (71 cũ + 24 vòng 1 + 1 trạm RST; 1 ca trượt bằng quá giờ đúng bản chất: «dong() không đóng máy chủ»); 134 ca cũ của plugin chạy lại với lượt đối chứng đạt.
+
+Thêm ngoài 15 điểm (thấy khi chạy lại): (a) trạm Python trả lỗi sớm mà chưa đọc thân thì Windows gửi RST, khách không đọc được 401 → đọc bỏ thân trước khi trả lỗi, phép thử lặp 20 lần (trượt trên mã cũ) và ca sai; (b) cổng trả 413 rồi hủy socket ngay → cùng loại RST, gặp lần hai → cắt sau khi gửi xong câu trả lời (tối đa 1 giây), phép thử 413 lặp 10 lần. Ca (b) **chưa tái hiện ổn định trên mã cũ** (3/3 lần đạt; chỉ thấy 1/8 lượt chạy cả bộ khi máy tải nặng), nên là sửa phòng ngừa. (c) Ca cũ «Worker không ghi tệp sắp nguội» vẫn **hở sẵn từ `main`** (lần chạy bộ báo trượt là do phép thử 413 chập chờn; chạy riêng thì hở). Không sửa ở đây.
+
+Commit chỉ đổi kết thúc dòng tách riêng (`e2f6af6`, `git diff --ignore-cr-at-eol` rỗng) để diff sửa dễ đọc.
+
+## Đợt 17/12/2026: tab Key API, Đợt 1 (nhánh `key-api-tab`, task_ac7bf4ef07c9)
+
+Cập nhật 17/12/2026. Phiên sau: kiểm lại trạng thái thật (`git status`, PR trên GitHub, `orca plugin test plugin`, `python -I cong-cu/key-api/test_goi_cong.py`).
+Kỹ năng nên gọi: `orca-plugin-authoring` (host-api, testing), `orca-cli`, `orchestration` (Codex review), `agent-skills:security-and-hardening`.
+
+- **Đã làm (mã + phép thử, key giả, máy chủ giả cục bộ):** kho key qua `secrets` (bước 0 `secrets.protection`, khác `os-keyring` thì khóa ghi và không chạy cổng); cổng 127.0.0.1 kiểu OpenAI (`/v1/models`, `/v1/chat/completions`, có SSE); dựng lại phản hồi theo danh sách trắng; một hàm `goiRa` chặn chuyển hướng; trần 8 lần gọi, hạn giờ chung 45 giây, khách ngắt, đồng thời, ngân sách ngày, nghỉ theo phạm vi, xoay ở 90%; tab «Key API»; Khuyến mại mặc định tắt; token cổng qua Credential Manager (Đổi/Thu hồi).
+- **Điểm 6 Codex:** xác minh đầu bên kia trên CHÍNH kết nối (bảng TCP theo cặp 4 thành phần, giữ handle, kiểm Orca.exe + cùng SID, tra lại) trong `cong-cu/key-api/goi_cong.py`; OpenCode đi qua trạm chuyển tiếp. Ghi ở THIET-KE.md §6.2.
+- **Kiểm:** `orca plugin test plugin` 193/193; `tsc` sạch; `test_goi_cong.py` 12/12; ca cố ý sai Key API 71/71 trượt đúng (`cong-cu/thu-ca-sai-key-api.py`, gọi từ `thu-ca-sai.sh`).
+- **Ca cũ của plugin (134 ca trong `thu-ca-sai.sh`):** 133 trượt đúng; 1 ca **hở sẵn trên `main`** (đo 17/12 trên bản sạch `origin/main`): «Worker không ghi tệp sắp nguội» — không phép thử nào chạy `worker.ts` tới bước ghi `sap-nguoi.json`. Không sửa trong PR này (ngoài phạm vi), cần một việc riêng.
+- **Lỗi lặp lại đã chặn bằng máy:** `undefined` lọt vào JSON (storage, `plugin.request`) gặp 2 lần → `key-api/json-thuan.ts` + phép kiểm tĩnh cấm ghi storage/gọi worker trực tiếp.
+- **Chưa kiểm (bước 0 trên Orca thật, cần anh cho nạp bản dev):** `secrets.protection` thật và lưu/đọc qua khởi động lại; `listen`/`fetch` trong worker; `contributionId` thật của panel (trong `orca plugin check` là `panel`, nên tab báo `not_permitted` ở đó; sai thì tab bị khóa, an toàn); tải lại/tắt plugin giải phóng cổng; ghi Credential Manager từ worker thật. Chưa thử key thật, chưa thử OpenCode thật.
 
 ## Đợt 16/12/2026: làm cho xong plugin (xem `HOAN-THIEN-KET-QUA.md`)
 

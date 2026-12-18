@@ -5,6 +5,10 @@
 set -u
 GOC="$1"
 hong=0
+# Đối chứng: bản sao KHÔNG sửa gì phải đạt; trượt thì mọi «TRƯỢT đúng» bên dưới vô nghĩa (thêm 17/12/2026).
+DC=$(mktemp -d); cp -r "$GOC/." "$DC/"
+if ! orca plugin test "$DC" --json >/dev/null 2>&1; then echo "ĐỐI CHỨNG HỎNG: bản sao không sửa vẫn trượt"; rm -r -- "$DC"; exit 1; fi
+rm -r -- "$DC"; echo "đối chứng đạt"
 ca() { # ca <tên> <tệp> <python-replace: cũ> <mới>
   local ten="$1" tep="$2" cu="$3" moi="$4"
   local T
@@ -13,9 +17,11 @@ ca() { # ca <tên> <tệp> <python-replace: cũ> <mới>
   if ! python -I - "$T/$tep" "$cu" "$moi" <<'PY'
 import sys
 p, cu, moi = sys.argv[1], sys.argv[2], sys.argv[3]
-s = open(p, encoding='utf-8').read()
+s = open(p, encoding='utf-8', newline='').read()  # giữ LF (chế độ văn bản sinh CRLF trên Windows)
+if '\r\n' in s:  # tệp CRLF có sẵn trong kho: đổi đoạn cần thay theo đúng kiểu dòng của tệp
+    cu, moi = cu.replace('\n', '\r\n'), moi.replace('\n', '\r\n')
 assert cu in s, 'không thấy đoạn cần đổi: ' + cu[:60]
-open(p, 'w', encoding='utf-8').write(s.replace(cu, moi, 1))
+open(p, 'w', encoding='utf-8', newline='').write(s.replace(cu, moi, 1))
 PY
   then
     # Mã đã đổi mà ca chưa sửa theo: báo riêng (gặp 16/12/2026, trước đây lẫn vào "HỞ").
@@ -206,4 +212,6 @@ ca "Phiên working (có thể kẹt) không bị ẩn" src/theo-doi.ts "  return
 ca "Ẩn hẳn (thôi theo dõi) thay vì chỉ ẩn" src/theo-doi.ts "      if ((wsDaHoi.has(m.workspaceId) && !thay.has(khoa)) || quaLau) this.muc.delete(khoa)" "      if ((wsDaHoi.has(m.workspaceId) && !thay.has(khoa)) || quaLau || this.tom().some((d) => d.sessionId === m.sessionId && !conHien(d, bay))) this.muc.delete(khoa)"
 ca "Bảng (phien.ds) trả cả phiên ẩn" src/worker.ts "    return JSON.parse(JSON.stringify(td.tomHien()))" "    return JSON.parse(JSON.stringify(td.tom()))"
 ca "Lối cho máy (phien.may) trả cả phiên ẩn" src/worker.ts $'    return td\n      .tomHien()\n' $'    return td\n      .tom()\n'
+# Key API (Đợt 1) và điểm 6 (script Python, OpenCode): các ca nằm trong thu-ca-sai-key-api.py.
+python -I "$(dirname "$0")/thu-ca-sai-key-api.py" || hong=1
 exit $hong
