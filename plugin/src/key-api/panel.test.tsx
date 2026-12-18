@@ -19,7 +19,7 @@ function host(them: Record<string, unknown> = {}, store: Record<string, unknown>
   return mockHost({
     storage: { 'keyApi.km.loc': locTot as any, ...(store as any) },
     requests: {
-      'cong.trangThai': { khoa: null, dangNghe: true, diaChi: '127.0.0.1:3101', loi: null, coToken: true, luotHomNay: 3, nganSach: { key: 500, nha: 1000, tong: 2000 }, conTong: 1997 },
+      'cong.trangThai': { khoa: null, dangNghe: true, diaChi: '127.0.0.1:3101', loi: null, coToken: true, congCaiDat: 3101, luotHomNay: 3, nganSach: { key: 500, nha: 1000, tong: 2000 }, conTong: 1997 },
       'key.ds': {
         khoa: null,
         keys: [{ id: 'a', nha: 'groq', nhan: 'Groq 1', che: '…wxyz', bat: true, them: NOW, phanTram: 95, so429: 2, luot: 95, maLoi: 'nha_429', nghiDen: NOW + 60_000, cham90: true }]
@@ -55,8 +55,8 @@ test('thêm key thất bại: ô key bị xóa, thông báo chỉ là chữ theo
   })
   await panel.select({ type: 'Tabs' }, 'key')
   await panel.type({ label: 'Key' }, k)
-  await panel.type({ label: 'Nhãn' }, 'nhãn')
-  await panel.press({ type: 'Button', text: 'Thêm' })
+  await panel.type({ label: 'Nhãn (tùy chọn)' }, 'nhãn')
+  await panel.press({ type: 'Button', text: 'Lưu key' })
   assert.equal((nhan as { khoa: string }).khoa, k)
   assert.equal(panel.valueOf({ label: 'Key' }), '')
   const s = JSON.stringify(panel.tree())
@@ -108,10 +108,14 @@ test('mở link khi danh sách chưa xác minh (chưa tải lần nào): chỉ l
 test('kho bị khóa: bảng hiện lý do, nút Thêm và Đổi token bị tắt', async () => {
   panel = await mount(panelModule, {
     host: host({
-      'cong.trangThai': { khoa: 'khong_bao_ve', dangNghe: false, diaChi: null, loi: null, coToken: false, luotHomNay: 0, nganSach: { key: 500, nha: 1000, tong: 2000 }, conTong: 2000 },
+      'cong.trangThai': { khoa: 'khong_bao_ve', dangNghe: false, diaChi: null, loi: null, coToken: false, congCaiDat: 3101, luotHomNay: 0, nganSach: { key: 500, nha: 1000, tong: 2000 }, conTong: 2000 },
       'key.ds': { khoa: 'khong_bao_ve', keys: [] }
     })
   })
+  // Thẻ Key (mở đầu): nút «Lưu key» tắt và nói lý do ngay cạnh nút.
+  assert.equal(panel.find({ type: 'Button', text: 'Lưu key' })?.props.disabled, true)
+  assert.ok(JSON.stringify(panel.tree()).includes('Chưa lưu được'))
+  await panel.select({ type: 'Tabs' }, 'cong')
   assert.ok(panel.summary().some((x) => x.includes('Đã khóa kho key và cổng')))
   assert.equal(panel.find({ text: 'Đổi token' })?.props.disabled, true)
 })
@@ -173,6 +177,7 @@ test('điểm 13: bật dự phòng gửi nhóm nhận gồm mọi nhà trong ch
 test('điểm 13: lưu ngân sách, đặt giới hạn ngày cho key, gỡ chặn tên miền: đi qua đúng lệnh', async () => {
   const { h, nhan } = hostGhi()
   panel = await mount(panelModule, { host: h })
+  await panel.select({ type: 'Tabs' }, 'cong')
   await panel.type({ label: 'Toàn cổng' }, '7', { replace: true })
   await panel.press({ type: 'Button', text: 'Lưu ngân sách' })
   assert.deepEqual(nhan.at(-1), { ten: 'cong.nganSach', input: { key: 500, nha: 1000, tong: 7 } })
@@ -184,4 +189,50 @@ test('điểm 13: lưu ngân sách, đặt giới hạn ngày cho key, gỡ ch�
   await panel.type({ label: 'Gỡ chặn tên miền' }, 'Xau.Example')
   await panel.press({ type: 'Button', text: 'Gỡ chặn' })
   assert.deepEqual(nhan.at(-1), { ten: 'km.goChan', input: { domain: 'xau.example' } })
+})
+
+// ——— Xác nhận hẹp PR #7 (Sonnet) + Duet vòng 1 ———
+
+test('NHẸ 7: một lệnh lỗi (key.ds) không làm trống các thẻ khác (allSettled)', async () => {
+  panel = await mount(panelModule, {
+    host: host({
+      'key.ds': () => {
+        throw Object.assign(new Error('x'), { code: 'plugin_error' })
+      }
+    })
+  })
+  await panel.select({ type: 'Tabs' }, 'cong')
+  const s = JSON.stringify(panel.tree())
+  assert.ok(s.includes('đang nghe 127.0.0.1:3101'), 'thẻ Cổng trống vì key.ds lỗi')
+  assert.ok(s.includes('Không hỏi được worker'))
+})
+
+test('NHẸ 7: cột «Lỗi gần nhất» hiện câu tiếng Việt, không hiện mã', async () => {
+  panel = await mount(panelModule, { host: host() })
+  const s = JSON.stringify(panel.tree())
+  assert.ok(s.includes('Nhà cung cấp báo hết hạn mức (429).'))
+  assert.equal(s.includes('nha_429'), false, 'hiện mã thô')
+})
+
+test('Duet 4: cổng chưa chạy → Bước 3 lấy số cổng trong Cài đặt, không ghi cứng 3101', async () => {
+  panel = await mount(panelModule, {
+    host: host({ 'cong.trangThai': { khoa: null, dangNghe: false, diaChi: null, loi: null, coToken: false, congCaiDat: 4567, luotHomNay: 0, nganSach: { key: 1, nha: 1, tong: 1 }, conTong: 1 } })
+  })
+  const s = JSON.stringify(panel.tree())
+  assert.ok(s.includes('127.0.0.1:4567'))
+  assert.equal(s.includes('3101'), false)
+  assert.ok(s.includes('Chưa có token nội bộ'), 'không nói chưa có token')
+})
+
+test('Sonnet 2: Bước 3 có mẫu cấu hình OpenCode đủ npm, options, models; chạy ở thư mục dự án của người dùng', async () => {
+  panel = await mount(panelModule, { host: host() })
+  const s = JSON.stringify(panel.tree())
+  assert.ok(s.includes('@ai-sdk/openai-compatible') && s.includes('models') && s.includes('PHIEN_CACHE_BASE_URL'))
+  assert.ok(s.includes('thư mục dự án bạn muốn làm'))
+})
+
+test('Duet 5: thẻ Cổng nói rõ lưu key kế tiếp sau «Thu hồi» sẽ tạo token mới', async () => {
+  panel = await mount(panelModule, { host: host() })
+  await panel.select({ type: 'Tabs' }, 'cong')
+  assert.ok(JSON.stringify(panel.tree()).includes('sẽ tự tạo token mới'))
 })

@@ -13,7 +13,7 @@ import { KhoKey, type GhiCred } from './kho-key'
 import { KhuyenMai, KM_DICH } from './khuyen-mai'
 import { MAU_TEN_MIEN } from './km-loc'
 import { jsonThuan, KhoGhi, LoiGhi } from './json-thuan'
-import { DS_NHA, laNha, MODEL_MOI, NHA, NHA_MAC_DINH, tachDich, type IdNha } from './nha-cung-cap'
+import { DS_NHA, laNha, MAC_DINH_DA_GO, MODEL_MOI, NHA, NHA_MAC_DINH, tachDich, type IdNha } from './nha-cung-cap'
 
 export const PANEL_KEY = 'key-api'
 const KHOA_MODEL = 'keyApi.models'
@@ -22,6 +22,8 @@ const KHOA_NGAN_SACH = 'keyApi.nganSach'
 const KHOA_TRANG_THAI = 'keyApi.trangThai'
 const NGAN_SACH_MAC_DINH = { key: 500, nha: 1000, tong: 2000 }
 const MAU_TEN_CHUOI = /^[a-z0-9-]{1,32}$/
+/** Lệnh chỉ đọc (bảng hỏi thường xuyên): không ghi log mỗi lần. */
+const LENH_DOC = new Set(['key.ds', 'chuoi.ds', 'cong.trangThai', 'km.ds'])
 
 export type TuyChonKeyApi = {
   /** Ghi đè cổng (phép thử dùng 0 = cổng ngẫu nhiên). */
@@ -90,6 +92,13 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     const c = await luuTru.get(KHOA_CHUOI)
     if (c && typeof c === 'object' && !Array.isArray(c)) chuoi = locChuoi(c as unknown as Record<string, Chuoi>)
     else chuoi = { 'mac-dinh': { dich: [`${NHA_MAC_DINH}/${MODEL_MOI[NHA_MAC_DINH][0]}`], nhomDuPhong: null } }
+    // Chuỗi mặc định còn trỏ model mặc định cũ đã bị nhà gỡ (anh chưa sửa): dùng model mặc định mới, bật nó.
+    const md = chuoi['mac-dinh']
+    if (md && md.dich.length === 1 && MAC_DINH_DA_GO.includes(md.dich[0])) {
+      const moi = `${NHA_MAC_DINH}/${MODEL_MOI[NHA_MAC_DINH][0]}`
+      chuoi = { ...chuoi, 'mac-dinh': { dich: [moi], nhomDuPhong: md.nhomDuPhong } }
+      models = { ...models, [moi]: true }
+    }
     const ns = (await luuTru.get(KHOA_NGAN_SACH)) as typeof nganSach | null
     if (ns && [ns.key, ns.nha, ns.tong].every((x) => Number.isInteger(x) && x >= 0 && x <= 1e6)) nganSach = { key: ns.key, nha: ns.nha, tong: ns.tong }
   }
@@ -104,15 +113,19 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
 
   /** Bản trạng thái cổng cũ trong bộ nhớ (NẶNG 5). */
   let trangThaiNho: unknown = null
+  /** Cổng trong Cài đặt của plugin (mặc định 3101); bảng hiện số này ở Bước 3 khi cổng chưa chạy. */
+  const congCaiDat = async (): Promise<number> => {
+    const n = tc.cong ?? Number((await orca.settings.get('congKeyApi').catch(() => 3101)) ?? 3101)
+    return Number.isInteger(n) && n >= 0 && n <= 65535 ? n : 3101
+  }
   const taoCong = async (): Promise<void> => {
     if (!st.dangChay) return
     if (!kho.baoVe.ok) {
       log(`[cong] khoa ${(kho.baoVe as { lyDo: string }).lyDo}`)
       return
     }
-    const congSo = tc.cong ?? Number((await orca.settings.get('congKeyApi').catch(() => 3101)) ?? 3101)
     const c = new Cong(
-      { ...CAU_HINH_MAC_DINH, cong: Number.isInteger(congSo) && congSo >= 0 && congSo <= 65535 ? congSo : 3101, ...tc.cfg },
+      { ...CAU_HINH_MAC_DINH, cong: await congCaiDat(), ...tc.cfg },
       { token: () => kho.token, keys: () => kho.keyCong(), models: daBat, chuoi: () => chuoi, nganSach: () => nganSach },
       goiRa,
       che,
@@ -197,8 +210,14 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
           if (kho.baoVe.ok && !st.cong && st.dangChay) await khoiDongLai()
         }
         ra = await fn((input ?? {}) as I)
+        // Ghi log MÃ kết quả của lệnh đổi dữ liệu (không ghi đầu vào): tra được vì sao bảng báo lỗi (anh Dũng 18/12/2026:
+        // thêm key không được mà log trống).
+        if (!LENH_DOC.has(ten)) log(`[key] ${ten} ${(ra as { ok?: unknown; ma?: unknown })?.ok === false ? String((ra as { ma?: unknown }).ma ?? 'loi') : 'ok'}`)
       } catch (e) {
-        if (e instanceof LoiGhi) ra = { ok: false, ma: e.ma } as O
+        if (e instanceof LoiGhi) {
+          ra = { ok: false, ma: e.ma } as O
+          log(`[key] ${ten} ${e.ma}`)
+        }
         else {
           log(`[key] ${ten} loi_noi_bo`)
           ra = { ok: false, ma: 'loi_noi_bo' } as O
@@ -217,9 +236,20 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   xu('key.them', async (i: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number }) => {
     // Trọn gói dưới khóa ghi: dữ liệu đã lưu có mảnh của key mới thì không nhận key (không dọn gì sau đó).
     const kq = await kho.them(i)
+    if (!kq.ok) {
+      baoDoi()
+      return { ok: false, ma: kq.ma }
+    }
+    // Chưa có token nội bộ thì tạo luôn: không có token mọi yêu cầu tới cổng bị từ chối, người dùng không biết phải
+    // sang thẻ «Cổng» bấm «Đổi token» (kiểm mù PR #7, VỪA 1). Tạo lỗi: key vẫn đã lưu, báo mã để bảng hướng dẫn.
+    let maToken: string | undefined
+    if (!kho.coToken && kho.baoVe.ok) {
+      const t = await kho.doiToken().catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+      if (!t.ok) maToken = t.ma ?? 'loi_noi_bo'
+    }
     baoDoi()
-    if (kq.ok && !st.cong?.diaChi && kho.baoVe.ok) await khoiDongLai()
-    return kq.ok ? { ok: true } : { ok: false, ma: kq.ma }
+    if (!st.cong?.diaChi && kho.baoVe.ok) await khoiDongLai()
+    return maToken ? { ok: true, maToken } : { ok: true }
   })
   xu('key.xoa', async (i: { id: string }) => {
     const kq = await kho.xoa(String(i.id))
@@ -241,6 +271,9 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     const k = kho.khoaCua(String(i.id))
     if (!k) return { ok: false, ma: 'khong_co' }
     const base = tc.cfg?.baseUrl?.[k.nha] ?? NHA[k.nha].baseUrl
+    // Chỉ điểm kiểm CÓ xác thực mới cho ra ĐẠT; nhà không có thì không gửi key đi, báo «chưa kiểm được».
+    const diem = NHA[k.nha].diemThu
+    if (!diem) return { ok: false, ma: 'thu_chua_kiem_duoc' }
     const ctl = new AbortController()
     const h = setTimeout(() => ctl.abort(), 15_000)
     // Tắt plugin thì hủy ngay (điểm 14).
@@ -248,10 +281,11 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     st.song.signal.addEventListener('abort', tat, { once: true })
     try {
       if (st.song.signal.aborted) return { ok: false, ma: 'da_tat' }
-      const r = await goiRa(`${base}/models`, { khoa: k.khoa, signal: ctl.signal })
+      const r = await goiRa(`${base}${diem}`, { khoa: k.khoa, signal: ctl.signal })
       await docThan(r, 4 * 1024 * 1024).catch(() => null) // đọc rồi bỏ: không trả thân cho bảng
       if (r.ok) return { ok: true }
-      return { ok: false, ma: r.status === 401 || r.status === 403 ? 'key_hong' : r.status === 429 ? 'nha_429' : r.status === 402 ? 'nha_402' : 'nha_5xx' }
+      const keyHong = r.status === 401 || r.status === 403 || (r.status === 400 && NHA[k.nha].ma400LaKeyHong === true)
+      return { ok: false, ma: keyHong ? 'key_hong' : r.status === 429 ? 'nha_429' : r.status === 402 ? 'nha_402' : 'nha_5xx' }
     } catch (e) {
       return { ok: false, ma: e instanceof LoiGoiRa ? (e.ma === 'chuyen_huong' ? 'chuyen_huong' : 'khong_ket_noi') : 'loi_noi_bo' }
     } finally {
@@ -305,6 +339,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       diaChi: d ? `${d.address}:${d.port}` : null,
       loi: c?.loiNghe ?? null,
       coToken: kho.coToken,
+      congCaiDat: await congCaiDat(),
       luotHomNay: c?.st.tong ?? 0,
       nganSach,
       conTong: Math.max(0, nganSach.tong - (c?.st.tong ?? 0))

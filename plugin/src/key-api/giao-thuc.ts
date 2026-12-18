@@ -24,7 +24,8 @@ export type DongKey = {
   nghiDen: number | null
   cham90: boolean
 }
-export type KetQua = { ok: boolean; ma?: string }
+/** `maToken`: chỉ ở `key.them` khi key đã lưu mà chưa tạo được token nội bộ cho cổng. */
+export type KetQua = { ok: boolean; ma?: string; maToken?: string }
 export type ChuoiBang = { dich: string[]; nhomDuPhong: IdNha[] | null }
 export type TrangThaiCong = {
   /** null: kho đạt bảo vệ; khác: lý do khóa ghi key và không khởi động cổng. */
@@ -33,6 +34,8 @@ export type TrangThaiCong = {
   diaChi: string | null
   loi: string | null
   coToken: boolean
+  /** Cổng ghi trong Cài đặt của plugin (cổng sẽ nghe khi chạy). */
+  congCaiDat: number
   luotHomNay: number
   nganSach: { key: number; nha: number; tong: number }
   conTong: number

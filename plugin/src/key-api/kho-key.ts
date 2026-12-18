@@ -35,6 +35,32 @@ export const MAU_NHAN = /^[\p{L}\p{N} _.-]{1,32}$/u
 export const MAU_KHOA = /^[\x21-\x7E]{12,512}$/
 export const MAU_DU_AN = /^[A-Za-z0-9_.-]{1,32}$/
 
+/** Tiền tố công khai của key một số nhà: key mang tiền tố của nhà KHÁC thì không nhận (chọn nhầm nhà sẽ gửi key
+ *  sang máy chủ của nhà khác khi «Thử key» / gọi cổng). Muse soát sơ bộ PR #7. */
+export const TIEN_TO_NHA: Record<string, readonly string[]> = { openrouter: ['sk-or-'], groq: ['gsk_'], nvidia: ['nvapi-'], google: ['AIza'], cerebras: ['csk-'] }
+/** Tiền tố key của dịch vụ plugin KHÔNG hỗ trợ (OpenAI, Anthropic, GitHub, Hugging Face, xAI): nhận dưới nhà nào cũng là
+ *  gửi nhầm key sang máy chủ khác (kiểm mù PR #7, VỪA 3). */
+export const TIEN_TO_LA: readonly string[] = ['sk-proj-', 'sk-svcacct-', 'sk-admin-', 'sk-ant-', 'ghp_', 'gho_', 'github_pat_', 'hf_', 'xai-']
+/** Nhà mà key có thể bắt đầu bằng `sk-` trơn. Chưa nhà nào (nhánh lớn: Alibaba DashScope dùng `sk-`, thêm vào đây). */
+export const NHA_DUNG_SK: ReadonlySet<string> = new Set<string>([])
+export function nhaCuaTienTo(khoa: string): string | null {
+  for (const [nha, ds] of Object.entries(TIEN_TO_NHA)) if (ds.some((t) => khoa.startsWith(t))) return nha
+  return null
+}
+/** Key dán kèm thứ không phải key: dạng biến môi trường `TÊN_BIẾN=…` (hay `export TÊN=…`), hoặc có dấu nháy.
+ *  Trả mã lỗi để bảng nói rõ phải bỏ phần nào; không tự cắt (không âm thầm đổi chữ người dùng dán). */
+export function kiemDangDan(khoa: string): string | null {
+  // Tên biến phải có `_` (GROQ_API_KEY, api_key) hoặc đứng sau export/set: key thật dạng base64 có `=` đệm ở cuối không bị bắt nhầm.
+  if (/^(export|set)\s+[A-Za-z_][A-Za-z0-9_]*\s*=/i.test(khoa) || /^[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]*\s*=/.test(khoa)) return 'key_dang_bien'
+  // PowerShell `$env:TÊN=…`, `apikey=…` / `api-key: …` / `token=…` (Duet vòng 1, Sonnet xác nhận hẹp PR #7).
+  if (/^\$(env:)?[A-Za-z_][A-Za-z0-9_]*\s*=/i.test(khoa) || /^(api[-_]?key|key|token|secret)\s*[:=]/i.test(khoa)) return 'key_dang_bien'
+  // `Bearer <key>` hay `Bearer<key>` (chép cả tiêu đề HTTP).
+  if (/^bearer\b|^bearer(?=[A-Za-z0-9])/i.test(khoa)) return 'key_dang_bearer'
+  if (/["'`]/.test(khoa)) return 'key_co_nhay'
+  if (TIEN_TO_LA.some((t) => khoa.startsWith(t))) return 'key_nha_khong_ho_tro'
+  return null
+}
+
 /** Kiểm nhãn tự nhập: mẫu cho phép; không có chuỗi chữ/số liền ≥ 16; không chứa phần ≥ 8 ký tự của key. */
 export function kiemNhan(nhan: string, khoa: string, che: BoChe): string | null {
   if (typeof nhan !== 'string' || !MAU_NHAN.test(nhan)) return 'nhan_sai'
@@ -229,8 +255,19 @@ export class KhoKey {
     if (!(await this.kiemBaoVe()).ok) return { ok: false, ma: 'kho_khoa' }
     if (!this.napDu) return { ok: false, ma: 'nap_thieu' }
     if (!laNha(o.nha)) return { ok: false, ma: 'nha_sai' }
+    // Dạng biến / có nháy xét TRƯỚC mẫu định dạng: `GROQ_API_KEY= gsk_…` có khoảng trắng vẫn nhận đúng mã.
+    const dangDan = typeof o.khoa === 'string' ? kiemDangDan(o.khoa) : null
+    if (dangDan) return { ok: false, ma: dangDan }
     if (typeof o.khoa !== 'string' || !MAU_KHOA.test(o.khoa)) return { ok: false, ma: 'key_sai_dinh_dang' }
-    const ln = kiemNhan(typeof o.nhan === 'string' ? o.nhan : '', o.khoa, this.che)
+    const nhaTienTo = nhaCuaTienTo(o.khoa)
+    if (nhaTienTo && nhaTienTo !== o.nha) return { ok: false, ma: 'key_khac_nha' }
+    // `sk-…` trơn (OpenAI, DeepSeek… không phải `sk-or-`): không nhà nào trong danh sách dùng tiền tố này (Duet vòng 1).
+    if (o.khoa.startsWith('sk-') && !nhaTienTo && !NHA_DUNG_SK.has(o.nha)) return { ok: false, ma: 'key_khac_nha' }
+    // Nhãn để trống: tự đặt «<nhà> <số>» (người không chuyên không phải đoán ô nào bắt buộc; anh Dũng 18/12/2026).
+    // Số = số lớn nhất đang có + 1 (đếm số dòng thì xóa key giữa chừng sẽ đặt trùng nhãn: kiểm mù NHẸ 3, Duet vòng 1).
+    const soCo = this.meta.map((m) => (m.nhan.startsWith(`${o.nha} `) ? Number(m.nhan.slice(String(o.nha).length + 1)) : 0)).filter((x) => Number.isInteger(x) && x > 0)
+    const nhan = typeof o.nhan === 'string' && o.nhan.trim() ? o.nhan : `${o.nha} ${Math.max(0, ...soCo) + 1}`.slice(0, 32)
+    const ln = kiemNhan(nhan, o.khoa, this.che)
     if (ln) return { ok: false, ma: ln }
     if (o.duAn !== undefined && o.duAn !== '' && (typeof o.duAn !== 'string' || !MAU_DU_AN.test(o.duAn))) return { ok: false, ma: 'du_an_sai' }
     if (typeof o.duAn === 'string' && o.duAn && giongBiMat(o.duAn, o.khoa, this.che)) return { ok: false, ma: 'du_an_giong_key' }
@@ -257,7 +294,7 @@ export class KhoKey {
     this.che.them(khoa)
     this.khoa.set(id, khoa)
     const duoi = maskKey(khoa) === '****' ? '' : khoa.slice(-4)
-    const m: KeyMeta = { id, nha: o.nha, nhan: o.nhan as string, duoi, bat: true, them: this.now() }
+    const m: KeyMeta = { id, nha: o.nha, nhan, duoi, bat: true, them: this.now() }
     // Chỉ JSON thuần (storage từ chối `undefined`).
     if (typeof o.duAn === 'string' && o.duAn) m.duAn = o.duAn
     if (typeof o.gioiHanNgay === 'number') m.gioiHanNgay = o.gioiHanNgay

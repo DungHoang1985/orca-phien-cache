@@ -39,6 +39,7 @@ import os
 import secrets
 import socket
 import struct
+import shutil
 import subprocess
 import sys
 import threading
@@ -454,7 +455,7 @@ def _chay_trong_job(lenh: list[str], env: dict) -> tuple[subprocess.Popen, objec
     không còn khách nào gửi prompt tới cổng trạm đã đóng (mà tiến trình khác có thể chiếm)."""
     job = _tao_job()
     try:
-        p = subprocess.Popen(lenh, env=env, creationflags=CREATE_SUSPENDED)
+        p = subprocess.Popen(phan_giai_lenh(lenh, env), env=env, creationflags=CREATE_SUSPENDED)
     except BaseException:
         _k32.CloseHandle(job)
         raise
@@ -465,6 +466,22 @@ def _chay_trong_job(lenh: list[str], env: dict) -> tuple[subprocess.Popen, objec
         _k32.CloseHandle(job)
         raise KhongXacMinh('job_loi')
     return p, job
+
+
+class KhongTimThayLenh(Exception):
+    pass
+
+
+def phan_giai_lenh(lenh: list[str], env: dict | None = None) -> list[str]:
+    """Tìm chương trình như cửa sổ lệnh (PATH + PATHEXT). OpenCode cài bằng `npm i -g` trên Windows là `opencode.cmd`;
+    `subprocess.Popen(['opencode'])` không tự tìm đuôi .cmd và ném FileNotFoundError (xác nhận hẹp PR #7, 18/12/2026).
+    Trả đường dẫn đầy đủ: Windows chạy được tệp .cmd/.bat khi có đường dẫn đầy đủ."""
+    if not lenh:
+        raise KhongTimThayLenh('(trống)')
+    duong = shutil.which(lenh[0], path=(env or os.environ).get('PATH'))
+    if duong is None:
+        raise KhongTimThayLenh(lenh[0])
+    return [duong, *lenh[1:]]
 
 
 def chay_opencode(lenh: list[str], *, cong: int = CONG_MAC_DINH, target: str = TARGET_MAC_DINH,
@@ -507,3 +524,6 @@ if __name__ == '__main__':
     except KhongXacMinh as e:
         print(f'KHÔNG GỬI: {e}', file=sys.stderr)
         sys.exit(3)
+    except KhongTimThayLenh as e:
+        print(f'Không tìm thấy lệnh «{e}». Cài OpenCode (vd. npm i -g opencode-ai) rồi mở cửa sổ lệnh mới, hoặc ghi đường dẫn đầy đủ sau dấu --.', file=sys.stderr)
+        sys.exit(4)

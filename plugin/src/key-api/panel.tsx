@@ -1,6 +1,8 @@
 // Bảng «Key API» (THIET-KE.md §7). Chỉ nhập `orca` và tệp tương đối; không nhập `node:`, không chạm kho bí mật
 // (phép kiểm tĩnh duyệt đồ thị nhập của mọi panel trong manifest).
-// - Ô nhập key là ô mật khẩu; ô bị xóa CẢ KHI thêm thất bại; thông báo chỉ là mã tự định nghĩa.
+// - Ô nhập key là ô mật khẩu; ô bị xóa CẢ KHI thêm thất bại (key không nằm lại trên màn hình) — câu lỗi nói rõ
+//   «ô key đã được xóa, dán lại», dưới nút tắt ghi vì sao tắt (kiểm mù PR #7, VỪA 2); thông báo chỉ là mã tự định nghĩa.
+// - Lỗi của thao tác trên một dòng key (Tạm tắt / Bật / Xóa / Đặt giới hạn) hiện NGAY ở dòng đó (VỪA 4).
 // - Mở link khuyến mại: xét lại bằng bộ lọc NGAY LÚC BẤM với trạng thái lọc hiện có trong storage;
 //   chỉ gọi `shell.openExternal` trong hàm xử lý lúc bấm.
 import {
@@ -29,7 +31,7 @@ import {
   type PanelContext
 } from 'orca'
 import './giao-thuc'
-import type { ChuoiBang, DongKey, TrangThaiCong } from './giao-thuc'
+import type { ChuoiBang, DongKey, KetQua, TrangThaiCong } from './giao-thuc'
 import type { Tin } from './khuyen-mai'
 import { trangThaiLocRong, xepMau, type TrangThaiLoc } from './km-loc'
 import { jsonThuan } from './json-thuan'
@@ -48,6 +50,12 @@ export const nhanNhap = atom('')
 export const khoaNhap = atom('')
 export const duAnNhap = atom('')
 export const thongBao = atom<{ tone: Tone; chu: string } | null>(null)
+/** Kết quả lần «Lưu key» gần nhất: hiện NGAY dưới nút (thông báo đầu bảng có thể nằm ngoài tầm mắt). */
+export const ketQuaLuu = atom<{ tone: Tone; chu: string } | null>(null)
+/** Kết quả «Thử key» theo id key: ĐẠT / LỖI kèm lý do, hiện cạnh dòng key. */
+export const thuKq = atom<Record<string, { ok: boolean; chu: string; dang?: boolean; chuaKiem?: boolean }>>({})
+/** Kết quả thao tác trên từng dòng key, theo id: hiện ngay ở dòng đó. */
+export const kqDong = atom<Record<string, { tone: Tone; chu: string }>>({})
 const xoaChoAtom = atom<string | null>(null)
 const modelNhap = atom('')
 // Điều khiển cấu hình (Codex vòng 1, điểm 13).
@@ -71,11 +79,25 @@ const MA_CHU: Record<string, string> = {
   loi_goi: 'Không kiểm được bảo vệ kho: đã khóa ghi key và không chạy cổng.',
   khong_bao_ve: 'Kho bí mật không có kho khóa của hệ điều hành: đã khóa ghi key và không chạy cổng.',
   nha_sai: 'Chưa chọn nhà cung cấp.',
-  key_sai_dinh_dang: 'Key không đúng định dạng (12–512 ký tự in được, không có khoảng trắng).',
+  key_sai_dinh_dang: 'Key không đúng định dạng: cần 12–512 ký tự, không có khoảng trắng ở giữa. Chép lại nguyên key từ trang của nhà cung cấp rồi dán.',
   nhan_sai: 'Nhãn chỉ gồm chữ, số, khoảng trắng, _ . - (tối đa 32 ký tự).',
   nhan_giong_key: 'Nhãn trông giống key (dán nhầm?). Đặt nhãn ngắn, dễ đọc.',
   du_an_sai: 'Tên dự án chỉ gồm chữ không dấu, số, _ . -',
   key_trung: 'Key này đã có.',
+  key_khac_nha: 'Key này trông như key của nhà khác (theo phần đầu của key). Chọn đúng nhà cung cấp ở ô trên.',
+  key_dang_bien: 'Bạn đã dán cả tên biến (dạng TÊN_BIẾN=…). Chỉ dán phần key phía sau dấu =.',
+  key_dang_bearer: 'Bạn đã dán cả chữ «Bearer». Chỉ dán phần key phía sau.',
+  key_co_nhay: 'Key có dấu nháy (" hoặc \'). Chỉ dán phần key, bỏ dấu nháy hai đầu.',
+  key_nha_khong_ho_tro: 'Đây là key của dịch vụ plugin không hỗ trợ (OpenAI, Anthropic, GitHub, Hugging Face, xAI). Lấy key ở trang của một nhà trong danh sách.',
+  thu_chua_kiem_duoc: 'Nhà này không có cách kiểm key mà không tốn lượt, nên chưa kiểm được. Key vẫn đã lưu; gọi thử qua cổng để biết key đúng hay sai.',
+  het_gio: 'Nhà cung cấp không trả lời kịp (quá giờ).',
+  khong_ro_ket_qua: 'Không rõ kết quả (kết nối đứt giữa chừng).',
+  nha_tra_sai_dinh_dang: 'Nhà cung cấp trả dữ liệu không đúng dạng.',
+  khach_ngat: 'Phía gọi đã ngắt kết nối.',
+  yeu_cau_sai: 'Yêu cầu không hợp lệ.',
+  da_tat: 'Plugin đang tắt.',
+  gioi_han_sai: 'Giới hạn phải là số nguyên dương.',
+  da_thu_hoi: 'Token vừa bị thu hồi; bấm lại.',
   luu_loi: 'Không lưu được vào kho bí mật.',
   cred_loi: 'Không ghi được token vào Windows Credential Manager.',
   thu_hoi_chua_het: 'Thu hồi chưa xóa hết ở một nơi; bấm lại.',
@@ -95,7 +117,9 @@ const MA_CHU: Record<string, string> = {
   giong_key: 'Chữ này trùng một đoạn của key đã lưu: không ghi.',
   model_giong_key: 'Tên model trùng một đoạn của key đã lưu.',
   ten_mien_sai: 'Tên miền không hợp lệ hoặc trùng một đoạn của key đã lưu.',
-  cong_dang_ban: 'Cổng đang bận (chương trình khác đang nghe). Đổi cổng trong Cài đặt; plugin không tự dò cổng khác.'
+  cong_dang_ban: 'Cổng đang bận (chương trình khác đang nghe). Đổi cổng trong Cài đặt; plugin không tự dò cổng khác.',
+  xoa_loi: 'Kho mật khẩu Windows chưa xóa được key: key đã TẮT và chờ xóa, không được dùng. Bấm Xóa lại sau.',
+  du_an_giong_key: 'Tên dự án trùng một đoạn của key (dán nhầm?).'
 }
 /** Chỗ DUY NHẤT trong bảng gọi worker: đầu vào làm sạch về JSON thuần. */
 const yeuCau: typeof plugin.request = ((ten: string, input?: unknown) => plugin.request(ten as any, jsonThuan(input) as any)) as any
@@ -103,16 +127,17 @@ const yeuCau: typeof plugin.request = ((ten: string, input?: unknown) => plugin.
 const chu = (ma: string | null | undefined) => (ma ? (MA_CHU[ma] ?? `Mã: ${ma}`) : '')
 
 async function tai(): Promise<void> {
-  try {
-    const [c, k, ch, km] = await Promise.all([yeuCau('cong.trangThai'), yeuCau('key.ds'), yeuCau('chuoi.ds'), yeuCau('km.ds')])
-    set(congAtom, c)
-    set(keysAtom, k)
-    set(chuoiAtom, ch)
-    set(kmAtom, { bat: km.bat, tin: km.tin })
-  } catch (e) {
+  // Từng lệnh riêng: một lệnh lỗi không làm trống cả bảng (trước đây Promise.all: một lỗi là mọi thẻ «Đang tải…»).
+  const [c, k, ch, km] = await Promise.allSettled([yeuCau('cong.trangThai'), yeuCau('key.ds'), yeuCau('chuoi.ds'), yeuCau('km.ds')])
+  if (c.status === 'fulfilled') set(congAtom, c.value)
+  if (k.status === 'fulfilled') set(keysAtom, k.value)
+  if (ch.status === 'fulfilled') set(chuoiAtom, ch.value)
+  if (km.status === 'fulfilled') set(kmAtom, { bat: km.value.bat, tin: km.value.tin })
+  const loi = [c, k, ch, km].find((x) => x.status === 'rejected') as PromiseRejectedResult | undefined
+  if (loi) {
     // Chỉ hiện mã lỗi của host (không hiện thông điệp).
-    const ma = String((e as { code?: unknown })?.code ?? 'loi').replace(/[^a-z_]/g, '').slice(0, 32)
-    set(thongBao, { tone: 'danger', chu: `Không hỏi được worker (${ma}).` })
+    const ma = String((loi.reason as { code?: unknown })?.code ?? 'loi').replace(/[^a-z_]/g, '').slice(0, 32)
+    set(thongBao, { tone: 'danger', chu: `Không hỏi được worker (${ma}): đóng rồi mở lại tab Key API; còn lỗi thì xem «orca plugin logs local.phien-cache».` })
   }
 }
 
@@ -122,11 +147,20 @@ export function setup(ctx: PanelContext): void {
 }
 
 async function themKey(): Promise<void> {
-  const khoa = read(khoaNhap)
+  set(ketQuaLuu, { tone: 'neutral', chu: 'Đang lưu…' })
+  // Bỏ khoảng trắng / xuống dòng thừa ở hai đầu (dán từ trang web hay kèm theo).
+  const khoa = read(khoaNhap).trim()
   // Xóa ô nhập NGAY, cả khi thêm thất bại.
   set(khoaNhap, '')
-  const kq = await yeuCau('key.them', { nha: read(nhaNhap), nhan: read(nhanNhap), khoa, duAn: read(duAnNhap) || undefined }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
-  set(thongBao, kq.ok ? { tone: 'success', chu: 'Đã thêm key.' } : { tone: 'danger', chu: chu(kq.ma) })
+  const kq = await yeuCau('key.them', { nha: read(nhaNhap), nhan: read(nhanNhap), khoa, duAn: read(duAnNhap) || undefined }).catch((): KetQua => ({ ok: false, ma: 'loi_noi_bo' }))
+  const tb = !kq.ok
+    ? { tone: 'danger' as Tone, chu: `Chưa lưu: ${chu(kq.ma)} Ô «Key» đã được xóa để key không nằm lại trên màn hình: dán lại key rồi bấm «Lưu key».` }
+    : kq.maToken
+      ? { tone: 'warning' as Tone, chu: `Đã lưu key, nhưng chưa tạo được token nội bộ cho cổng (${chu(kq.maToken)}). Mở thẻ «Cổng», bấm «Đổi token».` }
+      : { tone: 'success' as Tone, chu: 'Đã lưu key (dòng mới ở bảng bên dưới). Bấm «Thử key» để kiểm.' }
+  // Chỉ hiện ngay dưới nút «Lưu key» (không lặp ở đầu bảng: hai chỗ cùng câu làm người dùng không biết nhìn đâu).
+  set(thongBao, null)
+  set(ketQuaLuu, tb)
   if (kq.ok) set(nhanNhap, '')
   await tai()
 }
@@ -134,6 +168,13 @@ async function themKey(): Promise<void> {
 async function lenh(p: Promise<{ ok: boolean; ma?: string }>, ok: string): Promise<void> {
   const kq = await p.catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
   set(thongBao, kq.ok ? { tone: 'success', chu: ok } : { tone: 'danger', chu: chu(kq.ma) })
+  await tai()
+}
+
+/** Lệnh trên một dòng key: kết quả (đạt hay lỗi) hiện ngay ở dòng đó, không ở đầu bảng. */
+async function lenhDong(id: string, p: Promise<{ ok: boolean; ma?: string }>, ok: string): Promise<void> {
+  const kq = await p.catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+  set(kqDong, { ...read(kqDong), [id]: kq.ok ? { tone: 'success', chu: ok } : { tone: 'danger', chu: chu(kq.ma) } })
   await tai()
 }
 
@@ -209,12 +250,70 @@ function TabCong() {
           Thu hồi
         </Button>
       </Row>
+      <Text muted size="sm">
+        Thu hồi: mọi chương trình đang dùng cổng bị từ chối. Lần «Lưu key» kế tiếp sẽ tự tạo token mới (cổng dùng lại được); muốn tắt hẳn thì tạm tắt hay xóa các key.
+      </Text>
       <OSoNganSach ns={c.nganSach} />
       <Text muted size="sm">
         Script Python đọc token bằng goi_cong.py (Credential Manager) và chỉ gửi sau khi xác minh đầu bên kia của chính kết nối là Orca.
       </Text>
     </Stack>
   )
+}
+
+/** Hướng dẫn 3 bước cho người không chuyên: lấy key ở đâu, dán ở đâu, dùng thế nào. */
+function HuongDan() {
+  const c = read(congAtom)
+  // Cổng chưa chạy: lấy số cổng trong Cài đặt (không ghi cứng 3101: Duet vòng 1).
+  const dc = c?.diaChi ?? `127.0.0.1:${c?.congCaiDat ?? 3101}`
+  return (
+    <Callout tone="neutral" title="Cách dùng (3 bước)">
+      <Stack gap="xs">
+        <Text size="sm">Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key.</Text>
+        <Text size="sm">Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.</Text>
+        <Text size="sm">{`Bước 3 — Dùng với OpenCode: mở cửa sổ lệnh ở thư mục dự án bạn muốn làm, gõ «python D:\\orca-phien-cache\\cong-cu\\key-api\\goi_cong.py opencode -- opencode» (dự án phien-cache ở chỗ khác thì thay phần đầu đường dẫn). Lệnh này tự lấy token nội bộ và nối OpenCode vào cổng: bạn không phải chép token.`}</Text>
+        <Text size="sm">{`Chỉ làm một lần — thêm vào tệp cấu hình OpenCode (opencode.json) một nhà cung cấp: "provider": { "phien-cache": { "npm": "@ai-sdk/openai-compatible", "options": { "baseURL": "{env:PHIEN_CACHE_BASE_URL}", "apiKey": "{env:PHIEN_CACHE_KEY}" }, "models": { "chuoi:mac-dinh": {} } } }. Thêm model khác dạng «nhà/model» (thẻ «Chuỗi») vào mục "models" nếu cần.`}</Text>
+        {c && !c.coToken ? (
+          <Text size="sm" tone="warning">Chưa có token nội bộ: lưu một key sẽ tự tạo, hoặc mở thẻ «Cổng» bấm «Đổi token».</Text>
+        ) : null}
+        <Text size="sm" muted>{c?.dangNghe ? `Cổng đang nghe ${dc}.` : c?.loi ? `Cổng chưa chạy: ${chu(c.loi)}` : `Cổng chưa chạy (thường do chưa có key). Địa chỉ theo Cài đặt: ${dc}.`}</Text>
+      </Stack>
+    </Callout>
+  )
+}
+
+/** Nút mở trang lấy key của nhà đang chọn (xét lại bộ lọc lúc bấm). */
+function ThongTinNha({ linkKey }: { linkKey: string | null }) {
+  if (!linkKey) return null
+  return (
+    <Button size="xs" icon="open-external" variant="outline" onPress={() => moLink(linkKey)}>
+      Trang lấy key
+    </Button>
+  )
+}
+
+async function thuKey(id: string): Promise<void> {
+  set(thuKq, { ...read(thuKq), [id]: { ok: false, chu: 'đang thử…', dang: true } })
+  const kq = await yeuCau('key.thu', { id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+  // «Chưa kiểm được» (nhà không có điểm kiểm cần xác thực) KHÔNG phải ĐẠT, cũng không phải LỖI.
+  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' } })
+}
+
+/** Nhãn kết quả «Thử key» cạnh dòng key. */
+function NhanThu({ t }: { t: { ok: boolean; chu: string; dang?: boolean; chuaKiem?: boolean } }) {
+  if (t.dang) return <Badge tone="neutral">đang thử…</Badge>
+  if (t.ok) return <Badge tone="success">ĐẠT: key dùng được</Badge>
+  // Badge chỉ giữ chữ ngắn; lời giải thích dài để ở dòng chữ bên cạnh (không bị cắt).
+  if (t.chuaKiem)
+    return (
+      <Row gap="xs">
+        <Badge tone="warning">CHƯA KIỂM ĐƯỢC</Badge>
+        <Text size="sm" muted>
+          {t.chu}
+        </Text>
+      </Row>
+    )
+  return <Badge tone="danger">{`LỖI: ${t.chu}`}</Badge>
 }
 
 function TabKey() {
@@ -225,22 +324,26 @@ function TabKey() {
   return (
     <Stack gap="sm">
       {k.khoa ? <Callout tone="danger">{chu(k.khoa)}</Callout> : null}
-      <Card title="Thêm key">
+      <HuongDan />
+      <Card title="Lưu key mới">
         <Stack gap="xs">
           <Select label="Nhà cung cấp" value={read(nhaNhap)} options={(ch?.nha ?? []).map((n) => ({ value: n.id, label: n.trungGian ? `${n.ten} (trung gian)` : n.ten }))} onChange={(v) => set(nhaNhap, v)} />
-          <Input label="Nhãn" value={read(nhanNhap)} maxLength={32} onChange={(v) => set(nhanNhap, v)} />
-          <Input label="Key" type="password" value={read(khoaNhap)} maxLength={512} onChange={(v) => set(khoaNhap, v)} />
+          <ThongTinNha linkKey={ch?.nha.find((x) => x.id === read(nhaNhap))?.linkKey ?? null} />
+          <Input label="Key" type="password" placeholder="Dán key vào đây" value={read(khoaNhap)} maxLength={512} onChange={(v) => set(khoaNhap, v)} />
+          <Input label="Nhãn (tùy chọn)" placeholder="để trống: tự đặt" value={read(nhanNhap)} maxLength={32} onChange={(v) => set(nhanNhap, v)} />
           <Input label="Dự án chung hạn mức (tùy chọn)" value={read(duAnNhap)} maxLength={32} onChange={(v) => set(duAnNhap, v)} />
-          <Button icon="add" disabled={!!k.khoa} onPress={themKey}>
-            Thêm
+          <Button icon="add" tone="accent" disabled={!!k.khoa || !read(khoaNhap)} onPress={themKey}>
+            Lưu key
           </Button>
+          {k.khoa ? <Text size="sm" tone="danger">{`Chưa lưu được: ${chu(k.khoa)}`}</Text> : !read(khoaNhap) ? <Text size="sm" muted>Nút «Lưu key» bật khi ô «Key» có chữ: dán key vào ô trên.</Text> : null}
+          {read(ketQuaLuu) ? <Callout tone={read(ketQuaLuu)!.tone}>{read(ketQuaLuu)!.chu}</Callout> : null}
         </Stack>
       </Card>
       {k.keys.length === 0 ? (
         <EmptyState title="Chưa có key" description="Lấy key ở trang chính chủ của nhà cung cấp rồi dán vào đây." icon="plug" />
       ) : (
         <Table
-          label="Key"
+          label="Danh sách key"
           columns={[
             { key: 'nha', label: 'Nhà' },
             { key: 'nhan', label: 'Nhãn' },
@@ -261,7 +364,7 @@ function TabKey() {
                 tt: m.chu,
                 dung: d.phanTram === null ? 'không đo được' : `${d.phanTram}%`,
                 l429: String(d.so429),
-                loi: d.maLoi ?? '—'
+                loi: d.maLoi ? chu(d.maLoi) : '—'
               }
             }
           })}
@@ -273,12 +376,13 @@ function TabKey() {
             {d.nhan} {d.che}
           </Text>
           {d.nghiDen ? <RelativeTime at={d.nghiDen} muted /> : null}
-          <Button size="xs" variant="outline" onPress={() => lenh(yeuCau('key.bat', { id: d.id, bat: !d.bat }), d.bat ? 'Đã tạm tắt.' : 'Đã bật.')}>
+          <Button size="xs" variant="outline" onPress={() => lenhDong(d.id, yeuCau('key.bat', { id: d.id, bat: !d.bat }), d.bat ? 'Đã tạm tắt.' : 'Đã bật.')}>
             {d.bat ? 'Tạm tắt' : 'Bật'}
           </Button>
-          <Button size="xs" variant="outline" onPress={() => lenh(yeuCau('key.thu', { id: d.id }), 'Key dùng được.')}>
-            Thử
+          <Button size="xs" variant="outline" onPress={() => thuKey(d.id)}>
+            Thử key
           </Button>
+          {read(thuKq)[d.id] ? <NhanThu t={read(thuKq)[d.id]} /> : null}
           <Input
             label={`Giới hạn lượt/ngày ${d.nhan}`}
             labelHidden
@@ -293,9 +397,9 @@ function TabKey() {
             onPress={async () => {
               const x = (read(gioiHanNhap)[d.id] ?? '').trim()
               const n = x === '' ? null : soNguyen(x)
-              if (n !== null && (Number.isNaN(n) || n <= 0)) return set(thongBao, { tone: 'danger', chu: 'Giới hạn phải là số nguyên dương (để trống: bỏ giới hạn).' })
+              if (n !== null && (Number.isNaN(n) || n <= 0)) return set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: 'Giới hạn phải là số nguyên dương (để trống: bỏ giới hạn).' } })
               set(gioiHanNhap, { ...read(gioiHanNhap), [d.id]: '' })
-              await lenh(yeuCau('key.gioiHan', { id: d.id, gioiHanNgay: n }), n === null ? 'Đã bỏ giới hạn.' : 'Đã đặt giới hạn.')
+              await lenhDong(d.id, yeuCau('key.gioiHan', { id: d.id, gioiHanNgay: n }), n === null ? 'Đã bỏ giới hạn.' : 'Đã đặt giới hạn.')
             }}
           >
             Đặt giới hạn
@@ -306,7 +410,14 @@ function TabKey() {
               tone="danger"
               onPress={async () => {
                 set(xoaChoAtom, null)
-                await lenh(yeuCau('key.xoa', { id: d.id }), 'Đã xóa key.')
+                const kq = await yeuCau('key.xoa', { id: d.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+                if (kq.ok) {
+                  // Dòng biến mất là đủ thấy; bỏ câu «Đã lưu key (dòng mới…)» cũ để không nói sai (kiểm mù NHẸ 4).
+                  set(ketQuaLuu, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })
+                  const { [d.id]: _bo, ...con } = read(kqDong)
+                  set(kqDong, con)
+                } else set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: chu(kq.ma) } })
+                await tai()
               }}
             >
               Xác nhận xóa
@@ -316,6 +427,11 @@ function TabKey() {
               Xóa
             </Button>
           )}
+          {read(kqDong)[d.id] ? (
+            <Text size="sm" tone={read(kqDong)[d.id].tone === 'success' ? 'success' : 'danger'}>
+              {read(kqDong)[d.id].chu}
+            </Text>
+          ) : null}
         </Row>
       ))}
     </Stack>
@@ -469,12 +585,12 @@ export default function Panel() {
   return (
     <Stack gap="md">
       {tb ? <Callout tone={tb.tone}>{tb.chu}</Callout> : null}
-      <Tabs label="Key API" defaultValue="cong">
-        <Tab value="cong" label="Cổng">
-          <TabCong />
-        </Tab>
+      <Tabs label="Key API" defaultValue="key">
         <Tab value="key" label="Key">
           <TabKey />
+        </Tab>
+        <Tab value="cong" label="Cổng">
+          <TabCong />
         </Tab>
         <Tab value="chuoi" label="Chuỗi">
           <TabChuoi />

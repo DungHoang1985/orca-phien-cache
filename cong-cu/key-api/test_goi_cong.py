@@ -316,6 +316,25 @@ class Diem6(unittest.TestCase):
         self.assertNotIn('PHIEN_CACHE_BASE_URL', os.environ)
         self.assertIn(TOKEN.encode(), a.nhan())
 
+    def test_chay_opencode_lenh_cmd_cai_bang_npm(self):
+        # OpenCode cài bằng npm là tệp .cmd: phải chạy được khi gọi bằng tên trần (xác nhận hẹp PR #7).
+        import shutil as sh, tempfile
+        d = tempfile.mkdtemp()
+        with open(os.path.join(d, 'opencode-gia-thu.cmd'), 'w', encoding='ascii') as f:
+            f.write('@exit /b 7\r\n')
+        goc = os.environ['PATH']
+        os.environ['PATH'] = d + os.pathsep + goc
+        try:
+            ma = g.chay_opencode(['opencode-gia-thu'], cong=self.port, cho_phep=self.cho_phep, lay_token=lambda: TOKEN)
+        finally:
+            os.environ['PATH'] = goc
+            sh.rmtree(d, ignore_errors=True)
+        self.assertEqual(ma, 7)
+
+    def test_chay_opencode_khong_co_lenh_bao_ro(self):
+        with self.assertRaises(g.KhongTimThayLenh):
+            g.chay_opencode(['khong-co-lenh-nay-xyz'], cong=self.port, cho_phep=self.cho_phep, lay_token=lambda: TOKEN)
+
 
 if __name__ == '__main__':
     unittest.main()

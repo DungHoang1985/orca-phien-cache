@@ -339,6 +339,9 @@ test('Codex lần 4 ca 4c: key trong danh mục đọc ra null: hiện mất key
   const ds = await b.rq('key.ds')
   assert.equal(ds.keys[0].matKhoa, true)
   assert.deepEqual(await b.rq('model.dat', { dich: 'groq/MNopQRstUVwx', bat: true }), { ok: false, ma: 'nap_thieu' })
+  // KhoGhi từ chối: worker vẫn ghi log MÃ kết quả (kiểm mù PR #7, NHẸ 7); lệnh đọc không ghi log.
+  assert.ok(b.w.logs.some((l) => l.includes('[key] model.dat nap_thieu')), 'không ghi log khi KhoGhi từ chối')
+  assert.equal(b.w.logs.some((l) => /\[key\] (key\.ds|chuoi\.ds|cong\.trangThai|km\.ds)\b/.test(l)), false, 'ghi log cả lệnh đọc')
   assert.deepEqual(coManh(host.data().storage, [K]), [])
   assert.deepEqual(await b.rq('key.xoa', { id: ID }), { ok: true })
   assert.deepEqual(await b.rq('model.dat', { dich: 'groq/m2', bat: true }), { ok: true })
