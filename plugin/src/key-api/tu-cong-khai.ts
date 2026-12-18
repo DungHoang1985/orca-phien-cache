@@ -36,7 +36,7 @@ const MA = [
   'kho_khoa', 'nha_sai', 'gioi_han_sai', 'xoa_loi', 'model_sai', 'model_giong_key', 'ten_sai', 'dich_sai',
   'giong_key', 'nhom_sai', 'so_sai', 'ten_mien_sai', 'da_tat', 'cred_loi', 'da_thu_hoi', 'thu_hoi_chua_het',
   'khong_ket_noi', 'key_trung_du_lieu', 'quet_loi', 'nap_thieu', 'mat_khoa', 'thieu_api', 'loi_goi', 'khong_bao_ve',
-  'not_permitted', 'os-keyring', 'da-che', 'mac-dinh', 'chuoi:', 'ten_da_che'
+  'not_permitted', 'os-keyring', 'da-che', 'mac-dinh', 'chuoi:', 'ten_da_che', 'key_khac_nha'
 ]
 
 /** Tiền tố công khai, giống nhau ở mọi key của một nhà. */

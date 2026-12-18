@@ -75,11 +75,12 @@ const MA_CHU: Record<string, string> = {
   loi_goi: 'Không kiểm được bảo vệ kho: đã khóa ghi key và không chạy cổng.',
   khong_bao_ve: 'Kho bí mật không có kho khóa của hệ điều hành: đã khóa ghi key và không chạy cổng.',
   nha_sai: 'Chưa chọn nhà cung cấp.',
-  key_sai_dinh_dang: 'Key không đúng định dạng (12–512 ký tự in được, không có khoảng trắng).',
+  key_sai_dinh_dang: 'Key không đúng định dạng: cần 12–512 ký tự, không có khoảng trắng ở giữa. Chép lại nguyên key từ trang của nhà cung cấp rồi dán.',
   nhan_sai: 'Nhãn chỉ gồm chữ, số, khoảng trắng, _ . - (tối đa 32 ký tự).',
   nhan_giong_key: 'Nhãn trông giống key (dán nhầm?). Đặt nhãn ngắn, dễ đọc.',
   du_an_sai: 'Tên dự án chỉ gồm chữ không dấu, số, _ . -',
   key_trung: 'Key này đã có.',
+  key_khac_nha: 'Key này trông như key của nhà khác (theo phần đầu của key). Chọn đúng nhà cung cấp ở ô trên rồi bấm «Lưu key» lại.',
   luu_loi: 'Không lưu được vào kho bí mật.',
   cred_loi: 'Không ghi được token vào Windows Credential Manager.',
   thu_hoi_chua_het: 'Thu hồi chưa xóa hết ở một nơi; bấm lại.',
@@ -129,7 +130,9 @@ export function setup(ctx: PanelContext): void {
 }
 
 async function themKey(): Promise<void> {
-  const khoa = read(khoaNhap)
+  set(ketQuaLuu, { tone: 'neutral', chu: 'Đang lưu…' })
+  // Bỏ khoảng trắng / xuống dòng thừa ở hai đầu (dán từ trang web hay kèm theo).
+  const khoa = read(khoaNhap).trim()
   // Xóa ô nhập NGAY, cả khi thêm thất bại.
   set(khoaNhap, '')
   const kq = await yeuCau('key.them', { nha: read(nhaNhap), nhan: read(nhanNhap), khoa, duAn: read(duAnNhap) || undefined }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
@@ -253,6 +256,7 @@ function ThongTinNha({ linkKey }: { linkKey: string | null }) {
 }
 
 async function thuKey(id: string): Promise<void> {
+  set(thuKq, { ...read(thuKq), [id]: { ok: false, chu: 'đang thử…' } })
   const kq = await yeuCau('key.thu', { id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
   set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma) } })
 }
@@ -324,7 +328,7 @@ function TabKey() {
             Thử key
           </Button>
           {read(thuKq)[d.id] ? (
-            <Badge tone={read(thuKq)[d.id].ok ? 'success' : 'danger'}>{read(thuKq)[d.id].ok ? 'ĐẠT: key dùng được' : `LỖI: ${read(thuKq)[d.id].chu}`}</Badge>
+            <Badge tone={read(thuKq)[d.id].ok ? 'success' : 'danger'}>{read(thuKq)[d.id].ok ? 'ĐẠT: key dùng được' : read(thuKq)[d.id].chu === 'đang thử…' ? 'đang thử…' : `LỖI: ${read(thuKq)[d.id].chu}`}</Badge>
           ) : null}
           <Input
             label={`Giới hạn lượt/ngày ${d.nhan}`}

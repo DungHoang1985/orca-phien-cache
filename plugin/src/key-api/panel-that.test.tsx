@@ -98,3 +98,24 @@ test('«Thử key» báo ĐẠT / LỖI kèm lý do', async () => {
   assert.ok(s.includes('LỖI') && s.includes('401'), 'không báo LỖI kèm lý do')
   void choiceOk
 })
+
+test('dán key kèm khoảng trắng / xuống dòng ở hai đầu (hay gặp khi chép từ web) → vẫn lưu được', async () => {
+  const { p } = await dung()
+  const k = 'sk-or-v1-' + keyGia()
+  await p.type({ label: 'Key' }, `  ${k}\n`)
+  await p.press({ type: 'Button', text: 'Lưu key' })
+  await p.settled()
+  assert.ok(chuCua(p).includes('Đã lưu key'))
+  assert.ok(chuCua(p).includes('…' + k.slice(-4)))
+})
+
+test('chọn nhầm nhà (Groq) mà dán key OpenRouter → không lưu, câu hướng dẫn chọn đúng nhà hiện cạnh nút', async () => {
+  const { p } = await dung()
+  await p.select({ label: 'Nhà cung cấp' }, 'groq')
+  await p.type({ label: 'Key' }, 'sk-or-v1-' + keyGia())
+  await p.press({ type: 'Button', text: 'Lưu key' })
+  await p.settled()
+  const s = chuCua(p)
+  assert.ok(s.includes('Chưa lưu') && s.includes('Chọn đúng nhà cung cấp'))
+  assert.ok(s.includes('Chưa có key'))
+})

@@ -35,6 +35,14 @@ export const MAU_NHAN = /^[\p{L}\p{N} _.-]{1,32}$/u
 export const MAU_KHOA = /^[\x21-\x7E]{12,512}$/
 export const MAU_DU_AN = /^[A-Za-z0-9_.-]{1,32}$/
 
+/** Tiền tố công khai của key một số nhà: key mang tiền tố của nhà KHÁC thì không nhận (chọn nhầm nhà sẽ gửi key
+ *  sang máy chủ của nhà khác khi «Thử key» / gọi cổng). Muse soát sơ bộ PR #7. */
+export const TIEN_TO_NHA: Record<string, readonly string[]> = { openrouter: ['sk-or-'], groq: ['gsk_'], nvidia: ['nvapi-'], google: ['AIza'] }
+export function nhaCuaTienTo(khoa: string): string | null {
+  for (const [nha, ds] of Object.entries(TIEN_TO_NHA)) if (ds.some((t) => khoa.startsWith(t))) return nha
+  return null
+}
+
 /** Kiểm nhãn tự nhập: mẫu cho phép; không có chuỗi chữ/số liền ≥ 16; không chứa phần ≥ 8 ký tự của key. */
 export function kiemNhan(nhan: string, khoa: string, che: BoChe): string | null {
   if (typeof nhan !== 'string' || !MAU_NHAN.test(nhan)) return 'nhan_sai'
@@ -230,6 +238,8 @@ export class KhoKey {
     if (!this.napDu) return { ok: false, ma: 'nap_thieu' }
     if (!laNha(o.nha)) return { ok: false, ma: 'nha_sai' }
     if (typeof o.khoa !== 'string' || !MAU_KHOA.test(o.khoa)) return { ok: false, ma: 'key_sai_dinh_dang' }
+    const nhaTienTo = nhaCuaTienTo(o.khoa)
+    if (nhaTienTo && nhaTienTo !== o.nha) return { ok: false, ma: 'key_khac_nha' }
     // Nhãn để trống: tự đặt «<nhà> <số>» (người không chuyên không phải đoán ô nào bắt buộc; anh Dũng 18/12/2026).
     const nhan = typeof o.nhan === 'string' && o.nhan.trim() ? o.nhan : `${o.nha} ${this.meta.filter((m) => m.nha === o.nha).length + 1}`.slice(0, 32)
     const ln = kiemNhan(nhan, o.khoa, this.che)
