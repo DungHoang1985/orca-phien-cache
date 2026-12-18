@@ -1,9 +1,20 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 18/12/2026 ~00:30 (lần 5, nguyên nhân gốc lọt key). Trước đó: 17/12/2026 ~20:15 (lọc ở điểm ra).
+Cập nhật: 18/12/2026 ~23:40 (PR #7 đã gộp và nạp). Trước đó: 18/12/2026 ~17:55 (PR #6 đã gộp).
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
+
+## 18/12/2026 ~23:40 — PR #7 ĐÃ GỘP (luồng bảng Key API), đã nạp vào Orca (task_ced373f21096)
+
+Viết 18/12/2026 ~23:40. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3 origin/main`, `orca plugin list --json`, `orca plugin logs local.phien-cache`, cổng 3101).
+Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration`, `agent-skills:frontend-ui-engineering`, `ux-ui-audit:ux-ui-audit`, `agent-skills:security-and-hardening`.
+- Thủy Còi gộp bằng merge commit `c3738922` (head `43a4926`). Người soát: Sonnet kiểm mù (1 NẶNG, 4 VỪA) → xác nhận hẹp lần 1 (CHƯA ĐẠT: lệnh `.cmd`, 5 phép thử hở) → lần 2 ĐẠT; Duet vòng 1 DUYỆT kèm 1 VỪA (`sk-` trơn), đã sửa.
+- Đã sửa: «Thử key» chỉ hỏi điểm cần xác thực (OpenRouter `/key`; NVIDIA không có → «CHƯA KIỂM ĐƯỢC», không gửi key; đo 18/12: OpenRouter/NVIDIA `/models` trả 200 cả khi không key); lưu key đầu tiên tự tạo token nội bộ; Bước 3 chỉ `goi_cong.py opencode -- opencode` + mẫu `opencode.json`, cổng theo Cài đặt; `goi_cong.py` tìm lệnh bằng `shutil.which` (OpenCode npm là `.cmd`); chặn dán nhầm (`csk-`, `sk-` trơn, `TÊN=`, `$env:`, `apikey=`, nháy, `Bearer`); lỗi thao tác hiện tại dòng key; nhãn tự đặt không trùng.
+- Kiểm: `orca plugin test plugin` 284/284; tsc sạch; `test_goi_cong.py` 14/14, `test_vong1.py` đạt; ca cố ý sai `lb-1..27` 27/27, `xn-1..13` 13/13, `py-2` trượt đúng.
+- Nạp: `D:/orca-phien-cache` fast-forward lên `c3738922`; `orca plugin dev reload` → running, restarts 0, không cần duyệt quyền lại; Orca nghe `127.0.0.1:3101`. Log có dòng cũ `[loi] sapNguoi.json ENOENT` (phần Phiên & cache, có từ trước, chưa xét).
+- **Chưa làm:** chụp giao diện thật (để sáng 19/12 khi anh thu nhỏ Orca được: `orca plugin shot --act` cần cửa sổ Orca ẩn); anh thử với key thật.
+- **Nhánh lớn** `DungHoang1985/key-api-vong-tiep-2`: đã đưa lên PR #7 (worktree `C:/Users/Admin/orca/workspaces/orca-phien-cache/vt2-rebase`, nhánh cục bộ `vt2-rebase`), thêm model đề xuất có nhãn việc, ca cố ý sai cho «Nhà khác…»/khuyến mại/key chờ xóa, 3 NHẸ về chữ của Sonnet. Bàn giao chi tiết ghi trong TIEN-DO của nhánh đó.
 
 ## 18/12/2026 ~17:55 — PR #6 ĐÃ GỘP, tab Key API đã nạp vào Orca
 
