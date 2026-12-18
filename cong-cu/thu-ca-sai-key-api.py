@@ -250,7 +250,7 @@ CA: list[tuple] = [
     ('lb-27: xóa key mà câu «Đã lưu key (dòng mới…)» còn nguyên', 'plugin', K + 'panel.tsx', "                  set(ketQuaLuu, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })\n", ''),
     ('py-2: chạy OpenCode không tìm đuôi .cmd (npm)', 'py', 'goi_cong.py', 'subprocess.Popen(phan_giai_lenh(lenh, env), env=env', 'subprocess.Popen(lenh, env=env'),
     # Xác nhận hẹp PR #7 (Sonnet) + Duet vòng 1.
-    ('xn-1: nhận key sk- trơn dưới nhà không dùng sk-', 'plugin', K + 'kho-key.ts', "    if (o.khoa.startsWith('sk-') && !nhaTienTo && !NHA_DUNG_SK.has(o.nha)) return { ok: false, ma: 'key_khac_nha' }\n", ''),
+    ('xn-1: nhận key sk- trơn dưới nhà không dùng sk-', 'plugin', K + 'kho-key.ts', "    if (o.khoa.startsWith('sk-') && !nhaTienTo && !nhanSkTron(String(o.nha))) return { ok: false, ma: 'key_khac_nha' }\n", ''),
     ('xn-2: nhận dạng $env: / apikey= / token=', 'plugin', K + 'kho-key.ts', " || /^(api[-_]?key|key|token|secret)\\s*[:=]/i.test(khoa)) return 'key_dang_bien'", ") return 'key_dang_bien'"),
     ('xn-3: nhận dạng Bearer', 'plugin', K + 'kho-key.ts', "  if (/^bearer\\b|^bearer(?=[A-Za-z0-9])/i.test(khoa)) return 'key_dang_bearer'\n", ''),
     ('xn-4: nhãn tự đặt đếm số dòng (trùng sau khi xóa)', 'plugin', K + 'kho-key.ts', '`${o.nha} ${Math.max(0, ...soCo) + 1}`', '`${o.nha} ${this.meta.filter((m) => m.nha === o.nha).length + 1}`'),
@@ -262,7 +262,7 @@ CA: list[tuple] = [
     ('xn-10: không ghi log khi KhoGhi từ chối', 'plugin', K + 'worker-key.ts', '          ra = { ok: false, ma: e.ma } as O\n          log(`[key] ${ten} ${e.ma}`)\n', '          ra = { ok: false, ma: e.ma } as O\n'),
     ('xn-11: ghi log cả lệnh đọc', 'plugin', K + 'worker-key.ts', '        if (!LENH_DOC.has(ten)) log(`[key] ${ten} ${(ra', '        if (true) log(`[key] ${ten} ${(ra'),
     ('xn-12: cột Lỗi gần nhất hiện mã', 'plugin', K + 'panel.tsx', "                loi: d.maLoi ? chu(d.maLoi) : '—'", "                loi: d.maLoi ? d.maLoi : '—'"),
-    ('xn-13: bỏ nút Trang lấy key', 'plugin', K + 'panel.tsx', '          <ThongTinNha linkKey=', '          <ThongTinNha linkKey={null} k='),
+    ('xn-13: bỏ nút Trang lấy key', 'plugin', K + 'panel.tsx', '          <ThongTinNha n={ch?.nha.find(', '          <ThongTinNha n={null} k={ch?.nha.find('),
     # Vòng tiếp (nhánh lớn): tin khuyến mại, nhà mới, «Nhà khác…», key chờ xóa đọc lỗi (bàn giao 18/12 ~23:30).
     ('vt-1: nhà tự nhập CHƯA xác nhận vẫn nhận key (baseCua)', 'plugin', K + 'nha-cung-cap.ts', '  if (!n || (n.tuNhap && !n.daXacNhan)) return null\n', '  if (!n) return null\n'),
     ('vt-2: danh sách đích có nhà chưa xác nhận', 'plugin', K + 'nha-cung-cap.ts', '    .filter((n) => !n.tuNhap || n.daXacNhan)\n', ''),
@@ -279,6 +279,7 @@ CA: list[tuple] = [
     ('vt-13: ngày kiểm hỏng coi như mới', 'plugin', K + 'khuyen-mai-kieu.ts', '  return n === null || n > KM_CU_SAU_NGAY', '  return n !== null && n > KM_CU_SAU_NGAY'),
     ('vt-14: SambaNova (/models mở) lại thử /models', 'plugin', K + 'nha-cung-cap.ts', "trungGian: false, diemThu: null /* /models trả 200", "trungGian: false, diemThu: '/models' /* /models trả 200"),
     ('vt-15: nhà tự nhập thử /models (có thể mở cho mọi ai)', 'plugin', K + 'nha-cung-cap.ts', 'daXacNhan: n.daXacNhan === true, diemThu: null }', "daXacNhan: n.daXacNhan === true, diemThu: '/models' }"),
+    ('vt-16: Alibaba (key sk-) bị chặn', 'plugin', K + 'kho-key.ts', "new Set<string>(['alibaba'])", 'new Set<string>([])'),
     # Danh sách model đề xuất (model-de-xuat.ts).
     ('md-1: chuỗi gợi ý ghi đè chuỗi anh đã sửa', 'plugin', K + 'worker-key.ts', '{ ...goiY, ...locChuoi(c as unknown as Record<string, Chuoi>) }', '{ ...locChuoi(c as unknown as Record<string, Chuoi>), ...goiY }'),
     ('md-2: bật lại model anh đã tắt', 'plugin', K + 'worker-key.ts', '{ ...Object.fromEntries([...deXuat].map((d) => [d, true])), ...daLuu }', '{ ...daLuu, ...Object.fromEntries([...deXuat].map((d) => [d, true])) }'),

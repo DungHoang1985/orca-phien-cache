@@ -198,3 +198,11 @@ test('«Thử» trên nhà trả 404 cho /models → thu_khong_ho_tro (không k�
   const id = ((await w.request('key.ds', undefined, KEY_PANEL)) as any).keys[0].id
   assert.deepEqual(await w.request('key.thu', { id }, KEY_PANEL), { ok: false, ma: 'thu_khong_ho_tro' })
 })
+
+test('Alibaba (DashScope) dùng key sk-…: lưu được; cùng key đó dưới Groq bị chặn (nhà khác)', async () => {
+  const host = hostMoi()
+  const w = await dungWorker(host)
+  const k = 'sk-' + keyThuong()
+  assert.deepEqual(await w.request('key.them', { nha: 'groq', nhan: 'g', khoa: k }, KEY_PANEL), { ok: false, ma: 'key_khac_nha' })
+  assert.deepEqual(await w.request('key.them', { nha: 'alibaba', nhan: 'a', khoa: k }, KEY_PANEL), { ok: true })
+})

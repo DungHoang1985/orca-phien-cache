@@ -43,8 +43,10 @@ export const TIEN_TO_NHA: Record<string, readonly string[]> = { openrouter: ['sk
 /** Tiền tố key của dịch vụ plugin KHÔNG hỗ trợ (OpenAI, Anthropic, GitHub, Hugging Face, xAI): nhận dưới nhà nào cũng là
  *  gửi nhầm key sang máy chủ khác (kiểm mù PR #7, VỪA 3). */
 export const TIEN_TO_LA: readonly string[] = ['sk-proj-', 'sk-svcacct-', 'sk-admin-', 'sk-ant-', 'ghp_', 'gho_', 'github_pat_', 'hf_', 'xai-']
-/** Nhà mà key có thể bắt đầu bằng `sk-` trơn. Chưa nhà nào (nhánh lớn: Alibaba DashScope dùng `sk-`, thêm vào đây). */
-export const NHA_DUNG_SK: ReadonlySet<string> = new Set<string>([])
+/** Nhà mà key có thể bắt đầu bằng `sk-` trơn: Alibaba Model Studio (DashScope, key dạng `sk-…`). Nhà tự nhập
+ *  («Nhà khác…») không rõ dạng key nên cũng nhận. */
+export const NHA_DUNG_SK: ReadonlySet<string> = new Set<string>(['alibaba'])
+const nhanSkTron = (nha: string) => NHA_DUNG_SK.has(nha) || nha.startsWith('khac-')
 export function nhaCuaTienTo(khoa: string): string | null {
   for (const [nha, ds] of Object.entries(TIEN_TO_NHA)) if (ds.some((t) => khoa.startsWith(t))) return nha
   return null
@@ -279,7 +281,7 @@ export class KhoKey {
     const nhaTienTo = nhaCuaTienTo(o.khoa)
     if (nhaTienTo && nhaTienTo !== o.nha) return { ok: false, ma: 'key_khac_nha' }
     // `sk-…` trơn (OpenAI, DeepSeek… không phải `sk-or-`): không nhà nào trong danh sách dùng tiền tố này (Duet vòng 1).
-    if (o.khoa.startsWith('sk-') && !nhaTienTo && !NHA_DUNG_SK.has(o.nha)) return { ok: false, ma: 'key_khac_nha' }
+    if (o.khoa.startsWith('sk-') && !nhaTienTo && !nhanSkTron(String(o.nha))) return { ok: false, ma: 'key_khac_nha' }
     // Nhãn để trống: tự đặt «<nhà> <số>» (người không chuyên không phải đoán ô nào bắt buộc; anh Dũng 18/12/2026).
     // Số = số lớn nhất đang có + 1 (đếm số dòng thì xóa key giữa chừng sẽ đặt trùng nhãn: kiểm mù NHẸ 3, Duet vòng 1).
     const soCo = this.meta.map((m) => (m.nhan.startsWith(`${o.nha} `) ? Number(m.nhan.slice(String(o.nha).length + 1)) : 0)).filter((x) => Number.isInteger(x) && x > 0)
