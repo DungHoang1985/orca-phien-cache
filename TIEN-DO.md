@@ -5,6 +5,20 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 ~00:30 — nhánh lớn `key-api-vong-tiep-2` trên main mới (task_ced373f21096)
+
+Viết 19/12/2026 ~00:30. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -5 origin/DungHoang1985/key-api-vong-tiep-2`, PR nháp của nhánh, `orca plugin list --json`, kết quả nhóm ca cố ý sai ở dưới).
+Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration`, `agent-skills:security-and-hardening` (phần «Nhà khác…»), `agent-skills:test-driven-development`.
+- Worktree: `C:/Users/Admin/orca/workspaces/orca-phien-cache/vt2-rebase` (nhánh cục bộ `vt2-rebase`, đẩy lên `DungHoang1985/key-api-vong-tiep-2`). Worktree cũ `…/key-api-vong-tiep` còn trỏ bản cũ `f734987`, không dùng nữa.
+- Đã làm thêm sau bàn giao 23:30:
+  1. Đưa nhánh lên main `c3738922` (PR #7 đã gộp); mỗi nhà mới có `diemThu` (đo 18/12 bằng key bịa: Z.ai/Cohere/Alibaba/Nebius `/models` 401; SambaNova 200 cả khi không key, Cloudflare 405 → «chưa kiểm được»; nhà tự nhập cũng «chưa kiểm được»). Alibaba nhận key `sk-` (`NHA_DUNG_SK`).
+  2. `model-de-xuat.ts`: 20 model đã đối chiếu, nhãn việc, thứ tự xoay; `chuoi:mac-dinh` chỉ OpenRouter (anh chốt 17/12), thêm `viet-ma`, `tieng-viet`, `doc-dai`; nhóm dự phòng tắt; không ghi đè lựa chọn của anh. Phép thử `model-de-xuat.test.ts`.
+  3. Ca cố ý sai mới: `vt-1..16` («Nhà khác…», khuyến mại, key chờ xóa, SambaNova), `md-1..8` (model đề xuất), `xn-13` neo lại; `--kiem-doan` 190 ca đều thấy đoạn cần đổi. `thu-ca-sai.sh`: ca «sap-nguoi: capNhat không xếp hàng».
+  4. 3 NHẸ chữ của Sonnet (câu riêng cho `sk-` trơn, nói rõ đường dẫn, mẫu `opencode.json` đầy đủ).
+  5. `[loi] sapNguoi.json ENOENT`: do `capNhat` chạy chồng, dùng chung tệp tạm → `TepSapNguoi` xếp hàng (may.ts). Không phải «thiếu tệp lần đầu».
+- Kiểm: `orca plugin test plugin` 302/302 (trước mục 4–5; cần chạy lại). Trọn ca cố ý sai 12 nhóm đang chạy: kết quả ở `C:/Users/Admin/AppData/Local/Temp/claude/s/434113075034/scratchpad/vt2-nhom.txt` (dòng `== nhom i/12`; tìm `HỞ`/`HỎNG`).
+- **Còn lại:** đọc kết quả 12 nhóm, bịt ca HỞ; chạy lại `orca plugin test plugin`; cập nhật số trong PR nháp; kiểm mù (Codex phần A; phần B «Nhà khác…» riêng). Chụp giao diện sáng 19/12.
+
 ## 18/12/2026 ~23:40 — PR #7 ĐÃ GỘP (luồng bảng Key API), đã nạp vào Orca (task_ced373f21096)
 
 Viết 18/12/2026 ~23:40. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3 origin/main`, `orca plugin list --json`, `orca plugin logs local.phien-cache`, cổng 3101).
