@@ -5,6 +5,42 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 18/12/2026 ~23:30 — vòng tiếp Key API (task_390d294e3a53), dừng vì phiên vượt 400K token
+
+Viết 18/12/2026 ~23:30. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`gh pr view 7`, `git log -4 origin/DungHoang1985/key-api-vong-tiep-2`, `orca plugin list --json`, `orca plugin logs local.phien-cache`).
+Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration`, `agent-skills:frontend-ui-engineering`, `ux-ui-audit:ux-ui-audit`, `agent-skills:security-and-hardening` (phần «Nhà khác»).
+
+### PR #7 (nhánh `DungHoang1985/key-api-luong-bang`, head `ee364e78`): ưu tiên, anh Dũng không thêm được key OpenRouter
+- Nguyên nhân gốc (chụp bảng thật bằng `orca plugin shot`; worker và cổng 3101 chạy bình thường): bảng mở ở thẻ «Cổng»; nút «Thêm»; Nhãn bắt buộc mà không ghi rõ; lỗi chỉ hiện ở đầu bảng, ô key bị xóa trắng; worker không ghi log kết quả `key.them`.
+- Đã sửa: bảng mở ở thẻ Key, hướng dẫn 3 bước, nút «Lưu key», nhãn tự đặt, kết quả dưới nút, «Thử key» ĐẠT/LỖI, cắt khoảng trắng khi dán, chặn key mang tiền tố nhà khác (`key_khac_nha`), log mã lệnh (không ghi đầu vào), model mặc định mới (OpenRouter đã gỡ `meta-llama/llama-3.3-70b-instruct:free`). 264/264; ca cố ý sai `lb-1..lb-9` trượt đúng.
+- Kiểm mù: Codex hết hạn mức 5 giờ (đặt lại 01:04 19/12). Phiên Claude Sonnet dạng terminal `term_8f169d1e` đang kiểm mù; kết quả ghi vào `C:/Users/Admin/AppData/Local/Temp/claude/s/520175839482/scratchpad/kiem-mu-pr7.md` (chưa có lúc viết bàn giao). Đọc kết quả, sửa điểm NẶNG/VỪA, rồi nhả và đóng terminal đó.
+- Thủy Còi chọn: chờ kiểm mù đạt → Thủy Còi gộp và nạp → anh thu nhỏ Orca → chụp đủ trạng thái (`orca plugin shot --act` cần cửa sổ Orca ẩn) → xin ý kiến soát trải nghiệm từ Codex, Antigravity, Grok (ảnh + cách làm) và Muse (cách làm + mô tả chữ) → gộp thành bảng, sửa điểm NẶNG/VỪA, chụp lại. Mọi tác tử mở dạng terminal, xong thì nhả ngay.
+- Đã soạn sẵn: `docs/key-api/MO-TA-MAN-HINH-PR7.txt` (8 màn hình, dựng từ bộ kiểm bảng nối với worker thật). Bản nháp «Cách dùng tab Key API» ở `C:/Users/Admin/AppData/Local/Temp/claude/s/520175839482/scratchpad/wt-luong/docs/key-api/CACH-DUNG.md` (worktree tạm của PR #7, chưa commit). Muốn giữ thì chép vào `docs/key-api/`, rồi `git worktree remove` worktree tạm đó.
+
+### Nhánh lớn `DungHoang1985/key-api-vong-tiep-2` (đã đưa lên trên PR #7; một commit WIP, chưa mở PR)
+Đã làm (tsc sạch; key-api 157/157 trước khi rebase, chưa chạy lại sau rebase):
+1. Nợ cổng: bỏ ca `v1-6`. `thu-ca-sai-key-api.py --kiem-doan` kiểm nhanh mọi ca tìm thấy đoạn cần đổi; 4 ca mẫu hỏng phải bị bắt; luôn chạy trước mọi lượt. Nó bắt được 5 ca py hỏng chỉ vì CRLF (đã sửa bằng `doc_tep`) và một ca bị làm hỏng khi sửa mã. Có thêm `--nhom i/n` để chạy theo nhóm nhỏ và `--liet-ke`.
+2. Nợ Duet: (a) `MA_CHU` đủ câu cho mọi mã; phép kiểm tĩnh `mọi mã worker trả bảng có câu giải thích`, có ca cố ý sai. (b) Key chờ xóa mà đọc lỗi không còn làm nạp thiếu; mỗi lần nạp thử xóa lại (`vong2.test.ts`; `diem-ra.test.ts` đổi kỳ vọng).
+3. Tin khuyến mại: `khuyen-mai-du-lieu.ts` (24 nhà, sinh bằng `cong-cu/cap_nhat_khuyen_mai.py --tu-tep`), `khuyen-mai-kieu.ts`. Bảng hiện khi bật `taiTinKhuyenMai`, có ngày kiểm, link nguồn, «cần cập nhật» khi quá 14 ngày. Script có `--muse`, `--kiem`, `--tu-kiem` (11 ca sai bị bắt).
+4. Nhà mới: Z.ai, Cloudflare (Account ID 32 hex), SambaNova, Cohere, Alibaba (tên miền cũ dashscope-intl, tài liệu ghi vẫn dùng được), Nebius; đã đối chiếu tài liệu chính thức. Mistral ghi chú «không còn miễn phí» (docs.mistral.ai xác nhận). «Thử key» gặp 404 thì báo `thu_khong_ho_tro`.
+5. «Nhà khác…» (5b): `nha.them`/`nha.xacNhan`/`nha.xoa`. URL https, tên miền công khai, không cổng, không `?`, kết thúc `/v1`. Chưa xác nhận thì cổng, `key.thu` và danh sách đích đều không gửi key. Cấu hình ở `keyApi.nhaKhac`. Còn key thì không xóa nhà được. Phép thử ở `vong2.test.ts`. **Cần kiểm mù riêng.**
+
+**Còn lại:**
+- Chạy lại `orca plugin test plugin` sau rebase.
+- Thêm ca cố ý sai cho mục 3–5: chưa xác nhận vẫn gửi; kiemBaseKhac bỏ kiểm IP; bỏ `baseCua` trong `goiMot`; key chờ xóa đọc lỗi vẫn chặn.
+- Chạy trọn ca cố ý sai theo nhóm: `--nhom 1/12` … `12/12`, mỗi nhóm một lượt qua `cho_may.py --nhe`.
+- Phần (3) model đề xuất: kết quả Muse ở `docs/key-api/model-de-xuat-muse-18-12.json`. Đối chiếu 18/12 thấy nhiều tên SAI:
+  - OpenRouter :free đang có: `nvidia/nemotron-3-ultra-550b-a55b:free`, `nvidia/nemotron-3.5-super-vl:free`, `z-ai/glm-5.3:free`, `google/gemma-4-31b-it:free`. KHÔNG có: `cohere/north-mini-code:free`, `z-ai/glm-4.7-flash:free`, `meta-llama/llama-3.3-70b-instruct:free`.
+  - Google miễn phí: `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.6-flash`.
+  - Groq: `qwen/qwen3.8-27b` (preview), `openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `llama-3.3-70b-versatile`.
+  - Cerebras: `qwen-3.8-27b`, `gpt-oss-120b`, `inkling-2-small`.
+  - SambaNova: `MiniMax-M3.1-Flash`, `GLM-5.3`, `gpt-oss-120b`, `gemma-4-31B-it`.
+  - Cohere: `command-a-plus-05-2026`, `command-a-reasoning-08-2025`.
+  - Cloudflare: trang ghi tên trần `qwen3.8-27b`, `gpt-oss-120b`, `gemma-4-26b-a4b-it`, `llama-3.3-70b-instruct-fp8-fast`; tiền tố `@cf/<org>/` chưa kiểm.
+  - NVIDIA: mã API chưa đối chiếu được (trang chỉ hiện tên ngắn).
+  - Việc tiếp: danh sách đề xuất có nhãn việc (viết mã, tiếng Việt, đọc dài), sắp thứ tự xoay; mặc định dùng danh sách đó; anh sửa được; có ca kiểm và ca cố ý sai.
+- Muse soát sơ bộ diff, mở PR, kiểm mù (Codex sau 01:04 19/12; riêng phần «Nhà khác»).
+
 ## 18/12/2026 ~17:55 — PR #6 ĐÃ GỘP, tab Key API đã nạp vào Orca
 
 **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3 origin/main`, `orca plugin list --json`, `orca plugin logs local.phien-cache`). Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`.
