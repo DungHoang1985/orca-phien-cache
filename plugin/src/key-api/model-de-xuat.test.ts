@@ -2,7 +2,8 @@
 // sửa không bị ghi đè; nhóm dự phòng TẮT (không tự gửi hội thoại sang nhà khác).
 import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { chuoiViec, dichMacDinh, DS_VIEC, MODEL_DE_XUAT, TEN_CHUOI_VIEC, TEN_SAI_DA_BIET } from './model-de-xuat'
-import { modelHopLe, MODEL_MOI, tachDich, NHA } from './nha-cung-cap'
+import { modelHopLe, MODEL_MOI, NHA, NHA_MAC_DINH, tachDich } from './nha-cung-cap'
+import { NHA_CHUOI_MAC_DINH } from './model-de-xuat'
 import { donDep } from './thu-chung'
 import { kichHoatKeyApi, tatKeyApi } from './worker-key'
 
@@ -52,6 +53,9 @@ test('mỗi việc có chuỗi gợi ý ≥ 1 đích, ≤ 12 đích, đúng th�
     assert.ok(c.every((d) => MODEL_DE_XUAT.find((m) => m.dich === d)!.viec.includes(v)))
   }
   assert.ok(dichMacDinh().length >= 2 && dichMacDinh().length <= 12)
+  // Chuỗi mặc định một nhà (anh chốt 17/12/2026), đúng nhà mặc định.
+  assert.equal(NHA_CHUOI_MAC_DINH, NHA_MAC_DINH)
+  assert.ok(dichMacDinh().every((d) => d.startsWith(`${NHA_MAC_DINH}/`)))
 })
 
 test('mới cài: chuoi:mac-dinh và chuỗi theo việc là danh sách đề xuất, model đề xuất đã bật, nhóm dự phòng TẮT', async () => {

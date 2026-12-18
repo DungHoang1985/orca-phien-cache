@@ -287,6 +287,7 @@ CA: list[tuple] = [
     ('md-5: model đề xuất thiếu nhãn việc', 'plugin', K + 'model-de-xuat.ts', "{ dich: 'google/gemini-4-hydrogen', viec: ['tieng-viet'] },", "{ dich: 'google/gemini-4-hydrogen', viec: [] },"),
     ('md-6: chuỗi theo việc không lọc theo nhãn', 'plugin', K + 'model-de-xuat.ts', '  return MODEL_DE_XUAT.filter((m) => m.viec.includes(v))\n', '  return MODEL_DE_XUAT.filter(() => v !== undefined)\n'),
     ('md-7: mới cài không bật model đề xuất', 'plugin', K + 'worker-key.ts', '    } else models = moi\n', '    } else models = Object.fromEntries(Object.keys(moi).map((k) => [k, false]))\n'),
+    ('md-8: chuỗi mặc định trộn nhiều nhà', 'plugin', K + 'model-de-xuat.ts', '  MODEL_DE_XUAT.filter((m) => m.dich.startsWith(`${NHA_CHUOI_MAC_DINH}/`))\n', '  MODEL_DE_XUAT.filter(() => NHA_CHUOI_MAC_DINH !== "")\n'),
 ]
 
 

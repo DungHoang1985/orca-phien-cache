@@ -215,7 +215,9 @@ test('chuỗi mặc định: một nhà duy nhất (OpenRouter), dự phòng t�
   const { w } = await dungWorker()
   try {
     const ch = await w.request('chuoi.ds', undefined, KEY_PANEL)
-    assert.deepEqual(Object.keys(ch.chuoi), ['mac-dinh'])
+    assert.deepEqual(Object.keys(ch.chuoi).sort(), ['doc-dai', 'mac-dinh', 'tieng-viet', 'viet-ma'])
+    for (const c of Object.values(ch.chuoi) as any[]) assert.equal(c.nhomDuPhong, null)
+    assert.ok(ch.chuoi['mac-dinh'].dich.length >= 2, 'mac-dinh chỉ có một model: không xoay được')
     assert.equal(ch.chuoi['mac-dinh'].nhomDuPhong, null)
     assert.ok(ch.chuoi['mac-dinh'].dich.every((d) => d.startsWith('openrouter/')))
     assert.equal(ch.nha.find((n) => n.id === 'openrouter')?.trungGian, true)

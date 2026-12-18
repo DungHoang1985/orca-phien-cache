@@ -56,8 +56,14 @@ export function chuoiViec(v: Viec): string[] {
     .map((m) => m.dich)
     .slice(0, 12)
 }
-/** `chuoi:mac-dinh`: mọi model đề xuất theo thứ tự xoay (tối đa 12). */
-export const dichMacDinh = (): string[] => MODEL_DE_XUAT.map((m) => m.dich).slice(0, 12)
+/** `chuoi:mac-dinh`: model đề xuất của MỘT nhà duy nhất, OpenRouter (anh Dũng chốt 17/12/2026: chuỗi mặc định một nhà,
+ *  dự phòng tắt), theo thứ tự xoay. Viết thẳng tên nhà ở đây để không nhập vòng với nha-cung-cap.ts (NHA_MAC_DINH);
+ *  phép thử giữ hai chỗ khớp nhau. */
+export const NHA_CHUOI_MAC_DINH = 'openrouter'
+export const dichMacDinh = (): string[] =>
+  MODEL_DE_XUAT.filter((m) => m.dich.startsWith(`${NHA_CHUOI_MAC_DINH}/`))
+    .map((m) => m.dich)
+    .slice(0, 12)
 
 /** Các bản `mac-dinh` mặc định cũ (anh chưa sửa thì nâng lên bản mới). */
 export const MAC_DINH_CU: readonly (readonly string[])[] = [
