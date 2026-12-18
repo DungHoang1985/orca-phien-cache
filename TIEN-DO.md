@@ -5,6 +5,16 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## 18/12/2026 ~17:55 — PR #6 ĐÃ GỘP, tab Key API đã nạp vào Orca
+
+**Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3 origin/main`, `orca plugin list --json`, `orca plugin logs local.phien-cache`). Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`.
+- Gộp bằng merge commit `b35a1837` (head `46a7209b`, Duet đã duyệt).
+- Cổng ca cố ý sai đủ 126 ca (hai đợt, không đổi mã): 124 trượt đúng, 1 trượt quá giờ (`dong() không đóng máy chủ`), 1 CA HỎNG `v1-6` (đoạn cần đổi không còn; `xh-9l` phủ).
+- Orca nạp `D:\orca-phien-cache\plugin` (bản dev). Đã lên 0.5.0, anh Dũng duyệt quyền mới `secrets:own`, fingerprint `ap1-4d2e62fdd17026b5e277884693dc2618`. Cổng nghe `127.0.0.1:3101`.
+- Làm ấm cache: công tắc đã lưu còn nguyên; lúc kiểm không phiên nào đang mở bật làm ấm nên chưa quan sát được lượt giữ ấm sau nạp lại.
+- `orca plugin dev request` không gọi được lệnh của tab Key API (`not_permitted`): CLI luôn lấy `contributionId` của bảng đầu tiên trong manifest. Bảng thật gửi đúng `key-api` (đọc mã Orca, chưa bấm thử).
+**Việc còn lại:** (1) PR sau: sửa/bỏ ca `v1-6` và thêm phép kiểm nhanh «mọi ca đều tìm thấy đoạn cần đổi» (ca hỏng đã gặp lần thứ hai); (2) anh thử tab với key thật.
+
 ## BÀN GIAO 18/12/2026 ~03:45 — chạy trọn ca cố ý sai trên bản cuối (PR #6, task_7a8abdd375c2)
 
 Viết 18/12/2026 ~03:45. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3`, PR #6, các lệnh kiểm ở bàn giao dưới). Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration`.
