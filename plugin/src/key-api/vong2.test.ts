@@ -133,7 +133,19 @@ test('5b: nhà khác CHƯA xác nhận: cổng và «Thử» không gửi key (m
   assert.equal(t2.status, 200)
   assert.equal(A.nhan.length, 1)
   assert.equal(A.nhan[0].headers.authorization, `Bearer ${K}`)
-  assert.deepEqual(await w.request('key.thu', { id: kid }, KEY_PANEL), { ok: true })
+  // Nhà tự nhập: không biết điểm nào của nó cần xác thực (/models có thể mở cho mọi ai) → «chưa kiểm được», không gửi key.
+  assert.deepEqual(await w.request('key.thu', { id: kid }, KEY_PANEL), { ok: false, ma: 'thu_chua_kiem_duoc' })
+  assert.equal(A.nhan.length, 1, '«Thử» đã gửi key tới nhà tự nhập')
+})
+
+test('SambaNova: /models trả 200 cả khi không key (đo 18/12/2026) → «Thử» báo chưa kiểm được, không gửi key', async () => {
+  const A = await mayGia((_q, r) => traJson(r, 200, { data: [] }))
+  const host = hostMoi()
+  const w = await dungWorker(host, { cfg: { baseUrl: { sambanova: A.url } }, dichThem: [A.url] })
+  assert.deepEqual(await w.request('key.them', { nha: 'sambanova', nhan: 's', khoa: keyThuong() }, KEY_PANEL), { ok: true })
+  const id = ((await w.request('key.ds', undefined, KEY_PANEL)) as any).keys[0].id
+  assert.deepEqual(await w.request('key.thu', { id }, KEY_PANEL), { ok: false, ma: 'thu_chua_kiem_duoc' })
+  assert.equal(A.nhan.length, 0)
 })
 
 test('5b: nhà khác qua khởi động lại giữ trạng thái xác nhận; mục storage sửa tay sai luật bị bỏ (không gửi key tới đó)', async () => {

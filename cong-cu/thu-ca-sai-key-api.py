@@ -227,7 +227,7 @@ CA: list[tuple] = [
     ('lb-5: kết quả lưu không hiện cạnh nút', 'plugin', K + 'panel.tsx', '          {read(ketQuaLuu) ? <Callout tone={read(ketQuaLuu)!.tone}>{read(ketQuaLuu)!.chu}</Callout> : null}\n', ''),
     ('lb-7: không cắt khoảng trắng khi dán key', 'plugin', K + 'panel.tsx', '  const khoa = read(khoaNhap).trim()', '  const khoa = read(khoaNhap)'),
     ('lb-8: nhận key mang tiền tố của nhà khác', 'plugin', K + 'kho-key.ts', "    if (nhaTienTo && nhaTienTo !== o.nha) return { ok: false, ma: 'key_khac_nha' }\n", ''),
-    ('lb-9: chuỗi mặc định vẫn trỏ model đã bị gỡ', 'plugin', K + 'worker-key.ts', '    if (md && md.dich.length === 1 && MAC_DINH_DA_GO.includes(md.dich[0])) {', '    if (false) {'),
+    ('lb-9: chuỗi mặc định vẫn trỏ model đã bị gỡ', 'plugin', K + 'worker-key.ts', '    if (md && MAC_DINH_CU.some((cu) => cu.length === md.dich.length && cu.every((x, i) => x === md.dich[i]))) {', '    if (false) {'),
     ('lb-6: «Thử key» không báo ĐẠT/LỖI', 'plugin', K + 'panel.tsx', "  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' } })", '  void kq'),
     # Sửa theo kiểm mù PR #7 (18/12/2026).
     ('lb-10: «Thử key» quay về GET /models (OpenRouter trả 200 cho key bịa)', 'plugin', K + 'worker-key.ts', '    const diem = nha?.diemThu\n', "    const diem = '/models'\n"),
@@ -263,6 +263,30 @@ CA: list[tuple] = [
     ('xn-11: ghi log cả lệnh đọc', 'plugin', K + 'worker-key.ts', '        if (!LENH_DOC.has(ten)) log(`[key] ${ten} ${(ra', '        if (true) log(`[key] ${ten} ${(ra'),
     ('xn-12: cột Lỗi gần nhất hiện mã', 'plugin', K + 'panel.tsx', "                loi: d.maLoi ? chu(d.maLoi) : '—'", "                loi: d.maLoi ? d.maLoi : '—'"),
     ('xn-13: bỏ nút Trang lấy key', 'plugin', K + 'panel.tsx', '          <ThongTinNha linkKey=', '          <ThongTinNha linkKey={null} k='),
+    # Vòng tiếp (nhánh lớn): tin khuyến mại, nhà mới, «Nhà khác…», key chờ xóa đọc lỗi (bàn giao 18/12 ~23:30).
+    ('vt-1: nhà tự nhập CHƯA xác nhận vẫn nhận key (baseCua)', 'plugin', K + 'nha-cung-cap.ts', '  if (!n || (n.tuNhap && !n.daXacNhan)) return null\n', '  if (!n) return null\n'),
+    ('vt-2: danh sách đích có nhà chưa xác nhận', 'plugin', K + 'nha-cung-cap.ts', '    .filter((n) => !n.tuNhap || n.daXacNhan)\n', ''),
+    ('vt-3: kiemBaseKhac nhận IP / tên máy lạ', 'plugin', K + 'nha-cung-cap.ts', 'if (!MAU_TEN_MAY.test(host) || DUOI_NOI_BO.test(host))', 'if (DUOI_NOI_BO.test(host))'),
+    ('vt-4: kiemBaseKhac nhận localhost / đuôi nội bộ', 'plugin', K + 'nha-cung-cap.ts', 'if (!MAU_TEN_MAY.test(host) || DUOI_NOI_BO.test(host))', 'if (!MAU_TEN_MAY.test(host))'),
+    ('vt-5: kiemBaseKhac nhận http', 'plugin', K + 'nha-cung-cap.ts', "  if (u.protocol !== 'https:') return { ok: false, ma: 'url_khong_https' }\n", ''),
+    ('vt-6: kiemBaseKhac nhận cổng / chuỗi truy vấn', 'plugin', K + 'nha-cung-cap.ts', 'u.username || u.password || u.search || u.hash || u.port', 'u.username || u.password || u.hash'),
+    ('vt-7: cổng bỏ baseCua (gửi key cả nhà chưa xác nhận)', 'plugin', K + 'cong.ts', '    return goc === null ? null : (this.cfg.baseUrl?.[key.nha] ?? goc)', '    return this.cfg.baseUrl?.[key.nha] ?? goc'),
+    ('vt-8: Thử key gửi key tới nhà chưa xác nhận', 'plugin', K + 'worker-key.ts', "    if (goc === null) return { ok: false, ma: 'nha_chua_xac_nhan' }\n", ''),
+    ('vt-9: nhà cần mã tài khoản nhận mã sai mẫu', 'plugin', K + 'nha-cung-cap.ts', "typeof taiKhoan === 'string' && MAU_TAI_KHOAN.test(taiKhoan) ?", "typeof taiKhoan === 'string' ?"),
+    ('vt-10: key chờ xóa đọc lỗi vẫn làm nạp thiếu', 'plugin', K + 'kho-key.ts', '        if (!m.choXoa) du = false\n', '        du = false\n'),
+    ('vt-11: key chờ xóa không thử xóa lại khi nạp', 'plugin', K + 'kho-key.ts', '      if (m.choXoa && !daXoa.has(m.id) && MAU_ID.test(m.id)) {', '      if (false) {'),
+    ('vt-12: tin khuyến mại cũ không báo «cần cập nhật»', 'plugin', K + 'khuyen-mai-kieu.ts', '  return n === null || n > KM_CU_SAU_NGAY', '  return n === null'),
+    ('vt-13: ngày kiểm hỏng coi như mới', 'plugin', K + 'khuyen-mai-kieu.ts', '  return n === null || n > KM_CU_SAU_NGAY', '  return n !== null && n > KM_CU_SAU_NGAY'),
+    ('vt-14: SambaNova (/models mở) lại thử /models', 'plugin', K + 'nha-cung-cap.ts', "trungGian: false, diemThu: null /* /models trả 200", "trungGian: false, diemThu: '/models' /* /models trả 200"),
+    ('vt-15: nhà tự nhập thử /models (có thể mở cho mọi ai)', 'plugin', K + 'nha-cung-cap.ts', 'daXacNhan: n.daXacNhan === true, diemThu: null }', "daXacNhan: n.daXacNhan === true, diemThu: '/models' }"),
+    # Danh sách model đề xuất (model-de-xuat.ts).
+    ('md-1: chuỗi gợi ý ghi đè chuỗi anh đã sửa', 'plugin', K + 'worker-key.ts', '{ ...goiY, ...locChuoi(c as unknown as Record<string, Chuoi>) }', '{ ...locChuoi(c as unknown as Record<string, Chuoi>), ...goiY }'),
+    ('md-2: bật lại model anh đã tắt', 'plugin', K + 'worker-key.ts', '{ ...Object.fromEntries([...deXuat].map((d) => [d, true])), ...daLuu }', '{ ...daLuu, ...Object.fromEntries([...deXuat].map((d) => [d, true])) }'),
+    ('md-3: chuỗi gợi ý tự bật gửi sang nhà khác', 'plugin', K + 'worker-key.ts', 'goiY[TEN_CHUOI_VIEC[v]] = { dich: chuoiViec(v), nhomDuPhong: null }', "goiY[TEN_CHUOI_VIEC[v]] = { dich: chuoiViec(v), nhomDuPhong: ['groq'] }"),
+    ('md-4: tên model sai (Muse) lọt vào đề xuất', 'plugin', K + 'model-de-xuat.ts', "  { dich: 'google/gemini-3.6-flash', viec: ['tieng-viet', 'doc-dai'] },\n", "  { dich: 'google/gemini-3.6-flash', viec: ['tieng-viet', 'doc-dai'] },\n  { dich: 'openrouter/z-ai/glm-4.7-flash:free', viec: ['ma'] },\n"),
+    ('md-5: model đề xuất thiếu nhãn việc', 'plugin', K + 'model-de-xuat.ts', "{ dich: 'google/gemini-4-hydrogen', viec: ['tieng-viet'] },", "{ dich: 'google/gemini-4-hydrogen', viec: [] },"),
+    ('md-6: chuỗi theo việc không lọc theo nhãn', 'plugin', K + 'model-de-xuat.ts', '  return MODEL_DE_XUAT.filter((m) => m.viec.includes(v))\n', '  return MODEL_DE_XUAT.filter(() => v !== undefined)\n'),
+    ('md-7: mới cài không bật model đề xuất', 'plugin', K + 'worker-key.ts', '    } else models = moi\n', '    } else models = Object.fromEntries(Object.keys(moi).map((k) => [k, false]))\n'),
 ]
 
 

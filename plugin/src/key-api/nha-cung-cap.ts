@@ -7,6 +7,8 @@
 // tên miền trên bảng (`daXacNhan`): cổng bỏ ứng viên, `key.thu` từ chối, danh sách đích của `goiRa` không có URL đó.
 // Cấu hình nhà (không có key) ở storage `keyApi.nhaKhac`; key vẫn chỉ ở kho bí mật.
 
+import { MODEL_DE_XUAT } from './model-de-xuat'
+
 export type IdNhaCo = 'google' | 'groq' | 'nvidia' | 'openrouter' | 'cerebras' | 'mistral' | 'zai' | 'cloudflare' | 'sambanova' | 'cohere' | 'alibaba' | 'nebius'
 /** Mã nhà: nhà có sẵn (IdNhaCo) hoặc nhà anh tự nhập (`khac-…`). */
 export type IdNha = string
@@ -209,22 +211,28 @@ export const idTuHost = (host: string) => `khac-${host.replace(/[^a-z0-9]+/g, '-
 /** Nhà mặc định của `chuoi:mac-dinh` (anh Dũng chốt 17/12/2026). */
 export const NHA_MAC_DINH: IdNhaCo = 'openrouter'
 
-/** Model mồi cho bảng (anh thêm/bớt trên bảng). Tên model của nhà, không có tiền tố nhà. */
-export const MODEL_MOI: Record<IdNhaCo, string[]> = {
-  // Kiểm openrouter.ai/models?max_price=0 ngày 18/12/2026: llama-3.3-70b-instruct:free đã bị gỡ; hai model dưới còn.
-  openrouter: ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free'],
-  google: ['gemini-2.5-flash'],
-  groq: ['llama-3.3-70b-versatile'],
+/** Model mồi cho bảng (anh thêm/bớt trên bảng). Tên model của nhà, không có tiền tố nhà.
+ *  Nhà có trong MODEL_DE_XUAT (tên đã đối chiếu 18/12/2026) lấy đúng các model đó; nhà khác giữ model mồi cũ. */
+const MOI_CU: Record<IdNhaCo, string[]> = {
+  openrouter: [],
+  google: [],
+  groq: [],
   nvidia: ['meta/llama-3.3-70b-instruct'],
-  cerebras: ['llama-3.3-70b'],
+  cerebras: [],
   mistral: ['mistral-small-latest'],
   zai: ['glm-4.5-flash'],
   cloudflare: ['@cf/qwen/qwen3-30b-a3b-fp8'],
-  sambanova: ['gemma-4-31B-it'],
-  cohere: ['command-a-plus-05-2026'],
+  sambanova: [],
+  cohere: [],
   alibaba: ['qwen-flash'],
   nebius: ['Qwen/Qwen3-30B-A3B-Instruct-2507']
 }
+export const MODEL_MOI: Record<IdNhaCo, string[]> = Object.fromEntries(
+  (Object.keys(MOI_CU) as IdNhaCo[]).map((n) => {
+    const dx = MODEL_DE_XUAT.filter((m) => m.dich.startsWith(`${n}/`)).map((m) => m.dich.slice(n.length + 1))
+    return [n, dx.length ? dx : MOI_CU[n]]
+  })
+) as Record<IdNhaCo, string[]>
 
 /** Model mặc định cũ đã bị nhà gỡ: chuỗi `mac-dinh` còn đúng nguyên bản cũ (anh chưa sửa) thì dùng mặc định mới
  *  (chỉ trong bộ nhớ, không sửa storage; lần anh sửa chuỗi sau sẽ ghi bản mới). */

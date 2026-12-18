@@ -595,6 +595,9 @@ function TabChuoi() {
       <Text size="sm" muted>
         Khách phải gọi rõ «nhà/model» hoặc «chuoi:tên». Model lạ bị từ chối; không có «auto».
       </Text>
+      <Text size="sm">
+        Chuỗi gợi ý có sẵn: «chuoi:mac-dinh» (mọi model đề xuất), «chuoi:viet-ma» (viết mã), «chuoi:tieng-viet» (trả lời tiếng Việt), «chuoi:doc-dai» (đọc tài liệu dài). Thứ tự là thứ tự xoay; sửa bằng nút «Lên», «Bỏ», «Thêm đích». Khi nhóm dự phòng tắt, chuỗi chỉ dùng nhà của đích đầu tiên.
+      </Text>
       {ch.models.map((m) => (
         <Switch key={m.dich} label={`${m.dich}${trungGian.has(m.dich.split('/')[0]) ? ' (trung gian: chuyển prompt cho bên thứ ba)' : ''}`} checked={m.bat} onChange={(b) => lenh(yeuCau('model.dat', { dich: m.dich, bat: b }), 'Đã lưu.')} />
       ))}

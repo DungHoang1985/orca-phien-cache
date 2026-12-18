@@ -13,6 +13,7 @@ import { giongBiMat, KhoKey, type GhiCred } from './kho-key'
 import { KhuyenMai, KM_DICH } from './khuyen-mai'
 import { MAU_TEN_MIEN } from './km-loc'
 import { jsonThuan, KhoGhi, LoiGhi } from './json-thuan'
+import { chuoiViec, dichMacDinh, DS_VIEC, MAC_DINH_CU, MODEL_DE_XUAT, TEN_CHUOI_VIEC } from './model-de-xuat'
 import {
   baseCua,
   canTaiKhoan,
@@ -24,12 +25,10 @@ import {
   kiemBaseKhac,
   kiemLinkKhac,
   laNha,
-  MAC_DINH_DA_GO,
   MAU_ID_KHAC,
   MAU_TEN_NHA,
   MODEL_MOI,
   nhaCua,
-  NHA_MAC_DINH,
   tachDich,
   TOI_DA_NHA_KHAC,
   type IdNha,
@@ -126,17 +125,24 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   }
   const napCauHinh = async () => {
     const m = await luuTru.get(KHOA_MODEL)
-    if (m && typeof m === 'object' && !Array.isArray(m)) models = Object.fromEntries(Object.entries(m).filter(([k, v]) => tachDich(k) && typeof v === 'boolean')) as Record<string, boolean>
-    else models = Object.fromEntries(DS_NHA.flatMap((n) => MODEL_MOI[n].map((x) => [`${n}/${x}`, n === NHA_MAC_DINH]))) as Record<string, boolean>
+    // Model đề xuất (model-de-xuat.ts) bật sẵn; model mồi khác tắt. Bảng đã lưu: GIỮ nguyên lựa chọn của anh, chỉ thêm
+    // model đề xuất chưa có (bật). Mọi model chỉ được gọi khi có key của nhà đó.
+    const deXuat = new Set(MODEL_DE_XUAT.map((x) => x.dich))
+    const moi = Object.fromEntries(DS_NHA.flatMap((n) => MODEL_MOI[n].map((x) => [`${n}/${x}`, deXuat.has(`${n}/${x}`)]))) as Record<string, boolean>
+    if (m && typeof m === 'object' && !Array.isArray(m)) {
+      const daLuu = Object.fromEntries(Object.entries(m).filter(([k, v]) => tachDich(k) && typeof v === 'boolean')) as Record<string, boolean>
+      models = { ...Object.fromEntries([...deXuat].map((d) => [d, true])), ...daLuu }
+    } else models = moi
+    // Chuỗi gợi ý: mac-dinh (mọi model đề xuất) và một chuỗi cho mỗi việc. Nhóm dự phòng TẮT: chỉ dùng nhà của đích đầu
+    // (không tự gửi hội thoại sang nhà khác; anh bật trên thẻ «Chuỗi»). Chuỗi anh đã có (kể cả đã sửa) không bị ghi đè.
+    const goiY: Record<string, Chuoi> = { 'mac-dinh': { dich: dichMacDinh(), nhomDuPhong: null } }
+    for (const v of DS_VIEC) goiY[TEN_CHUOI_VIEC[v]] = { dich: chuoiViec(v), nhomDuPhong: null }
     const c = await luuTru.get(KHOA_CHUOI)
-    if (c && typeof c === 'object' && !Array.isArray(c)) chuoi = locChuoi(c as unknown as Record<string, Chuoi>)
-    else chuoi = { 'mac-dinh': { dich: [`${NHA_MAC_DINH}/${MODEL_MOI[NHA_MAC_DINH][0]}`], nhomDuPhong: null } }
-    // Chuỗi mặc định còn trỏ model mặc định cũ đã bị nhà gỡ (anh chưa sửa): dùng model mặc định mới, bật nó.
+    chuoi = c && typeof c === 'object' && !Array.isArray(c) ? { ...goiY, ...locChuoi(c as unknown as Record<string, Chuoi>) } : goiY
+    // Chuỗi mặc định còn đúng bản mặc định cũ (anh chưa sửa; gồm bản trỏ model đã bị nhà gỡ): dùng bản gợi ý mới.
     const md = chuoi['mac-dinh']
-    if (md && md.dich.length === 1 && MAC_DINH_DA_GO.includes(md.dich[0])) {
-      const moi = `${NHA_MAC_DINH}/${MODEL_MOI[NHA_MAC_DINH][0]}`
-      chuoi = { ...chuoi, 'mac-dinh': { dich: [moi], nhomDuPhong: md.nhomDuPhong } }
-      models = { ...models, [moi]: true }
+    if (md && MAC_DINH_CU.some((cu) => cu.length === md.dich.length && cu.every((x, i) => x === md.dich[i]))) {
+      chuoi = { ...chuoi, 'mac-dinh': { dich: goiY['mac-dinh'].dich, nhomDuPhong: md.nhomDuPhong } }
     }
     const ns = (await luuTru.get(KHOA_NGAN_SACH)) as typeof nganSach | null
     if (ns && [ns.key, ns.nha, ns.tong].every((x) => Number.isInteger(x) && x >= 0 && x <= 1e6)) nganSach = { key: ns.key, nha: ns.nha, tong: ns.tong }

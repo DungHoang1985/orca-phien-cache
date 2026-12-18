@@ -6,6 +6,7 @@ import { afterEach, assert, mockHost, mount, mountWorker, test, type TestPanel, 
 import * as panelModule from './panel'
 import { choiceOk, donDep, keyGia, mayGia, traJson } from './thu-chung'
 import { kichHoatKeyApi, tatKeyApi, type TuyChonKeyApi } from './worker-key'
+import { dichMacDinh } from './model-de-xuat'
 
 let panel: TestPanel | undefined
 afterEach(async () => {
@@ -134,7 +135,8 @@ test('model mặc định cũ (llama-3.3-70b:free) đã bị OpenRouter gỡ: ch
   const w = await mountWorker({ default: (orca: any) => void (cho = kichHoatKeyApi(orca, { cong: 0, ghiCred: async () => true })), deactivate: tatKeyApi } as any, { host: hw })
   await cho
   const ds = (await (w.request as any)('chuoi.ds', undefined, { panel: 'key-api' })) as any
-  assert.deepEqual(ds.chuoi['mac-dinh'].dich, ['openrouter/nvidia/nemotron-3-ultra-550b-a55b:free'])
+  assert.deepEqual(ds.chuoi['mac-dinh'].dich, dichMacDinh())
+  assert.equal(ds.chuoi['mac-dinh'].dich[0], 'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free')
   assert.ok(ds.models.some((m: any) => m.dich === 'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' && m.bat))
 })
 
