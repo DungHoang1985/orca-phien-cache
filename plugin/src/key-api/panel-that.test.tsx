@@ -3,12 +3,16 @@
 // không bắt buộc, kết quả hiện ngay cạnh nút, dòng key vừa lưu (che key) hiện ra, «Thử key» báo ĐẠT/LỖI kèm lý do,
 // worker ghi log mã kết quả của lệnh.
 import { afterEach, assert, mockHost, mount, mountWorker, test, type TestPanel, type TestWorker } from 'orca/testing'
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import * as panelModule from './panel'
 import { choiceOk, donDep, keyGia, mayGia, traJson } from './thu-chung'
 import { kichHoatKeyApi, tatKeyApi, type TuyChonKeyApi } from './worker-key'
 import { dichMacDinh } from './model-de-xuat'
 
 let panel: TestPanel | undefined
+/** Chữ worker «chép»: phép thử KHÔNG đụng clipboard thật của máy. */
+const daChep: string[] = []
 afterEach(async () => {
   panel?.unmount()
   panel = undefined
@@ -17,7 +21,7 @@ afterEach(async () => {
 })
 
 const TEN_LENH = [
-  'key.ds', 'key.them', 'key.xoa', 'key.gioiHan', 'key.bat', 'key.thu', 'chuoi.ds', 'chuoi.dat', 'model.dat', 'cong.trangThai', 'cong.doiToken',
+  'key.ds', 'key.them', 'key.xoa', 'key.gioiHan', 'key.bat', 'key.thu', 'huongDan.chep', 'chuoi.ds', 'chuoi.dat', 'model.dat', 'cong.trangThai', 'cong.doiToken',
   'cong.thuHoi', 'cong.nganSach', 'km.ds', 'km.kiem', 'km.daXem', 'km.goChan', 'nha.them', 'nha.xacNhan', 'nha.xoa'
 ]
 
@@ -34,7 +38,7 @@ async function dung(tc: TuyChonKeyApi = {}): Promise<{ w: TestWorker; p: TestPan
     settings: { taiTinKhuyenMai: false }
   })
   let cho: Promise<void> = Promise.resolve()
-  const w = await mountWorker({ default: (orca: any) => void (cho = kichHoatKeyApi(orca, { cong: 0, ghiCred: async () => true, ...tc })), deactivate: tatKeyApi } as any, { host: hw })
+  const w = await mountWorker({ default: (orca: any) => void (cho = kichHoatKeyApi(orca, { cong: 0, ghiCred: async () => true, chep: async (s: string) => (daChep.push(s), true), ...tc })), deactivate: tatKeyApi } as any, { host: hw })
   await cho
   // Bảng hỏi đúng worker thật, với contributionId của tab Key API.
   const requests = Object.fromEntries(TEN_LENH.map((t) => [t, (i: unknown) => (w.request as any)(t, i, { panel: 'key-api' })]))
@@ -327,4 +331,56 @@ test('Duet 2: nhãn tự đặt không trùng sau khi xóa key giữa chừng (s
   assert.deepEqual(await rq('key.them', { nha: 'groq', nhan: '', khoa: 'gsk_' + keyGia() }), { ok: true })
   const nhan = (await rq('key.ds')).keys.map((k: any) => k.nhan).sort()
   assert.deepEqual(nhan, ['groq 2', 'groq 3'])
+})
+
+const khoiMa = (p: TestPanel) => p.findAll({ type: 'CodeView' }).map((e: any) => e.props.code as string)
+
+test('nút «Chép» với worker thật: chép đúng chữ đang hiện; đường dẫn goi_cong.py lấy theo chỗ plugin đang chạy và có thật', async () => {
+  const { p } = await dung()
+  await p.toggle({ type: 'Collapsible' })
+  const [lenh, json] = khoiMa(p)
+  const duong = /^python "(.+)" --cong \d+ opencode -- opencode$/.exec(lenh)?.[1]
+  assert.ok(duong && /[\\/]cong-cu[\\/]key-api[\\/]goi_cong\.py$/.test(duong), `đường dẫn lạ: ${lenh}`)
+  assert.ok(existsSync(duong!), 'goi_cong.py ở đường dẫn đã báo không tồn tại')
+  // Đúng cây mã đang chạy phép thử này, không phải một bản khác trên máy.
+  assert.equal(duong, fileURLToPath(new URL('../../../cong-cu/key-api/goi_cong.py', import.meta.url)))
+  daChep.length = 0
+  await p.press({ type: 'Button', text: 'Chép lệnh' })
+  await p.press({ type: 'Button', text: 'Chép nội dung tệp' })
+  await p.settled()
+  assert.deepEqual(daChep, [lenh, json])
+})
+
+test('không có goi_cong.py cạnh plugin: hiện chỗ cần thay và nói rõ, không bịa đường dẫn', async () => {
+  const { p } = await dung({ goiCong: 'Z:\\khong-co\\goi_cong.py' })
+  await p.toggle({ type: 'Collapsible' })
+  assert.ok(khoiMa(p)[0].includes('<thư mục phien-cache>'))
+  assert.ok(chuCua(p).includes('Không thấy goi_cong.py cạnh plugin'))
+})
+
+test('huongDan.chep chỉ nhận đúng hai mục: không chép chữ tùy ý', async () => {
+  const { w } = await dung()
+  daChep.length = 0
+  assert.deepEqual(await (w.request as any)('huongDan.chep', { muc: 'rm -rf' }, { panel: 'key-api' }), { ok: false, ma: 'yeu_cau_sai' })
+  assert.deepEqual(daChep, [])
+})
+
+test('«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; kiểm lại ĐẠT thì hết nghỉ', async () => {
+  let tra = 401
+  const A = await mayGia((_q, r) => traJson(r, tra, tra === 200 ? { data: [] } : { error: 'x' }))
+  let t = Date.parse('2026-12-19T08:00:00Z')
+  const { p } = await dung({ cfg: { baseUrl: { openrouter: A.url } }, dichThem: [A.url], now: () => t })
+  await p.type({ label: 'Key' }, keyGia())
+  await p.press({ type: 'Button', text: 'Lưu key' })
+  await p.settled()
+  const tt = () => (p.find({ type: 'Table' }) as any).props.rows[0].cells.tt as string
+  assert.equal(tt(), 'dùng được')
+  await p.press({ type: 'Button', text: 'Thử key' })
+  await p.settled()
+  assert.ok(tt().startsWith('bị từ chối, nghỉ tới '), tt())
+  assert.ok(chuCua(p).includes(panelModule.gioDungLai(t + 5 * 60_000, t)))
+  tra = 200
+  await p.press({ type: 'Button', text: 'Thử key' })
+  await p.settled()
+  assert.equal(tt(), 'dùng được')
 })

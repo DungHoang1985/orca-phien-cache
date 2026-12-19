@@ -354,5 +354,59 @@
  ],
  "đổi token không bỏ token cũ": [
   "đổi token: ghi cả Credential Manager (qua hàm cred) và kho; token cũ 401 ngay; thu hồi: 401 mọi yêu cầu"
+ ],
+ "p11-1: nghỉ lỗi key không nhân đôi": [
+  "bậc thời gian nghỉ: 5, 10, 20, 40 phút rồi dừng ở trần 60"
+ ],
+ "p11-2: nghỉ lỗi key không có trần": [
+  "bậc thời gian nghỉ: 5, 10, 20, 40 phút rồi dừng ở trần 60"
+ ],
+ "p11-3: coi 401 như 429": [
+  "401 kèm Retry-After và chữ «rate limit»: vẫn là lỗi key (5 phút), không coi như 429"
+ ],
+ "p11-4: lượt song song cũng nhân đôi": [
+  "nhiều lượt song song cùng nhận 401 chỉ tính MỘT lần lỗi (không nhảy thẳng lên 40 phút)"
+ ],
+ "p11-5: gọi được không đếm lại từ đầu": [
+  "gọi được thì đếm lại từ đầu và xóa «lỗi gần nhất»"
+ ],
+ "p11-6: bộ đếm lỗi không nạp lại": [
+  "bộ đếm lỗi còn sau khi lưu rồi nạp lại; bản nghỉ 24 giờ cũ bị kéo về trần 60 phút"
+ ],
+ "p11-7: «Thử key» bị từ chối không cho key nghỉ": [
+  "«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; kiểm lại ĐẠT thì hết nghỉ"
+ ],
+ "p11-8: bảng không nói giờ dùng lại": [
+  "bảng key: key đang nghỉ vì bị từ chối / cần nạp tiền nói rõ lý do và giờ dùng lại"
+ ],
+ "p11-9: huongDan.chep nhận mục lạ": [
+  "huongDan.chep chỉ nhận đúng hai mục: không chép chữ tùy ý"
+ ],
+ "p11-10: đường dẫn goi_cong ghi cứng ổ D": [
+  "nút «Chép» với worker thật: chép đúng chữ đang hiện; đường dẫn goi_cong.py lấy theo chỗ plugin đang chạy và có thật"
+ ],
+ "p11-11: chép làm hỏng dấu tiếng Việt": [
+  "chữ tới Set-Clipboard đúng nguyên văn (dấu tiếng Việt, ngoặc kép, nháy đơn, nhiều dòng)"
+ ],
+ "p11-12: khoảng ngày lạ vẫn báo hết hạn": [
+  "khoảng LẠ thì để chưa xác định (không báo hết hạn)"
+ ],
+ "p11-13: mẫu cấu hình thành đoạn chữ liền": [
+  "khối mã: opencode.json giữ xuống dòng, lệnh mang đường dẫn do worker báo (không ghi cứng ổ D:)"
+ ],
+ "p11-14: bản nghỉ 24 giờ cũ không kéo về trần": [
+  "bộ đếm lỗi còn sau khi lưu rồi nạp lại; bản nghỉ 24 giờ cũ bị kéo về trần 60 phút"
+ ],
+ "coi 403 như 429": [
+  "403 cấm model: chỉ nghỉ cặp key+model (5 rồi 10 phút), model khác vẫn chạy, bảng thấy model đang nghỉ"
+ ],
+ "lb-3: bảng mở ở thẻ Cổng": [
+  "anh Dũng 18/12: mở bảng → thấy ngay ô dán key và nút «Lưu key» (không phải tìm thẻ)"
+ ],
+ "lb-20: Bước 3 không chỉ lệnh OpenCode": [
+  "Duet 4: cổng chưa chạy → Bước 3 lấy số cổng trong Cài đặt, không ghi cứng 3101"
+ ],
+ "xn-8: mẫu cấu hình OpenCode thiếu npm": [
+  "Sonnet 2: Bước 3 có mẫu cấu hình OpenCode đủ npm, options, models; chạy ở thư mục dự án của người dùng"
  ]
 }

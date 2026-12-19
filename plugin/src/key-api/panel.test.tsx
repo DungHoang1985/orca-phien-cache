@@ -221,7 +221,7 @@ test('Duet 4: cổng chưa chạy → Bước 3 lấy số cổng trong Cài đ�
   const s = JSON.stringify(panel.tree())
   assert.ok(s.includes('127.0.0.1:4567'))
   // Lệnh OpenCode truyền đúng cổng theo Cài đặt (kiểm mù PR #8, VỪA): không để goi_cong.py tự gọi 3101.
-  assert.ok(s.includes('goi_cong.py --cong 4567 opencode -- opencode'), 'lệnh OpenCode không mang cổng theo Cài đặt')
+  assert.ok(s.includes('goi_cong.py\\" --cong 4567 opencode -- opencode'), 'lệnh OpenCode không mang cổng theo Cài đặt')
   assert.equal(s.includes('3101'), false)
   assert.ok(s.includes('Chưa có token nội bộ'), 'không nói chưa có token')
 })
@@ -279,4 +279,57 @@ test('lượt 3: thongBaoKq — ok kèm mã là cảnh báo theo mã, ok trơn m
   assert.deepEqual(panelModule.thongBaoKq({ ok: true }, 'xong'), { tone: 'success', chu: 'xong' })
   assert.equal(panelModule.thongBaoKq({ ok: true, ma: 'cho_xac_minh' }, 'xong').tone, 'warning')
   assert.equal(panelModule.thongBaoKq({ ok: false, ma: 'cho_xac_minh' }, 'xong').tone, 'danger')
+})
+
+test('khối mã: opencode.json giữ xuống dòng, lệnh mang đường dẫn do worker báo (không ghi cứng ổ D:)', async () => {
+  panel = await mount(panelModule, {
+    host: host({ 'cong.trangThai': { khoa: null, dangNghe: true, diaChi: '127.0.0.1:3101', loi: null, coToken: true, congCaiDat: 3101, goiCong: 'E:\\noi khac\\cong-cu\\key-api\\goi_cong.py', luotHomNay: 0, nganSach: { key: 1, nha: 1, tong: 1 }, conTong: 1 } })
+  })
+  assert.equal(panel.findAll({ type: 'CodeView' }).length, 0, 'Bước 3 gấp lại lúc mở bảng: ô dán key nằm trong tầm mắt')
+  await panel.toggle({ type: 'Collapsible' })
+  const khoi = panel.findAll({ type: 'CodeView' }).map((e: any) => e.props.code as string)
+  assert.equal(khoi.length, 2)
+  assert.equal(khoi[0], 'python "E:\\noi khac\\cong-cu\\key-api\\goi_cong.py" --cong 3101 opencode -- opencode')
+  assert.ok(khoi[1].split('\n').length > 10, 'mẫu opencode.json phải nhiều dòng')
+  assert.equal(JSON.parse(khoi[1]).model, 'phien-cache/chuoi:mac-dinh')
+  assert.equal(JSON.stringify(panel.tree()).includes('D:\\\\orca-phien-cache'), false)
+})
+
+test('nút «Chép»: gọi worker theo mục, báo «Đã chép» cạnh đúng khối; chép lỗi thì nói cách chép tay', async () => {
+  const goi: unknown[] = []
+  let ok = true
+  panel = await mount(panelModule, { host: host({ 'huongDan.chep': (i: unknown) => (goi.push(i), ok ? { ok: true } : { ok: false, ma: 'chep_loi' }) }) })
+  await panel.toggle({ type: 'Collapsible' })
+  await panel.press({ type: 'Button', text: 'Chép nội dung tệp' })
+  await panel.settled()
+  assert.deepEqual(goi, [{ muc: 'json' }])
+  assert.ok(JSON.stringify(panel.tree()).includes('Đã chép'))
+  ok = false
+  await panel.press({ type: 'Button', text: 'Chép lệnh' })
+  await panel.settled()
+  const s = JSON.stringify(panel.tree())
+  assert.deepEqual(goi[1], { muc: 'lenh' })
+  assert.equal(s.includes('Đã chép'), false)
+  assert.ok(s.includes('Ctrl+C'))
+})
+
+test('bảng key: key đang nghỉ vì bị từ chối / cần nạp tiền nói rõ lý do và giờ dùng lại', async () => {
+  const den = NOW + 5 * 60_000
+  const k = (id: string, them: Record<string, unknown>) => ({ id, nha: 'groq', nhan: id, che: '…wxyz', bat: true, them: NOW, phanTram: null, so429: 0, luot: 1, maLoi: null, nghiDen: null, cham90: false, nghiVi: null, nghiModel: null, ...them })
+  panel = await mount(panelModule, {
+    host: host({
+      'key.ds': { khoa: null, keys: [k('a', { maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: den }), k('b', { maLoi: 'nha_402', nghiVi: 'nha_402', nghiDen: den }), k('c', { nghiModel: { so: 2, den } }), k('d', { maLoi: 'key_hong' })] }
+    })
+  })
+  const gio = panelModule.gioDungLai(den)
+  const bang = panel.find({ type: 'Table' }) as any
+  assert.deepEqual(bang.props.rows.map((r: any) => r.cells.tt), [`bị từ chối, nghỉ tới ${gio}`, `cần nạp tiền, nghỉ tới ${gio}`, 'dùng được, 2 model đang nghỉ', 'hết nghỉ, sẽ thử lại'])
+  const s = JSON.stringify(panel.tree())
+  assert.ok(s.includes(`dùng lại lúc ${gio}`) && s.includes(`2 model bị cấm với key này, thử lại lúc ${gio}`))
+})
+
+test('giờ dùng lại: cùng ngày chỉ hiện giờ, khác ngày kèm ngày', () => {
+  const now = new Date(2026, 11, 19, 23, 50).getTime()
+  assert.equal(panelModule.gioDungLai(new Date(2026, 11, 19, 23, 55).getTime(), now), '23:55')
+  assert.equal(panelModule.gioDungLai(new Date(2026, 11, 20, 0, 5).getTime(), now), '00:05 ngày 20/12')
 })

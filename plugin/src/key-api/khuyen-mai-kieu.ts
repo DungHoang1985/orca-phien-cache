@@ -47,18 +47,40 @@ export function canCapNhat(checkedAt: string, now: number): boolean {
   return n === null || n > KM_CU_SAU_NGAY || n < -1
 }
 
+/** Một ngày, có thể kèm giờ (`T23:59`, ` 00:00`, `Z`). */
+const NGAY_GIO = String.raw`(\d{4}-\d{2}-\d{2})(?!\d)(?:[T ]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?`
+/** Dấu nối nói rõ «từ … tới …»: theo sau mà không phải ngày thì là khoảng mở/lạ. */
+const NOI_KHOANG = String.raw`(?:to|until|through|đến hết ngày|đến hết|đến ngày|đến|tới|~|〜|～|\.{2,}|…|→|->|=>)`
+/** Gạch cũng nối khoảng khi theo sau là ngày; theo sau là chữ thì chỉ là dấu câu. */
+const GACH = String.raw`(?:–|—|-|\/)`
+const DAU_CHUOI = new RegExp(String.raw`^(đến hết ngày|đến hết|đến ngày|đến|hết hạn|until|expires?(?: on)?)?\s*:?\s*${NGAY_GIO}`, 'iu')
+const KHOANG = new RegExp(String.raw`^\s*(?:${NOI_KHOANG}|${GACH})\s*${NGAY_GIO}`, 'iu')
+const KHOANG_MO = new RegExp(String.raw`^\s*${NOI_KHOANG}`, 'iu')
+const MOC_BAT_DAU = /\b(?:start|starts|started|from|valid for|after)\b|bắt đầu|kể từ|từ ngày|sau khi|trong \d+ ngày/iu
+
 /** Hạn TUYỆT ĐỐI rõ nghĩa trong `expires`: chuỗi BẮT ĐẦU bằng ngày (`2026-12-15 23:59 giờ Pacific`), hay «đến / hết hạn /
- *  until / expires» + ngày. Ngày nằm giữa lời mô tả (`30 days from 2026-12-10`: ngày BẮT ĐẦU kèm thời lượng) không phải
- *  hạn: null (xác nhận hẹp PR #8, A7 — lấy ngày lớn nhất bất kỳ từng báo hết hạn khi còn hạn). */
+ *  until / expires» + ngày; khoảng «D1 ~ D2», «D1..D2», «D1 đến hết D2»… thì hạn là D2. Ngày nằm giữa lời mô tả
+ *  (`30 days from 2026-12-10`) không phải hạn (xác nhận hẹp PR #8, A7). Khoảng lạ hay có ngày MUỘN hơn ở chỗ khác:
+ *  null (chưa xác định — không báo «đã hết» khi có thể còn hạn). */
 export function hanTuyetDoi(expires: string): number | null {
-  // Khoảng ngày «D1 to D2» / «D1 – D2» / «D1 đến D2»: hạn là ngày KẾT THÚC (xác nhận hẹp PR #8 lượt 2, A7).
-  const k = /^\s*(\d{4}-\d{2}-\d{2})\s*(?:to|until|through|đến|tới|–|—|-)\s*(\d{4}-\d{2}-\d{2})\b/iu.exec(expires)
-  if (k) return ngayThat(k[2])
-  // Ngày là MỐC BẮT ĐẦU (start, from, kể từ, bắt đầu, valid for…, sau khi…): mô tả mơ hồ → không phải hạn, giữ loại gốc.
-  if (/\b(?:start|starts|started|from|valid for|after)\b|bắt đầu|kể từ|từ ngày|sau khi|trong \d+ ngày/iu.test(expires)) return null
-  const m = /^\s*(?:(?:đến|hết hạn|until|expires?)\s*:?\s*)?(\d{4}-\d{2}-\d{2})\b/iu.exec(expires)
-  return m ? ngayThat(m[1]) : null
+  const s = expires.trim()
+  const dau = DAU_CHUOI.exec(s)
+  if (!dau) return null
+  const [doan, nhan, ngay] = dau
+  const d1 = ngayThat(ngay)
+  const sau = s.slice(doan.length)
+  const k = KHOANG.exec(sau)
+  if (k) {
+    const d2 = ngayThat(k[1])
+    const conLai = sau.slice(k[0].length)
+    return d1 !== null && d2 !== null && d2 >= d1 && !coNgayMuonHon(conLai, d2) ? d2 : null
+  }
+  if (d1 === null || KHOANG_MO.test(sau) || coNgayMuonHon(sau, d1)) return null
+  // Không có nhãn «đến / until / hết hạn» mà câu nói tới mốc bắt đầu: ngày đầu là ngày BẮT ĐẦU.
+  return !nhan && MOC_BAT_DAU.test(sau) ? null : d1
 }
+
+const coNgayMuonHon = (chu: string, moc: number) => (chu.match(/\d{4}-\d{2}-\d{2}/g) ?? []).some((x) => (ngayThat(x) ?? Infinity) > moc)
 
 /** Loại hiện trên bảng: khuyến mại có hạn mà hạn tuyệt đối (`hanTuyetDoi`) đã qua → «khuyến mại đã hết», kể cả khi ngày
  *  kiểm còn mới (hết hạn được ưu tiên). `expires` chỉ là lời mô tả (thời lượng, mốc bắt đầu) thì giữ loại gốc. */

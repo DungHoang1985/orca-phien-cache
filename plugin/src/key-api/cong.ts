@@ -12,7 +12,7 @@ import type { AddressInfo } from 'node:net'
 import { BoChe } from './che'
 import { DungLuot, LoiDinhDang } from './dung-lai'
 import { docThan, LoiGoiRa, type GoiRa } from './goi-ra'
-import { cham90, choThuTiep, docHanMuc, parseRetryAfterMs, parseStatedRetryMs, phanTramDung, quyetDinhNghi, RetryHintTracker, retryAfterSeconds, type CuaSo, type MaLoi, type PhamVi } from './loi'
+import { cham90, choThuTiep, docHanMuc, parseRetryAfterMs, parseStatedRetryMs, phanTramDung, quyetDinhNghi, RetryHintTracker, retryAfterSeconds, NGHI_LOI_KEY_TRAN_MS, thoiNghiLoiKey, type CuaSo, type MaLoi, type PhamVi } from './loi'
 import { gocGuiKey, nhaCua, tachDich, type GhimKey, type IdNha } from './nha-cung-cap'
 
 /** Key trong bộ nhớ worker (khóa đầy đủ chỉ ở đây, không bao giờ trả ra). */
@@ -90,6 +90,9 @@ export type TrangThaiLuu = {
   theoNha: Record<string, number>
   keys: Record<string, TrangThaiKey>
   nghi: Record<string, { den: number; ma: string }>
+  /** Số lần lỗi 401/402/403 LIÊN TIẾP theo khóa nghỉ (`k:<id>` hay `p:<id>|<model>`); `den`: hết đợt nghỉ hiện tại.
+   *  Chỉ id, số và giờ. */
+  lanLoi?: Record<string, { lan: number; den: number }>
   /** Hạn mức đo được của nhóm key chung dự án (khóa `n:<nhà>:<dự án>`), điểm 10. */
   hanMucNhom?: Record<string, CuaSo[]>
 }
@@ -253,6 +256,43 @@ export class Cong {
     else this.datNghi(nhom ? `np:${nhom}|${model}` : `p:${key.id}|${model}`, den, ma)
     const t = this.tk(key.id)
     t.nghiDen = Math.max(t.nghiDen, den)
+  }
+
+  /** Lỗi 401/402/403: nghỉ theo bậc. Các lượt chạy song song trả về trong cùng đợt nghỉ chỉ tính một lần lỗi. */
+  private nghiLoiKey(key: KeyCong, model: string, phamVi: PhamVi, ma: string): number {
+    const khoa = phamVi === 'cap' ? `p:${key.id}|${model}` : `k:${key.id}`
+    const lanLoi = (this.st.lanLoi ??= {})
+    const now = this.now()
+    let dot = lanLoi[khoa]
+    if (!dot || dot.den <= now) {
+      const lan = (dot?.lan ?? 0) + 1
+      dot = lanLoi[khoa] = { lan, den: now + thoiNghiLoiKey(lan) }
+    }
+    this.datNghi(khoa, dot.den, ma)
+    return dot.den
+  }
+
+  /** Key vừa gọi được: đếm lỗi lại từ đầu, bỏ «lỗi gần nhất». */
+  private quenLoi(id: string, model: string): void {
+    delete this.st.lanLoi?.[`k:${id}`]
+    delete this.st.lanLoi?.[`p:${id}|${model}`]
+    this.tk(id).maLoi = null
+  }
+
+  /** Kết quả «Thử key» trên bảng: bị từ chối thì key nghỉ như khi gọi thật; kiểm đạt thì hết nghỉ vì «key bị từ chối»
+   *  (không đụng nghỉ 402: điểm kiểm key không chứng minh được đã thanh toán, cũng không đụng 429). */
+  ghiThuKey(key: KeyCong, ma: 'key_hong' | 'nha_402' | null): void {
+    const khoa = `k:${key.id}`
+    if (ma) {
+      this.nghiLoiKey(key, '', 'key', ma)
+      this.tk(key.id).maLoi = ma
+    } else {
+      if (this.st.nghi[khoa]?.ma !== 'key_hong') return
+      delete this.st.nghi[khoa]
+      delete this.st.lanLoi?.[khoa]
+      this.tk(key.id).maLoi = null
+    }
+    this.doiTrangThai()
   }
 
   /** Giờ hết nghỉ của ứng viên (0: dùng được). Gồm cả ngưỡng 90% đo được. */
@@ -622,6 +662,7 @@ export class Cong {
       else this.tk(u.key.id).hanMuc = hm
     }
     if (r.status >= 200 && r.status < 300) {
+      this.quenLoi(u.key.id, u.model)
       try {
         if (stream) await this.chuyenLuong(r, u, modelKhach, ctl, lyDo, res, hetGio)
         else await this.traDayDu(r, u, modelKhach, ctl, lyDo, res, hetGio)
@@ -650,7 +691,8 @@ export class Cong {
     const qd = quyetDinhNghi({ status: r.status, message, retryAfterMs }, this.now(), !!nha.ngayPacific)
     if (r.status === 429) this.tk(u.key.id).so429++
     if (!qd) return { ma: r.status >= 400 && r.status < 500 ? 'yeu_cau_sai' : 'nha_5xx', status: r.status, retryAfterMs, thuTiep: false }
-    this.nghiPhamVi(u.key, u.model, qd.phamVi, qd.denLuc, qd.ma)
+    if (qd.luyThua) this.nghiLoiKey(u.key, u.model, qd.phamVi, qd.ma)
+    else this.nghiPhamVi(u.key, u.model, qd.phamVi, qd.denLuc, qd.ma)
     this.log(`[cong] ${u.key.nha} ${qd.ma} ${r.status}`)
     // Quyền thử tiếp chỉ theo mã HTTP, tách khỏi việc phân loại nội dung lỗi (điểm 11).
     return { ma: qd.ma, status: r.status, retryAfterMs, thuTiep: qd.thuTiep && choThuTiep(r.status) }
@@ -797,7 +839,19 @@ export class Cong {
   // ---------- cho bảng ----------
 
   /** Tình trạng một key cho bảng (chỉ số và mã). */
-  tinhTrangKey(key: KeyCong): { phanTram: number | null; so429: number; luot: number; maLoi: string | null; nghiDen: number | null; cham90: boolean } {
+  tinhTrangKey(key: KeyCong): {
+    phanTram: number | null
+    so429: number
+    luot: number
+    maLoi: string | null
+    nghiDen: number | null
+    cham90: boolean
+    /** Đang nghỉ cả key vì lỗi nào (`key_hong`, `nha_402`); null: không (hay nghỉ vì hạn mức). */
+    nghiVi: string | null
+    /** Model riêng đang nghỉ vì bị cấm với key này: chỉ SỐ LƯỢNG và giờ dùng lại sớm nhất (tên model là chữ tự nhập,
+     *  không đưa thêm ra bảng). */
+    nghiModel: { so: number; den: number } | null
+  } {
     this.sangNgay()
     const t = this.tk(key.id)
     const now = this.now()
@@ -808,7 +862,14 @@ export class Cong {
       pt = pt === null ? p2 : Math.max(pt, p2)
     }
     const den = this.hetNghiLuc({ key, model: '', dich: '' })
-    return { phanTram: pt, so429: t.so429, luot: t.luot, maLoi: t.maLoi, nghiDen: den || null, cham90: pt !== null && pt >= 90 }
+    const ca = this.st.nghi[`k:${key.id}`]
+    const nghiVi = ca && ca.den > now && (ca.ma === 'key_hong' || ca.ma === 'nha_402') ? ca.ma : null
+    const dau = `p:${key.id}|`
+    const cam = Object.entries(this.st.nghi)
+      .filter(([k, n]) => k.startsWith(dau) && n.ma === 'key_hong' && n.den > now)
+      .map(([, n]) => n.den)
+    const nghiModel = cam.length ? { so: cam.length, den: Math.min(...cam) } : null
+    return { phanTram: pt, so429: t.so429, luot: t.luot, maLoi: t.maLoi, nghiDen: den || null, cham90: pt !== null && pt >= 90, nghiVi, nghiModel }
   }
 
   /** Bản lưu theo lô vào storage: chỉ số, mã và giờ. */
@@ -843,13 +904,23 @@ export class Cong {
     st.hanMucNhom = {}
     for (const [k, v] of Object.entries(o.hanMucNhom ?? {})) if (/^n:[a-z]+:[A-Za-z0-9_.-]{1,40}$/.test(k)) st.hanMucNhom[k] = docCuaSo(v)
     for (const [k, n] of Object.entries(o.nghi ?? {}))
-      if (n && typeof n === 'object' && /^[a-z0-9_]{1,32}$/.test(String(n.ma))) st.nghi[k] = { den: so(n.den), ma: String(n.ma) }
+      if (n && typeof n === 'object' && /^[a-z0-9_]{1,32}$/.test(String(n.ma))) {
+        const ma = String(n.ma)
+        // Bản lưu trước 19/12/2026 cho key nghỉ 24 giờ: kéo về trần mới.
+        const loiKey = ma === 'key_hong' || ma === 'nha_402'
+        st.nghi[k] = { den: loiKey ? Math.min(so(n.den), this.now() + NGHI_LOI_KEY_TRAN_MS) : so(n.den), ma }
+      }
+    st.lanLoi = {}
+    for (const [k, d] of Object.entries(o.lanLoi ?? {}))
+      if (d && typeof d === 'object' && so(d.lan) > 0) st.lanLoi[k] = { lan: Math.floor(so(d.lan)), den: Math.min(so(d.den), this.now() + NGHI_LOI_KEY_TRAN_MS) }
     this.st = st
   }
   /** Xóa trạng thái của key đã xóa. */
   boKey(id: string): void {
     delete this.st.keys[id]
-    for (const k of Object.keys(this.st.nghi)) if (k === `k:${id}` || k.startsWith(`p:${id}|`)) delete this.st.nghi[k]
+    const cuaKey = (k: string) => k === `k:${id}` || k.startsWith(`p:${id}|`)
+    for (const k of Object.keys(this.st.nghi)) if (cuaKey(k)) delete this.st.nghi[k]
+    for (const k of Object.keys(this.st.lanLoi ?? {})) if (cuaKey(k)) delete this.st.lanLoi![k]
   }
 }
 

@@ -2,10 +2,14 @@
 // - Lệnh `key.*`, `chuoi.*`, `model.*`, `cong.*`, `km.*` chỉ nhận từ panel `key-api` (lọc contributionId).
 // - Mọi handler bọc try/catch và chỉ trả mã; không bao giờ trả `e.message` hay key đầy đủ.
 // - Bước 0: `secrets.protection` khác `os-keyring` → khóa ghi key và KHÔNG khởi động cổng.
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import type { OrcaWorkerApi } from 'orca/worker'
 import './giao-thuc'
 import type { DongKey, TrangThaiCong } from './giao-thuc'
 import { BoChe } from './che'
+import { chepClipboard, type Chep } from './chep'
+import { lenhOpencode, MAU_OPENCODE } from './huong-dan'
 import { Cong, CAU_HINH_MAC_DINH, type CauHinhCong, type Chuoi } from './cong'
 import { taoGhiCred } from './cred'
 import { docThan, LoiGoiRa, taoGoiRa, type GoiRa, type TuyChonGoiRa } from './goi-ra'
@@ -51,6 +55,9 @@ export const KHOA_NHA_KHAC = 'keyApi.nhaKhac'
 const NGAN_SACH_MAC_DINH = { key: 500, nha: 1000, tong: 2000 }
 const MAU_TEN_CHUOI = /^[a-z0-9-]{1,32}$/
 /** Lệnh chỉ đọc (bảng hỏi thường xuyên): không ghi log mỗi lần. */
+/** goi_cong.py nằm cạnh thư mục plugin trong repo: lấy theo chỗ worker này đang chạy (không ghi cứng ổ đĩa). */
+const GOI_CONG = fileURLToPath(new URL('../../../cong-cu/key-api/goi_cong.py', import.meta.url))
+
 const LENH_DOC = new Set(['key.ds', 'chuoi.ds', 'cong.trangThai', 'km.ds'])
 
 export type TuyChonKeyApi = {
@@ -63,6 +70,9 @@ export type TuyChonKeyApi = {
   /** Chỉ phép thử: bộ phân giải DNS giả cho tên máy nhà tự nhập. */
   phanGiai?: TuyChonGoiRa['phanGiai']
   now?: () => number
+  /** Chỉ phép thử: thay đường dẫn goi_cong.py và việc chép vào clipboard thật. */
+  goiCong?: string
+  chep?: Chep
 }
 
 type The = {
@@ -362,7 +372,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   const dongKey = (): DongKey[] =>
     kho.ds().map((m) => {
       const tt = st.cong?.tinhTrangKey({ id: m.id, nha: m.nha, khoa: '', bat: m.bat, duAn: m.duAn, gioiHanNgay: m.gioiHanNgay })
-      return { ...m, khoaGui: kho.ghimHongCua(m.id) ? 'ghim_hong' : lyDoKhoaGui({ nha: m.nha, ghim: kho.ghimCua(m.id) }), phanTram: tt?.phanTram ?? null, so429: tt?.so429 ?? 0, luot: tt?.luot ?? 0, maLoi: tt?.maLoi ?? null, nghiDen: tt?.nghiDen ?? null, cham90: tt?.cham90 ?? false }
+      return { ...m, khoaGui: kho.ghimHongCua(m.id) ? 'ghim_hong' : lyDoKhoaGui({ nha: m.nha, ghim: kho.ghimCua(m.id) }), phanTram: tt?.phanTram ?? null, so429: tt?.so429 ?? 0, luot: tt?.luot ?? 0, maLoi: tt?.maLoi ?? null, nghiDen: tt?.nghiDen ?? null, cham90: tt?.cham90 ?? false, nghiVi: tt?.nghiVi ?? null, nghiModel: tt?.nghiModel ?? null }
     })
 
   xu('key.ds', async () => ({ khoa: kho.baoVe.ok ? null : (kho.baoVe as { lyDo: string }).lyDo, keys: dongKey() }))
@@ -424,9 +434,19 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       if (st.song.signal.aborted) return { ok: false, ma: 'da_tat' }
       const r = await goiRa(`${base}${diem}`, { khoa: k.khoa, signal: ctl.signal })
       await docThan(r, 4 * 1024 * 1024).catch(() => null) // đọc rồi bỏ: không trả thân cho bảng
-      if (r.ok) return { ok: true }
+      // Bảng nói đúng tình trạng ngay sau «Thử key»: bị từ chối thì nghỉ, đạt thì hết nghỉ vì bị từ chối.
+      const keyThu = { id: String(i.id), nha: k.nha, khoa: '', bat: true }
+      if (r.ok) {
+        st.cong?.ghiThuKey(keyThu, null)
+        baoDoi()
+        return { ok: true }
+      }
       const keyHong = r.status === 401 || r.status === 403 || (r.status === 400 && nha?.ma400LaKeyHong === true)
       // 404/405: nhà không có điểm kiểm đó: không kết luận key hỏng.
+      if (keyHong || r.status === 402) {
+        st.cong?.ghiThuKey(keyThu, keyHong ? 'key_hong' : 'nha_402')
+        baoDoi()
+      }
       return { ok: false, ma: keyHong ? 'key_hong' : r.status === 429 ? 'nha_429' : r.status === 402 ? 'nha_402' : r.status === 404 || r.status === 405 ? 'thu_khong_ho_tro' : 'nha_5xx' }
     } catch (e) {
       return { ok: false, ma: e instanceof LoiGoiRa ? (e.ma === 'chuyen_huong' || e.ma === 'ip_noi_bo' ? e.ma : 'khong_ket_noi') : 'loi_noi_bo' }
@@ -587,6 +607,17 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     })
   })
 
+  const duongGoiCong = () => {
+    const p = tc.goiCong ?? GOI_CONG
+    return existsSync(p) ? p : null
+  }
+  xu('huongDan.chep', async (i: { muc: string }) => {
+    if (i.muc !== 'lenh' && i.muc !== 'json') return { ok: false, ma: 'yeu_cau_sai' }
+    // Bảng chỉ chọn MỤC: chữ chép do worker tự dựng, cùng hàm với chữ bảng đang hiện.
+    const chu = i.muc === 'json' ? MAU_OPENCODE : lenhOpencode(duongGoiCong(), String(st.cong?.diaChi?.port ?? (await congCaiDat())))
+    return (await (tc.chep ?? chepClipboard)(chu)) ? { ok: true } : { ok: false, ma: 'chep_loi' }
+  })
+
   xu('cong.trangThai', async (): Promise<TrangThaiCong> => {
     const c = st.cong
     const d = c?.diaChi
@@ -597,6 +628,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       loi: c?.loiNghe ?? null,
       coToken: kho.coToken,
       congCaiDat: await congCaiDat(),
+      goiCong: duongGoiCong(),
       luotHomNay: c?.st.tong ?? 0,
       nganSach,
       conTong: Math.max(0, nganSach.tong - (c?.st.tong ?? 0))

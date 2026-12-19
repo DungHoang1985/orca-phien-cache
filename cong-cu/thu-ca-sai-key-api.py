@@ -77,9 +77,7 @@ CA: list[tuple] = [
     # §6.6
     ('bỏ bỏ-trùng ứng viên', 'plugin', K + 'cong.ts', '        if (da.has(k)) continue\n', ''),
     ('bỏ trần 8 lần gọi', 'plugin', K + 'cong.ts', '      if (dem >= this.cfg.toiDaLanGoi) break\n', ''),
-    ('coi 403 như 429', 'plugin', K + 'loi.ts',
-     "  if (isModelForbidden(err)) return { ma: 'key_hong', phamVi: 'cap', denLuc: now + MODEL_CAM_MS, thuTiep: true }\n",
-     "  if (isModelForbidden(err)) return { ma: 'nha_429', phamVi: 'cap', denLuc: now, thuTiep: true }\n"),
+    ('coi 403 như 429', 'plugin', K + 'loi.ts', "  if (isModelForbidden(err)) return { ma: 'key_hong', phamVi: 'cap', ...loiKey }\n", "  if (isModelForbidden(err)) return { ma: 'nha_429', phamVi: 'cap', denLuc: now, thuTiep: true }\n"),
     ('không kiểm nghỉ trước khi gọi', 'plugin', K + 'cong.ts', '      if (den) {\n        ganNhatDatLai', '      if (false) {\n        ganNhatDatLai'),
     ('thử tiếp sau khi quá giờ', 'plugin', K + 'cong.ts',
      "      if (ctl.signal.aborted) throw new LoiLuot(lyDo() === 'khach_ngat' ? 'khach_ngat' : 'khong_ro_ket_qua', u.key.nha)\n      if (e instanceof LoiGoiRa",
@@ -224,7 +222,7 @@ CA: list[tuple] = [
     ('lb-1: log ghi đầu vào lệnh (lọt key, không qua bộ che)', 'plugin', K + 'worker-key.ts',
      "        if (!LENH_DOC.has(ten)) log(`[key] ${ten} ", "        if (!LENH_DOC.has(ten)) orca.log(`[key] ${ten} ${JSON.stringify(input)}`)\n        if (!LENH_DOC.has(ten)) log(`[key] ${ten} "),
     ('lb-2: không ghi log mã kết quả lệnh', 'plugin', K + 'worker-key.ts', "        if (!LENH_DOC.has(ten)) log(`[key] ${ten} ", "        if (false) log(`[key] ${ten} "),
-    ('lb-3: bảng mở ở thẻ Cổng', 'plugin', K + 'panel.tsx', '<Tabs label="Key API" defaultValue="key">', '<Tabs label="Key API" defaultValue="cong">'),
+    ('lb-3: bảng mở ở thẻ Cổng', 'plugin', K + 'panel.tsx', "const theMoDau = atom('keyApi.theMoDau', 'key',", "const theMoDau = atom('keyApi.theMoDau', 'cong',"),
     ('lb-4: nhãn trống không tự đặt', 'plugin', K + 'kho-key.ts', "    const nhan = typeof o.nhan === 'string' && o.nhan.trim() ? o.nhan : ", "    const nhan = typeof o.nhan === 'string' ? o.nhan : ''\n    void "),
     ('lb-5: kết quả lưu không hiện cạnh nút', 'plugin', K + 'panel.tsx', '          {read(ketQuaLuu) ? <Callout tone={read(ketQuaLuu)!.tone}>{read(ketQuaLuu)!.chu}</Callout> : null}\n', ''),
     ('lb-7: không cắt khoảng trắng khi dán key', 'plugin', K + 'panel.tsx', '  const khoa = read(khoaNhap).trim()', '  const khoa = read(khoaNhap)'),
@@ -242,7 +240,7 @@ CA: list[tuple] = [
     ('lb-17: bắt nhầm key base64 có = đệm là tên biến', 'plugin', K + 'kho-key.ts', '[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]*\\s*=/', '[A-Za-z][A-Za-z0-9_]*\\s*=/'),
     ('lb-18: lưu key không tự tạo token nội bộ', 'plugin', K + 'worker-key.ts', '    if (!kho.coToken && kho.baoVe.ok) {', '    if (false) {'),
     ('lb-19: tạo token lỗi mà không báo', 'plugin', K + 'worker-key.ts', '      if (!t.ok) maToken = ', '      if (!t.ok) void '),
-    ('p8-1: lệnh OpenCode bỏ số cổng', 'plugin', K + 'panel.tsx', 'goi_cong.py --cong ${soCong} opencode', 'goi_cong.py opencode'),
+    ('p8-1: lệnh OpenCode bỏ số cổng', 'plugin', K + 'huong-dan.ts', '" --cong ${soCong} opencode', '" opencode'),
     ('p8-2: goi_cong bỏ qua --cong', 'py', 'goi_cong.py', "        return chay_opencode(argv[argv.index('--') + 1:], cong=cong)", "        return chay_opencode(argv[argv.index('--') + 1:])"),
     ('p8-3: goi_cong nhận cổng 0', 'py', 'goi_cong.py', 'not 1 <= int(argv[1]) <= 65535', 'not 0 <= int(argv[1]) <= 65535'),
     ('p8-4: gocGuiKey bỏ so URL ghim / URL đã xác nhận', 'plugin', K + 'nha-cung-cap.ts', "  if (n.tuNhap && (typeof g.url !== 'string' || g.url !== n.baseUrl || n.urlDaXacNhan !== n.baseUrl)) return null\n", ''),
@@ -295,7 +293,7 @@ CA: list[tuple] = [
     ('p9-13: IPv6 bỏ danh sách cho phép 2000::/3', 'plugin', K + 'goi-ra.ts', "  if ((h[0] & 0xe000) !== 0x2000) return false", "  if (false) return false"),
     ('p9-14: IPv6 nhận 2001::/23', 'plugin', K + 'goi-ra.ts', "  if (h[0] === 0x2001 && h[1] < 0x200) return false", "  if (h[0] === 0x2001 && h[1] === 0) return false"),
     ('p9-15: IPv4 nhận 192.88.99.0/24', 'plugin', K + 'goi-ra.ts', " || (y === 88 && z === 99)", ''),
-    ('p9-16: hạn khuyến mại lấy ngày bất kỳ trong mô tả', 'plugin', K + 'khuyen-mai-kieu.ts', "  const m = /^\\s*(?:(?:đến|hết hạn|until|expires?)\\s*:?\\s*)?(\\d{4}-\\d{2}-\\d{2})\\b/iu.exec(expires)", "  const m = /(\\d{4}-\\d{2}-\\d{2})\\b/.exec(expires)"),
+    ('p9-16: hạn khuyến mại lấy ngày bất kỳ trong mô tả', 'plugin', K + 'khuyen-mai-kieu.ts', 'const DAU_CHUOI = new RegExp(String.raw`^(', 'const DAU_CHUOI = new RegExp(String.raw`('),
     ('p9-17: link lấy key bỏ lọc đường dẫn', 'plugin', K + 'nha-cung-cap.ts', "  if (duongDanCoBiMat(u.pathname)) return { ok: false, ma: 'link_co_bi_mat' }\n", ''),
     ('p9-18: ip_noi_bo gộp vào khong_ro_ket_qua', 'plugin', K + 'cong.ts', "      if (e instanceof LoiGoiRa && e.ma === 'ip_noi_bo') throw new LoiLuot('ip_noi_bo', u.key.nha)\n", ''),
     ('p9-19: datNhaKhac gọi thêm ngoài apXacNhan', 'plugin', K + 'worker-key.ts', "      await w.set(KHOA_NHA_KHAC, moi)\n", "      await w.set(KHOA_NHA_KHAC, moi)\n      datNhaKhac(moi, {})\n"),
@@ -307,8 +305,8 @@ CA: list[tuple] = [
     ('p10-3: đường dẫn link bỏ «key» số ít', 'plugin', K + 'nha-cung-cap.ts', '|api[_-]key|key)$/i', '|api[_-]key)$/i'),
     ('p10-4: bảng chỉ xét ok, bỏ mã đi kèm', 'plugin', K + 'panel.tsx', "  return kq.ma ? { tone: 'warning', chu: chu(kq.ma) } : { tone: 'success', chu: ok }", "  return { tone: 'success', chu: ok }"),
     ('p10-5: bảng báo đã xác nhận không đọc lại URL', 'plugin', K + 'panel.tsx', '  const daDocLai = !!n && n.daXacNhan && n.urlDaXacNhan === url', '  const daDocLai = true'),
-    ('p10-6: khoảng ngày khuyến mại lấy ngày đầu', 'plugin', K + 'khuyen-mai-kieu.ts', '  if (k) return ngayThat(k[2])', '  if (k) return ngayThat(k[1])'),
-    ('p10-7: ngày bắt đầu kèm thời lượng coi là hạn', 'plugin', K + 'khuyen-mai-kieu.ts', "  if (/\\b(?:start|starts|started|from|valid for|after)\\b|bắt đầu|kể từ|từ ngày|sau khi|trong \\d+ ngày/iu.test(expires)) return null\n", ''),
+    ('p10-6: khoảng ngày khuyến mại lấy ngày đầu', 'plugin', K + 'khuyen-mai-kieu.ts', 'return d1 !== null && d2 !== null && d2 >= d1 && !coNgayMuonHon(conLai, d2) ? d2 : null', 'return d1'),
+    ('p10-7: ngày bắt đầu kèm thời lượng coi là hạn', 'plugin', K + 'khuyen-mai-kieu.ts', 'return !nhan && MOC_BAT_DAU.test(sau) ? null : d1', 'return d1'),
     ('p10-8: xóa nhà khi kho key chưa nạp đủ', 'plugin', K + 'worker-key.ts', "    if (!kho.napDu) return { ok: false, ma: 'nap_thieu' }\n", ''),
     ('p10-9: đường dẫn link tách đoạn trước khi giải mã', 'plugin', K + 'nha-cung-cap.ts', "  const doan = giaiMaDeSoi(pathname)\n    .split(/[/\\\\;?#&]/)\n", "  const doan = pathname\n    .split('/')\n    .map(giaiMaDeSoi)\n"),
     ('p10-10: đường dẫn link chỉ giải mã một lần', 'plugin', K + 'nha-cung-cap.ts', "  return y === x ? y : giaiMaDeSoi(y)", "  return y"),
@@ -316,8 +314,22 @@ CA: list[tuple] = [
     ('p10-12: /key/create lại bị từ chối', 'plugin', K + 'nha-cung-cap.ts', " && i < doan.length - 1 && !trangKey) return true", " && i < doan.length - 1) return true"),
     ('p10-13: ngoại lệ tên trang sau «key» không đòi là đoạn cuối', 'plugin', K + 'nha-cung-cap.ts', "const trangKey = i === doan.length - 2 && ", "const trangKey = "),
     ('p10-14: thêm/xóa nhà cũng báo «chờ xác minh»', 'plugin', K + 'worker-key.ts', "      if (!ghiXacNhan) return kq\n", ""),
+    ('p11-1: nghỉ lỗi key không nhân đôi', 'plugin', K + 'loi.ts', 'NGHI_LOI_KEY_GOC_MS * 2 ** Math.max(0, lan - 1), NGHI', 'NGHI_LOI_KEY_GOC_MS, NGHI'),
+    ('p11-2: nghỉ lỗi key không có trần', 'plugin', K + 'loi.ts', 'Math.min(NGHI_LOI_KEY_GOC_MS * 2 ** Math.max(0, lan - 1), NGHI_LOI_KEY_TRAN_MS)', 'NGHI_LOI_KEY_GOC_MS * 2 ** Math.max(0, lan - 1)'),
+    ('p11-3: coi 401 như 429', 'plugin', K + 'loi.ts', "  if (isKeyAuthError(err)) return { ma: 'key_hong', phamVi: 'key', ...loiKey }\n", "  if (isKeyAuthError(err)) return { ma: 'nha_429', phamVi: 'capNhom', denLuc: now + (err.retryAfterMs ?? PHUT), thuTiep: true }\n"),
+    ('p11-4: lượt song song cũng nhân đôi', 'plugin', K + 'cong.ts', '    if (!dot || dot.den <= now) {\n', '    if (true) {\n'),
+    ('p11-5: gọi được không đếm lại từ đầu', 'plugin', K + 'cong.ts', '      this.quenLoi(u.key.id, u.model)\n', ''),
+    ('p11-6: bộ đếm lỗi không nạp lại', 'plugin', K + 'cong.ts', 'so(d.lan) > 0) st.lanLoi[k]', 'so(d.lan) < 0) st.lanLoi[k]'),
+    ('p11-7: «Thử key» bị từ chối không cho key nghỉ', 'plugin', K + 'worker-key.ts', "        st.cong?.ghiThuKey(keyThu, keyHong ? 'key_hong' : 'nha_402')\n", ''),
+    ('p11-8: bảng không nói giờ dùng lại', 'plugin', K + 'panel.tsx', ', nghỉ tới ${gioDungLai(d.nghiDen)}', ''),
+    ('p11-9: huongDan.chep nhận mục lạ', 'plugin', K + 'worker-key.ts', "    if (i.muc !== 'lenh' && i.muc !== 'json') return { ok: false, ma: 'yeu_cau_sai' }\n", ''),
+    ('p11-10: đường dẫn goi_cong ghi cứng ổ D', 'plugin', K + 'worker-key.ts', '    const p = tc.goiCong ?? GOI_CONG\n', "    const p = tc.goiCong ?? 'D:/orca-phien-cache/cong-cu/key-api/goi_cong.py'\n"),
+    ('p11-11: chép làm hỏng dấu tiếng Việt', 'plugin', K + 'chep.ts', '[Text.Encoding]::UTF8.GetString', '[Text.Encoding]::ASCII.GetString'),
+    ('p11-12: khoảng ngày lạ vẫn báo hết hạn', 'plugin', K + 'khuyen-mai-kieu.ts', '  if (d1 === null || KHOANG_MO.test(sau) || coNgayMuonHon(sau, d1)) return null\n', '  if (d1 === null) return null\n'),
+    ('p11-13: mẫu cấu hình thành đoạn chữ liền', 'plugin', K + 'panel.tsx', '<CodeView label={nhan} code={ma} language={ngonNgu} wrap />', '<Text size="sm">{ma}</Text>'),
+    ('p11-14: bản nghỉ 24 giờ cũ không kéo về trần', 'plugin', K + 'cong.ts', 'loiKey ? Math.min(so(n.den), this.now() + NGHI_LOI_KEY_TRAN_MS) : so(n.den)', 'so(n.den)'),
     ('py-p9-20: --cong dùng isdigit đơn thuần', 'py', 'goi_cong.py', "not re.fullmatch(r'[0-9]{1,5}', argv[1], re.ASCII)", "not argv[1].isdigit()"),
-    ('lb-20: Bước 3 không chỉ lệnh OpenCode', 'plugin', K + 'panel.tsx', 'goi_cong.py --cong ${soCong} opencode -- opencode', 'goi_cong.py'),
+    ('lb-20: Bước 3 không chỉ lệnh OpenCode', 'plugin', K + 'huong-dan.ts', '" --cong ${soCong} opencode -- opencode', '"'),
     ('lb-21: lưu lỗi không nói ô key đã bị xóa', 'plugin', K + 'panel.tsx', ' Ô «Key» đã được xóa để key không nằm lại trên màn hình: dán lại key rồi bấm «Lưu key».', ''),
     ('lb-22: nút tắt không nói vì sao', 'plugin', K + 'panel.tsx', ' : !read(khoaNhap) ? <Text size="sm" muted>Nút «Lưu key» bật khi ô «Key» có chữ: dán key vào ô trên.</Text> : null}', ' : null}'),
     ('lb-23: nút «Lưu key» không tắt khi ô key trống', 'plugin', K + 'panel.tsx', 'disabled={!!k.khoa || !read(khoaNhap)}', 'disabled={!!k.khoa}'),
@@ -334,7 +346,7 @@ CA: list[tuple] = [
     ('xn-5: Bước 3 ghi cứng 3101', 'plugin', K + 'panel.tsx', '`127.0.0.1:${c?.congCaiDat ?? 3101}`', "'127.0.0.1:3101'"),
     ('xn-6: Bước 3 không nói chưa có token', 'plugin', K + 'panel.tsx', '        {c && !c.coToken ? (', '        {false ? ('),
     ('xn-7: thẻ Cổng không nói Thu hồi rồi lưu key sẽ tạo token mới', 'plugin', K + 'panel.tsx', 'Lần «Lưu key» kế tiếp sẽ tự tạo token mới (cổng dùng lại được)', 'Lần sau'),
-    ('xn-8: mẫu cấu hình OpenCode thiếu npm', 'plugin', K + 'panel.tsx', '"npm": "@ai-sdk/openai-compatible", ', ''),
+    ('xn-8: mẫu cấu hình OpenCode thiếu npm', 'plugin', K + 'huong-dan.ts', "npm: '@ai-sdk/openai-compatible',", ''),
     ('xn-9: một lệnh lỗi làm trống cả bảng (Promise.all)', 'plugin', K + 'panel.tsx', "  if (c.status === 'fulfilled') set(congAtom, c.value)\n", "  if (c.status === 'fulfilled' && k.status === 'fulfilled') set(congAtom, c.value)\n"),
     ('xn-10: không ghi log khi KhoGhi từ chối', 'plugin', K + 'worker-key.ts', '          ra = { ok: false, ma: e.ma } as O\n          log(`[key] ${ten} ${e.ma}`)\n', '          ra = { ok: false, ma: e.ma } as O\n'),
     ('xn-11: ghi log cả lệnh đọc', 'plugin', K + 'worker-key.ts', '        if (!LENH_DOC.has(ten)) log(`[key] ${ten} ${(ra', '        if (true) log(`[key] ${ten} ${(ra'),
@@ -478,7 +490,8 @@ def doc_mong() -> dict[str, list[str]]:
 # DANH SÁCH NỢ đóng băng (xác nhận hẹp PR #8 lượt 2, MỚI VỪA): ca cũ CHƯA gắn tên mong đợi lúc bắt đầu đo độ phủ
 # (19/12/2026). Chỉ được GIẢM (gắn tên cho ca nào thì xóa ca đó khỏi tệp); không được thêm hay tráo mục: tập nợ phải là tập
 # con của bản ở merge-base với origin/main (`git show`); base chưa có tệp thì trần NO_TOI_DA và bản đầu tiên tệp được thêm
-# trên nhánh. Git không trả lời được → trượt (mặc định chặn). Ca mới không có tên mong đợi thì kiểm độ phủ trượt. Ngoại lệ có chủ ý (không cần tên trong ca-sai-mong.json): ca Python
+# trên nhánh. MỖI lần đổi trên nhánh còn phải là tập con của bản liền trước, kể cả bản chưa commit so với HEAD (nợ PR #8:
+# 150 → 149 → 150 từng lọt); lỡ commit một bản tăng thì sửa lại lịch sử nhánh. Git không trả lời được → trượt (mặc định chặn). Ca mới không có tên mong đợi thì kiểm độ phủ trượt. Ngoại lệ có chủ ý (không cần tên trong ca-sai-mong.json): ca Python
 # lỗi-là-bắt (CA_LOI_LA_BAT, đã ghi đúng tên phép thử) và ca được phép treo (CA_CHO_TREO).
 TEP_CHO_DUYET = os.path.join(tempfile.gettempdir(), 'ca-sai-mong-cho-duyet.json')
 TEP_NO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ca-sai-no.json')
@@ -510,6 +523,41 @@ def doc_no_goc(kho: str = GOC) -> tuple[list[str] | None, str]:
             return None, ''
         goc = them[-1]
     return json.loads(git('show', f'{goc}:{tep}')), goc[:7]
+
+
+def doc_no_cac_ban(kho: str = GOC) -> list[tuple[list[str], str]]:
+    """Các bản của danh sách nợ theo thứ tự thời gian: bản gốc (`doc_no_goc`), rồi mỗi commit trên nhánh (đi theo cha
+    đầu tiên) làm tệp đổi. Ném RuntimeError khi git không trả lời được."""
+    no_goc, nguon = doc_no_goc(kho)
+    if no_goc is None:
+        return []
+
+    def git(*a: str) -> str:
+        r = subprocess.run(['git', '-C', kho, *a], capture_output=True, encoding='utf-8')
+        if r.returncode:
+            raise RuntimeError(f'git {a[0]} lỗi: {(r.stderr or "").strip()[:200]}')
+        return r.stdout
+
+    tep = 'cong-cu/ca-sai-no.json'
+    cac_ban = [(no_goc, nguon)]
+    for c in git('rev-list', '--reverse', '--first-parent', f"{git('merge-base', 'HEAD', 'origin/main').strip()}..HEAD").split():
+        # Commit xóa tệp: giữ bản trước làm mốc, thêm lại tệp không được rộng hơn.
+        if git('ls-tree', '--name-only', c, '--', tep).strip():
+            ban = json.loads(git('show', f'{c}:{tep}'))
+            if ban != cac_ban[-1][0]:
+                cac_ban.append((ban, c[:7]))
+    return cac_ban
+
+
+def kiem_no_cac_ban(no: list[str], cac_ban: list[tuple[list[str], str]]) -> list[str]:
+    """Bản làm việc so với bản gốc, và từng bản so với bản liền trước."""
+    if not cac_ban:
+        return []
+    loi = kiem_no_dong_bang(no, *cac_ban[0])
+    chuoi = cac_ban + [(no, 'bản làm việc')]
+    for (truoc, nguon), (sau, _) in zip(chuoi, chuoi[1:]):
+        loi += [x for x in kiem_no_dong_bang(sau, truoc, nguon) if x not in loi]
+    return loi
 
 
 def kiem_no_dong_bang(no: list[str], no_goc: list[str] | None, nguon: str) -> list[str]:
@@ -612,13 +660,14 @@ def tu_kiem() -> list[str]:
     ten_ca = [c[0] for c in CA]
     loi += kiem_do_phu(ten_ca, mong, doc_no())
     try:
-        no_goc, nguon = doc_no_goc()
-        loi += kiem_no_dong_bang(doc_no(), no_goc, nguon)
+        loi += kiem_no_cac_ban(doc_no(), doc_no_cac_ban())
     except (RuntimeError, OSError, ValueError) as e:
         loi.append(f'không so được danh sách nợ với bản gốc (kiểm origin/main): {e}')
     # Ca cố ý sai CỦA CHÍNH kiểm đóng băng: bớt thì đạt, thêm hay tráo một mục thì phải bị bắt.
     if kiem_no_dong_bang(['a'], ['a', 'b'], 'mẫu') or not kiem_no_dong_bang(['a', 'c'], ['a', 'b'], 'mẫu'):
         loi.append('kiểm đóng băng nợ SAI với ca mẫu')
+    if not kiem_no_cac_ban(['a', 'b'], [(['a', 'b'], 'gốc'), (['a'], 'giữa')]) or kiem_no_cac_ban(['a'], [(['a', 'b'], 'gốc'), (['a'], 'giữa')]):
+        loi.append('kiểm đóng băng nợ BỎ SÓT giảm rồi tăng lại giữa các commit')
     # Ca cố ý sai CỦA CHÍNH kiểm độ phủ: bỏ ánh xạ của một ca đang dùng, thêm một ca mới không tên, tăng nợ → đều phải bị bắt.
     if mong:
         bo = sorted(mong)[0]
@@ -641,6 +690,8 @@ def chay(ca: tuple, mong: list[str] | None = None) -> tuple[str, str, set[str]]:
         if loai == 'plugin':
             dich = os.path.join(T, 'plugin')
             shutil.copytree(PLUGIN, dich, ignore=shutil.ignore_patterns('node_modules', 'shots'))
+            # Bảng lấy đường dẫn goi_cong.py cạnh plugin: bản sao phải có đúng chỗ đó.
+            shutil.copytree(PY, os.path.join(T, 'cong-cu', 'key-api'), ignore=shutil.ignore_patterns('__pycache__'))
         else:
             dich = os.path.join(T, 'key-api')
             shutil.copytree(PY, dich, ignore=shutil.ignore_patterns('__pycache__'))

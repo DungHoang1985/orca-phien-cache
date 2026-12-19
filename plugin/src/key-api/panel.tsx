@@ -12,12 +12,13 @@ import {
   Callout,
   Card,
   Checkbox,
+  CodeView,
+  Collapsible,
   EmptyState,
   Input,
   KeyValue,
   plugin,
   read,
-  RelativeTime,
   Row,
   Select,
   set,
@@ -31,6 +32,7 @@ import {
   type PanelContext
 } from 'orca'
 import './giao-thuc'
+import { lenhOpencode, MAU_OPENCODE, type MucChep } from './huong-dan'
 import type { ChuoiBang, DongKey, KetQua, NhaBang, TrangThaiCong } from './giao-thuc'
 import type { Tin } from './khuyen-mai'
 import { KM_DU_LIEU } from './khuyen-mai-du-lieu'
@@ -64,6 +66,10 @@ export const thuKq = atom<Record<string, { ok: boolean; chu: string; dang?: bool
 /** Kết quả thao tác trên từng dòng key, theo id: hiện ngay ở dòng đó. */
 export const kqDong = atom<Record<string, { tone: Tone; chu: string }>>({})
 const xoaChoAtom = atom<string | null>(null)
+/** Thẻ mở đầu: bảng KHÔNG ghi atom này (luôn mở ở «Key»); chỉ kịch bản chụp (panel.check.ts) đặt để chụp thẻ khác. */
+const theMoDau = atom('keyApi.theMoDau', 'key', { persist: 'plugin' })
+export const moBuoc3 = atom('keyApi.moBuoc3', false, { persist: 'plugin' })
+const kqChep = atom<{ muc: MucChep; ma?: string } | null>(null)
 const modelNhap = atom('')
 // Điều khiển cấu hình (Codex vòng 1, điểm 13).
 export const nganSachNhap = atom<{ key: string; nha: string; tong: string } | null>(null)
@@ -105,7 +111,8 @@ export const MA_CHU: Record<string, string> = {
   thu_hoi_chua_het: 'Thu hồi chưa xóa hết ở một nơi; bấm lại.',
   loi_noi_bo: 'Lỗi nội bộ (đã ghi mã vào nhật ký plugin).',
   khong_co: 'Không còn mục này.',
-  key_hong: 'Key bị từ chối (401/403).',
+  chep_loi: 'Chưa chép được vào clipboard: bôi đen chữ trong khung rồi bấm Ctrl+C.',
+  key_hong: 'Key bị từ chối (401/403): chép lại key ở trang của nhà cung cấp; key sai thì xóa rồi lưu key mới.',
   nha_429: 'Nhà cung cấp báo hết hạn mức (429).',
   nha_402: 'Nhà cung cấp báo cần thanh toán (402).',
   nha_5xx: 'Nhà cung cấp lỗi.',
@@ -283,9 +290,20 @@ function mauKey(d: DongKey): { tone: Tone; chu: string } {
   // Key bị khóa gửi vì nơi nhận lệch ghim trong kho bí mật (kiểm mù PR #8, NẶNG).
   if (d.khoaGui) return { tone: 'danger', chu: d.khoaGui === 'nha_chua_xac_nhan' ? 'không gửi: nhà chưa xác nhận địa chỉ' : `không gửi: ${chu(d.khoaGui)}` }
   if (!d.bat) return { tone: 'neutral', chu: 'tạm tắt' }
-  if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { tone: 'danger', chu: d.maLoi === 'key_hong' ? 'key hỏng' : 'hết tiền/ngày' }
-  if (d.nghiDen || d.cham90) return { tone: 'warning', chu: d.cham90 ? 'đã dùng ≥ 90%' : 'đang nghỉ' }
+  if (d.nghiDen && d.nghiVi) return { tone: 'danger', chu: `${d.nghiVi === 'nha_402' ? 'cần nạp tiền' : 'bị từ chối'}, nghỉ tới ${gioDungLai(d.nghiDen)}` }
+  if (d.nghiDen) return { tone: 'warning', chu: `${d.cham90 ? 'đã dùng ≥ 90%' : 'đang nghỉ'}, tới ${gioDungLai(d.nghiDen)}` }
+  if (d.cham90) return { tone: 'warning', chu: 'đã dùng ≥ 90%' }
+  if (d.nghiModel) return { tone: 'warning', chu: `dùng được, ${d.nghiModel.so} model đang nghỉ` }
+  if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { tone: 'warning', chu: 'hết nghỉ, sẽ thử lại' }
   return { tone: 'success', chu: 'dùng được' }
+}
+
+/** Giờ dùng lại theo giờ máy: «14:05», khác ngày thì «14:05 ngày 20/12». */
+export function gioDungLai(den: number, now = Date.now()): string {
+  const d = new Date(den)
+  const hai = (n: number) => String(n).padStart(2, '0')
+  const gio = `${hai(d.getHours())}:${hai(d.getMinutes())}`
+  return d.toDateString() === new Date(now).toDateString() ? gio : `${gio} ngày ${d.getDate()}/${d.getMonth() + 1}`
 }
 
 function OSoNganSach({ ns }: { ns: { key: number; nha: number; tong: number } }) {
@@ -351,7 +369,34 @@ function TabCong() {
   )
 }
 
-/** Hướng dẫn 3 bước cho người không chuyên: lấy key ở đâu, dán ở đâu, dùng thế nào. */
+async function chep(muc: MucChep): Promise<void> {
+  set(kqChep, null)
+  const kq = await yeuCau('huongDan.chep', { muc }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+  set(kqChep, { muc, ma: kq.ok ? undefined : (kq.ma ?? 'chep_loi') })
+}
+
+/** Khối chữ để chép: giữ nguyên xuống dòng, nút chép và kết quả ngay dưới. */
+function KhoiChep({ muc, nhan, nut, ma, ngonNgu }: { muc: MucChep; nhan: string; nut: string; ma: string; ngonNgu: string }) {
+  const kq = read(kqChep)
+  return (
+    <Stack gap="xs">
+      <CodeView label={nhan} code={ma} language={ngonNgu} wrap />
+      <Row gap="xs">
+        <Button size="sm" variant="outline" icon="copy" onPress={() => chep(muc)}>
+          {nut}
+        </Button>
+        {kq?.muc === muc ? (
+          <Text size="sm" tone={kq.ma ? 'danger' : 'success'}>
+            {kq.ma ? chu(kq.ma) : 'Đã chép. Dán bằng Ctrl+V.'}
+          </Text>
+        ) : null}
+      </Row>
+    </Stack>
+  )
+}
+
+/** Hướng dẫn 3 bước cho người không chuyên: lấy key ở đâu, dán ở đâu, dùng thế nào. Bước 3 (dài) gấp lại để ô dán
+ *  key nằm ngay trong tầm mắt. */
 function HuongDan() {
   const c = read(congAtom)
   // Cổng chưa chạy: lấy số cổng trong Cài đặt (không ghi cứng 3101: Duet vòng 1).
@@ -363,8 +408,17 @@ function HuongDan() {
       <Stack gap="xs">
         <Text size="sm">Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key.</Text>
         <Text size="sm">Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.</Text>
-        <Text size="sm">{`Bước 3 — Dùng với OpenCode: mở cửa sổ lệnh ở thư mục dự án bạn muốn làm, gõ «python D:\\orca-phien-cache\\cong-cu\\key-api\\goi_cong.py --cong ${soCong} opencode -- opencode». Đường dẫn này là chỗ đặt plugin phien-cache trên máy này; chép plugin sang máy hay thư mục khác thì thay phần «D:\\orca-phien-cache». Lệnh tự lấy token nội bộ và nối OpenCode vào cổng: bạn không phải chép token.`}</Text>
-        <Text size="sm">{`Chỉ làm một lần — tạo tệp opencode.json ở thư mục dự án (hoặc sửa tệp chung %USERPROFILE%\\.config\\opencode\\opencode.json) với nội dung: { "$schema": "https://opencode.ai/config.json", "provider": { "phien-cache": { "npm": "@ai-sdk/openai-compatible", "name": "Phiên & cache", "options": { "baseURL": "{env:PHIEN_CACHE_BASE_URL}", "apiKey": "{env:PHIEN_CACHE_KEY}" }, "models": { "chuoi:mac-dinh": {}, "chuoi:viet-ma": {}, "chuoi:tieng-viet": {}, "chuoi:doc-dai": {} } } }, "model": "phien-cache/chuoi:mac-dinh" }. Tệp đã có nội dung thì chỉ thêm mục "phien-cache" vào "provider".`}</Text>
+        <Collapsible title="Bước 3 — Dùng với OpenCode" description="Lệnh và tệp để chép" open={read(moBuoc3)} onChange={(v) => set(moBuoc3, v)}>
+          <Stack gap="sm">
+            <Text size="sm">Mỗi lần dùng: mở cửa sổ lệnh ở thư mục dự án bạn muốn làm, dán lệnh này rồi nhấn Enter. Lệnh tự lấy token nội bộ và nối OpenCode vào cổng: bạn không phải chép token.</Text>
+            <KhoiChep muc="lenh" nhan="Lệnh mở OpenCode" nut="Chép lệnh" ma={lenhOpencode(c?.goiCong ?? null, soCong)} ngonNgu="powershell" />
+            {c && !c.goiCong ? (
+              <Text size="sm" tone="warning">Không thấy goi_cong.py cạnh plugin: thay phần trong dấu &lt; &gt; bằng thư mục chứa phien-cache.</Text>
+            ) : null}
+            <Text size="sm">Chỉ làm một lần: tạo tệp opencode.json ở thư mục dự án (hoặc mở tệp chung %USERPROFILE%\.config\opencode\opencode.json) rồi dán nội dung dưới đây. Tệp đã có nội dung thì chỉ thêm mục "phien-cache" vào "provider".</Text>
+            <KhoiChep muc="json" nhan="Nội dung opencode.json" nut="Chép nội dung tệp" ma={MAU_OPENCODE} ngonNgu="json" />
+          </Stack>
+        </Collapsible>
         {c && !c.coToken ? (
           <Text size="sm" tone="warning">Chưa có token nội bộ: lưu một key sẽ tự tạo, hoặc mở thẻ «Cổng» bấm «Đổi token».</Text>
         ) : null}
@@ -379,6 +433,8 @@ async function thuKey(id: string): Promise<void> {
   const kq = await yeuCau('key.thu', { id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
   // «Chưa kiểm được» (nhà không có điểm kiểm cần xác thực) KHÔNG phải ĐẠT, cũng không phải LỖI.
   set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' } })
+  // «Thử key» có thể cho key nghỉ hay hết nghỉ: vẽ lại bảng.
+  await tai()
 }
 
 /** Nhãn kết quả «Thử key» cạnh dòng key. */
@@ -395,7 +451,14 @@ function NhanThu({ t }: { t: { ok: boolean; chu: string; dang?: boolean; chuaKie
         </Text>
       </Row>
     )
-  return <Badge tone="danger">{`LỖI: ${t.chu}`}</Badge>
+  return (
+    <Row gap="xs">
+      <Badge tone="danger">LỖI</Badge>
+      <Text size="sm" tone="danger">
+        {t.chu}
+      </Text>
+    </Row>
+  )
 }
 
 /** Ghi chú, tên máy nhận key và link lấy key của nhà đang chọn. Nhà tự nhập: link chỉ hiện dạng chữ (không mở). */
@@ -562,7 +625,8 @@ function TabKey() {
           <Text size="sm">
             {d.nhan} {d.che}
           </Text>
-          {d.nghiDen ? <RelativeTime at={d.nghiDen} muted /> : null}
+          {d.nghiDen ? <Text size="sm" tone="warning">{`Đang nghỉ, dùng lại lúc ${gioDungLai(d.nghiDen)}.`}</Text> : null}
+          {d.nghiModel ? <Text size="sm" tone="warning">{`${d.nghiModel.so} model bị cấm với key này, thử lại lúc ${gioDungLai(d.nghiModel.den)}.`}</Text> : null}
           <Button size="xs" variant="outline" onPress={() => lenhDong(d.id, yeuCau('key.bat', { id: d.id, bat: !d.bat }), d.bat ? 'Đã tạm tắt.' : 'Đã bật.')}>
             {d.bat ? 'Tạm tắt' : 'Bật'}
           </Button>
@@ -825,7 +889,7 @@ export default function Panel() {
   return (
     <Stack gap="md">
       {tb ? <Callout tone={tb.tone}>{tb.chu}</Callout> : null}
-      <Tabs label="Key API" defaultValue="key">
+      <Tabs label="Key API" defaultValue={read(theMoDau)}>
         <Tab value="key" label="Key">
           <TabKey />
         </Tab>
