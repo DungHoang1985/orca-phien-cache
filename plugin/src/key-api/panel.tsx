@@ -294,12 +294,17 @@ function mauKey(d: DongKey): { tone: Tone; chu: string; them?: string } {
   if (!d.bat) return { tone: 'neutral', chu: 'tạm tắt', them: 'Bấm «Bật» để dùng lại.' }
   if (d.nghiDen && d.nghiVi === 'nha_402')
     return { tone: 'danger', chu: 'cần nạp tiền', them: `Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Nhà cung cấp đòi thanh toán: chờ không tự khỏi, hãy nạp tiền ở trang của họ hoặc dùng key khác. ${LAU_HON}` }
-  if (d.nghiDen && d.nghiVi)
+  if (d.nghiDen && d.nghiVi) {
+    // Nhà không có điểm kiểm thì «Thử key» không gỡ nghỉ: không hứa (kiểm mù PR #9, VỪA).
+    const daSua = d.thuDuoc
+      ? 'bấm «Thử key»: đạt thì hết nghỉ vì bị từ chối'
+      : 'hãy chờ tới giờ trên: nhà này chưa có cách kiểm key nên «Thử key» không gỡ nghỉ'
     return {
       tone: 'danger',
       chu: 'bị từ chối',
-      them: `Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Key sai thì chờ không tự khỏi: chép lại key ở trang nhà cung cấp, xóa key này rồi lưu key mới. Đã sửa ở phía nhà cung cấp thì bấm «Thử key» để dùng lại ngay. ${LAU_HON}`
+      them: `Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Key sai thì chờ không tự khỏi: chép lại key ở trang nhà cung cấp, xóa key này rồi lưu key mới. Đã sửa ở phía nhà cung cấp thì ${daSua}. ${LAU_HON}`
     }
+  }
   if (d.nghiDen) return { tone: 'warning', chu: 'đang nghỉ', them: `${d.cham90 ? 'Gần hết hạn mức' : 'Hết lượt tạm thời'}: tự dùng lại lúc ${gioDungLai(d.nghiDen)}, bạn không cần làm gì.` }
   if (d.cham90) return { tone: 'warning', chu: 'đã dùng ≥ 90%', them: 'Gần hết hạn mức của nhà cung cấp.' }
   if (d.nghiModel) return { tone: 'warning', chu: 'dùng được', them: `${d.nghiModel.so} model bị cấm với key này, thử lại lúc ${gioDungLai(d.nghiModel.den)}; model khác vẫn chạy.` }
@@ -418,7 +423,11 @@ function HuongDan() {
     <Callout tone="neutral" title="Cách dùng (3 bước)">
       <Stack gap="xs">
         <Text size="sm">Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key.</Text>
-        <Text size="sm">Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.</Text>
+        <Text size="sm">
+          {c?.khoa
+            ? 'Bước 2 — Đang tạm chưa lưu được key: xem thông báo đỏ.'
+            : 'Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.'}
+        </Text>
         <Collapsible title="Bước 3 — Dùng với OpenCode" description="Lệnh và tệp để chép" open={read(moBuoc3)} onChange={(v) => set(moBuoc3, v)}>
           <Stack gap="sm">
             <Text size="sm">Làm một lần: trong thư mục dự án bạn muốn làm, tạo tệp tên opencode.json, dán nội dung dưới đây rồi lưu. Tệp đó đã có sẵn thì KHÔNG dán đè: chỉ thêm mục "phien-cache" vào phần "provider" (hoặc nhờ trợ lý lập trình làm giúp).</Text>
@@ -433,7 +442,7 @@ function HuongDan() {
         {c && !c.coToken && !c.khoa ? (
           <Text size="sm" tone="warning">Chưa có token nội bộ: lưu một key sẽ tự tạo, hoặc mở thẻ «Cổng» bấm «Đổi token».</Text>
         ) : null}
-        <Text size="sm" muted>{c?.dangNghe ? `Cổng đang nghe ${dc}.` : c?.loi ? `Cổng chưa chạy: ${chu(c.loi)}` : `Cổng chưa chạy (thường do chưa có key). Địa chỉ theo Cài đặt: ${dc}.`}</Text>
+        <Text size="sm" muted>{c?.dangNghe ? `Cổng đang nghe ${dc}.` : c?.khoa ? 'Cổng chưa chạy vì kho key đang bị khóa.' : c?.loi ? `Cổng chưa chạy: ${chu(c.loi)}` : `Cổng chưa chạy (thường do chưa có key). Địa chỉ theo Cài đặt: ${dc}.`}</Text>
       </Stack>
     </Callout>
   )

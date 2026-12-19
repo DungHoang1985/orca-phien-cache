@@ -316,7 +316,7 @@ test('nút «Chép»: gọi worker theo mục, báo «Đã chép» cạnh đúng
 
 test('bảng key: key đang nghỉ vì bị từ chối / cần nạp tiền nói rõ lý do và giờ dùng lại', async () => {
   const den = NOW + 5 * 60_000
-  const k = (id: string, them: Record<string, unknown>) => ({ id, nha: 'groq', nhan: id, che: '…wxyz', bat: true, them: NOW, phanTram: null, so429: 0, luot: 1, maLoi: null, nghiDen: null, cham90: false, nghiVi: null, nghiModel: null, ...them })
+  const k = (id: string, them: Record<string, unknown>) => ({ id, nha: 'groq', nhan: id, che: '…wxyz', bat: true, them: NOW, phanTram: null, so429: 0, luot: 1, maLoi: null, nghiDen: null, cham90: false, nghiVi: null, nghiModel: null, thuDuoc: true, ...them })
   panel = await mount(panelModule, {
     host: host({
       'key.ds': { khoa: null, keys: [k('a', { maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: den }), k('b', { maLoi: 'nha_402', nghiVi: 'nha_402', nghiDen: den }), k('c', { nghiModel: { so: 2, den } }), k('d', { maLoi: 'key_hong' })] }
@@ -330,6 +330,21 @@ test('bảng key: key đang nghỉ vì bị từ chối / cần nạp tiền nó
   // Khung đang nghỉ đã nói lý do: không lặp thêm dòng «Lỗi gần nhất» (chỉ key «chờ thử lại» còn dòng này).
   assert.equal(s.split('Lỗi gần nhất:').length - 1, 1)
   assert.ok(s.includes(`2 model bị cấm với key này, thử lại lúc ${gio}`))
+})
+
+test('bảng key: chỉ hứa «Thử key» gỡ nghỉ với nhà có điểm kiểm', async () => {
+  const den = NOW + 5 * 60_000
+  const k = (id: string, thuDuoc: boolean) => ({ id, nha: thuDuoc ? 'groq' : 'nvidia', nhan: id, che: '…wxyz', bat: true, them: NOW, phanTram: null, so429: 0, luot: 1, maLoi: 'key_hong', nghiDen: den, cham90: false, nghiVi: 'key_hong', nghiModel: null, thuDuoc })
+  const chuBang = async (thuDuoc: boolean) => {
+    panel = await mount(panelModule, { host: host({ 'key.ds': { khoa: null, keys: [k('a', thuDuoc)] } }) })
+    return JSON.stringify(panel.tree())
+  }
+  const co = await chuBang(true)
+  assert.ok(co.includes('bấm «Thử key»: đạt thì hết nghỉ vì bị từ chối'))
+  panel.unmount()
+  const khong = await chuBang(false)
+  assert.ok(khong.includes('hãy chờ tới giờ trên: nhà này chưa có cách kiểm key nên «Thử key» không gỡ nghỉ'))
+  assert.equal(khong.includes('bấm «Thử key»: đạt'), false)
 })
 
 test('giờ dùng lại: cùng ngày chỉ hiện giờ, khác ngày kèm ngày', () => {

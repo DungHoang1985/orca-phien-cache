@@ -27,6 +27,8 @@ export type DongKey = {
   nghiVi: string | null
   /** Model riêng đang nghỉ vì bị cấm với key này: số lượng và giờ dùng lại sớm nhất. */
   nghiModel: { so: number; den: number } | null
+  /** Nhà có điểm kiểm key: chỉ khi đó «Thử key» mới gỡ được nghỉ vì bị từ chối. */
+  thuDuoc: boolean
   /** Vì sao key KHÔNG được gửi đi (ghim trong kho bí mật lệch cấu hình); null: không bị khóa vì ghim. */
   khoaGui: 'chua_ghim' | 'ghim_hong' | 'ghim_lech_nha' | 'nha_chua_xac_nhan' | 'url_doi' | null
 }

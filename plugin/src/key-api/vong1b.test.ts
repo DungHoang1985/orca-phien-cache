@@ -131,6 +131,16 @@ test('VỪA 6: secrets.delete lỗi (key chờ xóa): «Thử» bị từ chối
   assert.equal(A.nhan.length, 0)
 })
 
+test('bảng biết nhà nào có điểm kiểm key: nhà không có thì «Thử key» báo chưa kiểm được', async () => {
+  const host = hostMoi()
+  const { w } = await dungWorker(host, {})
+  await w.request('key.them', { nha: 'groq', nhan: 'a', khoa: keyThuong() }, KEY_PANEL)
+  await w.request('key.them', { nha: 'nvidia', nhan: 'b', khoa: keyThuong() }, KEY_PANEL)
+  const keys = (await w.request('key.ds', undefined, KEY_PANEL)).keys
+  assert.deepEqual(keys.map((k) => [k.nha, k.thuDuoc]), [['groq', true], ['nvidia', false]])
+  assert.equal((await w.request('key.thu', { id: keys[1].id }, KEY_PANEL)).ma, 'thu_chua_kiem_duoc')
+})
+
 // Codex xác nhận hẹp lần 2 (351ffe13): NẶNG 1 vẫn tái hiện. Gỡ chặn K.com → km.kiem, giữ lần tải đầu →
 // thêm key K → cho tải tiếp: km.kiem ghi lại bản danh sách gỡ chặn đọc TRƯỚC khi tải, K lọt vào storage.
 test('NẶNG 1 (Codex lần 2): km.kiem đang tải thì thêm key K: storage không chứa K, kể cả sau khi tắt worker', async () => {

@@ -58,6 +58,8 @@ const KHOANG = new RegExp(String.raw`^\s*(?:${NOI_KHOANG}|${GACH})\s*${NGAY_GIO}
 const KHOANG_MO = new RegExp(String.raw`^\s*${NOI_KHOANG}`, 'iu')
 /** Gạch rồi tới chữ («2026-12-10 - TBD», «… / ongoing»): có thể là khoảng mở. */
 const GACH_CHU = new RegExp(String.raw`^\s*${GACH}`, 'u')
+/** Sau một khoảng đủ hai ngày, gạch chỉ tính là nối tiếp khi theo sau là chữ «chưa biết». */
+const GACH_MO = new RegExp(String.raw`^\s*${GACH}\s*(?:tbd|tba|ongoing|present|nay|còn mở)(?![\p{L}\d])`, 'iu')
 const MOC_BAT_DAU = /\b(?:start|starts|started|from|valid for|after)\b|bắt đầu|kể từ|từ ngày|sau khi|trong \d+ ngày/iu
 
 /** Hạn TUYỆT ĐỐI rõ nghĩa trong `expires`: chuỗi BẮT ĐẦU bằng ngày (`2026-12-15 23:59 giờ Pacific`), hay «đến / hết hạn /
@@ -75,7 +77,8 @@ export function hanTuyetDoi(expires: string): number | null {
   if (k) {
     const d2 = ngayThat(k[1])
     const conLai = sau.slice(k[0].length)
-    return d1 !== null && d2 !== null && d2 >= d1 && !coNgayMuonHon(conLai, d2) ? d2 : null
+    // Sau ngày cuối còn nối tiếp («..TBD», «~ ongoing»): khoảng mở, chưa xác định (kiểm mù PR #9, NHẸ).
+    return d1 !== null && d2 !== null && d2 >= d1 && !KHOANG_MO.test(conLai) && !GACH_MO.test(conLai) && !coNgayMuonHon(conLai, d2) ? d2 : null
   }
   if (d1 === null || KHOANG_MO.test(sau) || coNgayMuonHon(sau, d1)) return null
   // Có nhãn «đến / until / hết hạn»: ngày đó là hạn. Không nhãn mà sau ngày là gạch nối sang chữ (khoảng mở) hay câu nói

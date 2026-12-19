@@ -70,6 +70,8 @@ export type TuyChonKeyApi = {
   /** Chỉ phép thử: bộ phân giải DNS giả cho tên máy nhà tự nhập. */
   phanGiai?: TuyChonGoiRa['phanGiai']
   now?: () => number
+  /** Chỉ phép thử: đồng hồ đơn điệu của cổng (không truyền thì đi cùng `now`). */
+  mono?: () => number
   /** Chỉ phép thử: thay đường dẫn goi_cong.py và việc chép vào clipboard thật. */
   goiCong?: string
   chep?: Chep
@@ -270,7 +272,9 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       che,
       now,
       log,
-      () => (ban = true)
+      () => (ban = true),
+      // Đồng hồ giả của phép thử đóng luôn vai đơn điệu; chạy thật thì `tc.now` trống, cổng dùng `performance.now`.
+      tc.mono ?? tc.now
     )
     c.nap(trangThaiNho ?? (await luuTru.get(KHOA_TRANG_THAI).catch(() => null)))
     if (!st.dangChay || the !== st) return
@@ -372,7 +376,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   const dongKey = (): DongKey[] =>
     kho.ds().map((m) => {
       const tt = st.cong?.tinhTrangKey({ id: m.id, nha: m.nha, khoa: '', bat: m.bat, duAn: m.duAn, gioiHanNgay: m.gioiHanNgay })
-      return { ...m, khoaGui: kho.ghimHongCua(m.id) ? 'ghim_hong' : lyDoKhoaGui({ nha: m.nha, ghim: kho.ghimCua(m.id) }), phanTram: tt?.phanTram ?? null, so429: tt?.so429 ?? 0, luot: tt?.luot ?? 0, maLoi: tt?.maLoi ?? null, nghiDen: tt?.nghiDen ?? null, cham90: tt?.cham90 ?? false, nghiVi: tt?.nghiVi ?? null, nghiModel: tt?.nghiModel ?? null }
+      return { ...m, khoaGui: kho.ghimHongCua(m.id) ? 'ghim_hong' : lyDoKhoaGui({ nha: m.nha, ghim: kho.ghimCua(m.id) }), phanTram: tt?.phanTram ?? null, so429: tt?.so429 ?? 0, luot: tt?.luot ?? 0, maLoi: tt?.maLoi ?? null, nghiDen: tt?.nghiDen ?? null, cham90: tt?.cham90 ?? false, nghiVi: tt?.nghiVi ?? null, nghiModel: tt?.nghiModel ?? null, thuDuoc: !!nhaCua(m.nha)?.diemThu }
     })
 
   xu('key.ds', async () => ({ khoa: kho.baoVe.ok ? null : (kho.baoVe as { lyDo: string }).lyDo, keys: dongKey() }))

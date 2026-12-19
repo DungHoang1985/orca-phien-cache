@@ -10,7 +10,7 @@ const TRUONG = [
   'id', 'nha', 'nhan', 'duoi', 'bat', 'duAn', 'gioiHanNgay', 'them', 'choXoa', 'dich', 'nhomDuPhong', 'key', 'tong',
   'banTot', 'luc', 'domains', 'tungChan', 'roi', 'goChan', 'watch', 'muc', 'checkedOn', 'lanTai', 'ok', 'lyDo',
   'watchLoi', 'nguon', 'tieuDe', 'link', 'tenMien', 'daXem', 'claw', 'free', 'web', 'ngay', 'theoNha', 'keys',
-  'nghi', 'hanMucNhom', 'luot', 'so429', 'maLoi', 'nghiDen', 'hanMuc', 'ten', 'limit', 'remaining', 'datLaiLuc',
+  'nghi', 'hanMucNhom', 'lanLoi', 'lan', 'luot', 'so429', 'maLoi', 'nghiDen', 'hanMuc', 'ten', 'limit', 'remaining', 'datLaiLuc',
   'den', 'ma', 'taiKhoan', 'baseUrl', 'linkKey', 'daXacNhan',
   // phản hồi bảng
   'khoa', 'che', 'phanTram', 'cham90', 'dangNghe', 'diaChi', 'loi', 'coToken', 'luotHomNay', 'nganSach', 'conTong',

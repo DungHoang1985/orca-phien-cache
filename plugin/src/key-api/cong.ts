@@ -89,7 +89,8 @@ export type TrangThaiLuu = {
   tong: number
   theoNha: Record<string, number>
   keys: Record<string, TrangThaiKey>
-  nghi: Record<string, { den: number; ma: string }>
+  /** Khóa nghỉ → mã lỗi → giờ hết nghỉ. Mỗi lý do một hạn riêng: gỡ lý do này không làm mất hạn của lý do kia. */
+  nghi: Record<string, Record<string, number>>
   /** Số lần lỗi 401/402/403 LIÊN TIẾP theo khóa nghỉ (`k:<id>` hay `p:<id>|<model>`); `den`: hết đợt nghỉ hiện tại.
    *  Chỉ id, số và giờ. */
   lanLoi?: Record<string, { lan: number; den: number }>
@@ -103,6 +104,11 @@ export const ngayCua = (t: number) => {
 }
 
 type UngVien = { key: KeyCong; model: string; dich: string }
+
+/** Hai mã do key bị từ chối (401/402/403): nghỉ theo bậc, đếm bằng đồng hồ đơn điệu. */
+const laLoiKey = (ma: string): boolean => ma === 'key_hong' || ma === 'nha_402'
+/** `lan`: số lần lỗi liên tiếp; `den`: hết đợt hiện tại; `han`: hạn từng mã. `den` và `han` theo đồng hồ ĐƠN ĐIỆU. */
+type DotLoi = { lan: number; den: number; han: Record<string, number> }
 
 class LoiLuot extends Error {
   constructor(
@@ -138,6 +144,9 @@ export class Cong {
   private dongThoiTheoKey = new Map<string, number>()
   private hen = new Set<ReturnType<typeof setTimeout>>()
   st: TrangThaiLuu
+  /** Nghỉ vì key bị từ chối, theo khóa nghỉ. Giữ ngoài `st` vì tính theo đồng hồ đơn điệu: giờ hệ thống lùi không
+   *  được kéo dài nghỉ. `xuat`/`nap` đổi sang giờ hệ thống để lưu. */
+  private dot = new Map<string, DotLoi>()
   /** Sự kiện cho phép thử và trạng thái bảng. */
   readonly nhatKy: { ma: string; luc: number }[] = []
   loiNghe: string | null = null
@@ -149,7 +158,8 @@ export class Cong {
     private che: BoChe,
     private now: () => number = Date.now,
     private log: (s: string) => void = () => {},
-    private doiTrangThai: () => void = () => {}
+    private doiTrangThai: () => void = () => {},
+    private mono: () => number = () => performance.now()
   ) {
     this.st = { ngay: ngayCua(now()), tong: 0, theoNha: {}, keys: {}, nghi: {} }
   }
@@ -232,13 +242,25 @@ export class Cong {
   private tk(id: string): TrangThaiKey {
     return (this.st.keys[id] ??= { luot: 0, so429: 0, maLoi: null, nghiDen: 0, hanMuc: [] })
   }
+  /** Đổi mốc đơn điệu sang giờ hệ thống hiện tại (để hiển thị và lưu). */
+  private gioTu(denMono: number): number {
+    return Math.round(this.now() + (denMono - this.mono()))
+  }
+  /** Giờ hết nghỉ vì một mã bị từ chối ở khóa này (0: không còn). */
+  private nghiLoi(k: string, ma: string): number {
+    const den = this.dot.get(k)?.han[ma] ?? 0
+    return den > this.mono() ? this.gioTu(den) : 0
+  }
+  /** Giờ hết nghỉ của khóa: hạn muộn nhất trong mọi lý do còn hiệu lực. */
   private nghiDen(k: string): number {
-    const n = this.st.nghi[k]
-    return n && n.den > this.now() ? n.den : 0
+    const now = this.now()
+    let den = Math.max(this.nghiLoi(k, 'key_hong'), this.nghiLoi(k, 'nha_402'))
+    for (const d of Object.values(this.st.nghi[k] ?? {})) if (d > now && d > den) den = d
+    return den
   }
   private datNghi(k: string, den: number, ma: string): void {
-    const cu = this.st.nghi[k]
-    if (!cu || cu.den < den) this.st.nghi[k] = { den, ma }
+    const o = (this.st.nghi[k] ??= {})
+    if (!(o[ma] >= den)) o[ma] = den
   }
   private khoaNhom(key: KeyCong): string | null {
     return key.duAn ? `n:${key.nha}:${key.duAn}` : null
@@ -261,36 +283,42 @@ export class Cong {
   /** Lỗi 401/402/403: nghỉ theo bậc. Các lượt chạy song song trả về trong cùng đợt nghỉ chỉ tính một lần lỗi. */
   private nghiLoiKey(key: KeyCong, model: string, phamVi: PhamVi, ma: string): number {
     const khoa = phamVi === 'cap' ? `p:${key.id}|${model}` : `k:${key.id}`
-    const lanLoi = (this.st.lanLoi ??= {})
-    const now = this.now()
-    let dot = lanLoi[khoa]
-    if (!dot || dot.den <= now) {
-      const lan = (dot?.lan ?? 0) + 1
-      dot = lanLoi[khoa] = { lan, den: now + thoiNghiLoiKey(lan) }
+    const m = this.mono()
+    const dot = this.dot.get(khoa) ?? { lan: 0, den: 0, han: {} }
+    if (dot.den <= m) {
+      dot.lan++
+      dot.den = m + thoiNghiLoiKey(dot.lan)
+      for (const [x, d] of Object.entries(dot.han)) if (d <= m) delete dot.han[x]
     }
-    this.datNghi(khoa, dot.den, ma)
-    return dot.den
+    dot.han[ma] = Math.max(dot.han[ma] ?? 0, dot.den)
+    this.dot.set(khoa, dot)
+    return this.gioTu(dot.den)
   }
 
-  /** Key vừa gọi được: đếm lỗi lại từ đầu, bỏ «lỗi gần nhất». */
+  /** Key vừa gọi được: đếm lỗi lại từ đầu, bỏ «lỗi gần nhất». Hạn đang chạy giữ nguyên (lượt song song). */
   private quenLoi(id: string, model: string): void {
-    delete this.st.lanLoi?.[`k:${id}`]
-    delete this.st.lanLoi?.[`p:${id}|${model}`]
+    for (const k of [`k:${id}`, `p:${id}|${model}`]) {
+      const d = this.dot.get(k)
+      if (d) d.lan = d.den = 0
+    }
     this.tk(id).maLoi = null
   }
 
-  /** Kết quả «Thử key» trên bảng: bị từ chối thì key nghỉ như khi gọi thật; kiểm đạt thì hết nghỉ vì «key bị từ chối»
-   *  (không đụng nghỉ 402: điểm kiểm key không chứng minh được đã thanh toán, cũng không đụng 429). */
+  /** Kết quả «Thử key» trên bảng: bị từ chối thì key nghỉ như khi gọi thật; kiểm đạt thì chỉ bỏ hạn «key bị từ chối»
+   *  (giữ hạn 402: điểm kiểm key không chứng minh được đã thanh toán, và giữ hạn 429). */
   ghiThuKey(key: KeyCong, ma: 'key_hong' | 'nha_402' | null): void {
     const khoa = `k:${key.id}`
     if (ma) {
       this.nghiLoiKey(key, '', 'key', ma)
       this.tk(key.id).maLoi = ma
     } else {
-      if (this.st.nghi[khoa]?.ma !== 'key_hong') return
-      delete this.st.nghi[khoa]
-      delete this.st.lanLoi?.[khoa]
-      this.tk(key.id).maLoi = null
+      const d = this.dot.get(khoa)
+      if (!d?.han.key_hong) return
+      delete d.han.key_hong
+      // Còn nợ 402 thì giữ bộ đếm và báo đúng lỗi còn lại.
+      const con402 = (d.han.nha_402 ?? 0) > this.mono()
+      if (!con402) this.dot.delete(khoa)
+      this.tk(key.id).maLoi = con402 ? 'nha_402' : null
     }
     this.doiTrangThai()
   }
@@ -862,19 +890,28 @@ export class Cong {
       pt = pt === null ? p2 : Math.max(pt, p2)
     }
     const den = this.hetNghiLuc({ key, model: '', dich: '' })
-    const ca = this.st.nghi[`k:${key.id}`]
-    const nghiVi = ca && ca.den > now && (ca.ma === 'key_hong' || ca.ma === 'nha_402') ? ca.ma : null
+    const tuChoi = this.nghiLoi(`k:${key.id}`, 'key_hong')
+    const doiTien = this.nghiLoi(`k:${key.id}`, 'nha_402')
+    const nghiVi = doiTien > tuChoi ? 'nha_402' : tuChoi ? 'key_hong' : null
     const dau = `p:${key.id}|`
-    const cam = Object.entries(this.st.nghi)
-      .filter(([k, n]) => k.startsWith(dau) && n.ma === 'key_hong' && n.den > now)
-      .map(([, n]) => n.den)
+    const cam = [...this.dot.keys()]
+      .filter((k) => k.startsWith(dau))
+      .map((k) => this.nghiLoi(k, 'key_hong'))
+      .filter((d) => d > 0)
     const nghiModel = cam.length ? { so: cam.length, den: Math.min(...cam) } : null
     return { phanTram: pt, so429: t.so429, luot: t.luot, maLoi: t.maLoi, nghiDen: den || null, cham90: pt !== null && pt >= 90, nghiVi, nghiModel }
   }
 
   /** Bản lưu theo lô vào storage: chỉ số, mã và giờ. */
   xuat(): TrangThaiLuu {
-    return JSON.parse(JSON.stringify(this.st))
+    const o: TrangThaiLuu = JSON.parse(JSON.stringify(this.st))
+    const m = this.mono()
+    o.lanLoi = {}
+    for (const [k, d] of this.dot) {
+      if (d.lan > 0) o.lanLoi[k] = { lan: d.lan, den: this.gioTu(d.den) }
+      for (const [ma, den] of Object.entries(d.han)) if (den > m) (o.nghi[k] ??= {})[ma] = this.gioTu(den)
+    }
+    return o
   }
 
   nap(v: unknown): void {
@@ -903,24 +940,37 @@ export class Cong {
         : []
     st.hanMucNhom = {}
     for (const [k, v] of Object.entries(o.hanMucNhom ?? {})) if (/^n:[a-z]+:[A-Za-z0-9_.-]{1,40}$/.test(k)) st.hanMucNhom[k] = docCuaSo(v)
-    for (const [k, n] of Object.entries(o.nghi ?? {}))
-      if (n && typeof n === 'object' && /^[a-z0-9_]{1,32}$/.test(String(n.ma))) {
-        const ma = String(n.ma)
-        // Bản lưu trước 19/12/2026 cho key nghỉ 24 giờ: kéo về trần mới.
-        const loiKey = ma === 'key_hong' || ma === 'nha_402'
-        st.nghi[k] = { den: loiKey ? Math.min(so(n.den), this.now() + NGHI_LOI_KEY_TRAN_MS) : so(n.den), ma }
-      }
-    st.lanLoi = {}
+    // Phần còn lại của hạn «bị từ chối» tính theo giờ hệ thống lúc nạp, không quá trần (đồng hồ lùi giữa hai phiên; bản
+    // lưu trước 19/12/2026 cho key nghỉ 24 giờ).
+    const sangMono = (den: unknown) => this.mono() + Math.min(so(den) - this.now(), NGHI_LOI_KEY_TRAN_MS)
+    const dot = new Map<string, DotLoi>()
+    const cuaDot = (k: string): DotLoi => {
+      let d = dot.get(k)
+      if (!d) dot.set(k, (d = { lan: 0, den: 0, han: {} }))
+      return d
+    }
     for (const [k, d] of Object.entries(o.lanLoi ?? {}))
-      if (d && typeof d === 'object' && so(d.lan) > 0) st.lanLoi[k] = { lan: Math.floor(so(d.lan)), den: Math.min(so(d.den), this.now() + NGHI_LOI_KEY_TRAN_MS) }
+      if (d && typeof d === 'object' && so(d.lan) > 0) Object.assign(cuaDot(k), { lan: Math.floor(so(d.lan)), den: sangMono(d.den) })
+    for (const [k, n] of Object.entries((o.nghi ?? {}) as Record<string, unknown>)) {
+      if (!n || typeof n !== 'object') continue
+      const cu = n as { den?: unknown; ma?: unknown }
+      // Bản lưu cũ: một hạn một mã `{ den, ma }`.
+      const ds: [string, unknown][] = typeof cu.ma === 'string' ? [[cu.ma, cu.den]] : Object.entries(n)
+      for (const [ma, den] of ds) {
+        if (!/^[a-z0-9_]{1,32}$/.test(ma) || !so(den)) continue
+        if (laLoiKey(ma)) cuaDot(k).han[ma] = sangMono(den)
+        else (st.nghi[k] ??= {})[ma] = so(den)
+      }
+    }
     this.st = st
+    this.dot = dot
   }
   /** Xóa trạng thái của key đã xóa. */
   boKey(id: string): void {
     delete this.st.keys[id]
     const cuaKey = (k: string) => k === `k:${id}` || k.startsWith(`p:${id}|`)
     for (const k of Object.keys(this.st.nghi)) if (cuaKey(k)) delete this.st.nghi[k]
-    for (const k of Object.keys(this.st.lanLoi ?? {})) if (cuaKey(k)) delete this.st.lanLoi![k]
+    for (const k of [...this.dot.keys()]) if (cuaKey(k)) this.dot.delete(k)
   }
 }
 

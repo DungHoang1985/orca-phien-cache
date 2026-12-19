@@ -417,5 +417,35 @@
  ],
  "p11-17: đường dẫn có $ để nguyên trong nháy kép": [
   "đường dẫn có ký tự PowerShell thay biến ($, dấu huyền) được bọc nháy đơn; đường dẫn thường giữ nháy kép"
+ ],
+ "p12-1: «Thử key» đạt xóa cả hạn 429": [
+  "429 theo ngày còn hạn, «Thử key» bị từ chối rồi đạt: hạn 429 vẫn giữ"
+ ],
+ "p12-2: «Thử key» đạt xóa cả hạn 402": [
+  "401 rồi 402 trong cùng đợt, «Thử key» đạt: hạn 402 vẫn giữ (qua cả lưu rồi nạp lại)"
+ ],
+ "p12-3: trong phiên chỉ dùng giờ hệ thống": [
+  "cổng chạy thật (không truyền đồng hồ đơn điệu): giờ hệ thống lùi không kéo dài nghỉ"
+ ],
+ "p12-4: đúng mốc vẫn tính đợt cũ": [
+  "đúng mốc hết hạn: trước 1 ms chưa gọi, đúng mốc thì gọi lại và lỗi tiếp nghỉ bậc sau"
+ ],
+ "p12-5: đúng mốc vẫn chặn": [
+  "đúng mốc hết hạn: trước 1 ms chưa gọi, đúng mốc thì gọi lại và lỗi tiếp nghỉ bậc sau"
+ ],
+ "p12-6: khoảng mở sau ngày cuối vẫn lấy làm hạn": [
+  "khoảng LẠ thì để chưa xác định (không báo hết hạn)"
+ ],
+ "p12-7: hứa «Thử key» gỡ nghỉ cho mọi nhà": [
+  "bảng key: chỉ hứa «Thử key» gỡ nghỉ với nhà có điểm kiểm"
+ ],
+ "p12-8: worker báo nhà nào cũng kiểm được": [
+  "bảng biết nhà nào có điểm kiểm key: nhà không có thì «Thử key» báo chưa kiểm được"
+ ],
+ "p12-9: bản lưu kiểu cũ không đọc được": [
+  "bản lưu kiểu cũ (một hạn một mã) vẫn nạp được"
+ ],
+ "p12-10: không lưu hạn bị từ chối": [
+  "đồng hồ lùi 2 giờ giữa đợt: vẫn hết nghỉ theo thời lượng thực, bậc sau 10 phút, nạp lại giữ phần còn lại"
  ]
 }

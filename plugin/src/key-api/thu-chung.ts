@@ -95,6 +95,8 @@ export async function dungCong(o: {
   chuoi?: Record<string, Chuoi>
   cfg?: Partial<CauHinhCong>
   now?: () => number
+  /** Đồng hồ đơn điệu; không truyền thì đi cùng `now` giả. */
+  mono?: () => number
 }): Promise<BoThu> {
   const che = new BoChe()
   const token = { gia: tokenGia() as string | null }
@@ -113,7 +115,7 @@ export async function dungCong(o: {
     nganSach: () => nganSach
   }
   const goiRa = taoGoiRa(() => Object.values(o.baseUrl) as string[])
-  const cong = new Cong({ ...CAU_HINH_MAC_DINH, cong: 0, baseUrl: o.baseUrl, ...o.cfg }, nguon, goiRa, che, o.now ?? Date.now, (s) => logs.push(che.day(s)))
+  const cong = new Cong({ ...CAU_HINH_MAC_DINH, cong: 0, baseUrl: o.baseUrl, ...o.cfg }, nguon, goiRa, che, o.now ?? Date.now, (s) => logs.push(che.day(s)), undefined, o.mono ?? o.now)
   await cong.nghe()
   const dong = async () => {
     DANG_MO.delete(dong)

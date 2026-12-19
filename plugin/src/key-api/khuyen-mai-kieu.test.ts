@@ -95,7 +95,13 @@ test('khoảng LẠ thì để chưa xác định (không báo hết hạn)', ()
     'until 2026-12-10, extended to 2027-01-01',
     '2027-01-01 ~ 2026-12-10',
     '2026-12-10 ~ 2027-02-30',
-    '30 days (until 2026-12-10)'
+    '30 days (until 2026-12-10)',
+    '2026-12-01..2026-12-15..TBD',
+    '2026-12-01 ~ 2026-12-15 ~ ongoing',
+    '2026-12-01 to 2026-12-15 / TBD'
   ])
     assert.equal(hanTuyetDoi(s), null, s)
+  // Đối chứng: khoảng đủ hai ngày, phần sau chỉ là lời ghi thêm.
+  for (const s of ['2026-12-01..2026-12-15', '2026-12-01 ~ 2026-12-15 (new users)', '2026-12-01 to 2026-12-15 - new users only'])
+    assert.equal(hanTuyetDoi(s), Date.parse('2026-12-15'), s)
 })

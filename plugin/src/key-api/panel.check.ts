@@ -35,6 +35,7 @@ const key = (id: string, them: Partial<DongKey>): DongKey => ({
   cham90: false,
   nghiVi: null,
   nghiModel: null,
+  thuDuoc: true,
   khoaGui: null,
   ...them
 })
@@ -42,7 +43,8 @@ const key = (id: string, them: Partial<DongKey>): DongKey => ({
 const keys: DongKey[] = [
   key('a', { phanTram: 12 }),
   key('b', { nha: 'groq', nhan: 'groq 1', che: '…Qz81', maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: now + 5 * 60_000 }),
-  key('c', { nha: 'mistral', nhan: 'mistral 1', che: '…m2Kd', maLoi: 'nha_402', nghiVi: 'nha_402', nghiDen: now + 20 * 60_000 })
+  key('c', { nha: 'mistral', nhan: 'mistral 1', che: '…m2Kd', maLoi: 'nha_402', nghiVi: 'nha_402', nghiDen: now + 20 * 60_000 }),
+  key('d', { nha: 'nvidia', nhan: 'nvidia 1', che: '…p4Lw', maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: now + 5 * 60_000, thuDuoc: false })
 ]
 
 const nha = (id: string, ten: string, them: Partial<NhaBang> = {}): NhaBang =>
@@ -50,11 +52,11 @@ const nha = (id: string, ten: string, them: Partial<NhaBang> = {}): NhaBang =>
 
 const chuoiDs = {
   models: [
-    { dich: 'openrouter/meta-llama/llama-3.3-70b-instruct:free', bat: true },
+    { dich: 'openrouter/z-ai/glm-5.3:free', bat: true },
     { dich: 'groq/llama-3.3-70b-versatile', bat: true },
     { dich: 'mistral/mistral-small-latest', bat: false }
   ],
-  chuoi: { 'mac-dinh': { dich: ['openrouter/meta-llama/llama-3.3-70b-instruct:free', 'groq/llama-3.3-70b-versatile'], nhomDuPhong: ['openrouter', 'groq'] } },
+  chuoi: { 'mac-dinh': { dich: ['openrouter/z-ai/glm-5.3:free', 'groq/llama-3.3-70b-versatile'], nhomDuPhong: ['openrouter', 'groq'] } },
   nha: [nha('openrouter', 'OpenRouter', { trungGian: true, host: 'openrouter.ai' }), nha('groq', 'Groq'), nha('mistral', 'Mistral')],
   loiNhaKhac: false
 }
