@@ -1,6 +1,7 @@
 # Đề xuất thiết kế lại tab «Key API» cho người không chuyên
 
 Viết: 19/12/2026, Claude (worker Orca, task_424040d813ff). Nhánh `thiet-ke-ux-key-api` (tách từ `key-api-giao-dien` ở `cedaa84`).
+**Cập nhật 19/12/2026 tối:** §9 đã quyết; đang làm bước 1 (§6).
 **Phiên sau:** kiểm lại trạng thái thật trước khi làm tiếp. PR #9 đang sửa song song tab Key API, nên số dòng và chữ trích dưới đây có thể đã đổi. Danh mục khuyến mại đổi hằng tuần.
 **Kỹ năng nên gọi:** frontend-ui-engineering (khi làm mã), ux-ui-audit (soát sau khi làm), orchestration (giao việc, kiểm mù).
 
@@ -176,13 +177,13 @@ Thiết kế dưới đây theo quyết định mới. Các ranh giới vẫn gi
 | Xếp theo lợi ích, đánh dấu «Nên chọn» | **Máy** | Điểm theo §5.3 | — |
 | Đánh dấu «Đã có key» | **Máy** | So mục khuyến mại với nhà của key đã lưu (cần thêm trường `nha_id` vào dữ liệu) | — |
 | Nhắc khuyến mại mới / sắp hết hạn (≤ 7 ngày) | **Máy** | Số đỏ trên thẻ «Key miễn phí» + câu ở khung đầu thẻ. Có thể thêm thông báo hệ thống (Q4). | — |
-| Mở trang đăng ký chính chủ | **Máy** | Một **script tất định** (không phải AI) điều khiển trình duyệt bằng hồ sơ **tạm**, xóa phiên sau mỗi lần chạy, trừ khi anh chọn giữ (Q9). Chỉ mở tên miền chính chủ trong mã, xét lại blocklist lúc mở. | trình duyệt (Q1) |
+| Mở trang đăng ký chính chủ | **Máy** | Một **script tất định** (không phải AI) điều khiển trình duyệt bằng hồ sơ **tạm**, xóa phiên sau mỗi lần chạy, trừ khi anh chọn giữ (Q9). Chỉ mở tên miền chính chủ trong mã, xét lại blocklist lúc mở. | một cửa sổ trên desktop của anh, chỉ lượt anh bấm, xong thì đóng (Q1) |
 | Bấm «Đăng nhập bằng Google/GitHub» nếu nhà có | **ANH BẤM** | Anh tự đăng nhập và tự bấm màn hình cấp quyền OAuth. Chưa kiểm: Google có chặn đăng nhập trong trình duyệt bị điều khiển hay không («This browser or app may not be secure»). Phải đo thử một nhà trước khi hứa. | — |
 | Điền email, tên | **Máy** | Từ thông tin anh nhập một lần trong «Nâng cao» | — |
 | **Ô xác minh (captcha)** | **ANH BẤM** | Máy dừng, báo một câu «Cần bạn một bước: bấm ô xác minh». Cửa sổ trình duyệt riêng chỉ hiện khi anh bấm «Mở cửa sổ xác minh». | — |
 | **Mã SMS (nếu nhà đòi)** | **ANH NHẬP** | Máy dừng như captcha | — |
 | **Đồng ý điều khoản (mọi loại)** | **ANH BẤM** | Máy không tích ô điều khoản nào thay anh | — |
-| Mở thư xác minh và bấm link | **ANH BẤM** (mặc định) | Máy chỉ nhắc «Mở Gmail, bấm link trong thư của …». Tự đọc Gmail chỉ là tùy chọn (Q2), với 3 điều kiện: thư đạt DKIM/SPF đúng tên miền nhà (`Authentication-Results`); link khớp đúng tên máy chính chủ theo `khop()` của `km-loc.ts`; không đi theo chuyển hướng. Lưu ý: quyền `gmail.readonly` cho đọc **cả hộp thư**. Lọc 30 phút chỉ là luật trong mã, không phải giới hạn của quyền. Quyền này còn bắt tự tạo dự án OAuth trên Google Cloud. | đọc Gmail (Q2) |
+| Mở thư xác minh và bấm link | **Máy** khi đã cấp quyền Gmail (Q2); chưa cấp thì **ANH BẤM** | Chỉ đọc thư khớp người gửi **và** tiêu đề của nhà, trong khung thời gian của lượt đăng ký. Thư phải đạt DKIM/SPF đúng tên miền nhà (`Authentication-Results`). Link phải khớp đúng tên máy chính chủ theo `khop()` của `km-loc.ts`, không đi theo chuyển hướng. Không lưu, không ghi log nội dung thư. Token OAuth `gmail.readonly` cất trong Credential Manager, có nút «Thu hồi quyền Gmail». Quyền này về kỹ thuật đọc được cả hộp thư: giới hạn nằm ở luật trong mã, nên mã phần này phải qua kiểm bảo mật. Anh tự tạo dự án OAuth theo hướng dẫn trong tab. | đọc Gmail (đã duyệt Q2) |
 | Vào trang quản lý, tạo key tên «phien-cache» | **Máy** | Theo «kịch bản nhà» viết sẵn cho từng nhà (bảng bước, chọn nút) | — |
 | Cất key vào kho bí mật của Orca, tự kiểm, đưa vào danh sách xoay | **Máy** | Script tất định đọc key khỏi trang rồi chuyển vào worker qua stdin hoặc kênh nội bộ, rồi dùng lại `key.them`, `key.thu`. Ở bước tạo key: **tắt chụp màn hình, tắt ghi DOM, tắt log**. **Không** cho tác tử AI điều khiển trình duyệt ở bước này: ảnh chụp hay bản đọc trang sẽ đưa key vào ngữ cảnh AI. Cần phép kiểm «log/nhật ký không chứa key», có ca cố ý sai. | mới |
 | Thêm thẻ ngân hàng | **Không làm** | Nhà đòi thẻ thì chỉ báo «Nhà này cần thẻ ngân hàng», không tự động | — |
@@ -307,20 +308,20 @@ Tác tử phụ được đưa tài liệu, mẫu và mã, không được xem l
 | NHẸ | RSS tải mỗi ngày (không phải mỗi giờ); `nhomDuPhong` vốn mặc định tắt | Sửa §5.1, §4.4 |
 | NHẸ | Thiếu chỗ cho `model_cam`, `vua_duoc`, ≥ 90%; «không gửi» | §4.2: thêm đoạn trạng thái lẻ |
 
-## 9. Câu cần anh Dũng quyết
+## 9. Đã quyết (19/12/2026)
 
-- **Q1. Trình duyệt cho tự động:** có hai cách.
-  - Trình duyệt nhúng của Orca: chưa kiểm plugin có điều khiển được không.
-  - Edge hồ sơ tạm do script điều khiển.
+Anh Dũng trả lời Q1, Q2. Các câu còn lại do Thủy Còi quyết theo toàn quyền anh Dũng giao ngày 19/12 (lời giao `key-api-quyet-thiet-ke-2026-12-19.md`).
 
-  Lưu ý: chạy trên desktop ẩn (`desktop-rieng.ps1`) thì tới bước captcha anh phải **chuyển cả màn hình** sang desktop kia rồi quay lại. Người không quen dễ lạc. Đề xuất: vì chính anh bấm «Đăng ký giúp tôi», mở **một cửa sổ trên desktop của anh** cho lượt đó. Anh có đồng ý ngoại lệ này với quy tắc «không chiếm màn hình» không?
-- **Q2. Gmail:** đề xuất mặc định **anh tự bấm link trong thư** (thêm 1 bước tay). Muốn máy tự đọc thì cần quyền `gmail.readonly`. Quyền này cho đọc cả hộp thư và phải tự tạo dự án OAuth trên Google Cloud. Anh chọn cách nào?
-- **Q3. Cho plugin ghi `opencode.json` vào thư mục dự án anh chọn** (có sao lưu bản cũ) và mở terminal Orca để chạy OpenCode? Nếu không thì giữ nút chép.
-- **Q4. Nhắc khuyến mại:** chỉ số đỏ trên thẻ, hay thêm thông báo hệ thống của Windows/Orca?
-- **Q5. Lịch cập nhật danh mục:** hằng tuần qua Lịch Windows chạy Muse, hay giao Thủy Còi chạy? Có cần anh duyệt bản mới trước khi hiện không?
-- **Q6.** Bật sẵn công tắc «Tải tin khuyến mại» (hiện mặc định tắt)?
-- **Q7.** Gộp «Cổng» và «Chuỗi» vào «Nâng cao» như §4.4: anh có đồng ý không còn thấy hai thẻ này ở mặt chính?
-- **Q8.** Kịch bản **đăng ký** chỉ chạy thật được một lần mỗi nhà, không thử trước được (§5.2). Anh chấp nhận làm nấc A (tự tạo key trên tài khoản đã có) trước, còn nấc B (đăng ký trọn gói) mở từng nhà sau khi đo thử thật trên tài khoản của anh?
-- **Q9.** Có giữ phiên đăng nhập Google trong hồ sơ trình duyệt riêng giữa các lần không? Đề xuất: **không**, mỗi lần đăng nhập lại, vì lộ thư mục hồ sơ là lộ tài khoản Google.
-- **Q10.** Nhà có điều khoản cấm tạo tài khoản bằng công cụ tự động: đề xuất bỏ nút tự động, chỉ để hướng dẫn tay. Anh đồng ý?
-- **Q11.** Trang chặn trình duyệt tự động: đề xuất dừng và chuyển sang làm tay, **không** dùng kỹ thuật che giấu. Anh đồng ý?
+| Câu | Quyết định | Ảnh hưởng tới thiết kế |
+|---|---|---|
+| Q1 Cửa sổ trình duyệt | Mở **một** cửa sổ trình duyệt trên desktop của anh, **chỉ** cho lượt anh tự bấm «Đăng ký giúp tôi» (ngoại lệ quy tắc không chiếm màn hình, chỉ lượt đó). Xong thì đóng. Mọi bước khác vẫn chạy không cửa sổ. | §5.1: bỏ phương án desktop ẩn cho lượt đăng ký. Script tự đóng cửa sổ khi xong, khi lỗi hay khi anh bấm «Dừng lại». |
+| Q2 Gmail | Cấp `gmail.readonly` để máy tự đọc thư xác minh. Chỉ đọc thư khớp người gửi **và** tiêu đề của nhà cung cấp trong khung thời gian của lượt đăng ký. Không lưu, không ghi log nội dung thư khác. Token OAuth cất trong Credential Manager. Có nút «Thu hồi quyền Gmail». Anh tự tạo dự án OAuth trên Google Cloud theo hướng dẫn từng bước trong tab. Chưa có quyền thì rơi về «anh tự bấm link». | §5.1 hàng Gmail đổi thành **Máy** (khi đã cấp quyền). Giữ ba điều kiện của phản biện: DKIM/SPF đúng tên miền, link khớp `khop()`, không chuyển hướng. Thêm mục «Hướng dẫn tạo quyền Gmail» ở Nâng cao. |
+| Q3 | Có: ghi `opencode.json` kèm sao lưu bản cũ, mở terminal Orca. | §4.3 giữ nguyên. |
+| Q4 | Chấm đỏ trên thẻ «Key miễn phí», không thông báo hệ thống. | §5.1 hàng «Nhắc». |
+| Q5 | Thủy Còi chạy lịch cập nhật danh mục hằng tuần, không cần anh duyệt trước khi hiện. | §5.1 hàng «Cập nhật danh mục». Luật kiểm khóa/kiểu và «chỉ chữ hiển thị» (§5.5) vẫn giữ. |
+| Q6 | Bật sẵn công tắc «Tải tin khuyến mại». | Đổi giá trị mặc định trong cài đặt plugin (bước 4). |
+| Q7 | Gộp Cổng, Chuỗi vào Nâng cao. | §4.4, bước 2. |
+| Q8 | Nấc A trước, nấc B mở từng nhà sau khi đo thật. | §5.2, bước 7–8. |
+| Q9 | Không giữ phiên Google. | Hồ sơ trình duyệt tạm, xóa sau mỗi lượt. |
+| Q10 | Nhà cấm tự động thì chỉ có hướng dẫn tay. | §5.0. |
+| Q11 | Trang chặn trình duyệt tự động thì chuyển sang làm tay, không che giấu. | §5.0. |
