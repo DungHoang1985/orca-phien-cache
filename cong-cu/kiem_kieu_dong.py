@@ -27,6 +27,11 @@ def kieu(b: bytes) -> str:
     return 'crlf' if crlf else 'lf' if lf else 'rong'
 
 
+def nhi_phan(b: bytes) -> bool:
+    """Tệp nhị phân (ảnh, …) không có khái niệm kiểu xuống dòng: như git, có byte NUL ở 8000 byte đầu."""
+    return b'\0' in b[:8000]
+
+
 def git(*a: str, env=None) -> bytes:
     return subprocess.run(['git', *a], capture_output=True, check=True, env=env).stdout
 
@@ -54,18 +59,26 @@ def main() -> int:
             goc_idx = git('rev-parse', '--git-path', 'index').decode().strip()
             if os.path.exists(goc_idx):  # kho chưa có index thì git add dựng index mới
                 shutil.copyfile(goc_idx, idx)
-            env = {**os.environ, 'GIT_INDEX_FILE': idx}
+            # Tên tệp là chữ thật, không phải mẫu glob (tệp tên có [ ] * ? vẫn đúng một tệp).
+            env = {**os.environ, 'GIT_INDEX_FILE': idx, 'GIT_LITERAL_PATHSPECS': '1'}
             # Danh sách tệp qua tệp (NUL), không qua dòng lệnh: nhiều tệp vượt giới hạn dòng lệnh Windows.
             ds = os.path.join(tam, 'tep')
             with open(ds, 'wb') as f:
                 f.write(b'\0'.join(moi.encode('utf-8') for _, moi in cap))
             git('add', f'--pathspec-from-file={ds}', '--pathspec-file-nul', env=env)
             for cu_ten, moi in cap:
-                cu = kieu(git('show', f'{moc}:{cu_ten}'))
-                if cu not in ('crlf', 'lf'):
+                blob_cu = git('show', f'{moc}:{cu_ten}')
+                cu = kieu(blob_cu)
+                if cu not in ('crlf', 'lf') or nhi_phan(blob_cu):
                     continue
                 dong = git('ls-files', '-s', '--', moi, env=env).decode().split()
-                moi_kieu = kieu(git('cat-file', 'blob', dong[1]))
+                # Chỉ tệp thường (100644/100755); submodule, symlink hay không còn trong index thì bỏ qua.
+                if len(dong) < 2 or dong[0] not in ('100644', '100755'):
+                    continue
+                blob_moi = git('cat-file', 'blob', dong[1])
+                if nhi_phan(blob_moi):
+                    continue
+                moi_kieu = kieu(blob_moi)
                 if moi_kieu not in (cu, 'rong'):
                     lat.append(f'{moi}: {cu} -> {moi_kieu}')
         finally:

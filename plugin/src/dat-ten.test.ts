@@ -134,6 +134,70 @@ test('worker: phiên chuyển sang pane terminal (resume) thì quên id chat cũ
   }
 })
 
+test('worker: sự kiện chat KHÔNG kèm phiên (chat mới, /clear) bỏ chủ cũ của chat trong cả hai bảng', async (ctx) => {
+  const { mountWorker, mockHost } = await import('orca/testing')
+  const main = await import('./worker')
+  tepSapNguoiTam(ctx, 'dt-worker-')
+  const host = mockHost({
+    results: {
+      'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'du-an', path: 'p', branch: null, hostId: 'local' }], truncated: false },
+      'agents.list': { agents: [] }
+    }
+  })
+  const w = await mountWorker(main, { host })
+  try {
+    const pane = `structured-agent-session-${ID1.toUpperCase()}:x` // chữ hoa: vẫn cùng một chat
+    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: pane, state: 'done', receivedAt: Date.now(), sessionId: 's-cu' })
+    let kho = (await w.host.data().storage) as Record<string, any>
+    assert.equal(kho['lamAm.phienCuaId'][ID1.toLowerCase()], 's-cu')
+    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: pane, state: 'waiting', receivedAt: Date.now() })
+    kho = (await w.host.data().storage) as Record<string, any>
+    assert.equal(kho['lamAm.phienCuaId'][ID1.toLowerCase()], undefined)
+    assert.equal(kho['lamAm.idOrca']['s-cu'], undefined)
+  } finally {
+    await w.deactivate()
+  }
+})
+
+test('worker: lối cho máy (phien.may) chỉ đưa id chat còn chứa đúng phiên; chat chuyển phiên hay phiên sang terminal thì null', async (ctx) => {
+  const { mountWorker, mockHost } = await import('orca/testing')
+  const main = await import('./worker')
+  tepSapNguoiTam(ctx, 'dt-may-')
+  // Home giả: worker tìm tệp nhật ký Claude của phiên ở đây (os.homedir đọc USERPROFILE/HOME).
+  const home = thuMucTam(ctx, 'dt-home-')
+  const cu = { u: process.env.USERPROFILE, h: process.env.HOME }
+  ctx.after(() => {
+    for (const [k, v] of [['USERPROFILE', cu.u], ['HOME', cu.h]] as const) if (v === undefined) delete process.env[k]; else process.env[k] = v
+  })
+  process.env.USERPROFILE = home
+  process.env.HOME = home
+  const thuMuc = path.join(home, '.claude', 'projects', 'D--du-an')
+  await fs.mkdir(thuMuc, { recursive: true })
+  const dong = JSON.stringify({ type: 'assistant', requestId: 'r1', timestamp: new Date(Date.now() - 60_000).toISOString(), message: { model: 'claude-x', usage: { input_tokens: 2, cache_read_input_tokens: 900, cache_creation_input_tokens: 100, cache_creation: { ephemeral_1h_input_tokens: 100 }, output_tokens: 5 } } }) + '\n'
+  await fs.writeFile(path.join(thuMuc, 's-may.jsonl'), dong)
+  const host = mockHost({
+    results: {
+      'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'du-an', path: 'p', branch: null, hostId: 'local' }], truncated: false },
+      'agents.list': { agents: [{ terminalId: null, title: 't', agent: 'claude', state: 'done', stateStartedAt: Date.now(), sessionId: 's-may' }] }
+    }
+  })
+  const w = await mountWorker(main, { host })
+  try {
+    const may = async () => ((await w.request('phien.may', {} as any)) as any[]).find((d) => d.sessionId === 's-may')
+    const pane = `structured-agent-session-${ID1}:x`
+    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: pane, state: 'done', receivedAt: Date.now(), sessionId: 's-may' })
+    assert.equal((await may())?.idOrca, ID1)
+    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: pane, state: 'done', receivedAt: Date.now(), sessionId: 's-khac' })
+    assert.equal((await may())?.idOrca, null)
+    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: pane, state: 'done', receivedAt: Date.now(), sessionId: 's-may' })
+    assert.equal((await may())?.idOrca, ID1)
+    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'terminal-pane-1', state: 'done', receivedAt: Date.now(), sessionId: 's-may' })
+    assert.equal((await may())?.idOrca, null)
+  } finally {
+    await w.deactivate()
+  }
+})
+
 test('hai phiên mới cùng lúc không lấy trùng số thứ tự', async (ctx) => {
   const kho = khoGia({ [KHOA_BAT_LUC]: GIO - 1 })
   const dt = new DatTen(kho, async () => (await new Promise((r) => setTimeout(r, 5)), true), () => GIO)

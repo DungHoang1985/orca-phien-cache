@@ -35,16 +35,15 @@ export async function timTep(agent: LoaiAgent, id: string, g: Goc): Promise<stri
     return hits.length === 1 ? hits[0] : null // nhiều thư mục dự án cùng có: nhập nhằng
   }
   if (agent === 'codex') {
+    // Gom cả hai gốc rồi mới quyết: cùng id ở hai gốc cũng là nhập nhằng (kiểm mù Neon 20/12/2026).
+    const hits: string[] = []
     for (const [root, sau] of [
       [path.join(g.home, '.codex', 'sessions'), 4],
       [path.join(g.appData, 'orca', 'codex-runtime-home'), 7]
     ] as const) {
-      const hits: string[] = []
       await timTheoDuoi(root, `-${id}.jsonl`, sau, hits)
-      if (hits.length === 1) return hits[0]
-      if (hits.length > 1) return null // nhập nhằng
     }
-    return null
+    return hits.length === 1 ? hits[0] : null
   }
   const duoi = path.join(id, '.system_generated', 'logs', 'transcript.jsonl')
   const hits: string[] = []

@@ -132,7 +132,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # thu-ca-sai-key-api.py so danh sách nợ với merge-base với origin/main
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -223,6 +222,9 @@ jobs:
 
       - name: Không lật kiểu xuống dòng (CRLF/LF) của tệp đã có
         run: python -I cong-cu/kiem_kieu_dong.py
+
+      - name: Ca cố ý sai của phép kiểm kiểu xuống dòng
+        run: python -I cong-cu/thu-ca-sai-kiem-kieu-dong.py
 
       - name: Thống kê tồn chỉ đọc bỏ qua mục đang bị dọn
         run: python -I cong-cu/chay_unittest_chat.py cong-cu "test_kiem_don_tam.py"

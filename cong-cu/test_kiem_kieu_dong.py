@@ -5,7 +5,8 @@ import sys
 import tempfile
 import unittest
 
-KIEM = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kiem_kieu_dong.py')
+# KIEM_KIEU_DONG: cho bộ ca cố ý sai (thu-ca-sai-kiem-kieu-dong.py) trỏ vào bản đã đột biến.
+KIEM = os.environ.get('KIEM_KIEU_DONG') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kiem_kieu_dong.py')
 
 
 def git(d, *a):
@@ -14,12 +15,12 @@ def git(d, *a):
 
 class KieuDong(unittest.TestCase):
     # Thư mục con KHÔNG đặt tên «con»: CON là tên thiết bị dành riêng của Windows.
-    def chay(self, ghi, autocrlf='false', doi_ten=None, cwd_con=False):
+    def chay(self, ghi, autocrlf='false', doi_ten=None, cwd_con=False, them=None):
         with tempfile.TemporaryDirectory() as d:
             git(d, 'init', '-q')
             git(d, 'config', 'core.autocrlf', 'false')
             os.mkdir(os.path.join(d, 'thu'))
-            for ten, b in (('crlf.ts', b'a\r\nb\r\n'), ('lf.ts', b'a\nb\n'), ('thu/dai.ts', b'mot\r\nhai\r\nba\r\nbon\r\nnam\r\n')):
+            for ten, b in (('crlf.ts', b'a\r\nb\r\n'), ('lf.ts', b'a\nb\n'), ('thu/dai.ts', b'mot\r\nhai\r\nba\r\nbon\r\nnam\r\n'), *(them or {}).items()):
                 with open(os.path.join(d, ten), 'wb') as f:
                     f.write(b)
             git(d, 'add', '.')
@@ -59,6 +60,16 @@ class KieuDong(unittest.TestCase):
         ma, ra = self.chay({'crlf.ts': b'a\nc\n'}, cwd_con=True)
         self.assertEqual(ma, 1, ra)
         self.assertIn('crlf.ts: crlf -> lf', ra)
+
+    def test_tep_nhi_phan_khong_bao_lat(self):  # kiểm mù Neon 20/12/2026: .png báo «lf -> tron» giả
+        goc = b'\x89PNG\r\x00\x00\x00\x0aIHDR\x00\x01'
+        ma, ra = self.chay({'anh.png': b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x02'}, them={'anh.png': goc})
+        self.assertEqual(ma, 0, ra)
+
+    def test_ten_tep_co_ky_tu_glob_van_kiem(self):  # tên có [ ] là chữ, không phải mẫu
+        ma, ra = self.chay({'thu/[a].ts': b'a\nc\n'}, them={'thu/[a].ts': b'a\r\nb\r\n'})
+        self.assertEqual(ma, 1, ra)
+        self.assertIn('thu/[a].ts: crlf -> lf', ra)
 
     def test_lf_thanh_tron_thi_truot(self):
         ma, ra = self.chay({'lf.ts': b'a\r\nc\n'})

@@ -40,3 +40,12 @@ test('Antigravity: một chỗ có tệp thì nhận; hai chỗ cùng có thì n
     assert.equal(await timTep('antigravity', ID, g), null)
   }
 })
+
+test('Codex: cùng id ở cả hai gốc (~/.codex và codex-runtime-home của Orca) thì nhập nhằng, trả null', async (ctx) => {
+  const g = goc(ctx)
+  const a = path.join(g.home, '.codex', 'sessions', '2026', '12', '20', `rollout-2026-12-20T00-00-00-${ID}.jsonl`)
+  await ghi(a)
+  assert.equal(await timTep('codex', ID, g), a)
+  await ghi(path.join(g.appData, 'orca', 'codex-runtime-home', 'w1', 'sessions', '2026', '12', '20', `rollout-2026-12-20T01-00-00-${ID}.jsonl`))
+  assert.equal(await timTep('codex', ID, g), null)
+})

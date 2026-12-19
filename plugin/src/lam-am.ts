@@ -18,7 +18,7 @@
  * cho tiền tố này (lớp thêm). Phép kiểm máy so từng ký tự.
  */
 export const TIN_LAM_AM =
-  '[phien-cache] Tin tự động của plugin giữ ấm cache, không phải lời anh Dũng; không phải duyệt hay trả lời câu hỏi nào. Chỉ trả lời "." rồi dừng, không gọi công cụ.'
+  '[phien-cache] Tin tự động của plugin giữ ấm cache, không phải lời anh Dũng; không phải duyệt hay trả lời câu hỏi nào, không làm tiếp việc đang dở. Chỉ trả lời "." rồi dừng, không gọi công cụ.'
 
 /**
  * Khóa tổng. Mở ngày 15/12/2026 sau khi anh Dũng duyệt (2A, 3A) và đã sửa theo hai bản review

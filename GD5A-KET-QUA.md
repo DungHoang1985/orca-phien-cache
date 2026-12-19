@@ -107,7 +107,7 @@ Cả hai đều kết luận **chưa mở khóa làm ấm**. Phản biện: "m�
    - sau khi gửi, trạng thái thành `waiting`/`blocked` thì tự tắt;
    - lưu `daGui` và cờ tự tắt trong storage, ghi nhật ký mọi lần gửi (chỉ giờ và mã).
 6. **Máy kiểm `CLAUDE.md`** của dự án có dòng quy tắc `[phien-cache]` thì mới cho bật phiên đó. Thêm dòng này vào dự án thật thì anh duyệt từng dự án.
-> **Đã thay ngày 19/12/2026 (PR #10):** tin làm ấm tự mang lời dặn (`[phien-cache] Tin tự động của plugin giữ ấm cache, không phải lời anh Dũng; không phải duyệt hay trả lời câu hỏi nào. Chỉ trả lời "." rồi dừng, không gọi công cụ.`); bỏ việc dò dòng quy tắc trong CLAUDE.md/AGENTS.md/GEMINI.md, mở làm ấm cho cả 3 hãng.
+> **Đã thay ngày 19/12/2026 (PR #10):** tin làm ấm tự mang lời dặn (`[phien-cache] Tin tự động của plugin giữ ấm cache, không phải lời anh Dũng; không phải duyệt hay trả lời câu hỏi nào, không làm tiếp việc đang dở. Chỉ trả lời "." rồi dừng, không gọi công cụ.`); bỏ việc dò dòng quy tắc trong CLAUDE.md/AGENTS.md/GEMINI.md, mở làm ấm cho cả 3 hãng.
 7. Đưa luật cũ của mục 6 vào `keHoach`: ngưỡng ngữ cảnh; trượt cache hay lỗi 3 lần thì tự tắt; vừa nén hội thoại hay đổi model thì không làm ấm.
 8. Lần chạy thật đầu tiên có giám sát: một phiên do anh chọn, một ngày, anh xem trực tiếp.
 9. Kiểm lại điều khoản sử dụng về gõ tin tự động. Chưa kiểm lại từ 02/12/2026.

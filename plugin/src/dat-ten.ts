@@ -22,7 +22,7 @@ const PANE = /^structured-agent-session-([0-9a-f-]{36}):/i
 /** Id Orca của phiên chat từ paneKey; không phải chat thì null. */
 export function idChat(paneKey: string | undefined): string | null {
   const m = PANE.exec(paneKey ?? '')
-  return m ? m[1] : null
+  return m ? m[1].toLowerCase() : null // một chat, một khóa (kiểm mù Neon: chữ hoa/thường thành hai khóa)
 }
 
 const hai = (n: number) => String(n).padStart(2, '0')
