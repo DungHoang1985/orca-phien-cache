@@ -135,5 +135,20 @@ class DongBang(unittest.TestCase):
         self.assertTrue(any('mục MỚI' in x and x.endswith(': ca thêm tay') for x in loi), loi)
 
 
+class NgoaiLeChiDuocGiam(unittest.TestCase):
+    """CA_CHO_TREO / CA_LOI_LA_BAT sửa tay để nới cổng kiểm thì phải trượt (nợ PR #8)."""
+
+    def test_them_ngoai_le_thi_truot_bot_thi_dat(self):
+        k = KhoTam(None)
+        self.addCleanup(k.tam.cleanup)
+        k.git('switch', '-q', 'main')
+        k.ghi(os.path.join('cong-cu', 'thu-ca-sai-key-api.py'), "CA_CHO_TREO = {'a'}\nCA_LOI_LA_BAT = {'b': 't'}\n")
+        k.commit()
+        k.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+        self.assertEqual(m.kiem_ngoai_le("CA_CHO_TREO = {'a'}\nCA_LOI_LA_BAT = {}\n", k.goc), [])
+        loi = m.kiem_ngoai_le("CA_CHO_TREO = {'a', 'c'}\nCA_LOI_LA_BAT = {'b': 't', 'd': 't'}\n", k.goc)
+        self.assertEqual([x.rsplit(': ', 1)[1] for x in loi], ['c', 'd'], loi)
+
+
 if __name__ == '__main__':
     unittest.main()

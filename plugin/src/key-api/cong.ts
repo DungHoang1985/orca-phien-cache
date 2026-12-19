@@ -112,7 +112,7 @@ type UngVien = { key: KeyCong; model: string; dich: string }
  *
  * | sự kiện                  | chuỗi lý do đó                  | chuỗi khác | hạn 429/5xx      | maLoi            |
  * | 401/403 key, 402         | đợt mới: lan+1, den = giờ + bậc | giữ        | giữ              | = lý do          |
- * | 403 cấm model            | như trên, ở cặp key/model       | giữ        | giữ              | key_hong         |
+ * | 403 cấm model            | như trên, ở cặp key/model       | giữ        | giữ              | model_cam        |
  * | 429                      | giữ                             | giữ        | đặt (theo §6.6)  | nha_429          |
  * | 5xx                      | giữ                             | giữ        | đặt 30 s cho cặp | nha_5xx          |
  * | 400, 404…                | giữ                             | giữ        | giữ              | yeu_cau_sai      |
@@ -121,7 +121,8 @@ type UngVien = { key: KeyCong; model: string; dich: string }
  * | «chưa kiểm được»         | giữ                             | giữ        | giữ              | giữ              |
  * | hạn hết; xuat → nap      | giữ (chuỗi còn `lan` hay còn hạn) | giữ      | giữ              | giữ              |
  *
- * «gọi được: den giữ»: lượt song song đã bị từ chối thì key vẫn nghỉ hết đợt đó (thận trọng), dù lượt khác vừa gọi được.
+ * «gọi được: den giữ»: lượt song song đã bị từ chối thì key vẫn nghỉ hết đợt đó (thận trọng), dù lượt khác vừa gọi được;
+ * bảng báo `vua_duoc` (đang nghỉ, không cần làm gì), không báo «key sai».
  */
 const LY_DO_KEY = ['key_hong', 'nha_402'] as const
 type LyDoKey = (typeof LY_DO_KEY)[number]
@@ -181,6 +182,23 @@ export class Cong {
     private mono: () => number = () => performance.now()
   ) {
     this.st = { ngay: ngayCua(now()), tong: 0, theoNha: {}, keys: {}, nghi: {} }
+    const don = mono()
+    this.moc = { don, he: now(), t: don }
+  }
+
+  /**
+   * Đồng hồ trong phiên cho nghỉ «bị từ chối»: mỗi lần đọc cộng thêm khoảng TRÔI NHIỀU HƠN giữa đồng hồ đơn điệu và
+   * giờ hệ thống, không bao giờ lùi. Giờ hệ thống lùi → theo đơn điệu; máy ngủ (đơn điệu đứng yên trên macOS/Linux)
+   * → theo giờ hệ thống.
+   */
+  private moc: { don: number; he: number; t: number }
+  private gio(): number {
+    const don = this.mono()
+    const he = this.now()
+    this.moc.t += Math.max(don - this.moc.don, he - this.moc.he, 0)
+    this.moc.don = don
+    this.moc.he = he
+    return this.moc.t
   }
 
   // ---------- vòng đời ----------
@@ -263,12 +281,12 @@ export class Cong {
   }
   /** Đổi mốc đơn điệu sang giờ hệ thống hiện tại (để hiển thị và lưu). */
   private gioTu(denMono: number): number {
-    return Math.round(this.now() + (denMono - this.mono()))
+    return Math.round(this.now() + (denMono - this.gio()))
   }
   /** Giờ hết nghỉ vì một mã bị từ chối ở khóa này (0: không còn). */
   private nghiLoi(k: string, ma: LyDoKey): number {
     const den = this.dot.get(k)?.[ma]?.den ?? 0
-    return den > this.mono() ? this.gioTu(den) : 0
+    return den > this.gio() ? this.gioTu(den) : 0
   }
   /** Giờ hết nghỉ của khóa: hạn muộn nhất trong mọi lý do còn hiệu lực. */
   private nghiDen(k: string): number {
@@ -302,7 +320,7 @@ export class Cong {
   /** Lỗi 401/402/403: nghỉ theo bậc. Các lượt chạy song song trả về trong cùng đợt nghỉ chỉ tính một lần lỗi. */
   private nghiLoiKey(key: KeyCong, model: string, phamVi: PhamVi, ma: LyDoKey): number {
     const khoa = phamVi === 'cap' ? `p:${key.id}|${model}` : `k:${key.id}`
-    const m = this.mono()
+    const m = this.gio()
     const theoLyDo = this.dot.get(khoa) ?? {}
     const c = (theoLyDo[ma] ??= { lan: 0, den: 0 })
     if (c.lan === 0 || c.den <= m) {
@@ -315,7 +333,7 @@ export class Cong {
 
   /** Chuỗi còn gì để nhớ: bậc đã đếm, hay hạn đang chạy. */
   private conChuoi(c: ChuoiLoi | undefined): c is ChuoiLoi {
-    return !!c && (c.lan > 0 || c.den > this.mono())
+    return !!c && (c.lan > 0 || c.den > this.gio())
   }
 
   /** Key vừa gọi được: đếm lỗi lại từ đầu, bỏ «lỗi gần nhất». Hạn đang chạy giữ nguyên (lượt song song). */
@@ -337,6 +355,12 @@ export class Cong {
       if (t.maLoi === 'key_hong') t.maLoi = this.conChuoi(theoLyDo?.nha_402) ? 'nha_402' : null
     }
     this.doiTrangThai()
+  }
+
+  /** Ứng viên đang nghỉ vì bị từ chối (key hay cặp key/model): lý do; null nếu chỉ nghỉ vì hạn mức, lỗi nhà. */
+  private biTuChoi(u: UngVien): LyDoKey | null {
+    for (const k of [`k:${u.key.id}`, `p:${u.key.id}|${u.model}`]) for (const ma of LY_DO_KEY) if (this.nghiLoi(k, ma)) return ma
+    return null
   }
 
   /** Giờ hết nghỉ của ứng viên (0: dùng được). Gồm cả ngưỡng 90% đo được. */
@@ -617,6 +641,9 @@ export class Cong {
     let ganNhatDatLai = 0
     let biNganSach = false
     let biDongThoi = false
+    // Các ứng viên bị bỏ vì đang nghỉ: lý do bị từ chối, hay còn nghỉ vì hạn mức/lỗi nhà.
+    const tuChoi = new Set<LyDoKey>()
+    let nghiHanMuc = false
     for (const u of ds) {
       if (dem >= this.cfg.toiDaLanGoi) break
       if (ctl.signal.aborted) throw new LoiLuot(lyDo() === 'khach_ngat' ? 'khach_ngat' : 'het_gio', nhaCuoi)
@@ -624,6 +651,9 @@ export class Cong {
       const den = this.hetNghiLuc(u)
       if (den) {
         ganNhatDatLai = ganNhatDatLai ? Math.min(ganNhatDatLai, den) : den
+        const lyDoNghi = this.biTuChoi(u)
+        if (lyDoNghi) tuChoi.add(lyDoNghi)
+        else nghiHanMuc = true
         continue
       }
       // Ngân sách ngày: key, nhà, toàn cổng. Hết thì không gọi.
@@ -650,13 +680,15 @@ export class Cong {
       if (kq === 'xong') return
       goi.record(kq.status, kq.retryAfterMs)
       maCuoi = kq.ma
-      t.maLoi = kq.ma
+      t.maLoi = kq.hienThi ?? kq.ma
       if (!kq.thuTiep) break
     }
     if (dem === 0) {
       if (biDongThoi) throw new LoiLuot('cong_ban', nhaCuoi)
       if (biNganSach && !ganNhatDatLai) throw new LoiLuot('het_ngan_sach', nhaCuoi)
-      if (ganNhatDatLai) throw new LoiLuot('nha_429', nhaCuoi, null, ganNhatDatLai)
+      // Mọi ứng viên đều nghỉ vì bị từ chối thì nói đúng thế, không báo «hết hạn mức».
+      const maNghi = !nghiHanMuc && tuChoi.size ? (tuChoi.has('key_hong') ? 'key_hong' : 'nha_402') : 'nha_429'
+      if (ganNhatDatLai) throw new LoiLuot(maNghi, nhaCuoi, null, ganNhatDatLai)
       if (biNganSach) throw new LoiLuot('het_ngan_sach', nhaCuoi)
       throw new LoiLuot('key_hong', nhaCuoi) // không có key nào bật cho đích này
     }
@@ -674,7 +706,7 @@ export class Cong {
     lyDo: () => string | null,
     res: http.ServerResponse,
     hetGio: ReturnType<typeof setTimeout>
-  ): Promise<'xong' | { ma: MaLoi; status: number; retryAfterMs?: number; thuTiep: boolean }> {
+  ): Promise<'xong' | { ma: MaLoi; status: number; retryAfterMs?: number; thuTiep: boolean; hienThi?: 'model_cam' }> {
     const nha = nhaCua(u.key.nha)
     const base = this.gocCua(u.key)
     if (!nha || !base) throw new LoiLuot('loi_noi_bo', u.key.nha)
@@ -740,7 +772,9 @@ export class Cong {
     else this.nghiPhamVi(u.key, u.model, qd.phamVi, qd.denLuc, qd.ma)
     this.log(`[cong] ${u.key.nha} ${qd.ma} ${r.status}`)
     // Quyền thử tiếp chỉ theo mã HTTP, tách khỏi việc phân loại nội dung lỗi (điểm 11).
-    return { ma: qd.ma, status: r.status, retryAfterMs, thuTiep: qd.thuTiep && choThuTiep(r.status) }
+    // Cấm một model (403) không phải key hỏng: bảng ghi mã riêng, «Thử key» đạt không xóa.
+    const hienThi = qd.luyThua && qd.phamVi === 'cap' ? ('model_cam' as const) : undefined
+    return { ma: qd.ma, status: r.status, retryAfterMs, thuTiep: qd.thuTiep && choThuTiep(r.status), hienThi }
   }
 
   private async traDayDu(r: Response, u: UngVien, modelKhach: string, ctl: AbortController, lyDo: () => string | null, res: http.ServerResponse, hetGio: ReturnType<typeof setTimeout>) {
@@ -909,7 +943,11 @@ export class Cong {
     const den = this.hetNghiLuc({ key, model: '', dich: '' })
     const tuChoi = this.nghiLoi(`k:${key.id}`, 'key_hong')
     const doiTien = this.nghiLoi(`k:${key.id}`, 'nha_402')
-    const nghiVi = doiTien > tuChoi ? 'nha_402' : tuChoi ? 'key_hong' : null
+    // Chuỗi đã đếm lại (lan = 0: lượt khác vừa gọi được) mà hạn còn chạy: không báo «key sai».
+    const conBac = (ma: LyDoKey) => (this.dot.get(`k:${key.id}`)?.[ma]?.lan ?? 0) > 0
+    const a = conBac('key_hong') ? tuChoi : 0
+    const b = conBac('nha_402') ? doiTien : 0
+    const nghiVi = b > a ? 'nha_402' : a ? 'key_hong' : tuChoi || doiTien ? 'vua_duoc' : null
     const dau = `p:${key.id}|`
     const cam = [...this.dot.keys()]
       .filter((k) => k.startsWith(dau))
@@ -959,7 +997,7 @@ export class Cong {
     for (const [k, v] of Object.entries(o.hanMucNhom ?? {})) if (/^n:[a-z]+:[A-Za-z0-9_.-]{1,40}$/.test(k)) st.hanMucNhom[k] = docCuaSo(v)
     // Phần còn lại của hạn «bị từ chối» tính theo giờ hệ thống lúc nạp, không quá trần (đồng hồ lùi giữa hai phiên; bản
     // lưu trước 19/12/2026 cho key nghỉ 24 giờ).
-    const sangMono = (den: unknown) => this.mono() + Math.min(so(den) - this.now(), NGHI_LOI_KEY_TRAN_MS)
+    const sangMono = (den: unknown) => this.gio() + Math.min(so(den) - this.now(), NGHI_LOI_KEY_TRAN_MS)
     // Chỉ nhận khóa đúng dạng khóa nghỉ: khóa lạ như `__proto__` từ storage hỏng sẽ ghi thẳng vào `Object.prototype`.
     const laKhoaNghi = (k: string) => /^(k|p|n|np):/.test(k)
     const dot = new Map<string, ChuoiKhoa>()
@@ -968,12 +1006,16 @@ export class Cong {
       if (!theoLyDo) dot.set(k, (theoLyDo = {}))
       return (theoLyDo[ma] ??= { lan: 0, den: 0 })
     }
+    const napChuoi = (k: string, ma: LyDoKey, c: unknown) => {
+      if (!c || typeof c !== 'object') return
+      const x = c as Partial<ChuoiLoi>
+      Object.assign(chuoiCua(k, ma), { lan: Math.floor(so(x.lan)), den: sangMono(x.den) })
+    }
     for (const [k, theoLyDo] of Object.entries(o.lanLoi ?? {})) {
       if (!laKhoaNghi(k) || !theoLyDo || typeof theoLyDo !== 'object') continue
-      for (const ma of LY_DO_KEY) {
-        const c = theoLyDo[ma]
-        if (c && typeof c === 'object') Object.assign(chuoiCua(k, ma), { lan: Math.floor(so(c.lan)), den: sangMono(c.den) })
-      }
+      // Dạng của bản thử trước đó `{ lan, den }` (chưa tách lý do): coi là chuỗi `key_hong`.
+      if (typeof (theoLyDo as Partial<ChuoiLoi>).lan === 'number') napChuoi(k, 'key_hong', theoLyDo)
+      else for (const ma of LY_DO_KEY) napChuoi(k, ma, theoLyDo[ma])
     }
     for (const [k, n] of Object.entries((o.nghi ?? {}) as Record<string, unknown>)) {
       if (!laKhoaNghi(k) || !n || typeof n !== 'object') continue
@@ -982,10 +1024,11 @@ export class Cong {
       const ds: [string, unknown][] = typeof cu.ma === 'string' ? [[cu.ma, cu.den]] : Object.entries(n)
       for (const [ma, den] of ds) {
         if (!/^[a-z0-9_]{1,32}$/.test(ma) || !so(den)) continue
-        // Bản lưu cũ để hạn «bị từ chối» trong `nghi` (chưa đếm bậc).
+        // Bản lưu cũ để hạn «bị từ chối» trong `nghi` (chưa đếm bậc): tính là đã lỗi một lần.
         if (laLyDoKey(ma)) {
           const c = chuoiCua(k, ma)
           c.den = Math.max(c.den, sangMono(den))
+          c.lan = Math.max(c.lan, 1)
         } else (st.nghi[k] ??= {})[ma] = so(den)
       }
     }

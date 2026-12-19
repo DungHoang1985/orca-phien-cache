@@ -156,7 +156,7 @@ export function guiTho(port: number, tho: string): Promise<string> {
   return new Promise((ok) => {
     const s = net.connect(port, '127.0.0.1', () => s.write(tho))
     const phan: Buffer[] = []
-    s.on('data', (d) => phan.push(d))
+    s.on('data', (d) => phan.push(d as Buffer))
     s.on('close', () => ok(Buffer.concat(phan).toString('utf8')))
     s.on('error', () => ok(Buffer.concat(phan).toString('utf8')))
     setTimeout(() => s.destroy(), 3000)

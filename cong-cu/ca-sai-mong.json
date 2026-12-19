@@ -466,5 +466,32 @@
  ],
  "p13-4: gọi được đếm lại cả cặp model khác": [
   "đối chứng theo yêu cầu: bậc còn nhớ sau hết hạn, gọi được đếm lại, «Thử key» đạt chỉ đụng chuỗi key_hong"
+ ],
+ "p14-1: máy ngủ không tính là thời gian trôi": [
+  "máy ngủ giữa đợt (đơn điệu đứng yên, giờ hệ thống trôi): vẫn hết nghỉ đúng giờ, lỗi tiếp nghỉ bậc sau"
+ ],
+ "p14-2: lượt vừa gọi được vẫn báo key sai": [
+  "mọi chuỗi ≤ 4 sự kiện: cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau"
+ ],
+ "p14-3: cấm model ghi như key hỏng": [
+  "mọi chuỗi ≤ 4 sự kiện: cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau"
+ ],
+ "p14-4: key bị từ chối báo hết hạn mức": [
+  "mọi key nghỉ vì bị từ chối: cổng trả đúng lý do (502 key_hong, 402 nha_402), còn key hết hạn mức thì vẫn 429"
+ ],
+ "p14-5: còn key hết hạn mức vẫn báo key hỏng": [
+  "mọi key nghỉ vì bị từ chối: cổng trả đúng lý do (502 key_hong, 402 nha_402), còn key hết hạn mức thì vẫn 429"
+ ],
+ "p14-6: bỏ đọc bản lưu chưa tách lý do": [
+  "bản lưu của bản thử trước `{ lan, den }` (chưa tách lý do): giữ bậc"
+ ],
+ "p14-7: bảng báo key sai khi lượt khác vừa gọi được": [
+  "bảng key: bị từ chối nhưng lượt khác vừa gọi được → «đang nghỉ», không báo key sai"
+ ],
+ "p14-8: thêm model lỗi vẫn xóa ô": [
+  "thẻ Chuỗi: thêm model lỗi thì ô giữ chữ để sửa; thêm được thì xóa"
+ ],
+ "p14-9: in nguyên link nguồn dài": [
+  "thẻ Khuyến mại: không có dòng lệnh cho lập trình viên, không in nguyên link dài (tràn ngang khung hẹp)"
  ]
 }

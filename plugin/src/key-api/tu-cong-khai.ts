@@ -25,7 +25,7 @@ const TRUONG = [
 
 const MA = [
   // cong.ts MA_HTTP và mã lỗi lưu trong trạng thái
-  'model_khong_ro', 'yeu_cau_sai', 'het_ngan_sach', 'cong_ban', 'nha_429', 'nha_402', 'key_hong', 'nha_5xx', 'het_gio',
+  'model_khong_ro', 'model_cam', 'vua_duoc', 'yeu_cau_sai', 'het_ngan_sach', 'cong_ban', 'nha_429', 'nha_402', 'key_hong', 'nha_5xx', 'het_gio',
   'khong_ro_ket_qua', 'chuyen_huong', 'nha_tra_sai_dinh_dang', 'khach_ngat', 'loi_noi_bo', 'chua_xac_thuc',
   'nguon_cam', 'header_sai', 'qua_lon', 'khong_co', 'ip_noi_bo',
   // cửa sổ hạn mức (loi.ts docHanMuc)

@@ -154,7 +154,7 @@ test('điểm 13: thêm model nhà B vào chuỗi rồi bật dự phòng: chuoi
   const { h, nhan } = hostGhi()
   panel = await mount(panelModule, { host: h })
   await panel.select({ type: 'Tabs' }, 'chuoi')
-  await panel.press({ type: 'Button', text: 'Thêm đích' })
+  await panel.press({ type: 'Button', text: 'Thêm vào chuỗi' })
   assert.deepEqual(nhan.at(-1), { ten: 'chuoi.dat', input: { ten: 'mac-dinh', dich: ['openrouter/m:free', 'groq/llama'], nhomDuPhong: null } })
 })
 
@@ -369,4 +369,34 @@ test('chưa hỏi được cổng thì không cho chép lệnh (chữ đang hi�
 test('đường dẫn có ký tự PowerShell thay biến ($, dấu huyền) được bọc nháy đơn; đường dẫn thường giữ nháy kép', () => {
   assert.equal(lenhOpencode('C:\\a b\\g.py', '1'), 'python "C:\\a b\\g.py" --cong 1 opencode -- opencode')
   assert.equal(lenhOpencode("C:\\a$b\\o'k\\g.py", '1'), "python 'C:\\a$b\\o''k\\g.py' --cong 1 opencode -- opencode")
+})
+
+test('bảng key: bị từ chối nhưng lượt khác vừa gọi được → «đang nghỉ», không báo key sai', async () => {
+  const den = NOW + 5 * 60_000
+  panel = await mount(panelModule, { host: host({ 'key.ds': { khoa: null, keys: [{ id: 'a', nha: 'groq', nhan: 'a', che: '…wxyz', bat: true, them: NOW, phanTram: null, so429: 0, luot: 1, maLoi: null, nghiDen: den, cham90: false, nghiVi: 'vua_duoc', nghiModel: null, thuDuoc: true }] } }) })
+  const s = JSON.stringify(panel.tree())
+  assert.ok(s.includes('lượt khác dùng key này vừa gọi được') && s.includes('bạn không cần làm gì'))
+  assert.equal(s.includes('chép lại key'), false)
+})
+
+test('thẻ Chuỗi: thêm model lỗi thì ô giữ chữ để sửa; thêm được thì xóa', async () => {
+  let ok = false
+  panel = await mount(panelModule, { host: host({ 'model.dat': () => (ok ? { ok: true } : { ok: false, ma: 'model_sai' }) }) })
+  await panel.select({ type: 'Tabs' }, 'chuoi')
+  const o = () => panel!.find({ type: 'Input', label: 'Thêm model (nhà/model)' })!.props.value
+  await panel.type({ type: 'Input', label: 'Thêm model (nhà/model)' }, 'groq/sai')
+  await panel.press({ type: 'Button', text: 'Thêm' })
+  assert.equal(o(), 'groq/sai')
+  ok = true
+  await panel.press({ type: 'Button', text: 'Thêm' })
+  assert.equal(o(), '')
+})
+
+test('thẻ Khuyến mại: không có dòng lệnh cho lập trình viên, không in nguyên link dài (tràn ngang khung hẹp)', async () => {
+  panel = await mount(panelModule, { host: host() })
+  await panel.select({ type: 'Tabs' }, 'km')
+  const chu = panel.findAll({ type: 'Text' }).map((t) => t.text)
+  assert.equal(chu.some((x) => x.includes('python -I')), false)
+  assert.equal(chu.some((x) => x.startsWith('https://')), false)
+  assert.ok(chu.some((x) => x.startsWith('Nguồn ở: ')))
 })

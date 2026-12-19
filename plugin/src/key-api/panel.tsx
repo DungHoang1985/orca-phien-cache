@@ -104,6 +104,7 @@ export const MA_CHU: Record<string, string> = {
   key_dang_bearer: 'Bạn đã dán cả chữ «Bearer». Chỉ dán phần key phía sau.',
   key_co_nhay: 'Key có dấu nháy (" hoặc \'). Chỉ dán phần key, bỏ dấu nháy hai đầu.',
   key_nha_khong_ho_tro: 'Đây là key của dịch vụ plugin không hỗ trợ (OpenAI, Anthropic, GitHub, Hugging Face, xAI). Lấy key ở trang của một nhà trong danh sách.',
+  model_cam: 'Có model bị cấm với key này; model khác vẫn dùng được.',
   thu_chua_kiem_duoc: 'Nhà này không có cách kiểm key mà không tốn lượt, nên chưa kiểm được. Key vẫn đã lưu; gọi thử qua cổng để biết key đúng hay sai.',
   luu_loi: 'Không lưu được vào kho bí mật.',
   cred_loi: 'Không ghi được token vào Windows Credential Manager.',
@@ -135,7 +136,7 @@ export const MA_CHU: Record<string, string> = {
   da_thu_hoi: 'Token vừa bị thu hồi trong lúc đổi: lần đổi này bỏ. Bấm «Đổi token» lại.',
   da_tat: 'Plugin đang tắt: lệnh bị hủy.',
   ten_sai: 'Tên chuỗi chỉ gồm chữ thường không dấu, số và dấu - (tối đa 32).',
-  dich_sai: 'Chuỗi phải có 1–12 đích dạng nhà/model đã có.',
+  dich_sai: 'Chuỗi phải có 1–12 model dạng nhà/model đã có.',
   nhom_sai: 'Nhóm dự phòng có nhà không hợp lệ.',
   so_sai: 'Ngân sách phải là số nguyên từ 0 tới 1.000.000.',
   khoa_khong_hop_le: 'Lỗi nội bộ khi ghi (khóa dữ liệu không hợp lệ).',
@@ -174,7 +175,7 @@ export const MA_CHU: Record<string, string> = {
   nha_trung: 'Đã có nhà với tên miền này.',
   qua_nhieu_nha: 'Tối đa 20 nhà tự nhập.',
   nha_con_key: 'Nhà này còn key: xóa hết key của nhà trước rồi mới xóa nhà.',
-  nha_con_dung: 'Nhà này còn nằm trong một chuỗi hay một model đang bật (thẻ «Chuỗi»): bỏ đích đó và tắt model của nhà trước rồi mới xóa nhà.',
+  nha_con_dung: 'Nhà này còn nằm trong một chuỗi hay một model đang bật (thẻ «Chuỗi»): bỏ model đó khỏi chuỗi và tắt model của nhà trước rồi mới xóa nhà.',
   // lý do khóa / lý do lọc link (hiện trên huy hiệu)
   chinh_chu: 'trang chính chủ',
   blocklist: 'trong danh sách chặn',
@@ -250,10 +251,11 @@ export function thongBaoKq(kq: { ok: boolean; ma?: string }, ok: string): { tone
   return kq.ma ? { tone: 'warning', chu: chu(kq.ma) } : { tone: 'success', chu: ok }
 }
 
-async function lenh(p: Promise<{ ok: boolean; ma?: string }>, ok: string): Promise<void> {
+async function lenh(p: Promise<{ ok: boolean; ma?: string }>, ok: string): Promise<boolean> {
   const kq = await p.catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
   set(thongBao, thongBaoKq(kq, ok))
   await tai()
+  return kq.ok
 }
 
 /** Xác nhận nhà tự nhập: chỉ báo «đã xác nhận» khi bảng ĐỌC LẠI thấy nhà đã xác nhận đúng URL vừa gửi. */
@@ -294,6 +296,8 @@ function mauKey(d: DongKey): { tone: Tone; chu: string; them?: string } {
   if (!d.bat) return { tone: 'neutral', chu: 'tạm tắt', them: 'Bấm «Bật» để dùng lại.' }
   if (d.nghiDen && d.nghiVi === 'nha_402')
     return { tone: 'danger', chu: 'cần nạp tiền', them: `Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Nhà cung cấp đòi thanh toán: chờ không tự khỏi, hãy nạp tiền ở trang của họ hoặc dùng key khác. ${LAU_HON}` }
+  if (d.nghiDen && d.nghiVi === 'vua_duoc')
+    return { tone: 'warning', chu: 'đang nghỉ', them: `Có lượt bị từ chối, nhưng lượt khác dùng key này vừa gọi được: tự dùng lại lúc ${gioDungLai(d.nghiDen)}, bạn không cần làm gì.` }
   if (d.nghiDen && d.nghiVi) {
     // Nhà không có điểm kiểm thì «Thử key» không gỡ nghỉ: không hứa (kiểm mù PR #9, VỪA).
     const daSua = d.thuDuoc
@@ -716,10 +720,10 @@ function TabChuoi() {
     <Stack gap="sm">
       <Text size="sm">Chuỗi là danh sách model xếp thứ tự: model đứng trước hết lượt hay lỗi thì dùng model kế tiếp. Trong OpenCode chọn «chuoi:tên».</Text>
       <Text size="sm" muted>
-        Khách phải gọi rõ «nhà/model» hoặc «chuoi:tên». Model lạ bị từ chối; không có «auto».
+        Chương trình gọi AI phải ghi rõ «nhà/model» hoặc «chuoi:tên». Tên model lạ bị từ chối; không có «auto».
       </Text>
       <Text size="sm">
-        Chuỗi gợi ý có sẵn: «chuoi:mac-dinh» (các model miễn phí của OpenRouter), «chuoi:viet-ma» (viết mã), «chuoi:tieng-viet» (trả lời tiếng Việt), «chuoi:doc-dai» (đọc tài liệu dài). Thứ tự là thứ tự xoay; sửa bằng nút «Lên», «Bỏ», «Thêm đích». Khi nhóm dự phòng tắt, chuỗi chỉ dùng nhà của đích đầu tiên.
+        Chuỗi gợi ý có sẵn: «chuoi:mac-dinh» (các model miễn phí của OpenRouter), «chuoi:viet-ma» (viết mã), «chuoi:tieng-viet» (trả lời tiếng Việt), «chuoi:doc-dai» (đọc tài liệu dài). Thứ tự là thứ tự xoay; sửa bằng nút «Lên», «Bỏ», «Thêm vào chuỗi». Khi tắt «Cho sang nhà khác khi lỗi», chuỗi chỉ dùng nhà của model đầu tiên.
       </Text>
       {ch.models.map((m) => (
         <Switch
@@ -735,8 +739,8 @@ function TabChuoi() {
           size="sm"
           onPress={async () => {
             const d = read(modelNhap)
-            set(modelNhap, '')
-            await lenh(yeuCau('model.dat', { dich: d, bat: true }), 'Đã thêm model.')
+            // Chỉ xóa ô khi thêm được: lỗi thì chữ còn đó để sửa.
+            if ((await lenh(yeuCau('model.dat', { dich: d, bat: true }), 'Đã thêm model.')) && read(modelNhap) === d) set(modelNhap, '')
           }}
         >
           Thêm
@@ -754,23 +758,23 @@ function TabChuoi() {
                   <Button size="sm" variant="ghost" disabled={i === 0} onPress={() => datChuoi(ten, [...c.dich.slice(0, i - 1), d, c.dich[i - 1], ...c.dich.slice(i + 1)], c.nhomDuPhong, 'Đã đổi thứ tự.')}>
                     Lên
                   </Button>
-                  <Button size="sm" variant="ghost" tone="danger" disabled={c.dich.length === 1} onPress={() => datChuoi(ten, c.dich.filter((x) => x !== d), c.nhomDuPhong, 'Đã bỏ đích.')}>
+                  <Button size="sm" variant="ghost" tone="danger" disabled={c.dich.length === 1} onPress={() => datChuoi(ten, c.dich.filter((x) => x !== d), c.nhomDuPhong, 'Đã bỏ khỏi chuỗi.')}>
                     Bỏ
                   </Button>
                 </Row>
               ))}
               {conLai.length ? (
                 <Row gap="xs">
-                  <Select label={`Thêm đích vào chuoi:${ten}`} value={read(themDichNhap)[ten] ?? conLai[0].value} options={conLai} onChange={(v) => set(themDichNhap, { ...read(themDichNhap), [ten]: v })} />
-                  <Button size="sm" onPress={() => datChuoi(ten, [...c.dich, read(themDichNhap)[ten] ?? conLai[0].value], c.nhomDuPhong, 'Đã thêm đích.')}>
-                    Thêm đích
+                  <Select label={`Thêm model vào chuoi:${ten}`} value={read(themDichNhap)[ten] ?? conLai[0].value} options={conLai} onChange={(v) => set(themDichNhap, { ...read(themDichNhap), [ten]: v })} />
+                  <Button size="sm" onPress={() => datChuoi(ten, [...c.dich, read(themDichNhap)[ten] ?? conLai[0].value], c.nhomDuPhong, 'Đã thêm vào chuỗi.')}>
+                    Thêm vào chuỗi
                   </Button>
                 </Row>
               ) : null}
               <Switch
-                label="Nhóm dự phòng (sang nhà khác khi lỗi)"
+                label="Cho sang nhà khác khi lỗi"
                 checked={c.nhomDuPhong !== null}
-                onChange={(b) => datChuoi(ten, c.dich, b ? nhaTrongChuoi : null, b ? 'Đã bật nhóm dự phòng.' : 'Đã tắt nhóm dự phòng.')}
+                onChange={(b) => datChuoi(ten, c.dich, b ? nhaTrongChuoi : null, b ? 'Đã cho sang nhà khác.' : 'Đã tắt sang nhà khác.')}
               />
               <Text size="sm" tone="warning">
                 Chuyển nhà là gửi CẢ lịch sử hội thoại và kết quả công cụ sang nhà khác.
@@ -794,6 +798,15 @@ function TabChuoi() {
   )
 }
 
+/** Chỉ tên máy của link: link dài không xuống dòng được, làm thẻ tràn ngang ở khung hẹp. */
+function tenMay(url: string): string {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return 'không rõ'
+  }
+}
+
 const MAU_TONE: Record<string, Tone> = { do: 'danger', vang: 'warning', xanh: 'success' }
 
 /** Bảng «API miễn phí / khuyến mại» (Muse nghiên cứu, có ngày kiểm và link nguồn). Dữ liệu cũ quá 14 ngày: «cần cập nhật». */
@@ -802,7 +815,7 @@ function BangApiMienPhi({ now }: { now: number }) {
   return (
     <Stack gap="xs">
       <Text size="sm" muted>
-        API miễn phí / khuyến mại ({KM_DU_LIEU.length} nhà, Muse kiểm trên web; chỉ là đầu mối). Làm mới: python -I cong-cu/cap_nhat_khuyen_mai.py --muse
+        API miễn phí / khuyến mại ({KM_DU_LIEU.length} nhà, Muse kiểm trên web; chỉ là đầu mối).
       </Text>
       {cu ? <Callout tone="warning" title="Cần cập nhật">{`${cu}/${KM_DU_LIEU.length} mục kiểm đã quá ${KM_CU_SAU_NGAY} ngày: số liệu có thể đã đổi.`}</Callout> : null}
       {KM_DU_LIEU.map((m) => {
@@ -824,7 +837,7 @@ function BangApiMienPhi({ now }: { now: number }) {
                   Đăng ký
                 </Button>
               </Row>
-              <Text size="sm" muted>{m.source_url}</Text>
+              <Text size="sm" muted>{`Nguồn ở: ${tenMay(m.source_url)}`}</Text>
             </Stack>
           </Card>
         )

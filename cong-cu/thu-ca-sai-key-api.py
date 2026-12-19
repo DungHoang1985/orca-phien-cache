@@ -9,6 +9,7 @@ Chạy trọn bộ theo NHÓM NHỎ, mỗi nhóm một lượt qua `cho_may.py -
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import re
@@ -319,7 +320,7 @@ CA: list[tuple] = [
     ('p11-3: coi 401 như 429', 'plugin', K + 'loi.ts', "  if (isKeyAuthError(err)) return { ma: 'key_hong', phamVi: 'key', ...loiKey }\n", "  if (isKeyAuthError(err)) return { ma: 'nha_429', phamVi: 'capNhom', denLuc: now + (err.retryAfterMs ?? PHUT), thuTiep: true }\n"),
     ('p11-4: lượt song song cũng nhân đôi', 'plugin', K + 'cong.ts', '    if (c.lan === 0 || c.den <= m) {\n', '    if (true) {\n'),
     ('p11-5: gọi được không đếm lại từ đầu', 'plugin', K + 'cong.ts', '      this.quenLoi(u.key.id, u.model)\n', ''),
-    ('p11-6: bộ đếm lỗi không nạp lại', 'plugin', K + 'cong.ts', 'lan: Math.floor(so(c.lan)), ', 'lan: 0, '),
+    ('p11-6: bộ đếm lỗi không nạp lại', 'plugin', K + 'cong.ts', 'lan: Math.floor(so(x.lan)), ', 'lan: 0, '),
     ('p11-7: «Thử key» bị từ chối không cho key nghỉ', 'plugin', K + 'worker-key.ts', "        st.cong?.ghiThuKey(keyThu, keyHong ? 'key_hong' : 'nha_402')\n", ''),
     ('p11-8: bảng không nói giờ dùng lại', 'plugin', K + 'panel.tsx', 'them: `Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Key sai', 'them: `Tạm nghỉ. Key sai'),
     ('p11-9: huongDan.chep nhận mục lạ', 'plugin', K + 'worker-key.ts', "    if (i.muc !== 'lenh' && i.muc !== 'json') return { ok: false, ma: 'yeu_cau_sai' }\n", ''),
@@ -385,7 +386,7 @@ CA: list[tuple] = [
     ('p12-2: «Thử key» đạt xóa cả hạn 402', 'plugin', K + 'cong.ts', '      delete theoLyDo?.key_hong\n', '      delete theoLyDo?.key_hong\n      delete theoLyDo?.nha_402\n'),
     ('p12-3: trong phiên chỉ dùng giờ hệ thống', 'plugin', K + 'cong.ts', 'private mono: () => number = () => performance.now()', 'private mono: () => number = () => this.now()'),
     ('p12-4: đúng mốc vẫn tính đợt cũ', 'plugin', K + 'cong.ts', '    if (c.lan === 0 || c.den <= m) {\n', '    if (c.lan === 0 || c.den < m) {\n'),
-    ('p12-5: đúng mốc vẫn chặn', 'plugin', K + 'cong.ts', 'return den > this.mono() ? this.gioTu(den) : 0', 'return den >= this.mono() ? this.gioTu(den) : 0'),
+    ('p12-5: đúng mốc vẫn chặn', 'plugin', K + 'cong.ts', 'return den > this.gio() ? this.gioTu(den) : 0', 'return den >= this.gio() ? this.gioTu(den) : 0'),
     ('p12-6: khoảng mở sau ngày cuối vẫn lấy làm hạn', 'plugin', K + 'khuyen-mai-kieu.ts', '!KHOANG_MO.test(conLai) && !GACH_MO.test(conLai) && ', ''),
     ('p12-7: hứa «Thử key» gỡ nghỉ cho mọi nhà', 'plugin', K + 'panel.tsx', 'const daSua = d.thuDuoc\n', 'const daSua = true\n'),
     ('p12-8: worker báo nhà nào cũng kiểm được', 'plugin', K + 'worker-key.ts', 'thuDuoc: !!nhaCua(m.nha)?.diemThu', 'thuDuoc: true'),
@@ -397,6 +398,15 @@ CA: list[tuple] = [
     ('p13-2: «Thử key» đạt xóa mọi lỗi gần nhất', 'plugin', K + 'cong.ts', "if (t.maLoi === 'key_hong') t.maLoi = this.conChuoi(theoLyDo?.nha_402) ? 'nha_402' : null", 't.maLoi = null'),
     ('p13-3: 401 và 402 đếm chung một chuỗi', 'plugin', K + 'cong.ts', 'const c = (theoLyDo[ma] ??= { lan: 0, den: 0 })', 'const c = (theoLyDo.key_hong ??= { lan: 0, den: 0 })'),
     ('p13-4: gọi được đếm lại cả cặp model khác', 'plugin', K + 'cong.ts', 'for (const k of [`k:${id}`, `p:${id}|${model}`]) for', 'for (const k of [...this.dot.keys()].filter((x) => x === `k:${id}` || x.startsWith(`p:${id}|`))) for'),
+    ('p14-1: máy ngủ không tính là thời gian trôi', 'plugin', K + 'cong.ts', 'Math.max(don - this.moc.don, he - this.moc.he, 0)', 'Math.max(don - this.moc.don, 0)'),
+    ('p14-2: lượt vừa gọi được vẫn báo key sai', 'plugin', K + 'cong.ts', ": tuChoi || doiTien ? 'vua_duoc' : null", ": tuChoi ? 'key_hong' : null"),
+    ('p14-3: cấm model ghi như key hỏng', 'plugin', K + 'cong.ts', 't.maLoi = kq.hienThi ?? kq.ma', 't.maLoi = kq.ma'),
+    ('p14-4: key bị từ chối báo hết hạn mức', 'plugin', K + 'cong.ts', '!nghiHanMuc && tuChoi.size ?', 'false ?'),
+    ('p14-5: còn key hết hạn mức vẫn báo key hỏng', 'plugin', K + 'cong.ts', '!nghiHanMuc && tuChoi.size ?', 'tuChoi.size ?'),
+    ('p14-6: bỏ đọc bản lưu chưa tách lý do', 'plugin', K + 'cong.ts', "      if (typeof (theoLyDo as Partial<ChuoiLoi>).lan === 'number') napChuoi(k, 'key_hong', theoLyDo)\n      else for", '      for'),
+    ('p14-7: bảng báo key sai khi lượt khác vừa gọi được', 'plugin', K + 'panel.tsx', "if (d.nghiDen && d.nghiVi === 'vua_duoc')", 'if (false)'),
+    ('p14-8: thêm model lỗi vẫn xóa ô', 'plugin', K + 'panel.tsx', "&& read(modelNhap) === d) set(modelNhap, '')", "|| true) set(modelNhap, '')"),
+    ('p14-9: in nguyên link nguồn dài', 'plugin', K + 'panel.tsx', '{`Nguồn ở: ${tenMay(m.source_url)}`}', '{m.source_url}'),
 ]
 
 
@@ -579,6 +589,32 @@ def kiem_no_cac_ban(no: list[str], cac_ban: list[tuple[list[str], str]]) -> list
     return loi
 
 
+def doc_ngoai_le(chu: str) -> set[tuple[str, str]]:
+    """Hai danh sách ngoại lệ trong một bản của tệp này: {(tên danh sách, tên ca)}."""
+    ra: set[tuple[str, str]] = set()
+    for n in ast.parse(chu).body:
+        if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name) and n.targets[0].id in ('CA_CHO_TREO', 'CA_LOI_LA_BAT'):
+            ra |= {(n.targets[0].id, x) for x in ast.literal_eval(n.value)}
+    return ra
+
+
+def kiem_ngoai_le(hien: str, kho: str = GOC) -> list[str]:
+    """Ngoại lệ (ca được treo, ca lỗi-là-bắt) chỉ được GIẢM so với bản ở merge-base với origin/main: thêm tay là nới
+    cổng kiểm. Base chưa có tệp thì không có gì để so. Ném RuntimeError khi git không trả lời được."""
+    def git(*a: str) -> str:
+        r = subprocess.run(['git', '-C', kho, *a], capture_output=True, encoding='utf-8')
+        if r.returncode:
+            raise RuntimeError(f'git {a[0]} lỗi: {(r.stderr or "").strip()[:200]}')
+        return r.stdout
+
+    tep = 'cong-cu/thu-ca-sai-key-api.py'
+    goc = git('merge-base', 'HEAD', 'origin/main').strip()
+    if not git('ls-tree', '--name-only', goc, '--', tep).strip():
+        return []
+    cu = doc_ngoai_le(git('show', f'{goc}:{tep}'))
+    return [f'ngoại lệ MỚI trong {ds} so với bản ở {goc[:7]} (chỉ được giảm): {t}' for ds, t in sorted(doc_ngoai_le(hien) - cu)]
+
+
 def kiem_no_dong_bang(no: list[str], no_goc: list[str] | None, nguon: str) -> list[str]:
     if no_goc is None:
         return []
@@ -680,6 +716,7 @@ def tu_kiem() -> list[str]:
     loi += kiem_do_phu(ten_ca, mong, doc_no())
     try:
         loi += kiem_no_cac_ban(doc_no(), doc_no_cac_ban())
+        loi += kiem_ngoai_le(doc_tep(os.path.abspath(__file__)))
     except (RuntimeError, OSError, ValueError) as e:
         loi.append(f'không so được danh sách nợ với bản gốc (kiểm origin/main): {e}')
     # Ca cố ý sai CỦA CHÍNH kiểm đóng băng: bớt thì đạt, thêm hay tráo một mục thì phải bị bắt.

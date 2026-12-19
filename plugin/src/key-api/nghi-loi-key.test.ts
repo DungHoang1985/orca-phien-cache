@@ -140,7 +140,7 @@ test('bộ đếm lỗi còn sau khi lưu rồi nạp lại; bản nghỉ 24 gi�
   assert.deepEqual(c.xuat().lanLoi, { 'k:k1': { key_hong: { lan: 1, den: T0 + 5 * PHUT } } })
   const cu = moiCong()
   cu.nap({ ...luu, lanLoi: undefined, nghi: { 'k:k1': { den: T0 + 24 * 60 * PHUT, ma: 'key_hong' }, 'n:groq:du-an': { den: T0 + 24 * 60 * PHUT, ma: 'nha_429' } } })
-  assert.deepEqual(cu.xuat().lanLoi?.['k:k1'], { key_hong: { lan: 0, den: T0 + 60 * PHUT } })
+  assert.deepEqual(cu.xuat().lanLoi?.['k:k1'], { key_hong: { lan: 1, den: T0 + 60 * PHUT } })
   assert.equal(cu.xuat().nghi['n:groq:du-an'].nha_429, T0 + 24 * 60 * PHUT, 'hạn mức ngày 429 giữ nguyên')
 })
 
@@ -261,14 +261,16 @@ test('đồng hồ lùi 2 giờ giữa đợt: vẫn hết nghỉ theo thời l�
   assert.equal(c.tinhTrangKey(key).nghiDen, dh.t + 6 * PHUT)
 })
 
-test('cổng chạy thật (không truyền đồng hồ đơn điệu): giờ hệ thống lùi không kéo dài nghỉ', () => {
+test('cổng chạy thật (không truyền đồng hồ đơn điệu): giờ hệ thống lùi không kéo dài nghỉ', async () => {
   const dh = { t: T0 }
   const c = congTran(() => dh.t)
   const key = keyCua('groq', 'k1')
   c.ghiThuKey(key, 'key_hong')
   dh.t -= 120 * PHUT
+  // Trôi một lúc THẬT giữa lúc giờ hệ thống lùi và lúc đọc: chỉ đồng hồ đơn điệu thấy được.
+  await new Promise((ok) => setTimeout(ok, 30))
   const con = c.tinhTrangKey(key).nghiDen! - dh.t
-  assert.ok(con > 4 * PHUT && con <= 5 * PHUT, `còn ${con / PHUT} phút`)
+  assert.ok(con > 4 * PHUT && con < 5 * PHUT, `còn ${con / PHUT} phút`)
 })
 
 test('storage hỏng có khóa `__proto__`: không ghi vào Object.prototype, hạn 429 của key khác vẫn được ghi', async () => {
@@ -341,7 +343,7 @@ function buocMoHinh(s: MoHinh, x: SuKien, dh: { t: number }) {
       s.loi = 'nha_429'
     } else {
       loiXacThuc(x === 'goi401' ? s.k401 : x === 'goi402' ? s.k402 : x === 'goi403cap' ? s.cap : s.cap2, now)
-      s.loi = x === 'goi402' ? 'nha_402' : 'key_hong'
+      s.loi = x === 'goi402' ? 'nha_402' : x === 'goi401' ? 'key_hong' : 'model_cam'
     }
   }
 }
@@ -351,7 +353,8 @@ const quanSatMoHinh = (s: MoHinh, now: number) => {
   const cam = [s.cap.den, s.cap2.den].filter((d) => d > now)
   return {
     con: Math.max(0, hanKey(s) - now),
-    nghiVi: b > a ? 'nha_402' : a ? 'key_hong' : null,
+    // Còn bậc thì báo lý do; đã đếm lại mà hạn còn chạy (lượt khác vừa gọi được) thì `vua_duoc`.
+    nghiVi: s.k402.lan && b > (s.k401.lan ? a : 0) ? 'nha_402' : s.k401.lan && a ? 'key_hong' : a || b ? 'vua_duoc' : null,
     maLoi: s.loi,
     capSo: cam.length,
     cap: cam.length ? Math.min(...cam) - now : 0
@@ -486,4 +489,46 @@ test('tới bậc 60 phút, lưu → nạp, «Thử key» đạt: về bậc 5 p
   const b = await chayChuoi([...leo('goi402'), 'luu', 'thuDat', 'goi402'])
   assert.deepEqual(b[11].he, { con: 0, nghiVi: null, maLoi: 'nha_402', capSo: 0, cap: 0 })
   assert.equal(con(b, 12), 60 * PHUT)
+})
+
+test('máy ngủ giữa đợt (đơn điệu đứng yên, giờ hệ thống trôi): vẫn hết nghỉ đúng giờ, lỗi tiếp nghỉ bậc sau', () => {
+  const dh = { t: T0 }
+  const c = congTran(() => dh.t, () => 1000)
+  const key = keyCua('groq', 'k1')
+  c.ghiThuKey(key, 'key_hong')
+  dh.t += 5 * PHUT - 1
+  assert.equal(c.tinhTrangKey(key).nghiDen, T0 + 5 * PHUT)
+  dh.t += 1
+  assert.equal(c.tinhTrangKey(key).nghiDen, null)
+  c.ghiThuKey(key, 'key_hong')
+  assert.equal(c.tinhTrangKey(key).nghiDen, dh.t + 10 * PHUT)
+})
+
+test('bản lưu của bản thử trước `{ lan, den }` (chưa tách lý do): giữ bậc', () => {
+  const c = congTran(() => T0, () => T0)
+  const key = keyCua('groq', 'k1')
+  c.nap({ ngay: '2026-12-19', tong: 0, lanLoi: { 'k:k1': { lan: 3, den: T0 - 1 } } })
+  c.ghiThuKey(key, 'key_hong')
+  assert.equal(c.tinhTrangKey(key).nghiDen, T0 + 40 * PHUT)
+})
+
+test('mọi key nghỉ vì bị từ chối: cổng trả đúng lý do (502 key_hong, 402 nha_402), còn key hết hạn mức thì vẫn 429', async () => {
+  for (const [status, loi, ma, http] of [[401, 'invalid api key', 'key_hong', 502], [402, 'payment required', 'nha_402', 402]] as const) {
+    const { A, b, tra } = await dung()
+    tra.status = status
+    tra.body = { error: loi }
+    await goiCong(b, { body: chat() })
+    const r = await goiCong(b, { body: chat() })
+    assert.equal(A.nhan.length, 1)
+    assert.equal(r.status, http)
+    assert.equal(JSON.parse(r.body).error.code, ma)
+  }
+  const { b, tra } = await dung([M], 2)
+  tra.status = 429
+  tra.body = { error: 'daily quota exceeded' }
+  b.cong.ghiThuKey(b.keys[0], 'key_hong')
+  await goiCong(b, { body: chat() })
+  const r = await goiCong(b, { body: chat() })
+  assert.equal(r.status, 429)
+  assert.equal(JSON.parse(r.body).error.code, 'nha_429')
 })

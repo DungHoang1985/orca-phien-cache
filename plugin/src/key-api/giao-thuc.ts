@@ -23,7 +23,8 @@ export type DongKey = {
   maLoi: string | null
   nghiDen: number | null
   cham90: boolean
-  /** Đang nghỉ cả key vì lỗi nào (`key_hong`, `nha_402`); null: không (hay nghỉ vì hạn mức). */
+  /** Đang nghỉ cả key vì lỗi nào (`key_hong`, `nha_402`; `vua_duoc`: bị từ chối nhưng lượt khác vừa gọi được);
+   *  null: không (hay nghỉ vì hạn mức). */
   nghiVi: string | null
   /** Model riêng đang nghỉ vì bị cấm với key này: số lượng và giờ dùng lại sớm nhất. */
   nghiModel: { so: number; den: number } | null
