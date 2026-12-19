@@ -19,6 +19,13 @@ export function docAntigravity(text: string): KetQuaDoc {
   /** Bước USER_INPUT gần nhất có phải tin làm ấm không (chỉ xét tiền tố). */
   let sauLamAm = false
   let dieuPhoi = false
+  /**
+   * Dừng giữa việc (đo 20/12/2026 trên 1.116 nhật ký thật): bước bị hủy có `status: CANCELED` (27 bước, 16 tệp
+   * kết thúc bằng bước đó); lượt đứt vì lỗi kết thúc bằng `ERROR_MESSAGE` («stream was interrupted. please
+   * continue…», 25 tệp). Chỉ USER_INPUT mới đặt lại (phản biện phương án: chưa đo được bước «DONE» nào sau CANCELED
+   * có phải là làm tiếp thật không, nên chặn kín). Phần đọc không có bước nào quyết định thì để undefined.
+   */
+  let dungGiua: boolean | undefined
   for (const d of cacDong(text)) {
     if ('hong' in d) {
       dongHong++
@@ -26,7 +33,13 @@ export function docAntigravity(text: string): KetQuaDoc {
     }
     soDong++
     const o = d.o
-    if (o?.type === 'USER_INPUT') {
+    const loai = String(o?.type ?? '').toUpperCase()
+    const trangThai = String(o?.status ?? '').toUpperCase()
+    const huy = trangThai === 'CANCELED' || loai === 'ERROR_MESSAGE'
+    if (huy) dungGiua = true
+    if (loai === 'USER_INPUT') {
+      // Chỉ tin nhắn người dùng KHÔNG bị hủy mới gỡ cờ (xác nhận hẹp Neon: USER_INPUT có status CANCELED).
+      if (!huy) dungGiua = false
       const c = typeof o.content === 'string' ? o.content : ''
       sauLamAm = c.trimStart().startsWith('[phien-cache]') || c.includes('\n[phien-cache]')
       continue
@@ -50,6 +63,5 @@ export function docAntigravity(text: string): KetQuaDoc {
       ...(sauLamAm ? { lamAm: true } : {})
     })
   }
-  // Dừng giữa việc: chưa đo được dấu trong nhật ký Antigravity, nên không báo (undefined).
-  return { buoc, soDong, dongHong, khongCoSo: soDong > 0 && buoc.length === 0, dieuPhoi }
+  return { buoc, soDong, dongHong, khongCoSo: soDong > 0 && buoc.length === 0, dieuPhoi, dungGiua }
 }

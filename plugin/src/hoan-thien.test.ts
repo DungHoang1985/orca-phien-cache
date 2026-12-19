@@ -150,6 +150,22 @@ test('Codex: lượt bắt đầu mà chưa xong → dừng giữa việc; nhớ
   assert.equal(docCodex(su('task_started') + su('task_complete')).dungGiua, false)
 })
 
+test('Antigravity: bước CANCELED hay ERROR_MESSAGE → dừng giữa việc; chỉ USER_INPUT mới → hết dừng', () => {
+  // Dạng dòng như nhật ký thật (đo 20/12/2026): type viết hoa, status DONE/CANCELED.
+  const b = (type: string, status: string, them: object = {}) => j({ step_index: 1, type, status, created_at: T, ...them })
+  assert.equal(docAntigravity(b('PLANNER_RESPONSE', 'CANCELED')).dungGiua, true)
+  assert.equal(docAntigravity(b('PLANNER_RESPONSE', 'DONE') + b('GENERIC', 'CANCELED') + b('GENERIC', 'DONE')).dungGiua, true)
+  assert.equal(docAntigravity(b('ERROR_MESSAGE', 'DONE', { content: 'Error: the stream was interrupted. Please continue the task you were working on.' })).dungGiua, true)
+  // Bước DONE sau CANCELED/ERROR không gỡ cờ (chưa đo được là làm tiếp thật): chặn kín tới USER_INPUT.
+  assert.equal(docAntigravity(b('ERROR_MESSAGE', 'DONE') + b('PLANNER_RESPONSE', 'DONE')).dungGiua, true)
+  assert.equal(docAntigravity(b('PLANNER_RESPONSE', 'CANCELED') + b('USER_INPUT', 'DONE', { content: 'làm tiếp' })).dungGiua, false)
+  // Chính tin người dùng bị hủy (status CANCELED) không gỡ cờ; type viết thường vẫn nhận.
+  assert.equal(docAntigravity(b('PLANNER_RESPONSE', 'CANCELED') + b('USER_INPUT', 'CANCELED', { content: 'x' })).dungGiua, true)
+  assert.equal(docAntigravity(b('PLANNER_RESPONSE', 'CANCELED') + b('user_input', 'DONE', { content: 'x' })).dungGiua, false)
+  // Phần đọc không có bước quyết định: undefined (worker giữ giá trị cũ).
+  assert.equal(docAntigravity(b('GENERIC', 'DONE')).dungGiua, undefined)
+})
+
 // ---------- luật làm ấm ----------
 const T0 = Date.parse('2026-12-16T01:00:00Z')
 const v = (o: Partial<DauVao>): DauVao => ({
@@ -188,6 +204,7 @@ test('luật: lượt cuối bị dừng giữa việc thì không gửi (không
 })
 
 function lamAmGia(dl: Partial<DuLieuPhien>) {
+  let hoi = 0
   const kho = new Map<string, unknown>()
   const gui: string[] = []
   const p: PhuThuoc = {
@@ -200,22 +217,21 @@ function lamAmGia(dl: Partial<DuLieuPhien>) {
       doiLuc: T0,
       workspaceId: 'w',
       tenWs: 'ws',
-      duongWs: 'D:/x',
       buoc: v({}).buoc,
       cacheKind: 'low',
       ttl: '1h',
       ...dl
     }),
-    trangThaiMoi: async () => 'done',
+    danhBa: async () => (hoi++, [{ sessionId: 's1', terminalId: null, state: 'done' }]),
+    xemChat: async () => ({ kind: 'chat', places: [{ state: 'done' }] }),
     gui: async (id) => {
       gui.push(id)
       return { ok: true }
     },
-    coQuyTac: async () => true,
     hen: () => {},
     log: () => {}
   }
-  return { la: new LamAm(p), kho, gui }
+  return { la: new LamAm(p), kho, gui, hoi: () => hoi }
 }
 
 test('bảng: không cho bật làm ấm phiên điều phối', async () => {
@@ -239,11 +255,16 @@ test('worker: dừng giữa việc thì không gửi; hết dừng thì gửi', 
   const a = lamAmGia({ dungGiua: true })
   a.kho.set('lamAm.phien', { s1: { bat: true, daGui: [] } })
   a.kho.set('lamAm.idOrca', { s1: 'orca-1' })
+  a.kho.set('lamAm.phienCuaId', { 'orca-1': 's1' })
+  await a.la.nhoIdOrca('s1', 'orca-1') // cặp đã xác minh: chỉ cờ dừng giữa việc còn chặn
   await a.la.xet()
   assert.deepEqual(a.gui, [])
+  assert.equal(a.hoi(), 0) // luật chặn ngay ở bước xét, không đi tới cổng hỏi Orca
   const b = lamAmGia({ dungGiua: false })
   b.kho.set('lamAm.phien', { s1: { bat: true, daGui: [] } })
   b.kho.set('lamAm.idOrca', { s1: 'orca-1' })
+  b.kho.set('lamAm.phienCuaId', { 'orca-1': 's1' }) // id chat vẫn chứa đúng phiên s1
+  await b.la.nhoIdOrca('s1', 'orca-1') // sự kiện của lần chạy này xác minh cặp chat–phiên
   await b.la.xet()
   assert.deepEqual(b.gui, ['orca-1'])
 })

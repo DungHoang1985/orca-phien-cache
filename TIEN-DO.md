@@ -621,3 +621,148 @@ Head vẫn 46a7209b. Chưa chạy cổng nào xong: `orca plugin test plugin` x�
 ## Cập nhật 18/12/2026 ~09:10 (dừng vì anh Dũng sắp tắt máy) — PR #6 CHƯA gộp
 Head PR trên GitHub vẫn 46a7209b (commit WIP này chỉ ở máy, chưa push). Cổng đã chạy qua `cho_may.py` trên 46a7209b: `orca plugin test plugin` **257/257** (91s gồm chờ hàng; lần treo trước là chờ hàng, không phải test treo); tsc sạch (61s, chủ yếu chờ hàng); `test_goi_cong.py` 12/12 (8s); `test_vong1.py` 6/6 (7s), cả hai với `-W error::ResourceWarning`.
 **Còn lại:** trọn bộ `python -I cong-cu/thu-ca-sai-key-api.py` (một lượt, qua `cho_may.py`, chưa chạy); đạt thì `gh pr ready 6` + `gh pr merge 6 --merge` (không squash, không xóa nhánh) khi head còn 46a7209b; rồi push commit TIEN-DO.md riêng.
+
+## Bàn giao 19/12/2026 20:53 — PR #10 ĐỔI HƯỚNG (tin làm ấm tự mang lời dặn), ĐANG DỞ
+**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`git fetch`, nhánh `tu-main-quy-tac-chung`, HEAD có khớp commit «WIP đổi hướng» không). Phiếu giao: `%LOCALAPPDATA%/thuy-coi/giao-viec/phien-cache-pr10-doi-huong-2026-12-19.md`.
+**Kỹ năng nên gọi:** orchestration (worker Orca), security-review (tin gửi vào phiên khác), phản biện chỉ đọc (tác tử Opus, đặt `model`), chạy kiểm qua `python -I %LOCALAPPDATA%/thuy-coi/cho_may.py --chay --nhe -- <lệnh>`.
+
+**Đã làm:**
+- Gỡ toàn bộ phần dò quy tắc/nhật ký của PR #10 cũ: lam-am-chay, worker, theo-doi, quet-dieu-phoi và phép thử đưa về bản main; xóa `quy-tac.ts` và `quy-tac.test.ts`; đã gộp `origin/main` (PR #13) vào nhánh.
+- `lam-am.ts`: `TIN_LAM_AM` mới tự mang lời dặn: `[phien-cache] Tin tự động của plugin giữ ấm cache, không phải lời anh Dũng; không phải duyệt hay trả lời câu hỏi nào. Chỉ trả lời "." rồi dừng, không gọi công cụ.` `lam-am.test.ts` so từng ký tự và kiểm đủ ý.
+- `lam-am-chay.ts`: bỏ `coQuyTacClaudeMd`, `TEP_QUY_TAC`, `PhuThuoc.coQuyTac`, lý do khóa theo quy tắc và Lớp 1. Thêm chặn gửi nhầm phiên: `nhoIdOrca` ghi thêm chiều ngược `KHOA_PHIEN_CUA_ID` (id chat → phiên gần nhất). Trước khi gửi, id chat phải vẫn chứa đúng phiên; đã sang phiên khác thì tự tắt («chat này đã chuyển sang phiên khác»); chưa biết thì chờ. Phiên đã đóng: Lớp 2 (`agents.list`) không còn phiên thì không gửi.
+- `worker.ts` và `hoan-thien.test.ts`: bỏ `coQuyTac`.
+- tsc: mã chính sạch; còn lỗi ở `lam-am-chay.test.ts` (chưa sửa phép thử).
+
+**Còn lại (theo thứ tự):**
+1. `lam-am-chay.test.ts`:
+   - Bỏ import `coQuyTacClaudeMd`, `coQuyTac` trong `dung()`, 3 phép thử quy tắc (dòng 82–108).
+   - Thêm `[KHOA_PHIEN_CUA_ID]: { '1111…': 's1' }` vào kho giả của `dung()`.
+   - Thêm phép thử: chat đã chuyển sang phiên khác thì không gửi và tự tắt; thiếu chiều ngược thì không gửi, không tắt; `nhoIdOrca` ghi cả hai chiều.
+2. Sửa chữ lý do khóa «Dự án chưa có dòng quy tắc…» trong `may.test.ts:65-67`, `panel.test.tsx:112,124`, `panel.check.ts:38-43` (dùng lý do có thật, vd. phiên điều phối).
+3. Làm lại bản sửa «không có chữ mới vẫn quét lại» trong `theo-doi.ts` `docMuc`: `if (!r.text) return` bỏ qua lần quét cả tệp đã lỗi. Kèm phép thử tiêm bộ quét lỗi.
+4. `cong-cu/thu-ca-sai.sh` (đã gộp main):
+   - Giữ `MSYS_NO_PATHCONV` + `cygpath` và điều kiện đúng MỘT chỗ.
+   - Xóa khối ca «# 19/12/2026: hướng dẫn chung…» và các ca cũ trỏ vào `coQuyTac` / `TEP_QUY_TAC`.
+   - Sửa lại các ca quét đã đổi về bản main («Không quét cả tệp tìm lệnh giao việc», «Quét bỏ sót dòng có lệnh»).
+   - Thêm ca cho chặn gửi nhầm phiên và câu tin mới.
+   - Kiểm khô rồi chạy theo nhóm nhỏ ở tiền cảnh: lượt nền từng bị dừng vì thiếu bộ nhớ.
+5. Thử thật 3 hãng — **VƯỚNG, cần Thủy Còi quyết:**
+   - Plugin gửi bằng `orca agent send`, lệnh này chỉ nhận phiên dạng chat (terminal bị từ chối). Nhưng hook quy tắc anh Dũng (18/12) bắt mọi tác tử mở thêm phải là terminal.
+   - Hướng đề xuất: mở phiên thử dạng terminal, gửi đúng `TIN_LAM_AM` bằng `orca orchestration send` / `orca terminal send` tới terminal đó, đọc câu trả lời; plugin vẫn chỉ gửi chat.
+   - Hướng dẫn chung 3 hãng đã có dòng `[phien-cache]`, nên kết quả "." không chứng minh tin tự đủ. Nếu được, thêm thử cô lập.
+   - Ca cố ý sai: tin thiếu lời dặn và không có tiền tố; phép kiểm phải bắt được.
+6. Đo token thêm mỗi tin: so `usage` lượt làm ấm tin cũ với tin mới. Ghi vào mô tả PR.
+7. Kiểm qua `cho_may.py`, rồi:
+   - `orca plugin test` + tsc;
+   - phản biện Opus chỉ đọc (mọi điểm sửa luôn);
+   - `security-review`;
+   - cập nhật mô tả PR #10 (hướng mới, lý do bỏ dò) và đẩy;
+   - báo Thủy Còi SHA, số phép thử, kết quả thử thật 3 hãng, phản biện, «Kỹ năng đã dùng»;
+   - sau đó Codex xác nhận hẹp cùng phiên cũ (term_e6eb3a48).
+- Ghi chú về báo cáo xác nhận hẹp của Codex (9 NẶNG ở 6062a56): đa số nói về dò quy tắc, nay đã gỡ. Hai điểm còn áp: «gửi nhầm phiên» (đang xử lý) và «tim-tep chọn tệp trùng tên mới nhất» (chỉ ảnh hưởng số liệu, không ảnh hưởng gửi; nêu trong PR).
+
+## Bàn giao 19/12/2026 ~21:45 — PR #10 hướng mới, ĐANG DỞ (hết hạn mức phiên)
+**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`git fetch`, nhánh `tu-main-quy-tac-chung`, HEAD có khớp commit «WIP sửa theo phản biện Opus» không). Ổ C còn ~880 MB (báo Thủy Còi 21:2x): kiểm chỗ trống trước khi chạy ca cố ý sai.
+**Kỹ năng nên gọi:** orchestration, security-review, phản biện chỉ đọc (tác tử Opus, đặt `model`), chạy kiểm qua `cho_may.py --chay --nhe --`.
+
+**Đã xong (2f4b61d + WIP này):** bước 1–4 của bàn giao 20:53; `cong-cu/kiem_kieu_dong.py` (chặn lật CRLF/LF, có trong CI); `orca plugin test` 368/368 và tsc sạch ở 2f4b61d; 12 ca mới hoặc đã sửa trượt đúng; trọn bộ ca: nhóm 0–40 trượt đúng (2 ca lỗi công cụ, chạy lại thì đạt); nhóm 40–64 hỏng vì ổ C đầy, đang chạy lại; nhóm 64–141 chưa chạy. security-review: không có phát hiện.
+**Thử thật 3 hãng (tab terminal, đã đóng hết):**
+- Tin mới: Claude Haiku 5.5, Codex gpt-6-luna low và Antigravity gemini-4-neon-low đều trả đúng «.», không gọi công cụ.
+- Ca cố ý sai (hỏi lửng, không lời dặn): cả 3 trả lời câu hỏi («Một cộng một bằng hai/2»), nghĩa là không ra «.», phép kiểm bắt được.
+- Chỉ tiền tố + câu hỏi: cả 3 vẫn ra «.», nhờ dòng `[phien-cache]` trong hướng dẫn chung. Vì vậy chưa chứng minh tin tự đủ khi thiếu hướng dẫn chung.
+- Plugin gửi qua `orca agent send` (chỉ phiên chat), nên phép thử phải gửi thẳng vào terminal.
+**Token thêm mỗi tin (tin cũ → tin mới, đo khi lượt trước là «.»):** Claude +42 (72→114, phần ghi cache); Codex +22 (36→58 đầu vào); Antigravity +19 (126→145).
+**Phản biện Opus @2f4b61d: CHƯA DUYỆT, không có NẶNG.** Đang sửa trong WIP này:
+- Đã viết, CHƯA nối vào worker và CHƯA có phép thử:
+  - `lam-am-chay.ts`: hai bảng id ghi tuần tự (`noiTiep`); bảng xuôi cũng đưa mục lên cuối; thêm `quenIdOrca`, `idGuiDuoc` (một nguồn) và `lanToiDu`; xet() ghi nhật ký một lần khi thiếu id; bỏ trường `duongWs` khỏi `DuLieuPhien`.
+- **Còn lại:**
+  1. worker.ts:171: sự kiện có sessionId mà paneKey có nhưng không phải chat thì gọi `quenIdOrca`. congTacTatCa và lamAm.xem dùng `lanToiDu`. dsMay dùng `idGuiDuoc` thay `ids[sid]`.
+  2. Phép thử: chạy chồng nhoIdOrca; 301 chat (mục vừa đổi phiên vẫn còn); quenIdOrca; lanToiDu thiếu id; phiên đóng có đủ hai bảng. Ca cố ý sai cho từng phép thử.
+  3. thu-ca-sai.sh: xóa ca «Worker tự cho là phiên đã nạp» (napQuyTac, lỗi thời).
+  4. tim-tep.ts: Claude/Antigravity có nhiều tệp khớp thì trả null như Codex. Sửa câu TIEN-DO cũ «tim-tep chỉ ảnh hưởng số liệu»: câu đó SAI, vì dieuPhoi/dungGiua đọc từ tệp này.
+  5. kiem_kieu_dong.py:
+     - Báo sai khi tệp gốc kho là CRLF và autocrlf=true. Nên dựng blob bằng index tạm (`GIT_INDEX_FILE` + `git add`), hoặc chỉ so blob với tệp `-text`.
+     - cwd = toplevel.
+     - Thêm `--diff-filter=MR -M`.
+     - Thêm ca kiểm.
+  6. theo-doi.ts: bỏ hẳn duongWs (dòng 36, 175, 187) và chú thích «kiểm CLAUDE.md». Giãn cách khi quét cả tệp lỗi liên tục.
+  7. Thêm dòng «đã thay 19/12/2026: tin tự mang lời dặn, bỏ dò quy tắc» vào KIEN-TRUC-VA-KE-HOACH.md:197, HOAN-THIEN-KET-QUA.md:54-56, GD5A-KET-QUA.md:109.
+  8. Chạy lại `orca plugin test`, tsc, các ca cố ý sai còn lại (từ 40). Phản biện Opus vòng 2.
+  9. Cập nhật mô tả PR #10: hướng mới, lý do bỏ dò, kết quả 3 hãng, token. Đẩy nhánh, báo Thủy Côi, rồi Codex xác nhận hẹp (term_e6eb3a48).
+
+## Bàn giao 20/12/2026 ~00:50 — PR #10 hướng mới: XONG phần việc, chờ CI và xác nhận
+**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`gh pr checks 10` đúng SHA mới nhất trên nhánh `tu-main-quy-tac-chung`, `git log -1`).
+**Kỹ năng nên gọi:** orchestration, security-review, phản biện chỉ đọc (tác tử Opus, đặt `model`, tối đa 1 cùng lúc). Bộ đủ chạy trên GitHub CI, không chạy trên máy (quy tắc anh Dũng 19/12/2026).
+
+**Đã xong:** việc 1–9 của bàn giao 21:45, phản biện Opus vòng 1 và 2, gộp `origin/main` (PR #12, #15). Chi tiết xem mô tả PR #10.
+- **CI:** thêm job `ca-sai` chạy trọn bộ ca cố ý sai, chia 6 máy (`thu-ca-sai.sh --phan K/6`).
+- **Sửa ba lỗi chỉ lộ ra ở bộ thử trên CI hoặc ở bản sao:**
+  - `may.test` lấy đường từ `URL.pathname`; tên ngắn `RUNNER~1` thành `%7E`. Đã đổi sang `fileURLToPath`.
+  - `thu-ca-sai.sh` thiếu các thư mục cạnh plugin mà `chu-cam.test.ts` (PR #12) cần.
+  - Job `ca-sai` cần `fetch-depth: 0`.
+- **Sửa nhận định cũ trong bàn giao 20:53:** câu «tim-tep chỉ ảnh hưởng số liệu» là SAI (cờ điều phối và cờ dừng giữa việc đọc từ tệp đó). Đã sửa: nhiều tệp khớp thì trả null.
+
+**Còn lại / cần biết:**
+1. Chờ CI xanh đúng SHA (Plugin, Python, 6 phần `ca-sai`), rồi Codex xác nhận hẹp cùng phiên cũ (term_e6eb3a48). Chưa gộp khi chưa có DUYỆT đúng SHA.
+2. **Phép thử Key API phụ thuộc ngày (của main, PR #12, không thuộc PR này):** `plugin/src/key-api/panel-that.test.tsx:372` và `:392`.
+   - Đồng hồ giả cố định ngày 19/12/2026, nhưng bảng tính giờ bằng `Date.now()` thật (`panel.tsx:348`, `:977`; `gioDungLai`).
+   - Nên từ ngày 20/12 theo giờ máy, hai phép thử trượt, và đối chứng của `thu-ca-sai.sh` hỏng trên máy.
+   - CI chạy giờ UTC, sẽ trượt sau 07:00 sáng 20/12 giờ Việt Nam.
+   - Cần người làm Key API sửa (truyền `now` giả vào bảng).
+3. Thư mục tạm `td-*` trong %TEMP% tạo từ 20:50 tối 19/12 (3497 thư mục, khoảng 2,37 GiB):
+   - phần lớn do bộ thử TRƯỚC PR #15 để sót;
+   - không chắc của riêng phiên này nên chưa xóa;
+   - đã xóa 421 thư mục chắc chắn là của phiên này cùng 2 bản sao plugin.
+4. Giả định chưa đo bằng sự kiện thật: phiên chat không bao giờ báo sự kiện từ pane khác dạng `structured-agent-session-<uuid>:`.
+   - Nếu sai thì an toàn: không gửi nhầm, chỉ bỏ lượt và ghi nhật ký một lần.
+   - Nên ghi lại một sự kiện resume trong terminal thật làm bằng chứng.
+5. **Cập nhật ~02:00 20/12:** CI job `ca-sai` lộ thêm 3 lỗi, đã sửa:
+   - kiểm khô chỉ xét đoạn «có mặt», nay đòi đúng một chỗ, có tự kiểm;
+   - phép kiểm tệp sap-nguoi tính cả dòng trả lại biến cũ;
+   - đoạn đặt biến bị trùng hai chỗ.
+6. **Ca cố ý sai Key API (`thu-ca-sai-key-api.py`, của PR #12) trên CI:** quá 60 phút, có ca HỞ «v1-10: lỗi xác thực lan sang cả dự án», ca LỖI CÔNG CỤ «protection: bỏ nhánh status» và «py v1-15: máy giả không dọn tệp» (IndentationError khi đột biến `test_goi_cong.py`). Chưa đưa vào job `ca-sai`, đã báo Thủy Còi để giao người làm Key API.
+
+## Bàn giao 20/12/2026 ~03:10 — PR #10 sửa sau kiểm mù Neon (tại 7bfa98b: 3 NẶNG, 4 VỪA, 5 NHẸ)
+**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`gh pr checks 10` đúng SHA mới nhất, `git log -1`).
+**Kỹ năng nên gọi:** orchestration, phản biện chỉ đọc (Opus, tối đa 1), security-review. Bộ đủ chạy trên CI; trên máy chỉ chạy phép thử của phần vừa sửa.
+
+**Đã làm:**
+- Nguyên nhân gốc của 3 NẶNG: quyết định gửi rải nhiều nơi, dựa vào dữ liệu cũ, không xác minh lúc gửi.
+- Thay bằng MỘT cổng `LamAm.guiNeuDuoc`. Phương án ở `docs/PHUONG-AN-CHON-DICH-LAM-AM.md`; Opus duyệt có 3 điều kiện, đã áp cả 3.
+- Sửa đủ 12 điểm của Neon. Có phép thử và ca cố ý sai cho từng điều kiện của cổng: 181 ca trong `thu-ca-sai.sh`, 5 ca Python cho `kiem_kieu_dong.py`, tất cả chạy trên CI.
+- Tin làm ấm thêm «không làm tiếp việc đang dở». Thử thật lại 3 hãng: đều trả «.», không gọi công cụ; ca thiếu lời dặn cả 3 trả lời câu hỏi.
+
+**Lần chạy CI đầu ở cc260fe:** 4 ca HỞ do phép thử yếu, đã siết và chạy lại trên máy, nay trượt đúng:
+- id chỉ có chữ số;
+- cặp chưa xác minh;
+- thiếu ca A→B→A;
+- thiếu ca mất chiều ngược.
+
+**Còn lại / cần biết:**
+- Chờ CI xanh đúng SHA mới, rồi Neon xác nhận hẹp.
+- Antigravity chưa làm ấm được: chỉ chạy dạng terminal, `orca agent send` chỉ gửi chat.
+- Rủi ro còn lại đã chấp nhận, ghi trong phương án: chat `/clear` mà Orca chưa phát sự kiện.
+- Ngoài PR này: phép thử Key API `panel-that.test.tsx:372,392` phụ thuộc ngày thật; trên máy đã trượt, CI sẽ trượt sau 00:00 UTC 20/12.
+
+## Bàn giao 20/12/2026 ~05:00 — PR #10 sửa sau xác nhận hẹp Neon (tại e8ca89b: 1 NẶNG, 6 NHẸ)
+**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`gh pr checks 10` đúng SHA mới nhất).
+**Kỹ năng nên gọi:** orchestration, phản biện chỉ đọc (Opus, tối đa 1). Bộ đủ chạy trên CI; trên máy chỉ chạy phép thử của phần vừa sửa.
+
+**NẶNG (pha C):** trước đây không đọc lại số liệu phiên sau lúc chờ Orca. Đã sửa:
+- `lyDoLuat` chạy lại toàn bộ keHoach trên số liệu mới nhất, đồng bộ, ngay trước `p.gui`; luật chặn thì bỏ lần ghi gửi.
+- Đã rà các chỗ khác có `await` nằm giữa lần kiểm và lần gửi:
+  - bảng id đi tuần tự trong hàng đợi id;
+  - công tắc được kiểm cùng lúc ghi (`ghiNeuBat`);
+  - số liệu phiên nay được kiểm lại sau lần ghi.
+
+**6 NHẸ:**
+- `--environment local` cho lệnh orca;
+- Antigravity: USER_INPUT bị hủy không gỡ cờ;
+- `theo-doi` cập nhật `workspaceId`/`xa`; chú thích `may.ts`;
+- ca cố ý sai cho `bao`/`daBao`;
+- ghi nhật ký khi lỗi đọc bảng id;
+- `timeout -k 10 600` cho cả đối chứng.
+
+**Ca cố ý sai:** thêm 9 ca mới (cộng 4 ca đã cập nhật đoạn mã), tổng 190. Cả 13 ca này đã chạy trên máy và trượt đúng. Ca «kiểm lại bỏ qua khóa tổng» không đưa vào vì `mo` là hằng.
+
+**Còn lại:** chờ CI xanh đúng SHA, rồi Neon xác nhận hẹp. Phép thử Key API phụ thuộc ngày (`panel-that.test.tsx:372,392`, ngoài PR này) nay đã qua 00:00 UTC, có thể làm job Plugin đỏ.

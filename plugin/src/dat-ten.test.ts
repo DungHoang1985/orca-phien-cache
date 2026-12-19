@@ -14,6 +14,16 @@ const khoGia = (dau: Record<string, unknown> = {}): Kho & { du: Record<string, u
   return { du, get: async (k) => du[k] ?? null, set: async (k, v) => void (du[k] = v) }
 }
 const GIO = Date.parse('2026-12-15T06:00:00Z')
+/** Worker ghi tệp sap-nguoi.json: trỏ vào thư mục tạm của phép thử, trả lại biến cũ khi xong. */
+function tepSapNguoiTam(ctx: TestContext, tienTo: string): void {
+  const cu = process.env.PHIEN_CACHE_SAP_NGUOI
+  ctx.after(() => {
+    if (cu === undefined) delete process.env.PHIEN_CACHE_SAP_NGUOI
+    else process.env.PHIEN_CACHE_SAP_NGUOI = cu
+  })
+  process.env.PHIEN_CACHE_SAP_NGUOI = path.join(thuMucTam(ctx, tienTo), 'sap-nguoi.json')
+}
+
 async function tep(ctx: TestContext, gio: number): Promise<string> {
   const dir = thuMucTam(ctx, 'dt-')
   const f = path.join(dir, 'a.jsonl')
@@ -81,12 +91,7 @@ test('worker: phiên chat mới mà tệp nhật ký có sau sự kiện vẫn �
       'agents.list': { agents: [] }
     }
   })
-  const cu = process.env.PHIEN_CACHE_SAP_NGUOI
-  ctx.after(() => {
-    if (cu === undefined) delete process.env.PHIEN_CACHE_SAP_NGUOI
-    else process.env.PHIEN_CACHE_SAP_NGUOI = cu
-  })
-  process.env.PHIEN_CACHE_SAP_NGUOI = path.join(thuMucTam(ctx, 'pc-worker-'), 'sap-nguoi.json')
+  tepSapNguoiTam(ctx, 'pc-worker-')
   const w = await mountWorker(main, { host })
   try {
     await w.emit('agent.status.changed', {
@@ -103,10 +108,106 @@ test('worker: phiên chat mới mà tệp nhật ký có sau sự kiện vẫn �
   }
 })
 
+test('worker: phiên chuyển sang pane terminal (resume) thì quên id chat cũ, máy ngoài không nhận id đó', async (ctx) => {
+  const { mountWorker, mockHost } = await import('orca/testing')
+  const main = await import('./worker')
+  tepSapNguoiTam(ctx, 'dt-worker-')
+  const host = mockHost({
+    results: {
+      'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'du-an', path: 'p', branch: null, hostId: 'local' }], truncated: false },
+      'agents.list': { agents: [] }
+    }
+  })
+  const w = await mountWorker(main, { host })
+  try {
+    const sk = (paneKey: string) => ({ workspaceId: 'w1', paneKey, state: 'done' as const, receivedAt: Date.now(), sessionId: 's-resume' })
+    await w.emit('agent.status.changed', sk(`structured-agent-session-${ID1}:x`))
+    let kho = (await w.host.data().storage) as Record<string, any>
+    assert.equal(kho['lamAm.idOrca']['s-resume'], ID1)
+    assert.equal(kho['lamAm.phienCuaId'][ID1], 's-resume')
+    await w.emit('agent.status.changed', sk('terminal-pane-1'))
+    kho = (await w.host.data().storage) as Record<string, any>
+    assert.equal(kho['lamAm.idOrca']['s-resume'], undefined)
+    assert.equal(kho['lamAm.phienCuaId'][ID1], undefined)
+  } finally {
+    await w.deactivate()
+  }
+})
+
+test('worker: sự kiện chat KHÔNG kèm phiên (chat mới, /clear) bỏ chủ cũ của chat trong cả hai bảng', async (ctx) => {
+  const { mountWorker, mockHost } = await import('orca/testing')
+  const main = await import('./worker')
+  tepSapNguoiTam(ctx, 'dt-worker-')
+  const host = mockHost({
+    results: {
+      'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'du-an', path: 'p', branch: null, hostId: 'local' }], truncated: false },
+      'agents.list': { agents: [] }
+    }
+  })
+  const w = await mountWorker(main, { host })
+  try {
+    // Id có chữ cái, gửi bằng chữ hoa: bảng phải dùng khóa chữ thường (một chat, một khóa).
+    const idHoa = 'ABCDEF12-3456-7890-ABCD-EF1234567890'
+    const pane = `structured-agent-session-${idHoa}:x`
+    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: pane, state: 'done', receivedAt: Date.now(), sessionId: 's-cu' })
+    let kho = (await w.host.data().storage) as Record<string, any>
+    assert.equal(kho['lamAm.phienCuaId'][idHoa.toLowerCase()], 's-cu')
+    assert.equal(kho['lamAm.phienCuaId'][idHoa], undefined)
+    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: pane, state: 'waiting', receivedAt: Date.now() })
+    kho = (await w.host.data().storage) as Record<string, any>
+    assert.equal(kho['lamAm.phienCuaId'][idHoa.toLowerCase()], undefined)
+    assert.equal(kho['lamAm.idOrca']['s-cu'], undefined)
+  } finally {
+    await w.deactivate()
+  }
+})
+
+test('worker: lối cho máy (phien.may) chỉ đưa id chat còn chứa đúng phiên; chat chuyển phiên hay phiên sang terminal thì null', async (ctx) => {
+  const { mountWorker, mockHost } = await import('orca/testing')
+  const main = await import('./worker')
+  tepSapNguoiTam(ctx, 'dt-may-')
+  // Home giả: worker tìm tệp nhật ký Claude của phiên ở đây (os.homedir đọc USERPROFILE/HOME).
+  const home = thuMucTam(ctx, 'dt-home-')
+  const cu = { u: process.env.USERPROFILE, h: process.env.HOME }
+  ctx.after(() => {
+    for (const [k, v] of [['USERPROFILE', cu.u], ['HOME', cu.h]] as const) if (v === undefined) delete process.env[k]; else process.env[k] = v
+  })
+  process.env.USERPROFILE = home
+  process.env.HOME = home
+  const thuMuc = path.join(home, '.claude', 'projects', 'D--du-an')
+  await fs.mkdir(thuMuc, { recursive: true })
+  const dong = JSON.stringify({ type: 'assistant', requestId: 'r1', timestamp: new Date(Date.now() - 60_000).toISOString(), message: { model: 'claude-x', usage: { input_tokens: 2, cache_read_input_tokens: 900, cache_creation_input_tokens: 100, cache_creation: { ephemeral_1h_input_tokens: 100 }, output_tokens: 5 } } }) + '\n'
+  await fs.writeFile(path.join(thuMuc, 's-may.jsonl'), dong)
+  const host = mockHost({
+    results: {
+      'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'du-an', path: 'p', branch: null, hostId: 'local' }], truncated: false },
+      'agents.list': { agents: [{ terminalId: null, title: 't', agent: 'claude', state: 'done', stateStartedAt: Date.now(), sessionId: 's-may' }] }
+    }
+  })
+  const w = await mountWorker(main, { host })
+  try {
+    const may = async () => ((await w.request('phien.may', {} as any)) as any[]).find((d) => d.sessionId === 's-may')
+    const pane = `structured-agent-session-${ID1}:x`
+    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: pane, state: 'done', receivedAt: Date.now(), sessionId: 's-may' })
+    assert.equal((await may())?.idOrca, ID1)
+    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: pane, state: 'done', receivedAt: Date.now(), sessionId: 's-khac' })
+    assert.equal((await may())?.idOrca, null)
+    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: pane, state: 'done', receivedAt: Date.now(), sessionId: 's-may' })
+    assert.equal((await may())?.idOrca, ID1)
+    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'terminal-pane-1', state: 'done', receivedAt: Date.now(), sessionId: 's-may' })
+    assert.equal((await may())?.idOrca, null)
+  } finally {
+    await w.deactivate()
+  }
+})
+
 test('hai phiên mới cùng lúc không lấy trùng số thứ tự', async (ctx) => {
   const kho = khoGia({ [KHOA_BAT_LUC]: GIO - 1 })
   const dt = new DatTen(kho, async () => (await new Promise((r) => setTimeout(r, 5)), true), () => GIO)
-  const [a, b] = await Promise.all([dt.xet(ID1, await tep(ctx, GIO), 'du-an'), dt.xet(ID2, await tep(ctx, GIO), 'du-an')])
+  // Tạo cả hai tệp TRƯỚC rồi mới gọi cùng lúc: tạo tệp giữa hai lệnh gọi thì máy chậm làm lệnh đầu
+  // xong trước khi lệnh sau bắt đầu, phép thử không còn đo chạy chồng (ca cố ý sai lọt 19/12/2026).
+  const [t1, t2] = [await tep(ctx, GIO), await tep(ctx, GIO)]
+  const [a, b] = await Promise.all([dt.xet(ID1, t1, 'du-an'), dt.xet(ID2, t2, 'du-an')])
   assert.deepEqual([a, b].sort(), ['du-an #1 · 15/12', 'du-an #2 · 15/12'])
 })
 

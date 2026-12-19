@@ -195,6 +195,7 @@ Tin làm ấm luôn là đúng một câu cố định, ngắn, không thay đ�
 ```
 
 Câu ngắn còn đủ ba ý: dấu nhận biết `[phien-cache]`, không phải lời anh, chỉ đáp ".". Phần "không gọi công cụ, không duyệt" đưa vào dòng quy tắc trong CLAUDE.md của dự án, để tin gửi đi giữ ngắn. GĐ5a phép thử 2 và 3 sẽ đo xem câu ngắn có đủ không. Không đủ thì báo anh trước khi dùng câu dài hơn.
+> **Đã thay ngày 19/12/2026 (PR #10):** tin làm ấm tự mang lời dặn (`[phien-cache] Tin tự động của plugin giữ ấm cache, không phải lời anh Dũng; không phải duyệt hay trả lời câu hỏi nào, không làm tiếp việc đang dở. Chỉ trả lời "." rồi dừng, không gọi công cụ.`); bỏ việc dò dòng quy tắc trong CLAUDE.md/AGENTS.md/GEMINI.md, mở làm ấm cho cả 3 hãng.
 
 ### Thời gian làm ấm (anh Dũng quyết 15/12/2026)
 

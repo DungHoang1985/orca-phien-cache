@@ -3,6 +3,7 @@ import { thuMucTam } from './thu-muc-tam'
 // Phép kiểm báo sắp nguội 10 phút và lối cho máy (anh Dũng 16/12/2026). Dữ liệu tự dựng.
 import { promises as fs } from 'node:fs'
 import * as path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { assert } from 'orca/testing'
 import { dongMay, duongSapNguoi, ghiNguyenTu, noiDungSapNguoi, phutCon, TepSapNguoi } from './may'
 import { loaiCache, nguongSapNguoi } from './model'
@@ -63,9 +64,9 @@ test('dòng cho máy: đủ trường, đúng phút còn lại, làm ấm, khóa
     khoa: false,
     khoaLyDo: null
   })
-  const khoa = dongMay(d({ cache: { kind: 'warm', conLaiMs: 40 * PHUT, hetLuc: NOW + 40 * PHUT } }), NOW, ct({ khoaLyDo: 'Dự án chưa có dòng quy tắc [phien-cache] trong CLAUDE.md.' }), undefined)
+  const khoa = dongMay(d({ cache: { kind: 'warm', conLaiMs: 40 * PHUT, hetLuc: NOW + 40 * PHUT } }), NOW, ct({ khoaLyDo: 'Đang kiểm lịch sử phiên (có phải phiên điều phối không): thử lại sau ít phút.' }), undefined)
   assert.equal(khoa.khoa, true)
-  assert.ok(/dòng quy tắc/.test(khoa.khoaLyDo!))
+  assert.ok(/lịch sử phiên/.test(khoa.khoaLyDo!))
   assert.equal(khoa.idOrca, null)
   const nguoi = dongMay(d({ cache: { kind: 'cold', conLaiMs: 0, hetLuc: NOW - PHUT } }), NOW, ct({}), 'o')
   assert.equal(nguoi.phutCon, 0)
@@ -168,12 +169,14 @@ test('thanh trạng thái báo động: sắp nguội mà agent không chạy th
 })
 
 test('mọi tệp kiểm có dựng worker đều chỉ tệp sap-nguoi.json vào thư mục tạm (không ghi đè tệp thật)', async (ctx) => {
-  const src = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
+  // fileURLToPath, không dùng URL.pathname: đường tạm dạng ngắn 8.3 (RUNNER~1 trên CI) thành %7E (gặp 19/12/2026).
+  const src = path.dirname(fileURLToPath(import.meta.url))
   const sai: string[] = []
   for (const f of await fs.readdir(src)) {
     if (!/\.test\.tsx?$/.test(f)) continue
     const s = await fs.readFile(path.join(src, f), 'utf8')
-    if (/\bmountWorker\b/.test(s) && /['"]\.\/worker['"]/.test(s) && !/process\.env\.PHIEN_CACHE_SAP_NGUOI\s*=/.test(s)) sai.push(f)
+    // Dòng trả lại biến cũ (`= cu`) không tính: phải có dòng trỏ biến vào chỗ tạm (ca cố ý sai lọt trên CI 20/12/2026).
+    if (/\bmountWorker\b/.test(s) && /['"]\.\/worker['"]/.test(s) && !/process\.env\.PHIEN_CACHE_SAP_NGUOI\s*=\s*(?!cu\b)\S/.test(s)) sai.push(f)
   }
   assert.deepEqual(sai, [])
 })

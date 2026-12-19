@@ -354,6 +354,58 @@ test('tệp bị ghi lại cùng đường dẫn, lệnh giao việc nằm ngoà
   assert.equal(td.duLieuLamAm('claude-gl')?.dieuPhoi, true)
 })
 
+test('phiên chuyển sang workspace khác: số liệu làm ấm theo workspace mới (cổng hỏi danh bạ đúng chỗ)', async (ctx) => {
+  const goc = await taoGoc(ctx)
+  const host = hostGia({ w1: [ag('claude', 'claude-am')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }, { id: 'w2', name: 'du-an-2', hostId: 'local' }])
+  const td = new TheoDoi(host, goc, () => NOW)
+  await td.lamMoi()
+  assert.equal(td.duLieuLamAm('claude-am')?.workspaceId, 'w1')
+  host.ds = { w2: [ag('claude', 'claude-am')] }
+  await td.lamMoi()
+  assert.equal(td.duLieuLamAm('claude-am')?.workspaceId, 'w2')
+  assert.equal(td.duLieuLamAm('claude-am')?.tenWs, 'du-an-2')
+})
+
+test('quét cả tệp lỗi lần đầu, sau đó tệp không có chữ mới: lần sau vẫn quét lại, hết «chưa rõ điều phối»', async (ctx) => {
+  const goc = await taoGoc(ctx)
+  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
+  await fs.writeFile(path.join(cl, 'claude-ql.jsonl'), claude('r1', 5, 900, 100))
+  let lanQuet = 0
+  const quet = async () => {
+    if (lanQuet++ === 0) throw Object.assign(new Error('khoa'), { code: 'EBUSY' })
+    return false
+  }
+  let bay = NOW
+  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-ql')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => bay, () => {}, quet)
+  await td.lamMoi()
+  assert.equal(td.duLieuLamAm('claude-ql')?.chuaRoDieuPhoi, true)
+  bay += 20_000
+  await td.lamMoi() // tệp không đổi: không có chữ mới
+  assert.equal(lanQuet, 2)
+  assert.equal(td.duLieuLamAm('claude-ql')?.chuaRoDieuPhoi, false)
+})
+
+test('quét cả tệp lỗi liên tục: giãn cách quét lại (20 giây, 40 giây, 80 giây…), không quét mỗi chu kỳ', async (ctx) => {
+  const goc = await taoGoc(ctx)
+  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
+  await fs.writeFile(path.join(cl, 'claude-gc.jsonl'), claude('r1', 5, 900, 100))
+  let lanQuet = 0
+  const quet = async (): Promise<boolean> => {
+    lanQuet++
+    throw Object.assign(new Error('khoa'), { code: 'EBUSY' })
+  }
+  let bay = NOW
+  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-gc')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => bay, () => {}, quet)
+  await td.lamMoi() // lỗi lần 1 lúc 0 giây
+  for (let i = 0; i < 7; i++) {
+    bay += 20_000 // chu kỳ 20 giây, tới 140 giây
+    await td.lamMoi()
+  }
+  // Quét ở 0, 20 (chờ 20), 60 (chờ 40), 140 (chờ 80): 4 lần thay vì 8.
+  assert.equal(lanQuet, 4)
+  assert.equal(td.duLieuLamAm('claude-gc')?.chuaRoDieuPhoi, true)
+})
+
 
 // Anh Dũng 16/12/2026: bảng, thanh trạng thái và lối cho máy không hiện phiên đã nguội quá 1 giờ
 // (tính từ lúc cache hết hạn); phiên có tin mới thì hiện lại như phiên mới.
@@ -421,6 +473,9 @@ test('worker: bảng, thanh trạng thái, lối cho máy, công tắc làm ấm
   assert.ok(!/td\s*\.\s*tom\(\)/.test(src), 'worker.ts không được dùng td.tom() (chưa lọc phiên nguội lâu)')
   assert.ok(/'phien\.ds'[\s\S]{0,120}td\.tomHien\(\)/.test(src), 'phien.ds phải dùng tomHien')
   assert.ok(/const dsMay[\s\S]{0,300}\.tomHien\(\)/.test(src), 'phien.may phải dùng tomHien')
+  // Lối cho máy chỉ đưa id chat còn chứa đúng phiên (phản biện 19/12/2026): lấy qua idGuiDuoc, không đọc thẳng bảng id.
+  assert.ok(/const dsMay[\s\S]{0,500}lamAm\.idGuiDuoc\(d\.sessionId\)/.test(src), 'phien.may phải lấy id chat qua lamAm.idGuiDuoc')
+  assert.ok(!/lamAm\.idOrca|KHOA_ID_ORCA/.test(src), 'worker.ts không được đọc thẳng bảng id chat')
   assert.ok(/const congTacTatCa[\s\S]{0,200}td\.tomHien\(\)/.test(src), 'lamAm.ds phải dùng tomHien')
   assert.ok(/const ds = td\.tomHien\(\)/.test(src), 'thanh trạng thái phải dùng tomHien')
 })

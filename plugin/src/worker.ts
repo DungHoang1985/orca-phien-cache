@@ -6,10 +6,10 @@ import './protocol'
 import { TheoDoi, thanhTrangThai, TOOLTIP_TOI_DA, type DongTom } from './theo-doi'
 import { gocMacDinh } from './tim-tep'
 import { DatTen, doiTenThat, idChat } from './dat-ten'
-import { guiLamAm } from './gui-lam-am'
+import { guiLamAm, xemChatOrca } from './gui-lam-am'
 import { LAM_AM_MO, LOAI_DUOC_MO } from './lam-am'
 import type { CongTac } from './protocol'
-import { CAU_GUI, coQuyTacClaudeMd, KHOA_ID_ORCA, LamAm } from './lam-am-chay'
+import { CAU_GUI, LamAm, type MucDanhBa } from './lam-am-chay'
 import { dongMay, duongSapNguoi, TepSapNguoi, type DongMay } from './may'
 import { kichHoatKeyApi, tatKeyApi } from './key-api/worker-key'
 
@@ -35,16 +35,17 @@ export default function activate(orca: OrcaWorkerApi): void {
     now: Date.now,
     kho: { get: (k) => orca.storage.get(k), set: (k, v) => orca.storage.set(k, v as any) },
     duLieu: (sid) => td.duLieuLamAm(sid),
-    trangThaiMoi: async (wsId, sid) => {
+    // Cổng gửi (lam-am-chay.ts guiNeuDuoc) hỏi mới cả danh bạ host lẫn chính chat ngay trước khi gửi.
+    danhBa: async (wsId) => {
       try {
-        const r = (await orca.host.call('agents.list', { workspaceId: wsId })) as { agents: { sessionId?: string | null; state: any }[] }
-        return r.agents.find((a) => a.sessionId === sid)?.state ?? null
+        const r = (await orca.host.call('agents.list', { workspaceId: wsId })) as { agents: MucDanhBa[] }
+        return Array.isArray(r?.agents) ? r.agents : null
       } catch {
         return null
       }
     },
+    xemChat: xemChatOrca,
     gui: guiLamAm,
-    coQuyTac: coQuyTacClaudeMd,
     hen: (fn, ms) => {
       const h = setTimeout(fn, ms)
       ;(h as { unref?: () => void }).unref?.()
@@ -58,15 +59,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const ra: Record<string, CongTac> = {}
     for (const d of td.tomHien()) {
       if (!d.sessionId || d.tinhTrang !== 'theo-doi' || !LOAI_DUOC_MO.includes(d.agent)) continue
-      const tt = t[d.sessionId]
-      const lt = lamAm.lanToi(d.sessionId, tt)
-      ra[d.sessionId] = {
-        bat: !!tt?.bat,
-        khoaLyDo: await lamAm.lyDoKhoa(d.sessionId),
-        tatLyDo: tt?.bat ? null : (tt?.tatLyDo ?? null),
-        lanToi: lt.luc ?? null,
-        lyDoKhong: lt.lyDoKhong ?? null
-      }
+      ra[d.sessionId] = await lamAm.congTac(d.sessionId, t[d.sessionId])
     }
     return ra
   }
@@ -74,11 +67,11 @@ export default function activate(orca: OrcaWorkerApi): void {
   const dsMay = async (): Promise<DongMay[]> => {
     const now = Date.now()
     const ct = await congTacTatCa()
-    const ids = ((await orca.storage.get(KHOA_ID_ORCA)) as Record<string, string> | null) ?? {}
-    return td
-      .tomHien()
-      .filter((d): d is DongTom & { sessionId: string } => !!d.sessionId)
-      .map((d) => dongMay(d, now, ct[d.sessionId], ids[d.sessionId]))
+    const ds = td.tomHien().filter((d): d is DongTom & { sessionId: string } => !!d.sessionId)
+    // Chỉ đưa id chat còn chứa đúng phiên (máy ngoài gửi theo id này: không đưa id đã chuyển phiên).
+    const ra: DongMay[] = []
+    for (const d of ds) ra.push(dongMay(d, now, ct[d.sessionId], (await lamAm.idGuiDuoc(d.sessionId)).id ?? undefined))
+    return ra
   }
   const tepSapNguoi = new TepSapNguoi(duongSapNguoi())
 
@@ -170,7 +163,15 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.events.on('agent.status.changed', async (p) => {
     td.suKien(p) // phiên đã biết: đổi trạng thái ngay; phiên lạ: lần làm mới dưới sẽ thêm vào
     const id = idChat(p.paneKey)
-    if (id && p.sessionId) await lamAm.nhoIdOrca(p.sessionId, id).catch(() => {})
+    // Xếp hàng bảng id NGAY (trước mọi await khác) để giữ thứ tự sự kiện. Lỗi storage được xử lý bên trong
+    // (đánh dấu không tin, ghi nhật ký), không nuốt im.
+    const viecId = id && p.sessionId ? lamAm.nhoIdOrca(p.sessionId, id)
+      // Chat mà không kèm phiên (chat mới, /clear…): chủ cũ của chat không còn chắc, bỏ.
+      : id ? lamAm.xoaChat(id)
+      // Phiên báo từ pane không phải chat (vd. resume trong terminal): quên id chat cũ, không gửi vào đó.
+      : p.sessionId && p.paneKey ? lamAm.quenIdOrca(p.sessionId)
+      : undefined
+    await viecId?.catch((e) => orca.log(`[loi] bang id ${ma(e)}`))
     if (id && p.sessionId && !choDatTen.has(p.sessionId)) {
       await napCho
       choDatTen.set(p.sessionId, id)
@@ -181,13 +182,14 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('lamAm.dat', async ({ sessionId, bat }) => lamAm.dat(sessionId, bat))
   orca.panels.handle('lamAm.xem', async ({ sessionId }) => {
     const t = (await lamAm.trang())[sessionId]
+    const lt = await lamAm.lanToiDu(sessionId, t)
     return {
       khoa: !LAM_AM_MO,
       bat: !!t?.bat,
       soLanGui: t?.daGui.length ?? 0,
       tatLyDo: t?.tatLyDo ?? null,
-      lanToi: lamAm.lanToi(sessionId, t).luc ?? null,
-      lyDoKhong: lamAm.lanToi(sessionId, t).lyDoKhong ?? null,
+      lanToi: lt.luc ?? null,
+      lyDoKhong: lt.lyDoKhong ?? null,
       cuoi: t?.cuoi ?? null,
       cau: CAU_GUI
     }

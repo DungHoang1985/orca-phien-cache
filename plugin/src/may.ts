@@ -22,7 +22,10 @@ export const PHIEN_BAN_MAY = 1
 
 export type DongMay = {
   sessionId: string
-  /** Id phiên chat của Orca (để gửi tin, `orca agent show`); null nếu plugin chưa thấy sự kiện của phiên. */
+  /**
+   * Id phiên chat của Orca để NHẬN DIỆN phiên (báo cáo của Thủy Còi, `orca agent show`); KHÔNG phải quyền gửi tin làm
+   * ấm (chỉ cổng lam-am-chay.ts guiNeuDuoc gửi). Chỉ đưa id đã qua phần tĩnh của cổng; null nếu chưa xác minh.
+   */
   idOrca: string | null
   duAn: string
   workspace: string

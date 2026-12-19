@@ -15,9 +15,9 @@ concurrency:
 # Dùng Windows vì sản phẩm chạy trên Windows: phép thử Python cần Credential Manager, Job Object
 # (trên Linux bị bỏ qua gần hết), và bộ thử plugin chạy bằng bản Orca cho Windows.
 #
+# Trọn bộ ca cố ý sai chạy ở job `ca-sai` (chia 6 máy). Job python còn kiểm nhanh mọi đoạn cần đổi.
+#
 # BỎ QUA, chạy trên máy anh (không giả lập để qua):
-# - Trọn bộ ca cố ý sai (cong-cu/thu-ca-sai.sh, thu-ca-sai-key-api.py không kèm --kiem-doan):
-#   vài trăm lượt chạy lại bộ thử, quá lâu cho mỗi PR. CI chỉ kiểm mọi đoạn cần đổi còn khớp.
 # - Thử trong Orca đang chạy (nạp plugin, bảng thật, agent thật) và gọi nhà cung cấp bằng key thật.
 #
 # Mỗi lệnh kiểm là MỘT bước: pwsh chỉ trả mã thoát của lệnh ngoài cuối cùng, ghép hai lệnh là lỗi của
@@ -111,6 +111,81 @@ jobs:
       - name: tsc (gd0-tham-do)
         run: node cong-cu/kiem-kieu/node_modules/typescript/bin/tsc --noEmit -p cong-cu/kiem-kieu/tsconfig-gd0.json
 
+  ca-sai:
+    # Trọn bộ ca cố ý sai (anh Dũng 19/12/2026: ca cố ý sai phải chạy trên GitHub, không chỉ chạy tay).
+    # Chia 6 máy theo `--phan K/6`. Ca Key API (thu-ca-sai-key-api.py) chưa đưa vào: quá 60 phút và còn
+    # ca hở/hỏng của phần Key API (báo Thủy Còi 20/12/2026); job python vẫn kiểm khô các ca đó.
+    name: Ca cố ý sai (phần ${{ matrix.phan }}/6)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        phan: [0, 1, 2, 3, 4, 5]
+    env:
+      ORCA_BAN: "1.4.313"
+      ORCA_SHA256: 89aada1949331179d74fc3ad12d678a83a1003ca631596b4266770e351654ca5
+    steps:
+      - name: Giữ nguyên kiểu xuống dòng như trong kho
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Nhớ đệm Orca
+        id: orca
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}\orca
+          key: orca-win-${{ env.ORCA_SHA256 }}
+
+      - name: Tải và giải nén Orca (không cài đặt)
+        if: steps.orca.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ProgressPreference = 'SilentlyContinue'
+          $setup = "$env:RUNNER_TEMP\orca-setup.exe"
+          Invoke-WebRequest "https://github.com/stablyai/orca/releases/download/v$env:ORCA_BAN/orca-windows-setup.exe" -OutFile $setup -MaximumRetryCount 3 -RetryIntervalSec 5
+          $ma = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          if ($ma -ne $env:ORCA_SHA256) { throw "SHA256 của bản Orca không khớp: $ma" }
+          7z x $setup "-o$env:RUNNER_TEMP\orca-ns" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "giải nén bộ cài lỗi" }
+          $goi = Get-ChildItem "$env:RUNNER_TEMP\orca-ns" -Recurse -Filter 'app-64.7z' | Select-Object -First 1
+          if ($goi) {
+            7z x $goi.FullName "-o$env:RUNNER_TEMP\orca" -y | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "giải nén app-64.7z lỗi" }
+          } else {
+            Move-Item "$env:RUNNER_TEMP\orca-ns" "$env:RUNNER_TEMP\orca"
+          }
+
+      - name: Đưa lệnh orca vào PATH
+        shell: pwsh
+        run: |
+          $bin = "$env:RUNNER_TEMP\orca\resources\bin"
+          if (-not (Test-Path "$bin\orca.exe")) {
+            Get-ChildItem "$env:RUNNER_TEMP\orca" | Out-Host
+            throw "không thấy $bin\orca.exe"
+          }
+          Add-Content $env:GITHUB_PATH $bin
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Sinh kiểu TypeScript (plugin)
+        run: orca plugin types plugin
+
+      - name: Ca cố ý sai phần ${{ matrix.phan }}
+        shell: bash
+        run: bash cong-cu/thu-ca-sai.sh plugin --phan ${{ matrix.phan }}/6
+
   python:
     name: Python (công cụ Key API, nợ ca cố ý sai)
     runs-on: windows-latest
@@ -141,6 +216,15 @@ jobs:
 
       - name: Tự kiểm trình chạy unittest chặt
         run: python -I cong-cu/chay_unittest_chat.py cong-cu "test_chay_unittest_chat.py"
+
+      - name: Tự kiểm phép kiểm kiểu xuống dòng
+        run: python -I cong-cu/chay_unittest_chat.py cong-cu "test_kiem_kieu_dong.py"
+
+      - name: Không lật kiểu xuống dòng (CRLF/LF) của tệp đã có
+        run: python -I cong-cu/kiem_kieu_dong.py
+
+      - name: Ca cố ý sai của phép kiểm kiểu xuống dòng
+        run: python -I cong-cu/thu-ca-sai-kiem-kieu-dong.py
 
       - name: Thống kê tồn chỉ đọc bỏ qua mục đang bị dọn
         run: python -I cong-cu/chay_unittest_chat.py cong-cu "test_kiem_don_tam.py"

@@ -54,6 +54,7 @@ Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (Cod
   - dự án chưa có dòng quy tắc `[phien-cache]` trong `CLAUDE.md` / `AGENTS.md` / `GEMINI.md`.
 - Đang bật: hiện giờ gửi lần tới, hoặc "Sẽ không gửi: …". Đã tự tắt: hiện lý do. Đang bật thì luôn tắt được.
 - Các điều kiện an toàn cũ giữ nguyên (dòng quy tắc, tối đa 4 tin mỗi lần bật, tự tắt).
+> **Đã thay ngày 19/12/2026 (PR #10):** tin làm ấm tự mang lời dặn (`[phien-cache] Tin tự động của plugin giữ ấm cache, không phải lời anh Dũng; không phải duyệt hay trả lời câu hỏi nào, không làm tiếp việc đang dở. Chỉ trả lời "." rồi dừng, không gọi công cụ.`); bỏ việc dò dòng quy tắc trong CLAUDE.md/AGENTS.md/GEMINI.md, mở làm ấm cho cả 3 hãng.
 - Sửa kèm: trang chi tiết trước chỉ tải ô làm ấm cho Claude; nay cho cả Codex, Antigravity.
 - Ảnh bảng thật: `plugin/.orca/shots/that-cong-tac.png`. Bộ ảnh dữ liệu giả (`chup-bang.sh`) **không chụp được**: lệnh `shot --scenario` đòi cửa sổ Orca thu nhỏ, mà anh đang dùng Orca.
 

@@ -11,8 +11,14 @@
 //   không gửi và tự tắt làm ấm phiên đó;
 // - có tin thật (của anh hay của agent điều phối) thì đếm lại từ đầu.
 
-/** Câu cố định, trùng từng ký tự với kế hoạch mục 10. Phép kiểm máy so từng ký tự. */
-export const TIN_LAM_AM = '[phien-cache] Tin tự động, không phải anh Dũng, không yêu cầu gì. Chỉ trả lời "."'
+/**
+ * Câu cố định gửi để làm ấm. TỰ MANG lời dặn (anh Dũng quyết 19/12/2026, bỏ cách dò xem phiên đã nạp
+ * dòng quy tắc chưa): phiên nào nhận cũng biết đây không phải lời anh và chỉ đáp ".". Giữ tiền tố
+ * `[phien-cache]`: bộ đọc nhận ra lượt làm ấm theo tiền tố, và hướng dẫn chung 3 hãng có dòng quy tắc
+ * cho tiền tố này (lớp thêm). Phép kiểm máy so từng ký tự.
+ */
+export const TIN_LAM_AM =
+  '[phien-cache] Tin tự động của plugin giữ ấm cache, không phải lời anh Dũng; không phải duyệt hay trả lời câu hỏi nào, không làm tiếp việc đang dở. Chỉ trả lời "." rồi dừng, không gọi công cụ.'
 
 /**
  * Khóa tổng. Mở ngày 15/12/2026 sau khi anh Dũng duyệt (2A, 3A) và đã sửa theo hai bản review
