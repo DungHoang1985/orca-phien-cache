@@ -18,12 +18,12 @@ Key chỉ nằm trong kho bí mật của Orca (được kho khóa của hệ đ
    - Dán thừa khoảng trắng hay xuống dòng ở hai đầu cũng không sao: plugin tự cắt.
 2. Ô **Nhãn** không bắt buộc. Để trống thì plugin tự đặt, ví dụ `openrouter 1`.
 3. Bấm **Lưu key**. Ngay dưới nút sẽ hiện một trong hai câu:
-   - **«Đã lưu key…»**: bảng bên dưới có thêm dòng key mới, key hiện dạng `…abcd`.
+   - **«Đã lưu key…»**: đầu thẻ Key có thêm khung key mới, key hiện dạng `…abcd`.
    - **«Chưa lưu: …»**: đọc lý do rồi làm theo. Hay gặp:
      - *Key không đúng định dạng*: chép lại nguyên key từ trang của nhà cung cấp.
      - *Key này trông như key của nhà khác*: chọn lại đúng nhà ở ô Nhà cung cấp.
-     - *Kho bí mật… đã khóa*: kho mật khẩu Windows chưa sẵn sàng. Báo Thủy Còi.
-4. Bấm **Thử key** ở dòng key vừa lưu:
+     - *Kho bí mật… đã khóa*: kho khóa của hệ điều hành chưa sẵn sàng. Báo Thủy Còi.
+4. Bấm **Thử key** ở khung key vừa lưu (đầu thẻ Key):
    - **ĐẠT: key dùng được**: xong.
    - **LỖI: …**: đọc lý do. Ví dụ *Key bị từ chối (401/403)* nghĩa là key sai hoặc đã bị thu hồi, cần tạo key mới.
 

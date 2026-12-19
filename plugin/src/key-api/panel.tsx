@@ -126,14 +126,14 @@ export const MA_CHU: Record<string, string> = {
   model_sai: 'Tên phải dạng nhà/model.',
   key_trung_du_lieu: 'Dữ liệu đã lưu (nhãn, tên model/chuỗi, tên miền, tin) có một đoạn ≥ 8 ký tự trùng key này. Không thêm key; đổi hay xóa chỗ đó (có thể đã dán nhầm key) rồi thêm lại.',
   quet_loi: 'Không đọc được dữ liệu đã lưu để kiểm trước khi nhận key: chưa thêm. Thử lại.',
-  nap_thieu: 'Kho bí mật chưa đọc được hết key (xem dòng «mất key»): tạm không nhận chữ mới. Xóa key đó, hoặc thử lại sau.',
+  nap_thieu: 'Kho bí mật chưa đọc được hết key (xem key có nhãn đỏ «Cần bạn xử lý» báo kho bí mật không còn key): tạm không nhận chữ mới. Xóa key đó, hoặc thử lại sau.',
   giong_key: 'Chữ này trùng một đoạn của key đã lưu: không ghi.',
   model_giong_key: 'Tên model trùng một đoạn của key đã lưu.',
   ten_mien_sai: 'Tên miền không hợp lệ hoặc trùng một đoạn của key đã lưu.',
   cong_dang_ban: 'Cổng đang bận (chương trình khác đang nghe). Đổi cổng trong Cài đặt; plugin không tự dò cổng khác.',
   khong_nghe_duoc: 'Cổng không mở được (lỗi hệ thống khi nghe 127.0.0.1). Xem nhật ký plugin.',
   xoa_loi:
-    'Kho mật khẩu Windows chưa xóa được key: key đã TẮT và chờ xóa, không bao giờ được dùng. Plugin tự thử xóa lại mỗi lần nạp; vẫn nhận thao tác khác bình thường. Bấm Xóa lại sau nếu muốn thử ngay.',
+    'Kho bí mật của Orca chưa xóa được key: key đã TẮT và chờ xóa, không bao giờ được dùng. Plugin tự thử xóa lại mỗi lần nạp; vẫn nhận thao tác khác bình thường. Bấm Xóa lại sau nếu muốn thử ngay.',
   du_an_giong_key: 'Tên dự án trùng một đoạn của key (dán nhầm?).',
   gioi_han_sai: 'Giới hạn phải là số nguyên dương (tối đa 10 triệu).',
   da_thu_hoi: 'Token vừa bị thu hồi trong lúc đổi: lần đổi này bỏ. Bấm «Đổi token» lại.',
@@ -281,7 +281,7 @@ async function lenhDong(id: string, p: Promise<{ ok: boolean; ma?: string }>, ok
 export async function moLink(url: string): Promise<void> {
   const kq = xepMau(url, read(locAtom) ?? trangThaiLocRong(), Date.now())
   if (!kq.moDuoc) {
-    set(thongBao, { tone: 'warning', chu: `Không mở ${kq.host ?? 'link'}: ${kq.lyDo}.` })
+    set(thongBao, { tone: 'warning', chu: `Không mở ${kq.host ?? 'link'}: ${chu(kq.lyDo)}.` })
     return
   }
   try {
@@ -298,7 +298,7 @@ export type NhomKey = 'xanh' | 'vang' | 'do' | 'xam'
 /** Tình trạng một key: `chu` ngắn cho huy hiệu (huy hiệu cắt chữ dài, lời thường, không mã); `them` nói vì sao, tới khi
  *  nào và cần làm gì. */
 export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; them?: string; chiTiet?: string } {
-  // Key đang chờ xóa (kho mật khẩu chưa xóa được): đã tắt, không bao giờ được dùng; «Bật» bị kho từ chối nên không mời bật.
+  // Key đang chờ xóa (kho bí mật của Orca chưa xóa được): đã tắt, không bao giờ được dùng; «Bật» bị kho từ chối nên không mời bật.
   if (d.choXoa) return { nhom: 'xam', tone: 'neutral', chu: 'Đang xóa', them: chu('xoa_loi') }
   if (d.matKhoa) return { nhom: 'do', tone: 'danger', chu: 'Cần bạn xử lý', them: 'Kho bí mật không còn key này: bấm «Xóa» rồi thêm lại key.' }
   // Key bị khóa gửi vì nơi nhận lệch ghim trong kho bí mật (kiểm mù PR #8, NẶNG).
@@ -325,15 +325,18 @@ export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; th
   }
   if (d.nghiDen)
     return { nhom: 'vang', tone: 'warning', chu: 'Đang nghỉ', them: `${d.cham90 ? 'Gần hết hạn mức' : 'Hết lượt tạm thời'}: tự dùng lại lúc ${gioDungLai(d.nghiDen)}, bạn không cần làm gì. Trong lúc chờ, plugin dùng key khác.` }
+  // Vừa hết giờ nghỉ vì bị từ chối / đòi thanh toán: xét TRƯỚC «gần hết lượt» và «model bị cấm» để khung key và câu tổng
+  // nói cùng một điều (kiểm mù PR #12, NHẸ).
+  if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { nhom: 'vang', tone: 'warning', chu: 'Chờ thử lại', them: 'Đã hết thời gian nghỉ: lượt gọi kế tiếp sẽ thử lại key này.' }
   if (d.cham90) return { nhom: 'vang', tone: 'warning', chu: 'Gần hết lượt', them: 'Đã dùng từ 90% hạn mức của nhà cung cấp: sắp phải nghỉ, plugin sẽ tự đổi key.' }
   if (d.nghiModel)
     return { nhom: 'vang', tone: 'warning', chu: 'Dùng được', them: `${d.nghiModel.so} model bị cấm với key này, thử lại lúc ${gioDungLai(d.nghiModel.den)}; model khác vẫn chạy.` }
-  if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { nhom: 'vang', tone: 'warning', chu: 'Đang thử lại', them: 'Đã hết thời gian nghỉ: lượt gọi kế tiếp sẽ thử lại key này.' }
-  return { nhom: 'xanh', tone: 'success', chu: 'Dùng được' }
+  return { nhom: 'xanh', tone: 'success', chu: 'Dùng được', them: `Hôm nay đã dùng ${d.luot} lượt.` }
 }
 
 /** Key vừa hết giờ nghỉ vì bị từ chối / đòi thanh toán: chưa chắc dùng được, lượt kế tiếp sẽ thử lại. */
-const dangThuLai = (d: DongKey) => !d.nghiDen && (d.maLoi === 'key_hong' || d.maLoi === 'nha_402')
+const dangThuLai = (d: DongKey) =>
+  d.bat && !d.choXoa && !d.matKhoa && !d.khoaGui && !d.nghiDen && (d.maLoi === 'key_hong' || d.maLoi === 'nha_402')
 /** Key còn gọi được ngay (xanh, hay vàng mà không nghỉ cả key và không phải đang thử lại sau khi bị từ chối). */
 const dungNgay = (d: DongKey, m = mauKey(d)) => m.nhom === 'xanh' || (m.nhom === 'vang' && !d.nghiDen && !dangThuLai(d))
 
@@ -370,6 +373,9 @@ export function cauTong(
   const dau = `Bạn có ${n} key, ${dung} key đang dùng được.`
   if (c && !c.dangNghe)
     return { tone: 'warning', cau: `${dau} Đường cho OpenCode chưa chạy.`, phu: `${c.loi ? chu(c.loi) : 'Mở thẻ «Cổng» để xem lý do.'}${xuLy}` }
+  // Cổng nghe mà chưa có token nội bộ: mọi yêu cầu bị từ chối (401), không được báo xanh (kiểm mù PR #12, VỪA).
+  if (c && !c.coToken)
+    return { tone: 'warning', cau: `${dau} Chưa có token nội bộ cho OpenCode.`, phu: `Mở thẻ «Cổng» bấm «Đổi token» (hoặc lưu một key mới).${xuLy}` }
   if (canXuLy) return { tone: 'warning', cau: dau, phu: xuLy.trim() }
   const nghi = tuHoi.length + thuLai
   // Chưa đọc được trạng thái cổng (null): không khẳng định gì về OpenCode.
@@ -658,8 +664,10 @@ function TabKey() {
       // Mất key hay khóa gửi: «Xóa» là việc chính, để ngoài; còn lại nằm trong «Xem chi tiết».
       // Đỏ (trừ nhà chưa xác nhận: việc cần làm là xác nhận, không phải xóa) và đang chờ xóa: «Xóa» để ngoài.
       const xoaNgoai = (m.nhom === 'do' && d.khoaGui !== 'nha_chua_xac_nhan') || !!d.choXoa
-      const linkNha = ch?.nha.find((n) => n.id === d.nha)?.linkKey
-      const moTrang = m.nhom === 'do' && !d.matKhoa && !d.khoaGui && !!linkNha
+      const nhaObj = ch?.nha.find((n) => n.id === d.nha)
+      const linkNha = nhaObj?.linkKey
+      // Nhà tự nhập: link chỉ hiện dạng chữ, không có nút mở (cùng luật ThongTinNha; kiểm mù PR #12, VỪA).
+      const moTrang = m.nhom === 'do' && !d.matKhoa && !d.khoaGui && !!linkNha && !nhaObj?.tuNhap
       const nutXoa = (
         <Row gap="xs">
           {xoaCho === d.id ? (
@@ -672,7 +680,9 @@ function TabKey() {
                   const kq = await yeuCau('key.xoa', { id: d.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
                   if (kq.ok) {
                     // Khung biến mất là đủ thấy; bỏ câu «Đã lưu key…» cũ để không nói sai (kiểm mù NHẸ 4).
-                    set(ketQuaLuu, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })
+                    // Báo ở đầu bảng (danh sách key ở đầu thẻ; khung «Lưu key mới» có thể khuất); bỏ câu «Đã lưu key…» cũ.
+                    set(thongBao, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })
+                    set(ketQuaLuu, null)
                     const { [d.id]: _bo, ...con } = read(kqDong)
                     set(kqDong, con)
                     const { [d.id]: _mo, ...conMo } = read(chiTietMo)
@@ -716,9 +726,12 @@ function TabKey() {
                   Bật lại
                 </Button>
               ) : null}
-              <Button size="sm" variant="outline" onPress={() => thuKey(d.id)}>
-                Thử key
-              </Button>
+              {/* Key chờ xóa / mất trong kho: «Thử key» chắc chắn báo lỗi «Không còn mục này», không mời bấm. */}
+              {d.choXoa || d.matKhoa ? null : (
+                <Button size="sm" variant="outline" onPress={() => thuKey(d.id)}>
+                  Thử key
+                </Button>
+              )}
             </Row>
             {read(thuKq)[d.id] ? <NhanThu t={read(thuKq)[d.id]} /> : null}
             {xoaNgoai ? nutXoa : null}

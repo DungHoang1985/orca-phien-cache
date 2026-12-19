@@ -5,6 +5,7 @@ import { apBlocklist, trangThaiLocRong, type TrangThaiLoc } from './km-loc'
 import * as panelModule from './panel'
 import { lenhOpencode } from './huong-dan'
 import { keyGia } from './thu-chung'
+import { coChuCam } from './chu-cam'
 
 let panel: TestPanel | undefined
 afterEach(() => panel?.unmount())
@@ -353,7 +354,7 @@ test('bảng key: key đang nghỉ vì bị từ chối / cần nạp tiền nó
     })
   })
   const gio = panelModule.gioDungLai(den)
-  assert.deepEqual(panel.findAll({ type: 'Badge' }).map((b) => b.text), ['Key không dùng được', 'Cần nạp tiền', 'Dùng được', 'Đang thử lại'])
+  assert.deepEqual(panel.findAll({ type: 'Badge' }).map((b) => b.text), ['Key không dùng được', 'Cần nạp tiền', 'Dùng được', 'Chờ thử lại'])
   for (const id of ['a', 'b', 'c', 'd']) await panel.toggle({ type: 'Collapsible', label: `Xem chi tiết — ${id} …wxyz` })
   const s = JSON.stringify(panel.tree())
   assert.equal(s.split(`Tạm nghỉ, thử lại lúc ${gio}.`).length - 1, 2, 'mỗi key đang nghỉ phải nói giờ dùng lại')
@@ -474,6 +475,14 @@ test('câu tổng: chưa key, khóa kho, toàn đỏ, toàn đang nghỉ, trộn
   assert.equal(thuLai?.tone, 'warning')
   assert.ok(thuLai?.cau.includes('chưa chắc key nào dùng được'))
   assert.ok(tong([xanh, tuChoi], { ...cong, dangNghe: false })?.phu?.includes('1 key cần bạn xử lý'))
+  // Kiểm mù PR #12: cổng nghe mà chưa có token nội bộ → không được xanh (mọi yêu cầu bị 401).
+  const khongToken = tong([xanh], { ...cong, coToken: false })
+  assert.equal(khongToken?.tone, 'warning')
+  assert.ok(khongToken?.cau.includes('Chưa có token nội bộ') && !khongToken.cau.includes('OpenCode gọi được'))
+  // Kiểm mù PR #12: key đã tắt / mất / khóa gửi mà còn mã lỗi cũ không phải «chờ thử lại» (không hạ Đỏ xuống Vàng).
+  assert.equal(tong([k('t1', { bat: false, maLoi: 'key_hong' })])?.tone, 'danger')
+  assert.equal(tong([k('t2', { matKhoa: true, maLoi: 'key_hong' })])?.tone, 'danger')
+  assert.equal(tong([xanh, k('t3', { bat: false, maLoi: 'nha_402' })])?.phu, undefined, 'hứa «plugin tự lo» cho key anh đã tắt')
   // Toàn xanh (kèm một key đang nghỉ tự hồi): xanh, nhắc key nghỉ; key chờ xóa không được đếm.
   const ok = tong([xanh, nghi, k('z', { choXoa: true, bat: false })])
   assert.equal(ok?.tone, 'success')
@@ -518,11 +527,73 @@ test('thẻ Key có key: danh sách key đứng trước biểu mẫu «Lưu key
   assert.ok(iHd >= 0 && iKey < iHd, 'khung key đứng sau hướng dẫn: trạng thái phải lên trước')
 })
 
-/** Lỗi lặp lại (DE-XUAT bản đầu và bảng cùng ghi sai): key nằm trong kho `secrets` của Orca, không phải «kho mật khẩu
- *  của Windows» (chỉ token nội bộ nằm trong Credential Manager). Chặn bằng máy, không chỉ ghi nhớ. */
-test('chữ trên bảng không nói key nằm trong kho mật khẩu Windows', async () => {
-  panel = await mount(panelModule, { host: host() })
+/** Lỗi lặp lại 3 lần (xem chu-cam.test.ts): chữ bảng VẼ ra ở MỌI thẻ, kể cả khung thu gọn (tree() thấy cả nội dung
+ *  đang đóng), với key ở mọi nhóm trạng thái, không nói «kho mật khẩu». */
+test('chữ cấm: bảng vẽ ra ở mọi thẻ không nói «kho mật khẩu»', async () => {
+  const den = NOW + 5 * 60_000
+  const k = (id: string, them: Record<string, unknown>) => ({ id, nha: 'groq', nhan: id, che: '…wxyz', bat: true, them: NOW, matKhoa: false, phanTram: null, so429: 0, luot: 1, maLoi: null, nghiDen: null, cham90: false, nghiVi: null, nghiModel: null, thuDuoc: true, ...them })
+  const keys = [k('xoa', { bat: false, choXoa: true }), k('mat', { matKhoa: true }), k('sai', { maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: den }), k('tien', { maLoi: 'nha_402', nghiVi: 'nha_402', nghiDen: den }), k('tat', { bat: false }), k('ok', {})]
+  panel = await mount(panelModule, { host: host({ 'key.ds': { khoa: null, keys } }) })
+  for (const the of ['key', 'cong', 'chuoi', 'km']) {
+    await panel.select({ type: 'Tabs' }, the)
+    assert.equal(coChuCam(JSON.stringify(panel.tree())), false, `thẻ ${the} nói «kho mật khẩu»`)
+  }
+})
   const s = JSON.stringify(panel.tree())
   assert.equal(/[Kk]ey[^.]{0,40}kho mật khẩu (của )?Windows/.test(s), false)
   assert.equal(/[Kk]ey[^.]{0,40}kho mật khẩu (của )?Windows/.test(Object.values(panelModule.MA_CHU).join(' ')), false)
+})
+
+/** Kiểm mù PR #12 (VỪA 5): bấm thật các nút mới ở mặt chính khung key. */
+const keyDo = (id: string, them: Record<string, unknown> = {}) => ({ id, nha: 'openrouter', nhan: id, che: '…wxyz', bat: true, them: NOW, matKhoa: false, phanTram: null, so429: 0, luot: 1, maLoi: 'key_hong', nghiDen: NOW + 5 * 60_000, cham90: false, nghiVi: 'key_hong', nghiModel: null, thuDuoc: true, ...them })
+
+test('nút «Xóa» ở mặt chính: hỏi xác nhận, «Thôi» thì không xóa, xóa đúng key được bấm; báo ở đầu bảng', async () => {
+  const xoa: unknown[] = []
+  panel = await mount(panelModule, { host: host({ 'key.ds': { khoa: null, keys: [keyDo('a1'), keyDo('a2')] }, 'key.xoa': (i: unknown) => (xoa.push(i), { ok: true }) }) })
+  assert.equal(panel.find({ type: 'Button', text: 'Xác nhận xóa' }), null, 'chưa bấm Xóa đã có nút xác nhận')
+  await panel.press(panel.findAll({ type: 'Button', text: 'Xóa' })[1])
+  await panel.press({ type: 'Button', text: 'Thôi' })
+  assert.equal(panel.find({ type: 'Button', text: 'Xác nhận xóa' }), null)
+  assert.deepEqual(xoa, [], '«Thôi» mà vẫn xóa')
+  await panel.press(panel.findAll({ type: 'Button', text: 'Xóa' })[1])
+  await panel.press({ type: 'Button', text: 'Xác nhận xóa' })
+  await panel.settled()
+  assert.deepEqual(xoa, [{ id: 'a2' }], 'xóa nhầm key')
+  assert.ok(panel.find({ type: 'Callout', text: 'Đã xóa key a2.' }), 'thông báo đã xóa không ở đầu bảng')
+})
+
+test('nút «Mở trang lấy key» ở key đỏ: mở link chính chủ qua moLink; nhà tự nhập không có nút', async () => {
+  const h = host({
+    'key.ds': { khoa: null, keys: [keyDo('or'), keyDo('tn', { nha: 'tu-nhap-1' })] },
+    'chuoi.ds': {
+      models: [],
+      chuoi: {},
+      nha: [
+        { id: 'openrouter', ten: 'OpenRouter', trungGian: true, linkKey: 'https://openrouter.ai/keys' },
+        { id: 'tu-nhap-1', ten: 'Nhà tôi', trungGian: false, tuNhap: true, daXacNhan: true, linkKey: 'https://nha-toi.example/keys' }
+      ]
+    }
+  })
+  panel = await mount(panelModule, { host: h })
+  assert.equal(panel.findAll({ type: 'Button', text: 'Mở trang lấy key' }).length, 1, 'nhà tự nhập cũng có nút mở trang')
+  await panel.press({ type: 'Button', text: 'Mở trang lấy key' })
+  assert.equal(h.callsOf('shell.openExternal').length, 1)
+  assert.ok(JSON.stringify(h.callsOf('shell.openExternal')).includes('https://openrouter.ai/keys'))
+})
+
+test('moLink bị chặn: câu báo dùng lời (chu), không in mã thô', async () => {
+  panel = await mount(panelModule, { host: host() })
+  await panelModule.moLink('https://xau.example/x')
+  await panel.settled()
+  const s = JSON.stringify(panel.tree())
+  assert.ok(s.includes('Không mở xau.example: trong danh sách chặn.'), 'không thấy câu lời thường')
+  assert.equal(s.includes(': blocklist.'), false)
+})
+
+test('khung key: «Thử key» ẩn với key chờ xóa và key mất trong kho; key xanh nói số lượt hôm nay; chờ thử lại xét trước gần hết lượt', async () => {
+  const k = (id: string, them: Record<string, unknown>) => ({ ...keyDo(id), maLoi: null, nghiDen: null, nghiVi: null, luot: 12, ...them })
+  panel = await mount(panelModule, { host: host({ 'key.ds': { khoa: null, keys: [k('xoa', { bat: false, choXoa: true }), k('mat', { matKhoa: true }), k('ok', {}), k('gan', { cham90: true, maLoi: 'key_hong' })] } }) })
+  assert.equal(panel.findAll({ type: 'Button', text: 'Thử key' }).length, 2, '«Thử key» hiện ở key không thể thử')
+  assert.ok(panel.find({ type: 'Text', text: 'Hôm nay đã dùng 12 lượt.' }))
+  assert.deepEqual(panel.findAll({ type: 'Badge' }).map((b) => b.text), ['Đang xóa', 'Cần bạn xử lý', 'Dùng được', 'Chờ thử lại'])
 })

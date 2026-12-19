@@ -1,0 +1,78 @@
+// Chữ cấm trên mọi nguồn chữ người dùng đọc (lỗi lặp lại 3 lần: DE-XUAT bản đầu, bảng, rồi MA_CHU.xoa_loi và
+// CACH-DUNG.md vẫn sót sau khi đã có phép thử chỉ nhìn một chiều câu và một nguồn).
+// Key nằm trong kho `secrets` của Orca (được kho khóa của hệ điều hành bảo vệ); CHỈ token nội bộ của cổng nằm trong
+// Windows Credential Manager. Gọi «kho mật khẩu (Windows)» là sai: cấm hẳn cụm này, ở mọi trật tự câu, trên:
+//   1. mọi tệp không phải phép thử trong plugin/ (mã bảng, worker, dữ liệu, manifest, .md),
+//   2. mọi tệp trong cong-cu/key-api (script in chữ cho người dùng),
+//   3. mọi tệp .md trong docs/ của repo,
+//   4. MA_CHU (câu của mọi mã lỗi; đã nằm trong (1) nhưng kiểm riêng cho rõ nguồn).
+// Chữ bảng VẼ ra (mọi thẻ) được quét thêm ở panel.test.tsx.
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import * as path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { assert, test } from 'orca/testing'
+import { coChuCam } from './chu-cam'
+import { MA_CHU } from './panel'
+
+const KEY = path.dirname(fileURLToPath(import.meta.url))
+const PLUGIN = path.dirname(path.dirname(KEY))
+const REPO = path.dirname(PLUGIN)
+
+
+const BO_THU_MUC = new Set(['node_modules', '.orca', 'shots', '__pycache__', '.git'])
+const DUOI_CHU = /\.(?:ts|tsx|js|mjs|json|md|py|txt|html)$/i
+
+function cacTep(goc: string, chiDuoi?: RegExp): string[] {
+  const ra: string[] = []
+  for (const ten of readdirSync(goc)) {
+    if (BO_THU_MUC.has(ten)) continue
+    const p = path.join(goc, ten)
+    if (statSync(p).isDirectory()) ra.push(...cacTep(p, chiDuoi))
+    else if ((chiDuoi ?? DUOI_CHU).test(ten) && !/\.test\.|^test_/.test(ten)) ra.push(p)
+  }
+  return ra
+}
+
+function tepCoChuCam(ds: string[]): string[] {
+  return ds.filter((p) => coChuCam(readFileSync(p, 'utf8'))).map((p) => path.relative(REPO, p))
+}
+
+test('chữ cấm: bộ dò bắt cả hai trật tự câu và không bắt tên đúng «Credential Manager» (ca cố ý sai của chính bộ dò)', () => {
+  for (const sai of [
+    'Kho mật khẩu Windows chưa xóa được key',
+    'Key nằm trong kho mật khẩu của Windows',
+    'kho mật khẩu chưa sẵn sàng',
+    'lưu trong MẬT KHẨU WINDOWS',
+    'Kho mật khẩu'.normalize('NFD')
+  ])
+    assert.equal(coChuCam(sai), true, `bộ dò bỏ sót: ${sai}`)
+  for (const dung of ['Token nội bộ nằm trong Windows Credential Manager.', 'kho bí mật của Orca', 'mật khẩu ứng dụng'])
+    assert.equal(coChuCam(dung), false, `bộ dò bắt nhầm: ${dung}`)
+})
+
+test('chữ cấm: không tệp nào (không phải phép thử) trong plugin/ nói «kho mật khẩu»', () => {
+  const ds = cacTep(PLUGIN)
+  assert.ok(ds.some((p) => p.endsWith(path.join('key-api', 'panel.tsx'))), 'không quét tới panel.tsx')
+  assert.ok(ds.some((p) => p.endsWith('orca-plugin.json')), 'không quét tới manifest')
+  assert.deepEqual(tepCoChuCam(ds), [])
+})
+
+test('chữ cấm: không script nào trong cong-cu/key-api nói «kho mật khẩu»', () => {
+  const thu = path.join(REPO, 'cong-cu', 'key-api')
+  assert.ok(existsSync(thu), `thiếu ${thu}: phép thử phải chạy trong repo (hay bản sao có cong-cu/key-api)`)
+  assert.deepEqual(tepCoChuCam(cacTep(thu)), [])
+})
+
+test('chữ cấm: không tài liệu .md nào trong docs/ nói «kho mật khẩu»', () => {
+  const docs = path.join(REPO, 'docs')
+  // Thiếu docs thì TRƯỢT, không lặng lẽ bỏ qua (bản sao của bộ ca cố ý sai phải chép cả docs/).
+  assert.ok(existsSync(docs), `thiếu ${docs}`)
+  const ds = cacTep(docs, /\.md$/i)
+  assert.ok(ds.some((p) => p.endsWith('CACH-DUNG.md')), 'không quét tới CACH-DUNG.md')
+  assert.deepEqual(tepCoChuCam(ds), [])
+})
+
+test('chữ cấm: không câu mã lỗi nào (MA_CHU) nói «kho mật khẩu»', () => {
+  const sai = Object.entries(MA_CHU).filter(([, v]) => coChuCam(v)).map(([k]) => k)
+  assert.deepEqual(sai, [])
+})
