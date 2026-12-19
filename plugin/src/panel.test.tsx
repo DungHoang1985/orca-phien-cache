@@ -141,7 +141,8 @@ test('trang tổng: bấm công tắc gửi lamAm.dat đúng phiên; worker từ
   panel = await mount(panelModule, { host })
   await panel.toggle({ testId: 'la-s-sap' })
   assert.deepEqual(goi, [{ sessionId: 's-sap', bat: true }])
-  assert.ok(panel.find({ text: /phiên điều phối/ }))
+  // So đúng câu: lý do khóa mẫu của dòng khác cũng có chữ «phiên điều phối» (ca cố ý sai lọt 19/12/2026).
+  assert.ok(panel.find({ text: 'Đây là phiên điều phối (đã giao việc cho worker): không làm ấm.' }))
   await panel.toggle({ testId: 'la-c1' })
   assert.deepEqual(goi[1], { sessionId: 'c1', bat: false })
 })

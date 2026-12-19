@@ -125,7 +125,10 @@ test('worker: phiên chuyển sang pane terminal (resume) thì quên id chat cũ
 test('hai phiên mới cùng lúc không lấy trùng số thứ tự', async () => {
   const kho = khoGia({ [KHOA_BAT_LUC]: GIO - 1 })
   const dt = new DatTen(kho, async () => (await new Promise((r) => setTimeout(r, 5)), true), () => GIO)
-  const [a, b] = await Promise.all([dt.xet(ID1, await tep(GIO), 'du-an'), dt.xet(ID2, await tep(GIO), 'du-an')])
+  // Tạo cả hai tệp TRƯỚC rồi mới gọi cùng lúc: tạo tệp giữa hai lệnh gọi thì máy chậm làm lệnh đầu
+  // xong trước khi lệnh sau bắt đầu, phép thử không còn đo chạy chồng (ca cố ý sai lọt 19/12/2026).
+  const [t1, t2] = [await tep(GIO), await tep(GIO)]
+  const [a, b] = await Promise.all([dt.xet(ID1, t1, 'du-an'), dt.xet(ID2, t2, 'du-an')])
   assert.deepEqual([a, b].sort(), ['du-an #1 · 15/12', 'du-an #2 · 15/12'])
 })
 

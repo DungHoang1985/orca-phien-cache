@@ -160,6 +160,9 @@ test('worker: cập nhật thanh trạng thái khi khởi động và khi có s�
       'agents.list': { agents: [{ terminalId: null, title: BI_MAT, agent: 'claude', state: 'done', stateStartedAt: Date.now(), sessionId: null }] }
     }
   })
+  // Tệp kiểm dùng chung đường với phép thử worker khác (cùng tiến trình): xóa trước để chỉ tệp CHÍNH
+  // worker này ghi mới làm phép thử đạt (ca cố ý sai «không ghi tệp sắp nguội» lọt 19/12/2026).
+  await fs.rm(TEP_SAP_NGUOI, { force: true })
   const w = await mountWorker(main, { host })
   try {
   await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'p', state: 'working', receivedAt: 1 })
