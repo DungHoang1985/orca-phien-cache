@@ -5,6 +5,17 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 17:40 — PR #9 vòng 3: sửa theo xác nhận hẹp 2 (Codex) + soát bảo mật (Duet) (task_11f8d01fe3cd)
+Viết 19/12/2026 17:40 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
+- Mọi ứng viên nghỉ: mã, nhà, giờ thử lại lấy từ MỘT ứng viên (tự hết nghỉ trước, rồi hạn sớm nhất); đã gọi thì mọi trường lấy từ ứng viên gọi cuối.
+- `vua_duoc`: bảng và cổng dùng chung `phanLoaiTuChoi`; cổng trả 503 `vua_duoc`. Chuyển dạng bản thử 06635c7 suy lý do từ `nghi`.
+- Đồng hồ nghỉ (bị bắt lần 3 → viết lại, không vá): thời lượng = đồng hồ đơn điệu + phần ngủ đo bằng đồng hồ khởi động (`os.uptime`); giờ hệ thống không còn dùng để đếm nghỉ; phần nghỉ còn lại kẹp theo độ dài đợt. Chặn lặp lại bằng phép thử liệt kê 18 660 chuỗi {thức, ngủ, chỉnh giờ ±, bị từ chối} × 3 kiểu đồng hồ khởi động so với mô hình thật.
+- Phản biện chỉ đọc (Opus) trên `d12bbeb`: 3 VỪA + 5 NHẸ, đã xử lý hết; mục «ngưỡng 2 giây» kiểm lại bằng toán thì sai (lệch giả < 1 giây), giữ 1 giây và siết phép thử.
+- Kiểm: plugin 422/422 (key-api 306), tsc sạch với `@types/node` 22/24/26, `test_ca_sai_no.py` 10/10, `--kiem-doan` 322 ca (172 có tên, nợ 146); p11-4, p12-4, p14-1/2/4/5/6/10/11/12, p15-1…15 trượt đúng.
+- Không đổi chữ thẻ nào (chữ `vua_duoc` chỉ thêm vào bảng giải thích mã) → không chụp ảnh.
+- **Bước tiếp:** xác nhận hẹp đúng SHA mới → gộp → nạp vào Orca. Nợ còn: 146 ca chưa gắn tên (PR nối tiếp).
+
 ## BÀN GIAO 19/12/2026 16:03 — PR #9 vòng 2: sửa theo xác nhận hẹp Codex, trả hết nợ (task_591a8a0bdac5)
 Viết 19/12/2026 16:03 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
 Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development.
