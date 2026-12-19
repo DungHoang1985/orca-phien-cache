@@ -514,3 +514,32 @@ Head PR trên GitHub vẫn 46a7209b (commit WIP này chỉ ở máy, chưa push)
    - báo Thủy Còi SHA, số phép thử, kết quả thử thật 3 hãng, phản biện, «Kỹ năng đã dùng»;
    - sau đó Codex xác nhận hẹp cùng phiên cũ (term_e6eb3a48).
 - Ghi chú về báo cáo xác nhận hẹp của Codex (9 NẶNG ở 6062a56): đa số nói về dò quy tắc, nay đã gỡ. Hai điểm còn áp: «gửi nhầm phiên» (đang xử lý) và «tim-tep chọn tệp trùng tên mới nhất» (chỉ ảnh hưởng số liệu, không ảnh hưởng gửi; nêu trong PR).
+
+## Bàn giao 19/12/2026 ~21:45 — PR #10 hướng mới, ĐANG DỞ (hết hạn mức phiên)
+**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`git fetch`, nhánh `tu-main-quy-tac-chung`, HEAD có khớp commit «WIP sửa theo phản biện Opus» không). Ổ C còn ~880 MB (báo Thủy Còi 21:2x): kiểm chỗ trống trước khi chạy ca cố ý sai.
+**Kỹ năng nên gọi:** orchestration, security-review, phản biện chỉ đọc (tác tử Opus, đặt `model`), chạy kiểm qua `cho_may.py --chay --nhe --`.
+
+**Đã xong (2f4b61d + WIP này):** bước 1–4 của bàn giao 20:53; `cong-cu/kiem_kieu_dong.py` (chặn lật CRLF/LF, có trong CI); `orca plugin test` 368/368 và tsc sạch ở 2f4b61d; 12 ca mới hoặc đã sửa trượt đúng; trọn bộ ca: nhóm 0–40 trượt đúng (2 ca lỗi công cụ, chạy lại thì đạt); nhóm 40–64 hỏng vì ổ C đầy, đang chạy lại; nhóm 64–141 chưa chạy. security-review: không có phát hiện.
+**Thử thật 3 hãng (tab terminal, đã đóng hết):**
+- Tin mới: Claude Haiku 5.5, Codex gpt-6-luna low và Antigravity gemini-4-neon-low đều trả đúng «.», không gọi công cụ.
+- Ca cố ý sai (hỏi lửng, không lời dặn): cả 3 trả lời câu hỏi («Một cộng một bằng hai/2»), nghĩa là không ra «.», phép kiểm bắt được.
+- Chỉ tiền tố + câu hỏi: cả 3 vẫn ra «.», nhờ dòng `[phien-cache]` trong hướng dẫn chung. Vì vậy chưa chứng minh tin tự đủ khi thiếu hướng dẫn chung.
+- Plugin gửi qua `orca agent send` (chỉ phiên chat), nên phép thử phải gửi thẳng vào terminal.
+**Token thêm mỗi tin (tin cũ → tin mới, đo khi lượt trước là «.»):** Claude +42 (72→114, phần ghi cache); Codex +22 (36→58 đầu vào); Antigravity +19 (126→145).
+**Phản biện Opus @2f4b61d: CHƯA DUYỆT, không có NẶNG.** Đang sửa trong WIP này:
+- Đã viết, CHƯA nối vào worker và CHƯA có phép thử:
+  - `lam-am-chay.ts`: hai bảng id ghi tuần tự (`noiTiep`); bảng xuôi cũng đưa mục lên cuối; thêm `quenIdOrca`, `idGuiDuoc` (một nguồn) và `lanToiDu`; xet() ghi nhật ký một lần khi thiếu id; bỏ trường `duongWs` khỏi `DuLieuPhien`.
+- **Còn lại:**
+  1. worker.ts:171: sự kiện có sessionId mà paneKey có nhưng không phải chat thì gọi `quenIdOrca`. congTacTatCa và lamAm.xem dùng `lanToiDu`. dsMay dùng `idGuiDuoc` thay `ids[sid]`.
+  2. Phép thử: chạy chồng nhoIdOrca; 301 chat (mục vừa đổi phiên vẫn còn); quenIdOrca; lanToiDu thiếu id; phiên đóng có đủ hai bảng. Ca cố ý sai cho từng phép thử.
+  3. thu-ca-sai.sh: xóa ca «Worker tự cho là phiên đã nạp» (napQuyTac, lỗi thời).
+  4. tim-tep.ts: Claude/Antigravity có nhiều tệp khớp thì trả null như Codex. Sửa câu TIEN-DO cũ «tim-tep chỉ ảnh hưởng số liệu»: câu đó SAI, vì dieuPhoi/dungGiua đọc từ tệp này.
+  5. kiem_kieu_dong.py:
+     - Báo sai khi tệp gốc kho là CRLF và autocrlf=true. Nên dựng blob bằng index tạm (`GIT_INDEX_FILE` + `git add`), hoặc chỉ so blob với tệp `-text`.
+     - cwd = toplevel.
+     - Thêm `--diff-filter=MR -M`.
+     - Thêm ca kiểm.
+  6. theo-doi.ts: bỏ hẳn duongWs (dòng 36, 175, 187) và chú thích «kiểm CLAUDE.md». Giãn cách khi quét cả tệp lỗi liên tục.
+  7. Thêm dòng «đã thay 19/12/2026: tin tự mang lời dặn, bỏ dò quy tắc» vào KIEN-TRUC-VA-KE-HOACH.md:197, HOAN-THIEN-KET-QUA.md:54-56, GD5A-KET-QUA.md:109.
+  8. Chạy lại `orca plugin test`, tsc, các ca cố ý sai còn lại (từ 40). Phản biện Opus vòng 2.
+  9. Cập nhật mô tả PR #10: hướng mới, lý do bỏ dò, kết quả 3 hãng, token. Đẩy nhánh, báo Thủy Côi, rồi Codex xác nhận hẹp (term_e6eb3a48).

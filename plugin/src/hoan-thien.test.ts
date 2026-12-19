@@ -200,7 +200,6 @@ function lamAmGia(dl: Partial<DuLieuPhien>) {
       doiLuc: T0,
       workspaceId: 'w',
       tenWs: 'ws',
-      duongWs: 'D:/x',
       buoc: v({}).buoc,
       cacheKind: 'low',
       ttl: '1h',

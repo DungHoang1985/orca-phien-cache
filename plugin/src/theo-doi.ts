@@ -292,7 +292,6 @@ export class TheoDoi {
       doiLuc: m.doiLuc,
       workspaceId: m.workspaceId,
       tenWs: m.tenWs,
-      duongWs: m.duongWs,
       buoc: m.buoc.map((b) => ({ at: b.at, lamAm: b.lamAm, moi: b.moi, doc: b.doc, ghi: b.ghi, model: b.model })),
       cacheKind: c.kind,
       ttl: v.cache?.ttl,
