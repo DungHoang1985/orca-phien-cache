@@ -408,12 +408,20 @@ CA_HONG_MAU = [
 # không tính là phép kiểm bắt được lỗi (kiểm mù PR #8, VỪA: mọi chuỗi «TRƯỢT…» từng được coi là đạt).
 CA_CHO_TREO = {'dong() không đóng máy chủ'}
 
+# Ca Python mà lỗi cố ý biểu hiện bằng NGOẠI LỆ trong đúng phép thử (unittest báo `errors=`, không phải `failures=`):
+# chỉ tính là bắt đúng khi chính phép thử ghi ở đây báo ERROR/FAIL (lỗi hạ tầng ở phép thử khác không được tính).
+CA_LOI_LA_BAT = {
+    'py: tra tiến trình nghe cổng TRƯỚC rồi mới kết nối (cách cũ)': 'test_tram_doi_may_sau_tra_truoc_ket_noi',
+    'py: trạm trả lỗi sớm không đọc bỏ thân (RST)': 'test_tram_tra_401_doc_duoc_20_lan_lien_khong_bi_reset',
+    'py-2: chạy OpenCode không tìm đuôi .cmd (npm)': 'test_chay_opencode_lenh_cmd_cai_bang_npm',
+}
+
 BAT_DUNG, TREO_DUNG, HO, QUA_GIO, LOI_CONG_CU = 'bat_dung', 'treo_dung', 'ho', 'qua_gio', 'loi_cong_cu'
 # Lỗi nạp tệp thử (không phải khẳng định sai): ca không đo được gì.
 DAU_LOI_NAP = ('ERR_MODULE_NOT_FOUND', 'ERR_INVALID_TYPESCRIPT_SYNTAX', 'ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING', 'SyntaxError:', 'ModuleNotFoundError', 'ImportError')
 
 
-def phan_loai(loai: str, ma: int | None, ra: str) -> str:
+def phan_loai(loai: str, ma: int | None, ra: str, phep_thu_loi: str | None = None) -> str:
     """Kết quả một lần chạy phép thử trên bản đã đổi. `ma` None = quá giờ.
     Chỉ BAT_DUNG khi bộ thử chạy xong, có tổng kết, và có ít nhất một phép thử trượt; lỗi nạp tệp hay không có
     tổng kết (orca/node/python hỏng) là LOI_CONG_CU."""
@@ -427,8 +435,13 @@ def phan_loai(loai: str, ma: int | None, ra: str) -> str:
         m = re.search(r'^ℹ fail (\d+)\s*$', ra, re.M)
         n = re.search(r'^ℹ tests (\d+)\s*$', ra, re.M)
         return BAT_DUNG if m and n and int(m.group(1)) >= 1 and int(n.group(1)) >= int(m.group(1)) else LOI_CONG_CU
-    # Chỉ khẳng định sai (`failures=`); `errors=` có thể do hạ tầng (cổng bận, ConnectionRefused): không tính là bắt được.
-    return BAT_DUNG if re.search(r'^FAILED \(failures=\d+', ra, re.M) else LOI_CONG_CU
+    # Chỉ khẳng định sai (`failures=`); `errors=` có thể do hạ tầng (cổng bận, ConnectionRefused): không tính là bắt được,
+    # TRỪ ca đã khai báo trong CA_LOI_LA_BAT và chính phép thử đó báo lỗi.
+    if re.search(r'^FAILED \(failures=\d+', ra, re.M):
+        return BAT_DUNG
+    if phep_thu_loi and re.search(rf'^(?:ERROR|FAIL): {re.escape(phep_thu_loi)}\b', ra, re.M):
+        return BAT_DUNG
+    return LOI_CONG_CU
 
 
 # Ca cố ý sai CỦA CHÍNH bộ phân loại: mỗi dòng (loại, mã, đầu ra, kết quả đúng).
@@ -450,6 +463,11 @@ def tu_kiem() -> list[str]:
     """Phép kiểm nhanh tự kiểm: ca mẫu hỏng phải bị bắt, ca thật phải không ca nào hỏng, bộ phân loại đúng mẫu."""
     loi = [f'phép kiểm nhanh BỎ SÓT ca mẫu: {c[0]}' for c in CA_HONG_MAU if not kiem_doan([c])]
     loi += [f'phân loại SAI: {l}/{m}/{r!r} → {phan_loai(l, m, r)}, phải là {d}' for l, m, r, d in MAU_PHAN_LOAI if phan_loai(l, m, r) != d]
+    # Ca khai báo «lỗi là bắt»: đúng phép thử báo ERROR → bắt; phép thử KHÁC báo ERROR → lỗi công cụ.
+    mau_e = 'ERROR: test_a (__main__.X.test_a)\nFAILED (errors=1)\n'
+    if phan_loai('py', 1, mau_e, 'test_a') != BAT_DUNG or phan_loai('py', 1, mau_e, 'test_b') != LOI_CONG_CU:
+        loi.append('phân loại SAI: ca khai báo lỗi-là-bắt')
+    loi += [f'CA_LOI_LA_BAT có tên không thuộc CA: {t}' for t in CA_LOI_LA_BAT if t not in {c[0] for c in CA}]
     ten_ca = {c[0] for c in CA}
     loi += [f'CA_CHO_TREO có tên không thuộc CA: {t}' for t in CA_CHO_TREO if t not in ten_ca]
     return loi + kiem_doan(CA)
@@ -498,9 +516,11 @@ def chay(ca: tuple) -> tuple[str, str]:
                 ra = doc_ra()
         except subprocess.TimeoutExpired:
             ma, ra = None, ''
-        kq = phan_loai(loai, ma, ra)
+        kq = phan_loai(loai, ma, ra, CA_LOI_LA_BAT.get(ten))
         if kq != HO and ten.startswith('ĐỐI CHỨNG'):
             print(ra[-3000:], flush=True)
+        if kq == LOI_CONG_CU:
+            print(ra[-1500:], flush=True)
         if kq == QUA_GIO and ten in CA_CHO_TREO:
             kq = TREO_DUNG
         return kq, {
