@@ -41,7 +41,8 @@ cp -r "$REPO_GOC/thiet-ke" "$REPO_GOC/docs" "$LUOT/" || exit 1
 # Đối chứng: bản sao KHÔNG sửa gì phải đạt; trượt thì mọi «TRƯỢT đúng» bên dưới vô nghĩa (thêm 17/12/2026).
 DC="$LUOT/doi-chung"
 mkdir -- "$DC" && cp -r "$GOC/." "$DC/" || exit 1
-if ! orca plugin test "$DC" --json >"$LUOT/doi-chung.ra" 2>&1; then
+# Hạn như từng ca (-k 10: Windows có thể bỏ qua SIGTERM); bản gốc treo thì báo, không kẹt cả job.
+if ! timeout -k 10 600 orca plugin test "$DC" --json >"$LUOT/doi-chung.ra" 2>&1; then
   # In phép thử trượt (không in cả đầu ra): CI không xem được tệp tạm (gặp 19/12/2026).
   echo "ĐỐI CHỨNG HỎNG: bản sao không sửa vẫn trượt"
   grep -E '^✖|^ +(Error|AssertionError|TypeError)|ERR_MODULE|SyntaxError' "$LUOT/doi-chung.ra" | head -40
@@ -99,10 +100,10 @@ PY
   # (kiểm mù PR #8: trước đây mọi mã thoát khác 0 đều được coi là phép kiểm bắt được lỗi).
   # Hạn mỗi ca: một bản đột biến làm bộ thử treo thì báo TREO (ca hỏng), không treo cả job (CI 20/12/2026).
   local ma=0
-  timeout 600 orca plugin test "$T" --json >"$T.ra" 2>&1 || ma=$?
+  timeout -k 10 600 orca plugin test "$T" --json >"$T.ra" 2>&1 || ma=$?
   if [ "$ma" = 0 ]; then
     echo "HỞ  : $ten (phép kiểm vẫn đạt)"; hong=1
-  elif [ "$ma" = 124 ]; then
+  elif [ "$ma" = 124 ] || [ "$ma" = 137 ]; then
     echo "TREO (quá 600 giây, ca HỎNG): $ten"; hong=1
   # Mục trượt mang tên TỆP thử (`✖ x.test.ts (…)`): tệp hỏng lúc dựng bộ thử (TypeError khi nạp), không phải khẳng định sai.
   elif grep -qE 'ERR_MODULE_NOT_FOUND|ERR_INVALID_TYPESCRIPT_SYNTAX|SyntaxError:|cannot import' "$T.ra" || ! grep -qE '^ℹ fail [1-9]' "$T.ra" || grep -qE '^✖ [^ ]+\.test\.tsx? \(' "$T.ra"; then
@@ -316,9 +317,9 @@ ca "Tự tắt theo bảng chưa xác minh" src/lam-am-chay.ts "tatDuoc: this.da
 ca "Pha A đọc ngoài hàng đợi" src/lam-am-chay.ts "    const a = await this.noiTiep(() => this._tinh(sid))" "    const a = await this._tinh(sid)"
 ca "Pha C không kiểm lại số đời" src/lam-am-chay.ts "      if (c.id !== x || c.doi !== a.doi) {" "      if (c.id !== x) {"
 ca "Số đời chung cho mọi chat" src/lam-am-chay.ts "    return \`\${this.doi.get(\`c:\${x}\`) ?? 0}|\${this.doi.get(\`s:\${s}\`) ?? 0}\`" "    return String([...this.doi.values()].reduce((a, b) => a + b, 0))"
-ca "Không đọc lại công tắc trước khi gửi" src/lam-am-chay.ts "      if (!t[sid]?.bat) return false
+ca "Không đọc lại công tắc trước khi gửi" src/lam-am-chay.ts "      if (!truoc?.bat) return null
 " ""
-ca "Không ghi lần gửi trước khi gửi" src/lam-am-chay.ts "      t[sid] = { ...t[sid], daGui: [...t[sid].daGui, now].slice(-50) }" "      t[sid] = { ...t[sid] }"
+ca "Không ghi lần gửi trước khi gửi" src/lam-am-chay.ts "      t[sid] = { ...truoc, daGui: [...truoc.daGui, now].slice(-50) }" "      t[sid] = { ...truoc }"
 ca "Sửa công tắc không tuần tự" src/lam-am-chay.ts "    const p = this.hangTrang.then(f)" "    const p = f()"
 ca "Bảng id ghi không tuần tự (chạy chồng ghi đè)" src/lam-am-chay.ts "    const p = this.hangId.then(f)" "    const p = f()"
 ca "Ghi storage có trường undefined (Orca từ chối)" src/lam-am-chay.ts "      // Storage của Orca chỉ nhận JSON thuần: trường \`undefined\` bị từ chối (invalid_params, 15/12/2026).
@@ -349,14 +350,30 @@ ca "Gửi thêm từ chỗ khác ngoài cổng" src/lam-am-chay.ts "  async kiem
     if (sid === '__') await this.p.gui(sid)
 "
 ca "Đọc chat X bỏ qua ok:false" src/gui-lam-am.ts "    if (d?.ok !== true || typeof d.result !== 'object' || d.result === null) return null" "    if (typeof d.result !== 'object' || d.result === null) return null"
-ca "Antigravity không nhận dừng giữa việc" src/adapters/antigravity.ts "    if (trangThai === 'CANCELED' || loai === 'ERROR_MESSAGE') dungGiua = true" "    if (false) dungGiua = true"
+ca "Antigravity không nhận dừng giữa việc" src/adapters/antigravity.ts "    if (huy) dungGiua = true" "    if (false) dungGiua = true"
 ca "Antigravity không nhận ERROR_MESSAGE" src/adapters/antigravity.ts "trangThai === 'CANCELED' || loai === 'ERROR_MESSAGE'" "trangThai === 'CANCELED'"
-ca "Antigravity: USER_INPUT không đặt lại" src/adapters/antigravity.ts "      dungGiua = false
+ca "Antigravity: USER_INPUT không đặt lại" src/adapters/antigravity.ts "      if (!huy) dungGiua = false
 " ""
 ca "Codex: cùng id ở hai gốc vẫn chọn một" src/tim-tep.ts "      await timTheoDuoi(root, \`-\${id}.jsonl\`, sau, hits)
     }" "      await timTheoDuoi(root, \`-\${id}.jsonl\`, sau, hits)
       if (hits.length) return hits[0]
     }"
+# Xác nhận hẹp Neon 20/12/2026
+ca "Pha C không kiểm lại luật trên số liệu mới" src/lam-am-chay.ts "      const lyDo = this.lyDoLuat(sid, truoc, now)" "      const lyDo = null as string | null"
+ca "Không bỏ lần ghi khi luật chặn" src/lam-am-chay.ts "        await this.sua(sid, (t) => ({ ...t, daGui: t.daGui.filter((g) => g !== now) })) // không gửi: bỏ lần ghi
+" ""
+# Không có ca «kiểm lại bỏ qua khóa tổng»: `mo` là hằng trong suốt đời tiến trình, bỏ lần kiểm lại không đổi kết quả.
+ca "Báo không gửi lặp lại mỗi lượt" src/lam-am-chay.ts "    if (this.daBao.get(sid) === lyDo) return
+" ""
+ca "Gửi được mà không xóa lý do đã báo" src/lam-am-chay.ts "      this.daBao.delete(sid)
+" ""
+ca "Gửi không nhắm Orca của máy này" src/gui-lam-am.ts "TIN_LAM_AM, '--environment', 'local', '--json']" "TIN_LAM_AM, '--json']"
+ca "Hỏi chat không nhắm Orca của máy này" src/gui-lam-am.ts "['agent', 'show', idOrca, '--environment', 'local', '--json']" "['agent', 'show', idOrca, '--json']"
+ca "Antigravity: tin người dùng bị hủy vẫn gỡ cờ" src/adapters/antigravity.ts "      if (!huy) dungGiua = false" "      dungGiua = false"
+ca "Phiên chuyển workspace vẫn hỏi workspace cũ" src/theo-doi.ts "          cu.workspaceId = w.id
+" ""
+ca "Lỗi đọc bảng id bị nuốt im" src/lam-am-chay.ts "      this.p.log(\`[lamAm] loi doc bang id \${String((e as { code?: string })?.code ?? 'loi')}\`)
+" ""
 if [ "$KIEM_DOAN" = 1 ]; then
   # Tự kiểm: đoạn không tồn tại phải bị bắt.
   if khop_doan "$GOC/src/model.ts" "đoạn không tồn tại 7f3a"; then echo "TỰ KIỂM HỎNG: đoạn không tồn tại vẫn khớp"; exit 1; fi

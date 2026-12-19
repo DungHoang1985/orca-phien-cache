@@ -174,6 +174,9 @@ export class TheoDoi {
         thay.add(khoa)
         const cu = this.muc.get(khoa)
         if (cu) {
+          // Phiên chuyển workspace (vd. mở lại ở worktree khác): cổng gửi hỏi danh bạ theo workspace này.
+          cu.workspaceId = w.id
+          cu.xa = xa
           cu.duAn = w.project || w.name
           cu.trangThai = a.state
           cu.doiLuc = a.stateStartedAt

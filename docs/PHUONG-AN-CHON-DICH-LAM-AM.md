@@ -50,6 +50,11 @@ Ba pha. **Không** gọi CLI trong khi giữ hàng đợi.
 - Số đời của X và S chưa đổi, và (X→S) vẫn trong `daXacMinh`.
 - Trong hàng đợi công tắc `hangTrang`, chạy một thao tác nguyên tử: công tắc còn bật → ghi `daGui += now`, trả
   «được»; tắt thì trả «không».
+- Kiểm LẠI toàn bộ luật «được gửi» trên số liệu MỚI NHẤT của phiên, đồng bộ, không còn `await` nào trước `p.gui`:
+  trạng thái, giờ đổi trạng thái, điều phối, chưa rõ điều phối, dừng giữa việc, lịch, trần. Luật chặn thì bỏ lần ghi
+  vừa rồi và không gửi.
+  - Lý do (xác nhận hẹp Neon 20/12/2026): sự kiện đổi trạng thái đến trong lúc pha B chờ Orca chỉ đổi số liệu trong
+    bộ nhớ, không đổi bảng id nên số đời không tăng.
 - Được thì `p.gui(X)` (hạn 30 giây, có sẵn) rồi ghi kết quả.
 - Hàng đợi id được giữ suốt lúc gửi để không có sự kiện đổi bảng chen vào. `hangTrang` không bao giờ chờ `noiTiep`.
   Thứ tự lồng duy nhất là `noiTiep` → `hangTrang`, nên không khóa chết.

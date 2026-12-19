@@ -723,3 +723,26 @@ Head PR trên GitHub vẫn 46a7209b (commit WIP này chỉ ở máy, chưa push)
 - Antigravity chưa làm ấm được: chỉ chạy dạng terminal, `orca agent send` chỉ gửi chat.
 - Rủi ro còn lại đã chấp nhận, ghi trong phương án: chat `/clear` mà Orca chưa phát sự kiện.
 - Ngoài PR này: phép thử Key API `panel-that.test.tsx:372,392` phụ thuộc ngày thật; trên máy đã trượt, CI sẽ trượt sau 00:00 UTC 20/12.
+
+## Bàn giao 20/12/2026 ~05:00 — PR #10 sửa sau xác nhận hẹp Neon (tại e8ca89b: 1 NẶNG, 6 NHẸ)
+**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`gh pr checks 10` đúng SHA mới nhất).
+**Kỹ năng nên gọi:** orchestration, phản biện chỉ đọc (Opus, tối đa 1). Bộ đủ chạy trên CI; trên máy chỉ chạy phép thử của phần vừa sửa.
+
+**NẶNG (pha C):** trước đây không đọc lại số liệu phiên sau lúc chờ Orca. Đã sửa:
+- `lyDoLuat` chạy lại toàn bộ keHoach trên số liệu mới nhất, đồng bộ, ngay trước `p.gui`; luật chặn thì bỏ lần ghi gửi.
+- Đã rà các chỗ khác có `await` nằm giữa lần kiểm và lần gửi:
+  - bảng id đi tuần tự trong hàng đợi id;
+  - công tắc được kiểm cùng lúc ghi (`ghiNeuBat`);
+  - số liệu phiên nay được kiểm lại sau lần ghi.
+
+**6 NHẸ:**
+- `--environment local` cho lệnh orca;
+- Antigravity: USER_INPUT bị hủy không gỡ cờ;
+- `theo-doi` cập nhật `workspaceId`/`xa`; chú thích `may.ts`;
+- ca cố ý sai cho `bao`/`daBao`;
+- ghi nhật ký khi lỗi đọc bảng id;
+- `timeout -k 10 600` cho cả đối chứng.
+
+**Ca cố ý sai:** thêm 9 ca mới (cộng 4 ca đã cập nhật đoạn mã), tổng 190. Cả 13 ca này đã chạy trên máy và trượt đúng. Ca «kiểm lại bỏ qua khóa tổng» không đưa vào vì `mo` là hằng.
+
+**Còn lại:** chờ CI xanh đúng SHA, rồi Neon xác nhận hẹp. Phép thử Key API phụ thuộc ngày (`panel-that.test.tsx:372,392`, ngoài PR này) nay đã qua 00:00 UTC, có thể làm job Plugin đỏ.

@@ -354,6 +354,18 @@ test('tệp bị ghi lại cùng đường dẫn, lệnh giao việc nằm ngoà
   assert.equal(td.duLieuLamAm('claude-gl')?.dieuPhoi, true)
 })
 
+test('phiên chuyển sang workspace khác: số liệu làm ấm theo workspace mới (cổng hỏi danh bạ đúng chỗ)', async (ctx) => {
+  const goc = await taoGoc(ctx)
+  const host = hostGia({ w1: [ag('claude', 'claude-am')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }, { id: 'w2', name: 'du-an-2', hostId: 'local' }])
+  const td = new TheoDoi(host, goc, () => NOW)
+  await td.lamMoi()
+  assert.equal(td.duLieuLamAm('claude-am')?.workspaceId, 'w1')
+  host.ds = { w2: [ag('claude', 'claude-am')] }
+  await td.lamMoi()
+  assert.equal(td.duLieuLamAm('claude-am')?.workspaceId, 'w2')
+  assert.equal(td.duLieuLamAm('claude-am')?.tenWs, 'du-an-2')
+})
+
 test('quét cả tệp lỗi lần đầu, sau đó tệp không có chữ mới: lần sau vẫn quét lại, hết «chưa rõ điều phối»', async (ctx) => {
   const goc = await taoGoc(ctx)
   const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')

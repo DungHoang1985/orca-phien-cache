@@ -146,15 +146,33 @@ export class LamAm {
     })
   }
 
-  /** Một thao tác: công tắc còn bật thì ghi lần gửi (trước khi gửi) và trả true; tắt thì không ghi, trả false. */
-  private ghiNeuBat(sid: string, now: number): Promise<boolean> {
+  /**
+   * Một thao tác: công tắc còn bật thì ghi lần gửi (trước khi gửi) và trả bản công tắc TRƯỚC khi ghi (để kiểm luật);
+   * tắt thì không ghi, trả null.
+   */
+  private ghiNeuBat(sid: string, now: number): Promise<TrangLamAm | null> {
     return this.quaHangTrang(async () => {
       const t = await this.trang()
-      if (!t[sid]?.bat) return false
-      t[sid] = { ...t[sid], daGui: [...t[sid].daGui, now].slice(-50) }
+      const truoc = t[sid]
+      if (!truoc?.bat) return null
+      t[sid] = { ...truoc, daGui: [...truoc.daGui, now].slice(-50) }
       await this.p.kho.set(KHOA_LAM_AM, JSON.parse(JSON.stringify(t)))
-      return true
+      return truoc
     })
+  }
+
+  /**
+   * Luật «được gửi» trên số liệu MỚI NHẤT của phiên (đồng bộ, không await): khóa tổng, loại agent, và toàn bộ
+   * keHoach (trạng thái, giờ đổi trạng thái, điều phối, chưa rõ điều phối, dừng giữa việc, lịch, trần…). Null là được.
+   * Xác nhận hẹp Neon 20/12/2026: số liệu đọc trước một lần chờ có thể đã cũ (sự kiện đổi trạng thái chen vào).
+   */
+  private lyDoLuat(sid: string, tt: TrangLamAm, now: number): string | null {
+    if (!this.p.mo) return 'đang khóa'
+    const dl = this.p.duLieu(sid)
+    if (!dl) return 'chưa đọc được phiên này'
+    if (!LOAI_DUOC_MO.includes(dl.agent)) return `làm ấm ${dl.agent} chưa mở`
+    const k = keHoach({ bat: true, agent: dl.agent, trangThai: dl.trangThai, doiLuc: dl.doiLuc, now, cacheKind: dl.cacheKind, ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, chuaRoDieuPhoi: dl.chuaRoDieuPhoi, dungGiua: dl.dungGiua })
+    return k.gui ? null : (k.lyDo ?? 'luật không cho gửi')
   }
 
   /**
@@ -170,6 +188,16 @@ export class LamAm {
 
   private async bang(k: string): Promise<Record<string, string>> {
     return ((await this.p.kho.get(k)) as Record<string, string> | null) ?? {}
+  }
+
+  /** Đọc bảng id; lỗi storage thì ghi nhật ký mã lỗi (không nuốt im) và trả null để nơi gọi chặn kín. */
+  private async docBang(k: string): Promise<Record<string, string> | null> {
+    try {
+      return await this.bang(k)
+    } catch (e) {
+      this.p.log(`[lamAm] loi doc bang id ${String((e as { code?: string })?.code ?? 'loi')}`)
+      return null
+    }
   }
 
   private tangDoi(...khoa: string[]): void {
@@ -209,8 +237,8 @@ export class LamAm {
   nhoIdOrca(sessionId: string, idOrca: string): Promise<void> {
     const x = idOrca // đã chuẩn chữ thường ở idChat (một chỗ)
     return this.noiTiep(async () => {
-      const xuoi = await this.bang(KHOA_ID_ORCA).catch(() => null)
-      const nguoc = await this.bang(KHOA_PHIEN_CUA_ID).catch(() => null)
+      const xuoi = await this.docBang(KHOA_ID_ORCA)
+      const nguoc = await this.docBang(KHOA_PHIEN_CUA_ID)
       const khoa = [`c:${x}`, `s:${sessionId}`]
       if (!xuoi || !nguoc) {
         for (const k of khoa) this.khongTin.add(k)
@@ -246,7 +274,7 @@ export class LamAm {
     return this.noiTiep(async () => {
       this.daXacMinh.delete(x)
       this.tangDoi(`c:${x}`)
-      const nguoc = await this.bang(KHOA_PHIEN_CUA_ID).catch(() => null)
+      const nguoc = await this.docBang(KHOA_PHIEN_CUA_ID)
       if (!nguoc) {
         this.khongTin.add(`c:${x}`)
         return
@@ -273,7 +301,7 @@ export class LamAm {
   quenIdOrca(sessionId: string): Promise<void> {
     return this.noiTiep(async () => {
       this.tangDoi(`s:${sessionId}`)
-      const xuoi = await this.bang(KHOA_ID_ORCA).catch(() => null)
+      const xuoi = await this.docBang(KHOA_ID_ORCA)
       if (!xuoi) {
         this.khongTin.add(`s:${sessionId}`)
         return
@@ -296,8 +324,8 @@ export class LamAm {
 
   /** Pha A của cổng (chỉ gọi bên trong hàng đợi id): đọc tĩnh, không gọi Orca. */
   private async _tinh(sid: string): Promise<Tinh> {
-    const xuoi = await this.bang(KHOA_ID_ORCA).catch(() => null)
-    const nguoc = await this.bang(KHOA_PHIEN_CUA_ID).catch(() => null)
+    const xuoi = await this.docBang(KHOA_ID_ORCA)
+    const nguoc = await this.docBang(KHOA_PHIEN_CUA_ID)
     if (!xuoi || !nguoc) return { id: null, lyDo: LY_DO_LOI_GHI }
     const x = xuoi[sid]
     if (!x) return { id: null, lyDo: LY_DO_THIEU_ID }
@@ -378,7 +406,16 @@ export class LamAm {
         return
       }
       const now = this.p.now()
-      if (!(await this.ghiNeuBat(sid, now))) return // anh vừa tắt
+      const truoc = await this.ghiNeuBat(sid, now)
+      if (!truoc) return // anh vừa tắt
+      // Kiểm LẠI toàn bộ luật trên số liệu mới nhất, đồng bộ, ngay trước lời gửi: không còn await nào giữa lần kiểm
+      // này và `p.gui`, nên sự kiện đổi trạng thái đến trong lúc hỏi Orca hay lúc ghi storage đều đã được thấy.
+      const lyDo = this.lyDoLuat(sid, truoc, now)
+      if (lyDo) {
+        await this.sua(sid, (t) => ({ ...t, daGui: t.daGui.filter((g) => g !== now) })) // không gửi: bỏ lần ghi
+        this.bao(sid, dl.tenWs, `${lyDo} (đổi trong lúc kiểm)`)
+        return
+      }
       this.daBao.delete(sid)
       const r = await this.p.gui(x)
       await this.sua(sid, (t) => ({ ...t, cuoi: { luc: now, ok: r.ok, ma: r.ma } }))

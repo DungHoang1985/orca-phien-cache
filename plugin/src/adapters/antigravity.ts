@@ -35,9 +35,11 @@ export function docAntigravity(text: string): KetQuaDoc {
     const o = d.o
     const loai = String(o?.type ?? '').toUpperCase()
     const trangThai = String(o?.status ?? '').toUpperCase()
-    if (trangThai === 'CANCELED' || loai === 'ERROR_MESSAGE') dungGiua = true
-    if (o?.type === 'USER_INPUT') {
-      dungGiua = false
+    const huy = trangThai === 'CANCELED' || loai === 'ERROR_MESSAGE'
+    if (huy) dungGiua = true
+    if (loai === 'USER_INPUT') {
+      // Chỉ tin nhắn người dùng KHÔNG bị hủy mới gỡ cờ (xác nhận hẹp Neon: USER_INPUT có status CANCELED).
+      if (!huy) dungGiua = false
       const c = typeof o.content === 'string' ? o.content : ''
       sauLamAm = c.trimStart().startsWith('[phien-cache]') || c.includes('\n[phien-cache]')
       continue

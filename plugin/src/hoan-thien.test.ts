@@ -159,6 +159,9 @@ test('Antigravity: bước CANCELED hay ERROR_MESSAGE → dừng giữa việc; 
   // Bước DONE sau CANCELED/ERROR không gỡ cờ (chưa đo được là làm tiếp thật): chặn kín tới USER_INPUT.
   assert.equal(docAntigravity(b('ERROR_MESSAGE', 'DONE') + b('PLANNER_RESPONSE', 'DONE')).dungGiua, true)
   assert.equal(docAntigravity(b('PLANNER_RESPONSE', 'CANCELED') + b('USER_INPUT', 'DONE', { content: 'làm tiếp' })).dungGiua, false)
+  // Chính tin người dùng bị hủy (status CANCELED) không gỡ cờ; type viết thường vẫn nhận.
+  assert.equal(docAntigravity(b('PLANNER_RESPONSE', 'CANCELED') + b('USER_INPUT', 'CANCELED', { content: 'x' })).dungGiua, true)
+  assert.equal(docAntigravity(b('PLANNER_RESPONSE', 'CANCELED') + b('user_input', 'DONE', { content: 'x' })).dungGiua, false)
   // Phần đọc không có bước quyết định: undefined (worker giữ giá trị cũ).
   assert.equal(docAntigravity(b('GENERIC', 'DONE')).dungGiua, undefined)
 })

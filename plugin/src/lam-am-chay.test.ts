@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assert } from 'orca/testing'
-import { docXemChat } from './gui-lam-am'
+import { docXemChat, thamSoGui, thamSoXem } from './gui-lam-am'
 import { PHUT } from './lam-am'
 import {
   KHOA_ID_ORCA, KHOA_LAM_AM, KHOA_PHIEN_CUA_ID, LamAm, LY_DO_CHUA_XAC_MINH, LY_DO_CHUYEN_PHIEN, LY_DO_LOI_GHI, LY_DO_THIEU_ID, SO_ID_TOI_DA,
@@ -31,6 +31,8 @@ type TuyChon = Partial<PhuThuoc> & {
   treKho?: number
   /** Ném lỗi khi ghi các khóa này (một lần mỗi khóa). */
   loiGhi?: string[]
+  /** Gọi mỗi lần ghi storage, sau khi ghi (để mô phỏng sự kiện chen vào lúc đang ghi). */
+  khiGhi?: (k: string, v: unknown) => void
 }
 
 function dung(o: TuyChon = {}) {
@@ -61,6 +63,7 @@ function dung(o: TuyChon = {}) {
         if (loiGhi.delete(k)) throw Object.assign(new Error('loi ghi'), { code: 'EIO' })
         if (JSON.stringify(v) !== JSON.stringify(JSON.parse(JSON.stringify(v))) || hasUndef(v)) throw Object.assign(new Error('invalid_params'), { code: 'invalid_params' })
         du[k] = JSON.parse(JSON.stringify(v))
+        o.khiGhi?.(k, v)
       }
     },
     duLieu: () => ({
@@ -151,6 +154,12 @@ test('chat X: hỏi lỗi / hết hạn / không phải chat / mở hai chỗ / 
   }
 })
 
+test('lệnh orca của cổng luôn nhắm Orca của máy này (--environment local), gửi đúng câu làm ấm', async () => {
+  const { TIN_LAM_AM } = await import('./lam-am')
+  assert.deepEqual(thamSoGui(C), ['agent', 'send', C, TIN_LAM_AM, '--environment', 'local', '--json'])
+  assert.deepEqual(thamSoXem(C), ['agent', 'show', C, '--environment', 'local', '--json'])
+})
+
 test('đọc kết quả orca agent show: dạng thật thì đọc được; ok:false, thiếu result, hay chữ lạ thì null (không gửi)', () => {
   // Dạng đo trên Orca thật 20/12/2026 (rút gọn).
   const that = { id: 'r1', ok: true, result: { orcaSessionId: C, kind: 'chat', places: [{ orcaSessionId: C, kind: 'chat', agent: 'claude', state: 'done', worktreeId: 'w::C:/x', paneKey: `structured-agent-session-${C}:p` }] }, _meta: {} }
@@ -216,6 +225,24 @@ test('lỗi ghi storage khi chat chuyển phiên: không gửi theo bảng cũ, 
   assert.equal((await d.la.idGuiDuoc('s1')).id, null)
 })
 
+test('lỗi ĐỌC bảng id (storage): không gửi, không tin cặp, và ghi nhật ký mã lỗi cho cả ba lệnh ghi bảng', async () => {
+  const d = dung()
+  await d.la.nhoIdOrca('s1', C)
+  const get = (d.la as any).p.kho.get
+  ;(d.la as any).p.kho.get = async (k: string) => {
+    if (k === KHOA_ID_ORCA || k === KHOA_PHIEN_CUA_ID) throw Object.assign(new Error('x'), { code: 'EIO' })
+    return get(k)
+  }
+  await d.la.nhoIdOrca('s1', C)
+  await d.la.xoaChat('zz')
+  await d.la.quenIdOrca('s1')
+  assert.ok(d.nhatKy.filter((x) => x.includes('loi doc bang id EIO')).length >= 3)
+  await d.la.xet()
+  assert.equal(d.daGui.length, 0)
+  ;(d.la as any).p.kho.get = get
+  assert.equal((await d.la.idGuiDuoc('s1')).lyDo, LY_DO_LOI_GHI) // nhoIdOrca lỗi đọc đã đánh dấu không tin
+})
+
 test('lỗi ghi được gỡ đúng khóa: lần ghi thành công của chat khác không làm tin lại cặp lỗi', async () => {
   const d = dung()
   await d.la.nhoIdOrca('s1', C)
@@ -261,6 +288,48 @@ test('chiều ngược của cặp đã xác minh bị mất khỏi storage: kh�
   du[KHOA_PHIEN_CUA_ID] = {}
   await la.xet()
   assert.equal(daGui.length, 0)
+})
+
+// ---------- pha C: luật kiểm LẠI trên số liệu mới nhất ngay trước khi gửi (xác nhận hẹp Neon 20/12/2026) ----------
+const doiTrongLucKiem: [string, Partial<DuLieuPhien>][] = [
+  ['agent sang blocked (hộp xin quyền)', { trangThai: 'blocked' }],
+  ['agent sang waiting (câu hỏi)', { trangThai: 'waiting' }],
+  ['agent sang working', { trangThai: 'working' }],
+  ['thành phiên điều phối', { dieuPhoi: true }],
+  ['chưa rõ điều phối', { chuaRoDieuPhoi: true }],
+  ['dừng giữa việc', { dungGiua: true }]
+]
+
+test('sự kiện đổi trạng thái/cờ của CHÍNH phiên chen vào lúc hỏi Orca (cặp chat–phiên giữ nguyên): không gửi', async () => {
+  for (const [ten, doi] of doiTrongLucKiem) {
+    const dl: Partial<DuLieuPhien> = {}
+    let laRef: LamAm | undefined
+    const { la, du, daGui } = dung({
+      dl,
+      xemChat: async () => {
+        Object.assign(dl, doi) // worker.ts: td.suKien cập nhật số liệu trong bộ nhớ…
+        await laRef!.nhoIdOrca('s1', C) // …rồi nhoIdOrca với cùng cặp (số đời không đổi)
+        return chatRanh
+      }
+    })
+    laRef = la
+    await la.xet()
+    assert.equal(daGui.length, 0, ten)
+    assert.deepEqual((du[KHOA_LAM_AM] as any).s1.daGui, [], `${ten}: không để lại lần ghi gửi`)
+  }
+})
+
+test('sự kiện đổi trạng thái chen vào đúng lúc ghi lần gửi vào storage: không gửi, bỏ lần ghi', async () => {
+  const dl: Partial<DuLieuPhien> = {}
+  const { la, du, daGui } = dung({
+    dl,
+    khiGhi: (k, v) => {
+      if (k === KHOA_LAM_AM && (v as any).s1?.daGui?.length === 1) dl.trangThai = 'waiting'
+    }
+  })
+  await la.xet()
+  assert.equal(daGui.length, 0)
+  assert.deepEqual((du[KHOA_LAM_AM] as any).s1.daGui, [])
 })
 
 test('sự kiện của chat KHÁC chen vào giữa lúc hỏi Orca: vẫn gửi (số đời theo từng chat/phiên)', async () => {
