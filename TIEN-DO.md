@@ -475,3 +475,42 @@ Head vẫn 46a7209b. Chưa chạy cổng nào xong: `orca plugin test plugin` x�
 ## Cập nhật 18/12/2026 ~09:10 (dừng vì anh Dũng sắp tắt máy) — PR #6 CHƯA gộp
 Head PR trên GitHub vẫn 46a7209b (commit WIP này chỉ ở máy, chưa push). Cổng đã chạy qua `cho_may.py` trên 46a7209b: `orca plugin test plugin` **257/257** (91s gồm chờ hàng; lần treo trước là chờ hàng, không phải test treo); tsc sạch (61s, chủ yếu chờ hàng); `test_goi_cong.py` 12/12 (8s); `test_vong1.py` 6/6 (7s), cả hai với `-W error::ResourceWarning`.
 **Còn lại:** trọn bộ `python -I cong-cu/thu-ca-sai-key-api.py` (một lượt, qua `cho_may.py`, chưa chạy); đạt thì `gh pr ready 6` + `gh pr merge 6 --merge` (không squash, không xóa nhánh) khi head còn 46a7209b; rồi push commit TIEN-DO.md riêng.
+
+## Bàn giao 19/12/2026 20:53 — PR #10 ĐỔI HƯỚNG (tin làm ấm tự mang lời dặn), ĐANG DỞ
+**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`git fetch`, nhánh `tu-main-quy-tac-chung`, HEAD có khớp commit «WIP đổi hướng» không). Phiếu giao: `C:/Users/Admin/AppData/Local/thuy-coi/giao-viec/phien-cache-pr10-doi-huong-2026-12-19.md`.
+**Kỹ năng nên gọi:** orchestration (worker Orca), security-review (tin gửi vào phiên khác), phản biện chỉ đọc (tác tử Opus, đặt `model`), chạy kiểm qua `python -I C:/Users/Admin/AppData/Local/thuy-coi/cho_may.py --chay --nhe -- <lệnh>`.
+
+**Đã làm:**
+- Gỡ toàn bộ phần dò quy tắc/nhật ký của PR #10 cũ: lam-am-chay, worker, theo-doi, quet-dieu-phoi và phép thử đưa về bản main; xóa `quy-tac.ts` và `quy-tac.test.ts`; đã gộp `origin/main` (PR #13) vào nhánh.
+- `lam-am.ts`: `TIN_LAM_AM` mới tự mang lời dặn: `[phien-cache] Tin tự động của plugin giữ ấm cache, không phải lời anh Dũng; không phải duyệt hay trả lời câu hỏi nào. Chỉ trả lời "." rồi dừng, không gọi công cụ.` `lam-am.test.ts` so từng ký tự và kiểm đủ ý.
+- `lam-am-chay.ts`: bỏ `coQuyTacClaudeMd`, `TEP_QUY_TAC`, `PhuThuoc.coQuyTac`, lý do khóa theo quy tắc và Lớp 1. Thêm chặn gửi nhầm phiên: `nhoIdOrca` ghi thêm chiều ngược `KHOA_PHIEN_CUA_ID` (id chat → phiên gần nhất). Trước khi gửi, id chat phải vẫn chứa đúng phiên; đã sang phiên khác thì tự tắt («chat này đã chuyển sang phiên khác»); chưa biết thì chờ. Phiên đã đóng: Lớp 2 (`agents.list`) không còn phiên thì không gửi.
+- `worker.ts` và `hoan-thien.test.ts`: bỏ `coQuyTac`.
+- tsc: mã chính sạch; còn lỗi ở `lam-am-chay.test.ts` (chưa sửa phép thử).
+
+**Còn lại (theo thứ tự):**
+1. `lam-am-chay.test.ts`:
+   - Bỏ import `coQuyTacClaudeMd`, `coQuyTac` trong `dung()`, 3 phép thử quy tắc (dòng 82–108).
+   - Thêm `[KHOA_PHIEN_CUA_ID]: { '1111…': 's1' }` vào kho giả của `dung()`.
+   - Thêm phép thử: chat đã chuyển sang phiên khác thì không gửi và tự tắt; thiếu chiều ngược thì không gửi, không tắt; `nhoIdOrca` ghi cả hai chiều.
+2. Sửa chữ lý do khóa «Dự án chưa có dòng quy tắc…» trong `may.test.ts:65-67`, `panel.test.tsx:112,124`, `panel.check.ts:38-43` (dùng lý do có thật, vd. phiên điều phối).
+3. Làm lại bản sửa «không có chữ mới vẫn quét lại» trong `theo-doi.ts` `docMuc`: `if (!r.text) return` bỏ qua lần quét cả tệp đã lỗi. Kèm phép thử tiêm bộ quét lỗi.
+4. `cong-cu/thu-ca-sai.sh` (đã gộp main):
+   - Giữ `MSYS_NO_PATHCONV` + `cygpath` và điều kiện đúng MỘT chỗ.
+   - Xóa khối ca «# 19/12/2026: hướng dẫn chung…» và các ca cũ trỏ vào `coQuyTac` / `TEP_QUY_TAC`.
+   - Sửa lại các ca quét đã đổi về bản main («Không quét cả tệp tìm lệnh giao việc», «Quét bỏ sót dòng có lệnh»).
+   - Thêm ca cho chặn gửi nhầm phiên và câu tin mới.
+   - Kiểm khô rồi chạy theo nhóm nhỏ ở tiền cảnh: lượt nền từng bị dừng vì thiếu bộ nhớ.
+5. Thử thật 3 hãng — **VƯỚNG, cần Thủy Còi quyết:**
+   - Plugin gửi bằng `orca agent send`, lệnh này chỉ nhận phiên dạng chat (terminal bị từ chối). Nhưng hook quy tắc anh Dũng (18/12) bắt mọi tác tử mở thêm phải là terminal.
+   - Hướng đề xuất: mở phiên thử dạng terminal, gửi đúng `TIN_LAM_AM` bằng `orca orchestration send` / `orca terminal send` tới terminal đó, đọc câu trả lời; plugin vẫn chỉ gửi chat.
+   - Hướng dẫn chung 3 hãng đã có dòng `[phien-cache]`, nên kết quả "." không chứng minh tin tự đủ. Nếu được, thêm thử cô lập.
+   - Ca cố ý sai: tin thiếu lời dặn và không có tiền tố; phép kiểm phải bắt được.
+6. Đo token thêm mỗi tin: so `usage` lượt làm ấm tin cũ với tin mới. Ghi vào mô tả PR.
+7. Kiểm qua `cho_may.py`, rồi:
+   - `orca plugin test` + tsc;
+   - phản biện Opus chỉ đọc (mọi điểm sửa luôn);
+   - `security-review`;
+   - cập nhật mô tả PR #10 (hướng mới, lý do bỏ dò) và đẩy;
+   - báo Thủy Còi SHA, số phép thử, kết quả thử thật 3 hãng, phản biện, «Kỹ năng đã dùng»;
+   - sau đó Codex xác nhận hẹp cùng phiên cũ (term_e6eb3a48).
+- Ghi chú về báo cáo xác nhận hẹp của Codex (9 NẶNG ở 6062a56): đa số nói về dò quy tắc, nay đã gỡ. Hai điểm còn áp: «gửi nhầm phiên» (đang xử lý) và «tim-tep chọn tệp trùng tên mới nhất» (chỉ ảnh hưởng số liệu, không ảnh hưởng gửi; nêu trong PR).

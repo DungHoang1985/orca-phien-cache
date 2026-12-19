@@ -16,8 +16,14 @@ const v = (o: Partial<DauVao>): DauVao => ({
   ...o
 })
 
-test('câu làm ấm trùng từng ký tự với kế hoạch mục 10', () => {
-  assert.equal(TIN_LAM_AM, '[phien-cache] Tin tự động, không phải anh Dũng, không yêu cầu gì. Chỉ trả lời "."')
+test('câu làm ấm trùng từng ký tự với câu đã duyệt (19/12/2026), tự mang đủ lời dặn', () => {
+  assert.equal(
+    TIN_LAM_AM,
+    '[phien-cache] Tin tự động của plugin giữ ấm cache, không phải lời anh Dũng; không phải duyệt hay trả lời câu hỏi nào. Chỉ trả lời "." rồi dừng, không gọi công cụ.'
+  )
+  // Đủ ý dù phiên không nạp dòng quy tắc nào: tiền tố, không phải lời anh, không phải duyệt, chỉ đáp ".", không gọi công cụ.
+  assert.ok(TIN_LAM_AM.startsWith('[phien-cache] '))
+  for (const y of ['không phải lời anh Dũng', 'không phải duyệt', 'Chỉ trả lời "." rồi dừng', 'không gọi công cụ']) assert.ok(TIN_LAM_AM.includes(y), y)
 })
 
 test('khóa tổng: đã mở sau khi anh Dũng duyệt, nhưng lần đầu chỉ cho Claude', async () => {

@@ -211,7 +211,6 @@ function lamAmGia(dl: Partial<DuLieuPhien>) {
       gui.push(id)
       return { ok: true }
     },
-    coQuyTac: async () => true,
     hen: () => {},
     log: () => {}
   }
