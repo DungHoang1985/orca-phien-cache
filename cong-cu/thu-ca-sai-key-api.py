@@ -396,6 +396,7 @@ CA: list[tuple] = [
     ('p13-1: «Thử key» đạt trả về sớm khi không còn hạn key_hong', 'plugin', K + 'cong.ts', '      delete theoLyDo?.key_hong\n', '      if (!((theoLyDo?.key_hong?.den ?? 0) > this.mono())) return\n      delete theoLyDo?.key_hong\n'),
     ('p13-2: «Thử key» đạt xóa mọi lỗi gần nhất', 'plugin', K + 'cong.ts', "if (t.maLoi === 'key_hong') t.maLoi = this.conChuoi(theoLyDo?.nha_402) ? 'nha_402' : null", 't.maLoi = null'),
     ('p13-3: 401 và 402 đếm chung một chuỗi', 'plugin', K + 'cong.ts', 'const c = (theoLyDo[ma] ??= { lan: 0, den: 0 })', 'const c = (theoLyDo.key_hong ??= { lan: 0, den: 0 })'),
+    ('p13-4: gọi được đếm lại cả cặp model khác', 'plugin', K + 'cong.ts', 'for (const k of [`k:${id}`, `p:${id}|${model}`]) for', 'for (const k of [...this.dot.keys()].filter((x) => x === `k:${id}` || x.startsWith(`p:${id}|`))) for'),
 ]
 
 

@@ -463,5 +463,8 @@
  ],
  "p13-3: 401 và 402 đếm chung một chuỗi": [
   "mọi chuỗi ≤ 4 sự kiện: cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau"
+ ],
+ "p13-4: gọi được đếm lại cả cặp model khác": [
+  "đối chứng theo yêu cầu: bậc còn nhớ sau hết hạn, gọi được đếm lại, «Thử key» đạt chỉ đụng chuỗi key_hong"
  ]
 }

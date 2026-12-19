@@ -110,13 +110,18 @@ type UngVien = { key: KeyCong; model: string; dich: string }
  * chuỗi riêng `{ lan, den }`: `lan` là số lần lỗi liên tiếp (bậc), `den` là hết nghỉ. Hạn mức (429, 5xx) chỉ có hạn
  * (`st.nghi`). `maLoi` là lỗi gần nhất để hiển thị, KHÔNG dùng để suy ra lý do.
  *
- * | sự kiện                  | chuỗi lý do đó                       | chuỗi khác | hạn 429/5xx | maLoi            |
- * | 401/403, 402 (gọi, thử)  | đợt mới thì lan+1, den = giờ + bậc   | giữ        | giữ         | = lý do          |
- * | 429, 5xx                 | giữ                                  | giữ        | đặt         | = mã             |
- * | gọi được                 | mọi chuỗi: lan = 0, den giữ          |            | giữ         | xóa              |
- * | «Thử key» đạt            | XÓA chuỗi `key_hong` của key         | giữ        | giữ         | bỏ nếu key_hong  |
- * | «chưa kiểm được»         | giữ                                  | giữ        | giữ         | giữ              |
- * | hạn hết; xuat → nap      | giữ (chuỗi còn `lan` hay còn hạn)    | giữ        | giữ         | giữ              |
+ * | sự kiện                  | chuỗi lý do đó                  | chuỗi khác | hạn 429/5xx      | maLoi            |
+ * | 401/403 key, 402         | đợt mới: lan+1, den = giờ + bậc | giữ        | giữ              | = lý do          |
+ * | 403 cấm model            | như trên, ở cặp key/model       | giữ        | giữ              | key_hong         |
+ * | 429                      | giữ                             | giữ        | đặt (theo §6.6)  | nha_429          |
+ * | 5xx                      | giữ                             | giữ        | đặt 30 s cho cặp | nha_5xx          |
+ * | 400, 404…                | giữ                             | giữ        | giữ              | yeu_cau_sai      |
+ * | gọi được                 | chuỗi của key và của cặp vừa gọi: lan = 0, den giữ | giữ | giữ   | xóa              |
+ * | «Thử key» đạt            | XÓA chuỗi `key_hong` của key    | giữ        | giữ              | key_hong → nha_402 nếu còn chuỗi 402, không thì xóa |
+ * | «chưa kiểm được»         | giữ                             | giữ        | giữ              | giữ              |
+ * | hạn hết; xuat → nap      | giữ (chuỗi còn `lan` hay còn hạn) | giữ      | giữ              | giữ              |
+ *
+ * «gọi được: den giữ»: lượt song song đã bị từ chối thì key vẫn nghỉ hết đợt đó (thận trọng), dù lượt khác vừa gọi được.
  */
 const LY_DO_KEY = ['key_hong', 'nha_402'] as const
 type LyDoKey = (typeof LY_DO_KEY)[number]
