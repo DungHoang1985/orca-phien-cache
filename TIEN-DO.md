@@ -669,3 +669,30 @@ Head PR trên GitHub vẫn 46a7209b (commit WIP này chỉ ở máy, chưa push)
   7. Thêm dòng «đã thay 19/12/2026: tin tự mang lời dặn, bỏ dò quy tắc» vào KIEN-TRUC-VA-KE-HOACH.md:197, HOAN-THIEN-KET-QUA.md:54-56, GD5A-KET-QUA.md:109.
   8. Chạy lại `orca plugin test`, tsc, các ca cố ý sai còn lại (từ 40). Phản biện Opus vòng 2.
   9. Cập nhật mô tả PR #10: hướng mới, lý do bỏ dò, kết quả 3 hãng, token. Đẩy nhánh, báo Thủy Côi, rồi Codex xác nhận hẹp (term_e6eb3a48).
+
+## Bàn giao 20/12/2026 ~00:50 — PR #10 hướng mới: XONG phần việc, chờ CI và xác nhận
+**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`gh pr checks 10` đúng SHA mới nhất trên nhánh `tu-main-quy-tac-chung`, `git log -1`).
+**Kỹ năng nên gọi:** orchestration, security-review, phản biện chỉ đọc (tác tử Opus, đặt `model`, tối đa 1 cùng lúc). Bộ đủ chạy trên GitHub CI, không chạy trên máy (quy tắc anh Dũng 19/12/2026).
+
+**Đã xong:** việc 1–9 của bàn giao 21:45, phản biện Opus vòng 1 và 2, gộp `origin/main` (PR #12, #15). Chi tiết xem mô tả PR #10.
+- **CI:** thêm job `ca-sai` chạy trọn bộ ca cố ý sai, chia 6 máy (`thu-ca-sai.sh --phan K/6`).
+- **Sửa ba lỗi chỉ lộ ra ở bộ thử trên CI hoặc ở bản sao:**
+  - `may.test` lấy đường từ `URL.pathname`; tên ngắn `RUNNER~1` thành `%7E`. Đã đổi sang `fileURLToPath`.
+  - `thu-ca-sai.sh` thiếu các thư mục cạnh plugin mà `chu-cam.test.ts` (PR #12) cần.
+  - Job `ca-sai` cần `fetch-depth: 0`.
+- **Sửa nhận định cũ trong bàn giao 20:53:** câu «tim-tep chỉ ảnh hưởng số liệu» là SAI (cờ điều phối và cờ dừng giữa việc đọc từ tệp đó). Đã sửa: nhiều tệp khớp thì trả null.
+
+**Còn lại / cần biết:**
+1. Chờ CI xanh đúng SHA (Plugin, Python, 6 phần `ca-sai`), rồi Codex xác nhận hẹp cùng phiên cũ (term_e6eb3a48). Chưa gộp khi chưa có DUYỆT đúng SHA.
+2. **Phép thử Key API phụ thuộc ngày (của main, PR #12, không thuộc PR này):** `plugin/src/key-api/panel-that.test.tsx:372` và `:392`.
+   - Đồng hồ giả cố định ngày 19/12/2026, nhưng bảng tính giờ bằng `Date.now()` thật (`panel.tsx:348`, `:977`; `gioDungLai`).
+   - Nên từ ngày 20/12 theo giờ máy, hai phép thử trượt, và đối chứng của `thu-ca-sai.sh` hỏng trên máy.
+   - CI chạy giờ UTC, sẽ trượt sau 07:00 sáng 20/12 giờ Việt Nam.
+   - Cần người làm Key API sửa (truyền `now` giả vào bảng).
+3. Thư mục tạm `td-*` trong %TEMP% tạo từ 20:50 tối 19/12 (3497 thư mục, khoảng 2,37 GiB):
+   - phần lớn do bộ thử TRƯỚC PR #15 để sót;
+   - không chắc của riêng phiên này nên chưa xóa;
+   - đã xóa 421 thư mục chắc chắn là của phiên này cùng 2 bản sao plugin.
+4. Giả định chưa đo bằng sự kiện thật: phiên chat không bao giờ báo sự kiện từ pane khác dạng `structured-agent-session-<uuid>:`.
+   - Nếu sai thì an toàn: không gửi nhầm, chỉ bỏ lượt và ghi nhật ký một lần.
+   - Nên ghi lại một sự kiện resume trong terminal thật làm bằng chứng.
