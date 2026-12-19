@@ -316,8 +316,9 @@ test('NHẸ 4: xóa key → câu «Đã lưu key (dòng mới…)» không còn 
   await p.press({ type: 'Button', text: 'Xác nhận xóa' })
   await p.settled()
   const s = chuCua(p)
-  assert.equal(s.includes('dòng mới ở bảng'), false)
+  // Dò câu «Đã lưu key…» theo đầu câu, không theo đuôi: đuôi câu đã đổi (PR #12) làm phép thử cũ không bắt được gì.
   assert.ok(s.includes('Đã xóa key'))
+  assert.equal(s.includes('Đã lưu key'), false, 'câu «Đã lưu key…» cũ còn sau khi xóa')
 })
 
 test('NHẸ 7: có nút «Trang lấy key» cho nhà đang chọn', async () => {

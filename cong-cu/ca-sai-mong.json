@@ -559,5 +559,65 @@
  ],
  "p15-14: đồng hồ khởi động bỏ ngưỡng làm tròn": [
   "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi, bị từ chối}: đếm đúng thời lượng và phần nghỉ thật; đồng hồ giây chẵn lệch dưới 1 giây; đồng hồ khởi động xấu thì khớp tham chiếu, không kéo dài nghỉ quá bậc"
+ ],
+ "b1-1: MA_CHU nói «kho mật khẩu Windows»": [
+  "chữ cấm: không câu mã lỗi nào (MA_CHU) nói «kho mật khẩu»",
+  "chữ cấm: không tệp nào (không phải phép thử) trong plugin/ nói «kho mật khẩu»",
+  "chữ cấm: bảng vẽ ra ở mọi thẻ không nói «kho mật khẩu»"
+ ],
+ "b1-2: chữ Bước 2 nói «kho mật khẩu Windows»": [
+  "chữ cấm: không tệp nào (không phải phép thử) trong plugin/ nói «kho mật khẩu»",
+  "chữ cấm: bảng vẽ ra ở mọi thẻ không nói «kho mật khẩu»"
+ ],
+ "b1-3: CACH-DUNG.md nói «kho mật khẩu Windows»": [
+  "chữ cấm: không tài liệu .md nào trong docs/ nói «kho mật khẩu»"
+ ],
+ "b1-4: tệp src khác nói «kho mật khẩu»": [
+  "chữ cấm: không tệp nào (không phải phép thử) trong plugin/ nói «kho mật khẩu»"
+ ],
+ "b1-5: goi_cong.py nói «kho mật khẩu Windows»": [
+  "chữ cấm: không script nào trong cong-cu/key-api nói «kho mật khẩu»"
+ ],
+ "b1-6: manifest nói «kho mật khẩu»": [
+  "chữ cấm: không tệp nào (không phải phép thử) trong plugin/ nói «kho mật khẩu»"
+ ],
+ "b1-7: câu tổng xanh khi còn key đỏ": [
+  "câu tổng: chưa key, khóa kho, toàn đỏ, toàn đang nghỉ, trộn xanh+đỏ, cổng chưa chạy, toàn xanh"
+ ],
+ "b1-8: câu tổng xanh khi cổng chưa có token": [
+  "câu tổng: chưa key, khóa kho, toàn đỏ, toàn đang nghỉ, trộn xanh+đỏ, cổng chưa chạy, toàn xanh"
+ ],
+ "b1-9: mã 429 ra mặt chính khung key": [
+  "thẻ Key: câu tổng hiện ở đầu; chi tiết kỹ thuật (mã 429, %) chỉ hiện khi mở «Xem chi tiết»"
+ ],
+ "b1-10: «Xóa» không hỏi xác nhận": [
+  "nút «Xóa» ở mặt chính: hỏi xác nhận, «Thôi» thì không xóa, xóa đúng key được bấm; báo ở đầu bảng"
+ ],
+ "b1-11: xóa nhầm key đầu danh sách": [
+  "nút «Xóa» ở mặt chính: hỏi xác nhận, «Thôi» thì không xóa, xóa đúng key được bấm; báo ở đầu bảng"
+ ],
+ "b1-12: nút mở trang cho nhà tự nhập": [
+  "nút «Mở trang lấy key» ở key đỏ: mở link chính chủ qua moLink; nhà tự nhập không có nút"
+ ],
+ "b1-13: «chờ thử lại» đếm cả key đã tắt / mất / khóa gửi": [
+  "câu tổng: chưa key, khóa kho, toàn đỏ, toàn đang nghỉ, trộn xanh+đỏ, cổng chưa chạy, toàn xanh"
+ ],
+ "b1-14: link bị chặn in mã thô": [
+  "moLink bị chặn: câu báo dùng lời (chu), không in mã thô"
+ ],
+ "b1-15: «Thử key» hiện ở key chờ xóa / mất": [
+  "khung key: «Thử key» ẩn với key chờ xóa và key mất trong kho; key xanh nói số lượt hôm nay; chờ thử lại xét trước gần hết lượt"
+ ],
+ "b1-16: key xanh không nói số lượt hôm nay": [
+  "khung key: «Thử key» ẩn với key chờ xóa và key mất trong kho; key xanh nói số lượt hôm nay; chờ thử lại xét trước gần hết lượt"
+ ],
+ "b1-17: «gần hết lượt» xét trước «chờ thử lại»": [
+  "khung key: «Thử key» ẩn với key chờ xóa và key mất trong kho; key xanh nói số lượt hôm nay; chờ thử lại xét trước gần hết lượt"
+ ],
+ "b1-18: «Đã xóa key» báo trong khung «Lưu key mới»": [
+  "nút «Xóa» ở mặt chính: hỏi xác nhận, «Thôi» thì không xóa, xóa đúng key được bấm; báo ở đầu bảng"
+ ],
+ "lb-27: xóa key mà câu «Đã lưu key (dòng mới…)» còn nguyên": [
+  "NHẸ 4: xóa key → câu «Đã lưu key (dòng mới…)» không còn nói sai"
  ]
 }

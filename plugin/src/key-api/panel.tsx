@@ -679,8 +679,8 @@ function TabKey() {
                   set(xoaChoAtom, null)
                   const kq = await yeuCau('key.xoa', { id: d.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
                   if (kq.ok) {
-                    // Khung biến mất là đủ thấy; bỏ câu «Đã lưu key…» cũ để không nói sai (kiểm mù NHẸ 4).
-                    // Báo ở đầu bảng (danh sách key ở đầu thẻ; khung «Lưu key mới» có thể khuất); bỏ câu «Đã lưu key…» cũ.
+                    // Báo ở đầu bảng (danh sách key ở đầu thẻ; khung «Lưu key mới» có thể khuất ở 360 px) và bỏ câu
+                    // «Đã lưu key…» cũ để không nói sai (kiểm mù NHẸ 4, PR #12).
                     set(thongBao, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })
                     set(ketQuaLuu, null)
                     const { [d.id]: _bo, ...con } = read(kqDong)

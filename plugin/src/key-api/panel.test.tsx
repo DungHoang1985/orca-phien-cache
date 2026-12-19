@@ -539,10 +539,6 @@ test('chữ cấm: bảng vẽ ra ở mọi thẻ không nói «kho mật khẩu
     assert.equal(coChuCam(JSON.stringify(panel.tree())), false, `thẻ ${the} nói «kho mật khẩu»`)
   }
 })
-  const s = JSON.stringify(panel.tree())
-  assert.equal(/[Kk]ey[^.]{0,40}kho mật khẩu (của )?Windows/.test(s), false)
-  assert.equal(/[Kk]ey[^.]{0,40}kho mật khẩu (của )?Windows/.test(Object.values(panelModule.MA_CHU).join(' ')), false)
-})
 
 /** Kiểm mù PR #12 (VỪA 5): bấm thật các nút mới ở mặt chính khung key. */
 const keyDo = (id: string, them: Record<string, unknown> = {}) => ({ id, nha: 'openrouter', nhan: id, che: '…wxyz', bat: true, them: NOW, matKhoa: false, phanTram: null, so429: 0, luot: 1, maLoi: 'key_hong', nghiDen: NOW + 5 * 60_000, cham90: false, nghiVi: 'key_hong', nghiModel: null, thuDuoc: true, ...them })
@@ -559,7 +555,11 @@ test('nút «Xóa» ở mặt chính: hỏi xác nhận, «Thôi» thì không x
   await panel.press({ type: 'Button', text: 'Xác nhận xóa' })
   await panel.settled()
   assert.deepEqual(xoa, [{ id: 'a2' }], 'xóa nhầm key')
-  assert.ok(panel.find({ type: 'Callout', text: 'Đã xóa key a2.' }), 'thông báo đã xóa không ở đầu bảng')
+  assert.ok(panel.find({ type: 'Callout', text: 'Đã xóa key a2.' }), 'thiếu thông báo đã xóa')
+  // Đầu bảng = trên thanh thẻ (khung «Lưu key mới» nằm trong thẻ Key, dưới danh sách key, có thể khuất ở 360 px).
+  const s = JSON.stringify(panel.tree())
+  const iTabs = s.indexOf('"Tabs"')
+  assert.ok(iTabs >= 0 && s.indexOf('Đã xóa key a2.') < iTabs, 'thông báo đã xóa không ở đầu bảng')
 })
 
 test('nút «Mở trang lấy key» ở key đỏ: mở link chính chủ qua moLink; nhà tự nhập không có nút', async () => {
