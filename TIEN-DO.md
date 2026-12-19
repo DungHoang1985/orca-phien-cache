@@ -5,6 +5,15 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 — PR #9 vòng 5 CHƯA LÀM, phiên dừng vì ngữ cảnh (task_b4482710b21f)
+Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien` phải là `f03b3f2` hay mới hơn, `gh pr view 9`) trước khi làm.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
+- Việc: Codex xác nhận hẹp 4 tại `f03b3f2` CHƯA ĐẠT, 1 VỪA + 2 NHẸ. Đọc nguyên văn `C:/Users/Admin/AppData/Local/thuy-coi/giao-viec/kq-codex-xac-nhan-hep-4-key-api-pr9.md`.
+- VỪA (cong.ts `nap`/`napGoc` khoảng dòng 1122–1125 và `xuat`): đồng hồ khởi động bước 1 s + chạy 400 ms trước mỗi lần lưu → qua ~500 lần lưu/nạp hết nghỉ sớm. Gốc: mỗi lần nạp đặt mốc gốc MỚI `{ dai: con, kd: kdNay, g: gNay }` (vòng 4 đã bỏ nhánh giữ mốc cũ vì ca p16-6 «hở» — phép thử 1000 vòng của vòng 4 không có 400 ms chạy TRONG phiên trước khi lưu nên không bắt được). Hướng sửa (điều phối đã chốt): giữ MỐC HẠN gốc bất biến qua lưu/nạp khi không có sự kiện mới (cùng phiên máy: giữ `kd`, `g`, `dai` cũ; `con` chỉ dùng làm sàn), chỉ làm tròn khi hiển thị; ghi bất biến vào «Quy tắc thời gian» trong mô tả PR #9; thêm vào phép liệt kê: N lần lưu/nạp liên tiếp không đổi giờ thì hạn không đổi, với đồng hồ 1 s và có thời gian chạy trong phiên giữa các lần lưu; khôi phục ca cố ý sai «đặt mốc gốc mới mỗi lần nạp» (phải trượt).
+- NHẸ 1 (`maTuHet`, cong.ts ~455): lý do 5xx khi hạn 429 vừa hết — làm theo «Gợi ý khắc phục» trong báo cáo.
+- NHẸ 2 (`chayLuu` trong nghi-loi-key.test.ts ~919–969): độ phủ ca khởi động lại máy chưa khóa hai giới hạn chấp nhận — làm theo «Gợi ý khắc phục».
+- Sau sửa: phản biện chỉ đọc Opus trên diff; kiểm `orca plugin test plugin` + tsc (cấu hình mẫu ở scratchpad phiên trước không còn: dựng lại với `C:/Users/Admin/AppData/Local/Temp/tsc-key-api` và `@types/node` 24/26) qua `cho_may.py`; đẩy, PR vẫn nháp, không gộp; báo worker_done kèm SHA.
+
 ## BÀN GIAO 19/12/2026 18:50 — PR #9 vòng 4: quy tắc thời gian qua lưu–nạp (task_d8bef26bf35d)
 Viết 19/12/2026 18:50 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
 Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
