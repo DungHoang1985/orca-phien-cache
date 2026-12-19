@@ -3,15 +3,25 @@
 # chung, bài học GĐ0). Mỗi ca phải làm `orca plugin test` trượt; ca nào vẫn đạt là phép kiểm hở.
 # Dùng: bash cong-cu/thu-ca-sai.sh plugin
 #       bash cong-cu/thu-ca-sai.sh plugin --kiem-doan   (chỉ kiểm đoạn cần đổi còn khớp; không cần Orca)
+#       bash cong-cu/thu-ca-sai.sh plugin --phan K/N    (chỉ chạy ca thứ i với i % N == K; CI chia N máy)
 set -u
 GOC="$1"
 KIEM_DOAN=0
+PHAN_K=0
+PHAN_N=1
 case "${2:-}" in
   '') ;;
   --kiem-doan) KIEM_DOAN=1 ;;
+  --phan)
+    if [[ "${3:-}" =~ ^([0-9]+)/([1-9][0-9]*)$ ]] && [ "${BASH_REMATCH[1]}" -lt "${BASH_REMATCH[2]}" ]; then
+      PHAN_K=${BASH_REMATCH[1]}; PHAN_N=${BASH_REMATCH[2]}
+    else
+      echo "--phan cần K/N với 0 <= K < N, nhận: ${3:-}" >&2; exit 2
+    fi ;;
   *) # Gõ nhầm cờ mà im lặng thì thành chạy trọn bộ (kiểm PR #13).
-     echo "Cờ lạ: $2. Dùng: bash cong-cu/thu-ca-sai.sh plugin [--kiem-doan]" >&2; exit 2 ;;
+     echo "Cờ lạ: $2. Dùng: bash cong-cu/thu-ca-sai.sh plugin [--kiem-doan | --phan K/N]" >&2; exit 2 ;;
 esac
+so_chay=0
 hong=0
 so_ca=0
 khop=0
@@ -21,6 +31,13 @@ LUOT=$(mktemp -d) || exit 1
 trap 'rm -rf -- "$LUOT"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+# Phép thử Key API (chu-cam.test.ts, nút «Chép») đọc các thư mục CẠNH plugin/ trong repo: bản sao ở
+# $LUOT/ca-XXX thì cạnh nó là $LUOT. Chép một lần các thư mục đó (thiếu thì đối chứng hỏng, gặp 19/12/2026).
+REPO_GOC=$(cd "$GOC/.." && pwd) || exit 1
+mkdir -p -- "$LUOT/cong-cu" || exit 1
+cp -r "$REPO_GOC/cong-cu/key-api" "$LUOT/cong-cu/" || exit 1
+cp "$REPO_GOC/cong-cu/cap_nhat_khuyen_mai.py" "$LUOT/cong-cu/" || exit 1
+cp -r "$REPO_GOC/thiet-ke" "$REPO_GOC/docs" "$LUOT/" || exit 1
 # Đối chứng: bản sao KHÔNG sửa gì phải đạt; trượt thì mọi «TRƯỢT đúng» bên dưới vô nghĩa (thêm 17/12/2026).
 DC="$LUOT/doi-chung"
 mkdir -- "$DC" && cp -r "$GOC/." "$DC/" || exit 1
@@ -45,6 +62,9 @@ ca() { # ca <tên> <tệp> <python-replace: cũ> <mới>
     if khop_doan "$GOC/$tep" "$cu"; then khop=$((khop + 1)); else echo "CA HỎNG: $ten (không thấy đoạn cần đổi)"; hong=1; fi
     return
   fi
+  # Chia phần cho CI: ca không thuộc phần này thì bỏ (đếm riêng để biết mỗi phần chạy bao nhiêu ca).
+  if [ $(( (so_ca - 1) % PHAN_N )) -ne "$PHAN_K" ]; then return; fi
+  so_chay=$((so_chay + 1))
   T=$(mktemp -d "$LUOT/ca-XXXXXX") || exit 1
   cp -r "$GOC/." "$T/" || exit 1
   # MSYS_NO_PATHCONV: Git Bash đổi tham số mở đầu bằng / thành đường Windows (gặp 19/12/2026: "/chỉ trả lời"
@@ -286,6 +306,8 @@ if [ "$KIEM_DOAN" = 1 ]; then
   [ "$so_ca" -gt 0 ] || hong=1
   exit $hong
 fi
-# Key API (Đợt 1) và điểm 6 (script Python, OpenCode): các ca nằm trong thu-ca-sai-key-api.py.
-python -I "$(dirname "$0")/thu-ca-sai-key-api.py" || hong=1
+echo "phần $PHAN_K/$PHAN_N: đã chạy $so_chay/$so_ca ca"
+[ "$so_chay" -gt 0 ] || { echo "PHẦN RỖNG: không chạy ca nào"; hong=1; }
+# Key API (Đợt 1) và điểm 6 (script Python, OpenCode): các ca nằm trong thu-ca-sai-key-api.py (chạy ở phần 0).
+if [ "$PHAN_K" = 0 ]; then python -I "$(dirname "$0")/thu-ca-sai-key-api.py" || hong=1; fi
 exit $hong
