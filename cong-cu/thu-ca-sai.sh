@@ -44,7 +44,7 @@ mkdir -- "$DC" && cp -r "$GOC/." "$DC/" || exit 1
 if ! orca plugin test "$DC" --json >"$LUOT/doi-chung.ra" 2>&1; then
   # In phép thử trượt (không in cả đầu ra): CI không xem được tệp tạm (gặp 19/12/2026).
   echo "ĐỐI CHỨNG HỎNG: bản sao không sửa vẫn trượt"
-  grep -E '^✖|ERR_|Error:|AssertionError|thiếu ' "$LUOT/doi-chung.ra" | head -40
+  grep -E '^✖|^ +(Error|AssertionError|TypeError)|ERR_MODULE|SyntaxError' "$LUOT/doi-chung.ra" | head -40
   rm -r -- "$DC"; exit 1
 fi
 rm -r -- "$DC"; echo "đối chứng đạt"
@@ -229,6 +229,8 @@ ca "Bảng id không đưa mục vừa thấy lên cuối" src/lam-am-chay.ts " 
 " "    if (m[k] === v) return
 "
 ca "Thiếu id chat mà không ghi nhật ký" src/lam-am-chay.ts "          else if (!this.daBaoThieuId.has(sid)) this.p.log(" "          else if (false) this.p.log("
+ca "Có lại id mà không bỏ cờ đã báo thiếu" src/lam-am-chay.ts "        if (idOrca) this.daBaoThieuId.delete(sid)" "        if (false) this.daBaoThieuId.delete(sid)"
+ca "Lối cho máy đọc thẳng bảng id chat" src/worker.ts "(await lamAm.idGuiDuoc(d.sessionId)).id ?? undefined" "((await orca.storage.get('lamAm.idOrca')) as any)?.[d.sessionId]"
 ca "quenIdOrca xóa chiều ngược của phiên khác" src/lam-am-chay.ts "      if (n[cu] === sessionId) {" "      if (n[cu] !== undefined) {"
 ca "Worker không quên id chat khi phiên sang terminal" src/worker.ts "    else if (p.sessionId && p.paneKey) await lamAm.quenIdOrca(p.sessionId).catch(() => {})
 " ""

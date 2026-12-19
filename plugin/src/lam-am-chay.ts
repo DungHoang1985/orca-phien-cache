@@ -207,6 +207,7 @@ export class LamAm {
         // phiên, nên tự tắt làm ấm phiên cũ. Chưa biết id chat (dữ liệu cũ, phiên đang ở terminal) thì
         // chờ sự kiện kế tiếp; ghi nhật ký một lần để không im lặng bỏ lỡ.
         const { id: idOrca, khac } = await this.idGuiDuoc(sid)
+        if (idOrca) this.daBaoThieuId.delete(sid) // có lại id: lần thiếu sau vẫn được ghi nhật ký
         if (!idOrca) {
           if (khac) await this.sua(sid, (x) => ({ ...x, bat: false, tatLyDo: LY_DO_CHUYEN_PHIEN, tatLuc: now }))
           else if (!this.daBaoThieuId.has(sid)) this.p.log(`[lamAm] đến lượt ${dl.tenWs} nhưng chưa biết id chat của phiên`)

@@ -214,6 +214,23 @@ test('quenIdOrca (phiên sang pane terminal): bỏ id chat và chiều ngược,
   assert.equal(nhatKy.filter((x) => x.includes('chưa biết id chat')).length, 1) // báo đúng một lần
 })
 
+test('mất id lần hai (sau khi đã có lại id) vẫn ghi nhật ký lần nữa', async () => {
+  let bay = T0 + 56 * PHUT
+  const { la, daGui, nhatKy } = dung({ now: () => bay })
+  const thieu = () => nhatKy.filter((x) => x.includes('chưa biết id chat')).length
+  await la.quenIdOrca('s1')
+  await la.xet()
+  assert.equal(thieu(), 1)
+  await la.nhoIdOrca('s1', C) // có lại id: gửi được
+  await la.xet()
+  assert.equal(daGui.length, 1)
+  await la.quenIdOrca('s1') // mất lần hai, tới mốc gửi kế tiếp
+  bay = T0 + 111 * PHUT
+  await la.xet()
+  assert.equal(daGui.length, 1)
+  assert.equal(thieu(), 2)
+})
+
 test('quenIdOrca không xóa chiều ngược khi chat đã chứa phiên khác', async () => {
   const { la, du } = dung({ kho0: { [KHOA_PHIEN_CUA_ID]: { [C]: 's2' } } })
   await la.quenIdOrca('s1')

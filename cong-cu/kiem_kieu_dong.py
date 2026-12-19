@@ -51,9 +51,15 @@ def main() -> int:
         tam = tempfile.mkdtemp()
         try:
             idx = os.path.join(tam, 'index')
-            shutil.copyfile(git('rev-parse', '--git-path', 'index').decode().strip(), idx)
+            goc_idx = git('rev-parse', '--git-path', 'index').decode().strip()
+            if os.path.exists(goc_idx):  # kho chưa có index thì git add dựng index mới
+                shutil.copyfile(goc_idx, idx)
             env = {**os.environ, 'GIT_INDEX_FILE': idx}
-            git('add', '--', *[moi for _, moi in cap], env=env)
+            # Danh sách tệp qua tệp (NUL), không qua dòng lệnh: nhiều tệp vượt giới hạn dòng lệnh Windows.
+            ds = os.path.join(tam, 'tep')
+            with open(ds, 'wb') as f:
+                f.write(b'\0'.join(moi.encode('utf-8') for _, moi in cap))
+            git('add', f'--pathspec-from-file={ds}', '--pathspec-file-nul', env=env)
             for cu_ten, moi in cap:
                 cu = kieu(git('show', f'{moc}:{cu_ten}'))
                 if cu not in ('crlf', 'lf'):
@@ -71,4 +77,9 @@ def main() -> int:
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except subprocess.CalledProcessError as e:  # vd. core.safecrlf=true từ chối, mốc không có
+        sys.stdout.reconfigure(encoding='utf-8')
+        print('KHÔNG KIỂM ĐƯỢC:', ' '.join(e.cmd[:3]), '->', (e.stderr or b'').decode('utf-8', 'replace').strip()[:300])
+        sys.exit(2)

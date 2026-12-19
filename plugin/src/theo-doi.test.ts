@@ -461,6 +461,9 @@ test('worker: bảng, thanh trạng thái, lối cho máy, công tắc làm ấm
   assert.ok(!/td\s*\.\s*tom\(\)/.test(src), 'worker.ts không được dùng td.tom() (chưa lọc phiên nguội lâu)')
   assert.ok(/'phien\.ds'[\s\S]{0,120}td\.tomHien\(\)/.test(src), 'phien.ds phải dùng tomHien')
   assert.ok(/const dsMay[\s\S]{0,300}\.tomHien\(\)/.test(src), 'phien.may phải dùng tomHien')
+  // Lối cho máy chỉ đưa id chat còn chứa đúng phiên (phản biện 19/12/2026): lấy qua idGuiDuoc, không đọc thẳng bảng id.
+  assert.ok(/const dsMay[\s\S]{0,500}lamAm\.idGuiDuoc\(d\.sessionId\)/.test(src), 'phien.may phải lấy id chat qua lamAm.idGuiDuoc')
+  assert.ok(!/lamAm\.idOrca|KHOA_ID_ORCA/.test(src), 'worker.ts không được đọc thẳng bảng id chat')
   assert.ok(/const congTacTatCa[\s\S]{0,200}td\.tomHien\(\)/.test(src), 'lamAm.ds phải dùng tomHien')
   assert.ok(/const ds = td\.tomHien\(\)/.test(src), 'thanh trạng thái phải dùng tomHien')
 })
