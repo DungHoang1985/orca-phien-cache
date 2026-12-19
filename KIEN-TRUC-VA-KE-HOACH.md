@@ -20,7 +20,7 @@ Bảng nhìn trước tiên là **bảng tổng các agent**, xếp phiên cần
 
 | | Bản Antigravity (gốc) | Bản Claude desktop (phien-cache 0.6.0) |
 |---|---|---|
-| Nơi để | `D:\download\antigravity-session-analytics-main\...`, cài ở `~\.gemini\config\plugins\antigravity-session-analytics` | `C:\Users\Admin\.claude\mods\phien-cache\`, hồ sơ đầy đủ ở `BAN-GIAO.md` |
+| Nơi để | `D:\download\antigravity-session-analytics-main\...`, cài ở `~\.gemini\config\plugins\antigravity-session-analytics` | `%USERPROFILE%\.claude\mods\phien-cache\`, hồ sơ đầy đủ ở `BAN-GIAO.md` |
 | Tác giả | kho `kninrin-droid`, LICENSE ghi bản quyền "kindeptrai", giấy phép MIT. Chỉ lấy ý tưởng (đọc `transcript.jsonl`, cache theo `mtime:size`), không chép mã. Nếu chép đoạn mã nào thì kèm LICENSE gốc. | anh Dũng và Claude |
 | Đọc gì | `transcript.jsonl` của đúng phiên đang mở, cache theo `mtime:size` | sự kiện của app (`session.usage`, `turn.step`) |
 | Có gì | điểm 0–100, chi phí USD/VNĐ, biểu đồ cột chồng, từng bước, xuất CSV | đồng hồ cache, "Nên làm gì", chi phí ròng, hạn mức gói, tự làm ấm (tắt sẵn) kèm tự kiểm, đặt tên phiên |

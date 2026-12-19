@@ -8,7 +8,7 @@
 3. Tệp cấu hình tsc viết RIÊNG cho từng lần chạy (thư mục tạm mới, xóa khi xong): hai worktree chạy cùng lúc không đọc
    nhầm đường dẫn của nhau.
 In một dòng cho mỗi bản; thoát 1 nếu bản nào có lỗi.
-Dùng: python -I C:/Users/Admin/AppData/Local/thuy-coi/cho_may.py --chay --nhe -- python -I cong-cu/kiem_tsc.py [22 24 26]
+Dùng: python -I %LOCALAPPDATA%/thuy-coi/cho_may.py --chay --nhe -- python -I cong-cu/kiem_tsc.py [22 24 26]
 """
 from __future__ import annotations
 
