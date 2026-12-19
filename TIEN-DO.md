@@ -5,6 +5,16 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 18:50 — PR #9 vòng 4: quy tắc thời gian qua lưu–nạp (task_d8bef26bf35d)
+Viết 19/12/2026 18:50 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
+- Đồng hồ bị bắt lần 4 (đổi giờ giữa lưu và nạp): viết «Quy tắc thời gian của cổng» trong mô tả PR #9, phản biện Opus chỉ đọc trước khi viết mã (6 VỪA + 3 NHẸ, đã đưa vào quy tắc), rồi mới sửa.
+- Lưu mốc gốc `{dai, kd, g}` + `con` mỗi chuỗi; nạp: đồng hồ khởi động nhỏ hơn lúc lưu → đã khởi động lại máy, t = max(kdNay, giờ − g); ngược lại → cùng phiên, t = kdNay − kd; không đọc được → giờ hệ thống; luôn t ≥ dai − con. Chặn lặp lại: phép liệt kê 88 880 chuỗi (lưu, đổi giờ giữa lưu và nạp, khởi động lại máy) × 4 kiểu đồng hồ.
+- NHẸ: xuất kẹp hạn cả khi còn bậc; 5xx báo `nha_5xx` (502).
+- Phản biện chỉ đọc trên `aacbc6e`: 2 VỪA + 4 NHẸ, đã sửa hết (đợt đã hết vẫn lưu `con`, hạn kiểu cũ không đè, `maTuHet` bỏ hạn cũ, p12-9 khớp 2 chỗ).
+- Kiểm: plugin 430/430, tsc sạch (@types/node 22/24/26), test_ca_sai_no 10/10, kiem-doan 332 ca (nợ 146); p16-1…4, 7…12 và các ca liên quan trượt đúng.
+- **Bước tiếp:** xác nhận hẹp đúng SHA mới → gộp → nạp.
+
 ## BÀN GIAO 19/12/2026 17:30 — PR #9 vòng 3: sửa theo xác nhận hẹp 2 (Codex) + soát bảo mật (Duet) (task_11f8d01fe3cd)
 Viết 19/12/2026 17:30 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
 Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
