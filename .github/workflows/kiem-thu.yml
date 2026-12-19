@@ -149,6 +149,12 @@ jobs:
         shell: bash
         run: bash cong-cu/thu-ca-sai.sh plugin --kiem-doan
 
+      - name: Cờ gõ nhầm của thu-ca-sai.sh bị từ chối
+        shell: bash
+        run: |
+          ma=0; bash cong-cu/thu-ca-sai.sh plugin --kiem_doan || ma=$?
+          test "$ma" = 2
+
       - name: Tự kiểm bộ kiểm dữ liệu khuyến mại
         run: python -I cong-cu/cap_nhat_khuyen_mai.py --tu-kiem
 

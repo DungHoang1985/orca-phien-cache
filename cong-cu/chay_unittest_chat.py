@@ -11,6 +11,9 @@ import warnings
 
 
 def main() -> int:
+    # -I bỏ qua PYTHONUTF8 nên trên Windows phải đặt tại đây, không thì tiếng Việt vỡ trong log CI.
+    for luong in (sys.stdout, sys.stderr):
+        luong.reconfigure(encoding='utf-8', errors='replace')
     thu_muc, mau = sys.argv[1], sys.argv[2]
     roi = []
     sys.unraisablehook = lambda u: (roi.append(f'{u.exc_type.__name__}: {u.exc_value}'), sys.__unraisablehook__(u))

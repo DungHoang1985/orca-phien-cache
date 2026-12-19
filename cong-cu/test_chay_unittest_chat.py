@@ -10,16 +10,24 @@ MAU = 'import gc, socket, unittest\nclass T(unittest.TestCase):\n    def test_a(
 
 
 def chay(than):
+    return tien_trinh(than).returncode
+
+
+def tien_trinh(than):
     with tempfile.TemporaryDirectory() as d:
         if than is not None:
             with open(os.path.join(d, 'test_mau.py'), 'w', encoding='utf-8') as f:
                 f.write(MAU + than)
-        return subprocess.run([sys.executable, '-I', TRINH, d, 'test_*.py'], capture_output=True).returncode
+        return subprocess.run([sys.executable, '-I', TRINH, d, 'test_*.py'], capture_output=True)
 
 
 class TrinhChayChat(unittest.TestCase):
     def test_tep_khong_dong_thi_truot(self):
         self.assertEqual(chay('        f = open(__file__); del f; gc.collect()\n'), 1)
+
+    def test_thong_bao_tieng_viet_la_utf8(self):
+        ra = tien_trinh('        f = open(__file__); del f; gc.collect()\n').stderr
+        self.assertIn('TÀI NGUYÊN KHÔNG ĐÓNG'.encode('utf-8'), ra)
 
     def test_socket_khong_dong_thi_truot(self):
         self.assertEqual(chay('        s = socket.socket(); del s; gc.collect()\n'), 1)

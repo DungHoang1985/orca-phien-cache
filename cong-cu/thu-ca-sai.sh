@@ -5,7 +5,13 @@
 #       bash cong-cu/thu-ca-sai.sh plugin --kiem-doan   (chỉ kiểm đoạn cần đổi còn khớp; không cần Orca)
 set -u
 GOC="$1"
-KIEM_DOAN=0; [ "${2:-}" = "--kiem-doan" ] && KIEM_DOAN=1
+KIEM_DOAN=0
+case "${2:-}" in
+  '') ;;
+  --kiem-doan) KIEM_DOAN=1 ;;
+  *) # Gõ nhầm cờ mà im lặng thì thành chạy trọn bộ (kiểm PR #13).
+     echo "Cờ lạ: $2. Dùng: bash cong-cu/thu-ca-sai.sh plugin [--kiem-doan]" >&2; exit 2 ;;
+esac
 hong=0
 so_ca=0
 khop=0
