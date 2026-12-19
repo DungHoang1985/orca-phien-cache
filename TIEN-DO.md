@@ -5,6 +5,16 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 (sáng) — PR #8 sửa theo kiểm mù Codex (task_9a17ba14489d)
+Viết lúc gần trưa 19/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log origin/DungHoang1985/key-api-vong-tiep-2`, `gh pr view 8`) trước khi làm tiếp.
+- Codex kiểm mù 609c66d: CHƯA ĐẠT (1 NẶNG, 7 VỪA, 5 NHẸ). Đã sửa hết NẶNG và VỪA; NHẸ đã sửa, trừ phần còn để lại ghi trong mô tả PR #8 (bảng từng điểm).
+- NẶNG (gửi key không gắn URL): xác nhận và ghim chuyển sang kho bí mật (`xacnhan.<nhà>`, `ghim.<key>`); cổng duy nhất `gocGuiKey`. Thiết kế được phản biện chỉ đọc soi TRƯỚC khi viết mã: bắt lỗ «cờ xác nhận ở storage giả được trước khi thêm key», đã sửa theo.
+- Phản biện chỉ đọc soát diff sau khi sửa: NẶNG đã sửa; nêu thêm 3 VỪA (đọc xác nhận lỗi, Response 205, ca Python `errors=`), đã sửa cả 3, có phép thử và ca cố ý sai.
+- Kiểm: `orca plugin test src/key-api` 225/225; Python 18/18 + 6/6; may.test 11/11 (bản src tạm). Ca cố ý sai: 36 ca `p8-` đều trượt đúng; 11 ca Python trượt đúng; 0 HỞ. Bộ phân loại ca mới: quá giờ, lỗi công cụ, ca Python `errors=` không còn được tính là bắt được.
+- **Lỗi lặp lại, CHƯA chặn được**: phép thử «thân chia đoạn vượt 4 MB: 413» (cong.test.ts) lại làm hỏng đối chứng 2 lần khi máy thiếu RAM (`-1` thay vì 413, tức kết nối bị cắt trước khi đọc được 413). Giả thuyết: bộ hẹn 5 giây `cat` trong `docThan` (cong.ts) cắt khi khách gửi chậm lúc máy tải nặng. Chưa chứng minh. Việc tiếp: đo thời gian gửi trong phép thử khi trượt; nếu đúng giả thuyết, tính hạn 5 giây từ lần nhận dữ liệu cuối thay vì từ lúc trả 413. Không thêm thử lại mù.
+- Bài học: không sửa mã trong lúc bộ chạy ca đang chép mã (lần này chỉ thêm một phép thử lúc đang chạy, và đã chạy lại toàn bộ `p8-` trên bản cuối).
+- Kỹ năng nên gọi: orchestration, security-and-hardening, test-driven-development, doubt-driven-development.
+
 ## BÀN GIAO 19/12/2026 ~00:30 — nhánh lớn `key-api-vong-tiep-2` trên main mới (task_ced373f21096)
 
 Viết 19/12/2026 ~00:30. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -5 origin/DungHoang1985/key-api-vong-tiep-2`, PR nháp của nhánh, `orca plugin list --json`, kết quả nhóm ca cố ý sai ở dưới).
