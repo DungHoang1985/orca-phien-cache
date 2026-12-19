@@ -56,7 +56,8 @@ import sys
 with open(sys.argv[1], encoding='utf-8', newline='') as f:
     s = f.read()
 cu = sys.argv[2].replace('\n', '\r\n') if '\r\n' in s else sys.argv[2]
-sys.exit(0 if cu in s else 1)
+# Đúng MỘT chỗ như lúc chạy thật: trước đây chỉ xét «có mặt», đoạn trùng hai chỗ lọt kiểm khô (CI 20/12/2026).
+sys.exit(0 if s.count(cu) == 1 else 1)
 PY
 }
 ca() { # ca <tên> <tệp> <python-replace: cũ> <mới>
@@ -309,6 +310,11 @@ ca "sap-nguoi: một lần ghi lỗi làm kẹt hàng" src/may.ts '    this.hang
 if [ "$KIEM_DOAN" = 1 ]; then
   # Tự kiểm: đoạn không tồn tại phải bị bắt.
   if khop_doan "$GOC/src/model.ts" "đoạn không tồn tại 7f3a"; then echo "TỰ KIỂM HỎNG: đoạn không tồn tại vẫn khớp"; exit 1; fi
+  # Tự kiểm: đoạn có HAI chỗ phải bị bắt (lúc chạy thật ca đó hỏng).
+  TRUNG=$(mktemp) || exit 1
+  printf 'dong trung 9c1e\ndong trung 9c1e\n' >"$TRUNG"
+  if khop_doan "$TRUNG" "dong trung 9c1e"; then echo "TỰ KIỂM HỎNG: đoạn trùng hai chỗ vẫn khớp"; rm -f -- "$TRUNG"; exit 1; fi
+  rm -f -- "$TRUNG"
   echo "kiểm đoạn: $khop/$so_ca ca khớp (Key API: thu-ca-sai-key-api.py --kiem-doan)"
   [ "$so_ca" -gt 0 ] || hong=1
   exit $hong

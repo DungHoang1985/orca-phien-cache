@@ -14,6 +14,16 @@ const khoGia = (dau: Record<string, unknown> = {}): Kho & { du: Record<string, u
   return { du, get: async (k) => du[k] ?? null, set: async (k, v) => void (du[k] = v) }
 }
 const GIO = Date.parse('2026-12-15T06:00:00Z')
+/** Worker ghi tệp sap-nguoi.json: trỏ vào thư mục tạm của phép thử, trả lại biến cũ khi xong. */
+function tepSapNguoiTam(ctx: TestContext, tienTo: string): void {
+  const cu = process.env.PHIEN_CACHE_SAP_NGUOI
+  ctx.after(() => {
+    if (cu === undefined) delete process.env.PHIEN_CACHE_SAP_NGUOI
+    else process.env.PHIEN_CACHE_SAP_NGUOI = cu
+  })
+  process.env.PHIEN_CACHE_SAP_NGUOI = path.join(thuMucTam(ctx, tienTo), 'sap-nguoi.json')
+}
+
 async function tep(ctx: TestContext, gio: number): Promise<string> {
   const dir = thuMucTam(ctx, 'dt-')
   const f = path.join(dir, 'a.jsonl')
@@ -81,12 +91,7 @@ test('worker: phiên chat mới mà tệp nhật ký có sau sự kiện vẫn �
       'agents.list': { agents: [] }
     }
   })
-  const cu = process.env.PHIEN_CACHE_SAP_NGUOI
-  ctx.after(() => {
-    if (cu === undefined) delete process.env.PHIEN_CACHE_SAP_NGUOI
-    else process.env.PHIEN_CACHE_SAP_NGUOI = cu
-  })
-  process.env.PHIEN_CACHE_SAP_NGUOI = path.join(thuMucTam(ctx, 'pc-worker-'), 'sap-nguoi.json')
+  tepSapNguoiTam(ctx, 'pc-worker-')
   const w = await mountWorker(main, { host })
   try {
     await w.emit('agent.status.changed', {
@@ -106,12 +111,7 @@ test('worker: phiên chat mới mà tệp nhật ký có sau sự kiện vẫn �
 test('worker: phiên chuyển sang pane terminal (resume) thì quên id chat cũ, máy ngoài không nhận id đó', async (ctx) => {
   const { mountWorker, mockHost } = await import('orca/testing')
   const main = await import('./worker')
-  const cu = process.env.PHIEN_CACHE_SAP_NGUOI
-  ctx.after(() => {
-    if (cu === undefined) delete process.env.PHIEN_CACHE_SAP_NGUOI
-    else process.env.PHIEN_CACHE_SAP_NGUOI = cu
-  })
-  process.env.PHIEN_CACHE_SAP_NGUOI = path.join(thuMucTam(ctx, 'dt-worker-'), 'sap-nguoi.json')
+  tepSapNguoiTam(ctx, 'dt-worker-')
   const host = mockHost({
     results: {
       'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'du-an', path: 'p', branch: null, hostId: 'local' }], truncated: false },
