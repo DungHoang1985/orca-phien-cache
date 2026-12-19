@@ -464,3 +464,14 @@ test('NHẸ PR #8: nhãn tự đặt cho nhà tự nhập có tên máy dài →
   const nhan = ((await w.request('key.ds', undefined, KEY_PANEL)) as any).keys.map((k: any) => k.nhan)
   assert.deepEqual(nhan, ['khac 1', 'khac 2'])
 })
+
+test('NẶNG PR #8: mục nhà có mã không sinh từ tên máy (sửa tay) bị bỏ, dù kho bí mật có xác nhận đúng URL đó', async () => {
+  const host = hostMoi(
+    { [KHOA_NHA_KHAC]: [{ id: 'khac-api-gia-com', ten: 'Gia', baseUrl: URL_TOT, linkKey: '', daXacNhan: true }] },
+    { 'xacnhan.khac-api-gia-com': URL_TOT }
+  )
+  const w = await dungWorker(host)
+  const ds = ((await w.request('chuoi.ds', undefined, KEY_PANEL)) as any).nha.filter((n: any) => n.tuNhap)
+  assert.deepEqual(ds, [])
+  assert.equal(baseCua('khac-api-gia-com'), null)
+})
