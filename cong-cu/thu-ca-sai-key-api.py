@@ -390,7 +390,7 @@ CA: list[tuple] = [
     ('p12-6: khoảng mở sau ngày cuối vẫn lấy làm hạn', 'plugin', K + 'khuyen-mai-kieu.ts', '!KHOANG_MO.test(conLai) && !GACH_MO.test(conLai) && ', ''),
     ('p12-7: hứa «Thử key» gỡ nghỉ cho mọi nhà', 'plugin', K + 'panel.tsx', 'const daSua = d.thuDuoc\n', 'const daSua = true\n'),
     ('p12-8: worker báo nhà nào cũng kiểm được', 'plugin', K + 'worker-key.ts', 'thuDuoc: !!nhaCua(m.nha)?.diemThu', 'thuDuoc: true'),
-    ('p12-9: bản lưu kiểu cũ không đọc được', 'plugin', K + 'cong.ts', "typeof cu.ma === 'string' ? [[cu.ma, cu.den]] : Object.entries(n)", 'Object.entries(n)'),
+    ('p12-9: bản lưu kiểu cũ không đọc được', 'plugin', K + 'cong.ts', "typeof cu.ma === 'string' ? [[cu.ma, cu.den]] : Object.entries(n) // dạng nghi", 'Object.entries(n) // dạng nghi'),
     ('p12-10: lưu bỏ chuỗi lỗi đã hết hạn', 'plugin', K + 'cong.ts', '        if (!this.conChuoi(c)) continue\n', '        if (!(c && c.den > this.gio())) continue\n'),
     ('p12-11: nạp khóa nghỉ lạ từ storage', 'plugin', K + 'cong.ts', "      if (!laKhoaNghi(k) || !n || typeof n !== 'object') continue\n", "      if (!n || typeof n !== 'object') continue\n"),
     ('p12-12: nối khoảng bằng chữ không cần ranh giới từ', 'plugin', K + 'khuyen-mai-kieu.ts', '|đến|tới)(?!\\p{L})|', '|đến|tới)|'),
@@ -435,6 +435,9 @@ CA: list[tuple] = [
     ('p16-7: xuất hạn chưa kẹp', 'plugin', K + 'cong.ts', '        const den = this.kepHan(c)\n        const ra', '        const den = c.den\n        const ra'),
     ('p16-8: nạp không giữ phần đã trôi lúc lưu', 'plugin', K + 'cong.ts', "if (typeof x.con === 'number' && Number.isFinite(x.con)) t =", 'if (false) t ='),
     ('p16-9: không lưu số lần lỗi', 'plugin', K + 'cong.ts', 'const ra: ChuoiLuu = { lan: c.lan,', 'const ra: ChuoiLuu = { lan: 0,'),
+    ('p16-10: đợt đã hết lưu không kèm con', 'plugin', K + 'cong.ts', '        else if (con <= 0) ra.con = 0\n', ''),
+    ('p16-11: hạn kiểu cũ đè chuỗi theo mốc gốc', 'plugin', K + 'cong.ts', '          if (theoMoc.has(c)) continue\n', ''),
+    ('p16-12: lý do tự hết xét cả hạn đã cũ', 'plugin', K + 'cong.ts', '.filter(([, d]) => d >= den - 1000)', ''),
 ]
 
 

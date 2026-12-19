@@ -1058,7 +1058,9 @@ export class Cong {
         const den = this.kepHan(c)
         const ra: ChuoiLuu = { lan: c.lan, den: this.gioTu(den) }
         const con = den - this.gio()
+        // Đợt đã hết vẫn ghi `con: 0`: lúc nạp không rơi về cách tính theo giờ hệ thống của bản lưu cũ (giờ lùi sẽ làm sống lại).
         if (con > 0 && c.goc) Object.assign(ra, { dai: c.goc.dai, kd: c.goc.kd, g: c.goc.g, con: Math.min(con, c.goc.dai) })
+        else if (con <= 0) ra.con = 0
         ;(o.lanLoi[k] ??= {})[ma] = ra
       }
     return o
@@ -1122,12 +1124,15 @@ export class Cong {
       // Mốc gốc mới lúc nạp: đồng hồ khởi động (kể cả làm tròn xuống) đơn điệu nên các vòng lưu–nạp cộng lại không dồn sai số.
       return { con, goc: { dai: con, kd: kdNay, g: gNay } }
     }
+    /** Chuỗi nạp theo quy tắc mới (có `con`/mốc gốc): hạn kiểu cũ trong `nghi` không được đè. */
+    const theoMoc = new Set<ChuoiLoi>()
     const napChuoi = (k: string, ma: LyDoKey, c: unknown) => {
       if (!c || typeof c !== 'object') return
       const x = c as Partial<ChuoiLuu>
       const ch = chuoiCua(k, ma)
       ch.lan = Math.floor(so(x.lan))
-      if (typeof x.dai === 'number' && typeof x.g === 'number') {
+      if (typeof x.con === 'number' || (typeof x.dai === 'number' && typeof x.g === 'number')) {
+        theoMoc.add(ch)
         const { con, goc } = napGoc(x)
         ch.den = this.gio() + con
         if (con > 0) ch.goc = goc
@@ -1156,12 +1161,13 @@ export class Cong {
       if (!laKhoaNghi(k) || !n || typeof n !== 'object') continue
       const cu = n as { den?: unknown; ma?: unknown }
       // Bản lưu cũ: một hạn một mã `{ den, ma }`.
-      const ds: [string, unknown][] = typeof cu.ma === 'string' ? [[cu.ma, cu.den]] : Object.entries(n)
+      const ds: [string, unknown][] = typeof cu.ma === 'string' ? [[cu.ma, cu.den]] : Object.entries(n) // dạng nghi
       for (const [ma, den] of ds) {
         if (!/^[a-z0-9_]{1,32}$/.test(ma) || !so(den)) continue
         // Bản lưu cũ để hạn «bị từ chối» trong `nghi` (chưa đếm bậc): tính là đã lỗi một lần.
         if (laLyDoKey(ma)) {
           const c = chuoiCua(k, ma)
+          if (theoMoc.has(c)) continue
           const d = sangMono(den)
           // Hạn cũ dài hơn: mốc gốc (nếu có) không còn đúng, đặt lại ở cuối `nap`.
           if (d > c.den) [c.den, c.goc] = [d, undefined]

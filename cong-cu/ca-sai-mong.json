@@ -565,10 +565,10 @@
  ],
  "p16-2: chỉ trừ giờ hệ thống khi nạp": [
   "quy tắc thời gian: 401 lúc T, lưu, 60 s, khởi động lại plugin, giờ giữ / tiến 2 h / lùi 2 h → còn 240 s cả ba",
-  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin, khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động"
  ],
  "p16-3: máy đã khởi động lại vẫn coi cùng phiên": [
-  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin, khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động"
  ],
  "p16-4: dự phòng giờ hệ thống bỏ chặn dưới 0": [
   "quy tắc thời gian: bản lưu thiếu `con` và thiếu đồng hồ khởi động, giờ lùi 2 h → không dài hơn đợt"
@@ -577,9 +577,19 @@
   "quy tắc thời gian: đồng hồ khởi động nhảy theo giờ, đặt 401 rồi đồng hồ lùi lại: xuất thẳng hay sau khi xem bảng đều ≤ 300 s, nạp lại cũng vậy"
  ],
  "p16-8: nạp không giữ phần đã trôi lúc lưu": [
-  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin, khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động"
  ],
  "p16-9: không lưu số lần lỗi": [
   "bộ đếm lỗi còn sau khi lưu rồi nạp lại; bản nghỉ 24 giờ cũ bị kéo về trần 60 phút"
+ ],
+ "p16-10: đợt đã hết lưu không kèm con": [
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động",
+  "quy tắc thời gian: đợt đã hết còn bậc, lưu, lùi 2 h, nạp, trộn hạn kiểu cũ: không nghỉ lại"
+ ],
+ "p16-11: hạn kiểu cũ đè chuỗi theo mốc gốc": [
+  "quy tắc thời gian: đợt đã hết còn bậc, lưu, lùi 2 h, nạp, trộn hạn kiểu cũ: không nghỉ lại"
+ ],
+ "p16-12: lý do tự hết xét cả hạn đã cũ": [
+  "5xx đã cũ, key nghỉ vì giới hạn ngày: báo nha_429, không phải nha_5xx"
  ]
 }

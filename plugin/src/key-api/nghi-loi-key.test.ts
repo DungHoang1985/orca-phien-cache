@@ -885,7 +885,7 @@ test('ứng viên duy nhất nghỉ vì nhà trả 500: cổng trả 502 nha_5xx
 // ---------- quy tắc thời gian qua lưu → nạp (PR #9 vòng 4) ----------
 // Sự kiện: thức, ngủ, chỉnh giờ ±2 h, bị từ chối, khởi động lại plugin (đơn điệu về mốc mới, đồng hồ khởi động chạy
 // tiếp), khởi động lại máy (tắt 1 h; đồng hồ khởi động về 30 s, hay đã chạy lâu hơn lúc lưu).
-const SK_LUU = ['thuc', 'ngu', 'toi', 'lui', 'loi', 'luu', 'mayNho', 'mayLon'] as const
+const SK_LUU = ['thuc', 'ngu', 'toi', 'lui', 'loi', 'luu', 'luuToi', 'luuLui', 'mayNho', 'mayLon'] as const
 type SkLuu = (typeof SK_LUU)[number]
 type KieuKdLuu = 'dung' | 'giayChan' | 'xau' | 'khong'
 function* moiChuoiLuu(dai: number, dau: SkLuu[] = []): Generator<SkLuu[]> {
@@ -925,6 +925,7 @@ function chayLuu(ds: readonly SkLuu[], monoNgu: boolean, kieu: KieuKdLuu) {
     } else {
       truocNap = con()
       const luu = JSON.parse(JSON.stringify(c.xuat()))
+      if (x === 'luuToi' || x === 'luuLui') dh.he += x === 'luuToi' ? 120 * PHUT : -120 * PHUT // đổi giờ giữa lưu và nạp
       if (x === 'mayNho' || x === 'mayLon') {
         // mayNho: máy mới chạy lại, ít hơn lúc lưu (chắc chắn nhận ra đã khởi động lại); mayLon: chạy lâu hơn lúc lưu.
         const chay = x === 'mayNho' ? 0 : dh.kd + 10 * PHUT
@@ -938,7 +939,7 @@ function chayLuu(ds: readonly SkLuu[], monoNgu: boolean, kieu: KieuKdLuu) {
   })
 }
 
-test('quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin, khởi động lại máy} × 4 kiểu đồng hồ khởi động', () => {
+test('quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động', () => {
   const sai: string[] = []
   let so = 0
   for (const ds of moiChuoiLuu(4))
@@ -950,7 +951,7 @@ test('quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ �
         chayLuu(ds, monoNgu, kieu).forEach((r, i) => {
           const truoc = ds.slice(0, i + 1)
           const coMay = truoc.some((x) => x === 'mayNho' || x === 'mayLon')
-          const coChinh = truoc.includes('toi') || truoc.includes('lui')
+          const coChinh = truoc.some((x) => x === 'toi' || x === 'lui' || x === 'luuToi' || x === 'luuLui')
           const lech = kieu === 'giayChan' ? 1000 : 0
           const loi =
             r.con < 0 || r.con > 60 * PHUT ? 'ngoài [0, 60 phút]'
@@ -962,13 +963,13 @@ test('quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ �
             : kieu === 'khong' && !daTach && r.truocNap !== null && !coChinh && !truoc.includes('mayLon') && Math.abs(r.con - r.that) > 0 ? 'dự phòng giờ hệ thống lệch thật'
             // Không có giờ tiến và không có «máy chạy lâu hơn lúc lưu»: không bao giờ ngắn hơn thật.
             // Đồng hồ khởi động đúng: không bao giờ ngắn hơn thật, trừ khởi động lại máy khi giờ đã tiến.
-            : kieu === 'dung' && !daTach && !(coMay && truoc.includes('toi')) && r.con < r.that ? 'ngắn hơn thật'
+            : kieu === 'dung' && !daTach && !(coMay && truoc.some((x) => x === 'toi' || x === 'luuToi')) && r.con < r.that ? 'ngắn hơn thật'
             : ''
           if (loi) sai.push(`${kieu} ${monoNgu ? 'Windows' : 'mac/Linux'} ${ds.join(' → ')} bước ${i + 1}: ${loi} (${JSON.stringify(r)})`)
           if (Math.abs(r.con - r.that) > 1000) daTach = true
         })
       }
-  assert.equal(so, 8 * (8 + 64 + 512 + 4096))
+  assert.equal(so, 8 * (10 + 100 + 1000 + 10000))
   assert.deepEqual(sai.slice(0, 5), [], `${sai.length} chuỗi lệch`)
 })
 
@@ -1028,4 +1029,36 @@ test('quy tắc thời gian: bản lưu thiếu `con` và thiếu đồng hồ k
   const c = congTran(() => T0 - 120 * PHUT, () => 1)
   c.nap({ ngay: '2026-12-19', tong: 0, lanLoi: { 'k:k1': { key_hong: { lan: 1, den: T0 + 4 * PHUT, dai: 5 * PHUT, kd: null, g: T0 - PHUT } } } })
   assert.equal(c.tinhTrangKey(key).nghiDen! - (T0 - 120 * PHUT), 5 * PHUT)
+})
+
+test('quy tắc thời gian: đợt đã hết còn bậc, lưu, lùi 2 h, nạp, trộn hạn kiểu cũ: không nghỉ lại', () => {
+  const key = keyCua('groq', 'k1')
+  const dh = { he: T0, mono: 1000, kd: 50_000 }
+  const c = congTran(() => dh.he, () => dh.mono, () => dh.kd)
+  c.ghiThuKey(key, 'key_hong')
+  ;[dh.he, dh.mono, dh.kd] = [dh.he + 6 * PHUT, dh.mono + 6 * PHUT, dh.kd + 6 * PHUT]
+  const luu = JSON.parse(JSON.stringify(c.xuat()))
+  assert.equal(luu.lanLoi['k:k1'].key_hong.lan, 1)
+  dh.he -= 120 * PHUT
+  // Thêm hạn kiểu cũ trong `nghi` (bản lưu trộn): chuỗi đã có mốc theo quy tắc mới thì không bị đè.
+  const tron = { ...luu, nghi: { 'k:k1': { key_hong: luu.lanLoi['k:k1'].key_hong.den } } }
+  for (const ban of [luu, tron]) {
+    const c2 = congTran(() => dh.he, () => 3, () => dh.kd)
+    c2.nap(JSON.parse(JSON.stringify(ban)))
+    assert.equal(c2.tinhTrangKey(key).nghiDen, null, ban === luu ? 'bản lưu thường' : 'bản lưu trộn')
+    c2.ghiThuKey(key, 'key_hong')
+    assert.equal(c2.tinhTrangKey(key).nghiDen! - dh.he, 10 * PHUT, 'vẫn nhớ bậc')
+  }
+})
+
+test('5xx đã cũ, key nghỉ vì giới hạn ngày: báo nha_429, không phải nha_5xx', async () => {
+  const dh = { t: T0 }
+  const A = await mayGia((_q, r) => traJson(r, 500, { error: 'server error' }))
+  const key = { ...keyCua('groq', 'k1'), gioiHanNgay: 1 }
+  const b = await dungCong({ baseUrl: { groq: A.url }, keys: [key], models: [M], now: () => dh.t })
+  await goiCong(b, { body: chat() })
+  dh.t += 31_000
+  const r = await goiCong(b, { body: chat() })
+  assert.equal(A.nhan.length, 1)
+  assert.equal(JSON.parse(r.body).error.code, 'nha_429')
 })
