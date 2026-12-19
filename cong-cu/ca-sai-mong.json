@@ -651,5 +651,70 @@
  ],
  "b1-28: «chờ thử lại» đếm key khóa gửi": [
   "câu tổng: chưa key, khóa kho, toàn đỏ, toàn đang nghỉ, trộn xanh+đỏ, cổng chưa chạy, toàn xanh"
+ ],
+ "p16-1: hạn tự hết nào cũng báo nha_429": [
+  "ứng viên duy nhất nghỉ vì nhà trả 500: cổng trả 502 nha_5xx (không phải nha_429), đúng nhà và giờ; 429 thật vẫn 429 nha_429"
+ ],
+ "p16-2: chỉ trừ giờ hệ thống khi nạp": [
+  "quy tắc thời gian: 401 lúc T, lưu, 60 s, khởi động lại plugin, giờ giữ / tiến 2 h / lùi 2 h → còn 240 s cả ba",
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+ ],
+ "p16-3: máy đã khởi động lại vẫn coi cùng phiên": [
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+ ],
+ "p16-4: dự phòng giờ hệ thống bỏ chặn dưới 0": [
+  "quy tắc thời gian: bản lưu thiếu `con` và thiếu đồng hồ khởi động, giờ lùi 2 h → không dài hơn đợt"
+ ],
+ "p16-7: xuất hạn chưa kẹp": [
+  "quy tắc thời gian: đồng hồ khởi động nhảy theo giờ, đặt 401 rồi đồng hồ lùi lại: xuất thẳng hay sau khi xem bảng đều ≤ 300 s, nạp lại cũng vậy"
+ ],
+ "p16-8: nạp không giữ phần đã trôi lúc lưu": [
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+ ],
+ "p16-9: không lưu số lần lỗi": [
+  "bộ đếm lỗi còn sau khi lưu rồi nạp lại; bản nghỉ 24 giờ cũ bị kéo về trần 60 phút"
+ ],
+ "p16-10: đợt đã hết lưu không kèm con": [
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động",
+  "quy tắc thời gian: đợt đã hết còn bậc, lưu, lùi 2 h, nạp, trộn hạn kiểu cũ: không nghỉ lại"
+ ],
+ "p16-11: hạn kiểu cũ đè chuỗi theo mốc gốc": [
+  "quy tắc thời gian: đợt đã hết còn bậc, lưu, lùi 2 h, nạp, trộn hạn kiểu cũ: không nghỉ lại"
+ ],
+ "p16-12: lý do tự hết xét cả hạn đã cũ": [
+  "5xx đã cũ, key nghỉ vì giới hạn ngày: báo nha_429, không phải nha_5xx"
+ ],
+ "p17-2: lý do tự hết dung sai 1 s": [
+  "lý do tự hết lấy theo hạn THỰC SỰ quyết định: 5xx T+30 s và 429 T+29,5 s (hai thứ tự), hạn bằng nhau; không dung sai 1 s"
+ ],
+ "p17-3: nhận ra khởi động lại mà bỏ giờ hệ thống": [
+  "quy tắc thời gian: khởi động lại máy, số cụ thể — uptime gốc 4000 s, đợt 300 s, tắt 10 s rồi chạy 10 s: giờ đúng 280 s, tiến 120 s còn 160 s, lùi 120 s còn 290 s; chạy 4010 s (mơ hồ) còn 290 s; máy vừa bật 30 s, chạy lại 40 s còn 290 s",
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+ ],
+ "p17-4: nhánh mơ hồ cho hết nghỉ": [
+  "quy tắc thời gian: khởi động lại máy, số cụ thể — uptime gốc 4000 s, đợt 300 s, tắt 10 s rồi chạy 10 s: giờ đúng 280 s, tiến 120 s còn 160 s, lùi 120 s còn 290 s; chạy 4010 s (mơ hồ) còn 290 s; máy vừa bật 30 s, chạy lại 40 s còn 290 s",
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+ ],
+ "p17-5: sàn lúc lưu không trừ dung sai ở nhánh cùng phiên (sai số ngủ dồn qua lưu–nạp)": [
+  "quy tắc thời gian: bất biến — N lần lưu/nạp liên tiếp (chạy và ngủ trong phiên trước khi lưu, plugin tắt giữa lưu và nạp), giờ không đổi → hạn không đổi, hết nghỉ đúng hạn; × 4 kiểu đồng hồ, mọi pha lệch giây"
+ ],
+ "p17-6: đồng hồ khởi động theo giờ, giờ lùi coi là khởi động lại máy": [
+  "quy tắc thời gian: đồng hồ khởi động theo giờ hệ thống, uptime 5 h, giờ lùi 1 h giữa lưu và nạp → còn 300 s (không coi là khởi động lại máy); khởi động lại thật mà giờ lùi vẫn nhận ra"
+ ],
+ "p17-1: đặt mốc gốc mới mỗi lần nạp, sàn chặt (bản vòng 4)": [
+  "quy tắc thời gian: bất biến — N lần lưu/nạp liên tiếp (chạy và ngủ trong phiên trước khi lưu, plugin tắt giữa lưu và nạp), giờ không đổi → hạn không đổi, hết nghỉ đúng hạn; × 4 kiểu đồng hồ, mọi pha lệch giây",
+  "quy tắc thời gian: phản ví dụ Codex — đồng hồ bước 1 s từ 50,4 s, mỗi vòng chạy 0,4 s rồi lưu, nạp ngay: 10 vòng còn 296 s, 500 vòng còn 100 s, 1 s trước hạn vẫn nghỉ"
+ ],
+ "p17-7: miễn sàn cả khi đồng hồ khởi động đã lùi so với lúc lưu (khởi động lại không nhận ra)": [
+  "quy tắc thời gian: khởi động lại máy không nhận ra (máy bật lại, plugin nạp ở cùng uptime 31 s, mỗi phiên chạy 1,5 s rồi lưu) lặp 6 lần → mỗi lần nạp không dài hơn lúc lưu, giảm dần, không ngắn hơn thật"
+ ],
+ "p17-8: nhận ra khởi động lại chỉ theo mốc gốc, bỏ đồng hồ lúc lưu": [
+  "quy tắc thời gian: đặt lúc uptime 31 s, chạy 100 s rồi lưu, khởi động lại máy, nạp lúc uptime 60 s (> mốc gốc, < lúc lưu) → nhận ra khởi động lại: còn 130 s"
+ ],
+ "p17-9: «theo giờ» so với mốc gốc thay vì lúc lưu": [
+  "quy tắc thời gian: đồng hồ khởi động theo giờ hệ thống, uptime 5 h, chạy 100 s rồi lưu, giờ lùi 3 / 50 / 99 s rồi nạp (vẫn sau mốc gốc) → còn 200 s"
+ ],
+ "p17-10: nhận `kl` không chặn trên": [
+  "quy tắc thời gian: bản lưu có `kl` hỏng (lớn bất thường hay thiếu `gl`), cùng phiên máy → vẫn đúng thật, không hết nghỉ ngay"
  ]
 }

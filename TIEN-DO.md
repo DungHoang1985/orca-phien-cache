@@ -35,6 +35,34 @@ Viết 19/12/2026 19:30 (giờ máy). **Phiên sau: kiểm lại trạng thái t
 - Lỗi lặp lại trong phiên: chú thích trong `chu-cam.ts` chứa đúng cụm cấm (2 lần). Đã chặn bằng máy: `chu-cam.test.ts` quét cả `chu-cam.ts` và trượt.
 - **Chữ trên thẻ đã đổi** (huy hiệu «Chờ thử lại», «Hôm nay đã dùng N lượt.», câu tổng, link nhà tự nhập): **cần chụp lại ảnh** trong `thiet-ke/key-api-ux/anh-that-buoc1/`. Lệnh: `orca plugin shot plugin --panel key-api --scenario key|key-xanh|key-rong|key-loi-kho --width 360|720`. Chỉ chụp khi anh Dũng thu nhỏ Orca; xem TỪNG ảnh trước khi commit.
 - **Bước tiếp:** chụp lại ảnh → gửi Thủy Còi xin xác nhận hẹp đúng SHA mới. PR #12 vẫn nháp, không gộp.
+## BÀN GIAO 19/12/2026 20:35 — PR #9 vòng 5 ĐÃ LÀM: mốc gốc bất biến + 2 NHẸ + 4 lượt phản biện (task_eec2bc7e8202)
+Viết 19/12/2026 20:35 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
+- Đồng hồ bị bắt lần 5 (Codex: bước 1 s + 0,4 s chạy trước mỗi lần lưu → ~500 vòng hết nghỉ sớm). Đã sửa theo hướng đã chốt: mốc gốc `{dai, kd, g}` BẤT BIẾN qua lưu–nạp, chỉ lập mốc mới khi khởi động lại máy hay đồng hồ khởi động vừa đọc được. Bất biến ghi trong «Quy tắc thời gian» (mô tả PR #9) và khóa bằng phép liệt kê 464 chuỗi (có ngủ trong phiên, đồng hồ bước 1 s, tới 500 vòng).
+- Phản biện Opus chỉ đọc 4 lượt (không thấy lập luận): lượt 1 VỪA ngủ trong phiên vẫn dồn qua sàn `con` → miễn sàn khi chênh ≤ ε và chắc cùng phiên; NHẸ đồng hồ «theo giờ» + giờ lùi → `theoGio`. Lượt 2 p17-1 HỞ (với miễn sàn, đặt mốc mới mỗi lần nạp cho cùng kết quả) → p17-1 nay là đúng bản vòng 4; NHẸ khởi động lại không nhận ra → lưu `kl`. Lượt 3 VỪA `kl` mở đường gửi sớm («theo giờ» so với mốc gốc) → lưu `gl`, xét so với lúc lưu; NHẸ `kl` hỏng → chặn `[kd, kd + dai + ε]`. Lượt 4 ĐẠT (chỉ sửa câu chữ).
+- NHẸ Codex: `maTuHet` bỏ dung sai 1 s; liệt kê khởi động lại máy có số cụ thể (280/160/290/290/290 s), «chạy lâu hơn lúc lưu 5 s» phải trừ đúng 5 s.
+- Kiểm: plugin 439/439 (key-api 323), tsc sạch @types/node 22/24/26 (script mới `cong-cu/kiem_tsc.py`), `test_ca_sai_no.py` 10/10, `--kiem-doan` 342 ca (192 có tên, nợ 146); p17-1…10, p16-1…4, 7…12, p12-10, p14-1/10/11 trượt đúng.
+- Lỗi lặp (đồng hồ lần 5) đã chặn bằng máy: phép bất biến N vòng + ca p17-1 (bản vòng 4) + p17-5…10.
+- **Bước tiếp:** Codex xác nhận hẹp đúng SHA mới → gộp → nạp. PR vẫn nháp.
+
+## BÀN GIAO 19/12/2026 — PR #9 vòng 5 (cũ — đã làm, xem mục trên), phiên dừng vì ngữ cảnh (task_b4482710b21f)
+Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien` phải là `f03b3f2` hay mới hơn, `gh pr view 9`) trước khi làm.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
+- Việc: Codex xác nhận hẹp 4 tại `f03b3f2` CHƯA ĐẠT, 1 VỪA + 2 NHẸ. Đọc nguyên văn `C:/Users/Admin/AppData/Local/thuy-coi/giao-viec/kq-codex-xac-nhan-hep-4-key-api-pr9.md`.
+- VỪA (cong.ts `nap`/`napGoc` khoảng dòng 1122–1125 và `xuat`): đồng hồ khởi động bước 1 s + chạy 400 ms trước mỗi lần lưu → qua ~500 lần lưu/nạp hết nghỉ sớm. Gốc: mỗi lần nạp đặt mốc gốc MỚI `{ dai: con, kd: kdNay, g: gNay }` (vòng 4 đã bỏ nhánh giữ mốc cũ vì ca p16-6 «hở» — phép thử 1000 vòng của vòng 4 không có 400 ms chạy TRONG phiên trước khi lưu nên không bắt được). Hướng sửa (điều phối đã chốt): giữ MỐC HẠN gốc bất biến qua lưu/nạp khi không có sự kiện mới (cùng phiên máy: giữ `kd`, `g`, `dai` cũ; `con` chỉ dùng làm sàn), chỉ làm tròn khi hiển thị; ghi bất biến vào «Quy tắc thời gian» trong mô tả PR #9; thêm vào phép liệt kê: N lần lưu/nạp liên tiếp không đổi giờ thì hạn không đổi, với đồng hồ 1 s và có thời gian chạy trong phiên giữa các lần lưu; khôi phục ca cố ý sai «đặt mốc gốc mới mỗi lần nạp» (phải trượt).
+- NHẸ 1 (`maTuHet`, cong.ts ~455): lý do 5xx khi hạn 429 vừa hết — làm theo «Gợi ý khắc phục» trong báo cáo.
+- NHẸ 2 (`chayLuu` trong nghi-loi-key.test.ts ~919–969): độ phủ ca khởi động lại máy chưa khóa hai giới hạn chấp nhận — làm theo «Gợi ý khắc phục».
+- Sau sửa: phản biện chỉ đọc Opus trên diff; kiểm `orca plugin test plugin` + tsc (cấu hình mẫu ở scratchpad phiên trước không còn: dựng lại với `C:/Users/Admin/AppData/Local/Temp/tsc-key-api` và `@types/node` 24/26) qua `cho_may.py`; đẩy, PR vẫn nháp, không gộp; báo worker_done kèm SHA.
+
+## BÀN GIAO 19/12/2026 18:50 — PR #9 vòng 4: quy tắc thời gian qua lưu–nạp (task_d8bef26bf35d)
+Viết 19/12/2026 18:50 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
+- Đồng hồ bị bắt lần 4 (đổi giờ giữa lưu và nạp): viết «Quy tắc thời gian của cổng» trong mô tả PR #9, phản biện Opus chỉ đọc trước khi viết mã (6 VỪA + 3 NHẸ, đã đưa vào quy tắc), rồi mới sửa.
+- Lưu mốc gốc `{dai, kd, g}` + `con` mỗi chuỗi; nạp: đồng hồ khởi động nhỏ hơn lúc lưu → đã khởi động lại máy, t = max(kdNay, giờ − g); ngược lại → cùng phiên, t = kdNay − kd; không đọc được → giờ hệ thống; luôn t ≥ dai − con. Chặn lặp lại: phép liệt kê 88 880 chuỗi (lưu, đổi giờ giữa lưu và nạp, khởi động lại máy) × 4 kiểu đồng hồ.
+- NHẸ: xuất kẹp hạn cả khi còn bậc; 5xx báo `nha_5xx` (502).
+- Phản biện chỉ đọc trên `aacbc6e`: 2 VỪA + 4 NHẸ, đã sửa hết (đợt đã hết vẫn lưu `con`, hạn kiểu cũ không đè, `maTuHet` bỏ hạn cũ, p12-9 khớp 2 chỗ).
+- Kiểm: plugin 430/430, tsc sạch (@types/node 22/24/26), test_ca_sai_no 10/10, kiem-doan 332 ca (nợ 146); p16-1…4, 7…12 và các ca liên quan trượt đúng.
+- **Bước tiếp:** xác nhận hẹp đúng SHA mới → gộp → nạp.
 
 ## BÀN GIAO 19/12/2026 17:30 — PR #9 vòng 3: sửa theo xác nhận hẹp 2 (Codex) + soát bảo mật (Duet) (task_11f8d01fe3cd)
 Viết 19/12/2026 17:30 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
