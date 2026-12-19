@@ -522,7 +522,7 @@ def tach_cong(argv: list[str]) -> tuple[int, list[str]] | None:
 def main(argv: list[str]) -> int:
     t = tach_cong(argv)
     if t is None:
-        print('Số cổng sau --cong phải là số từ 1 đến 65535 (xem thẻ «Cổng» trên bảng Key API).', file=sys.stderr)
+        print('Số cổng sau --cong phải là số từ 1 đến 65535 (xem thẻ «Nâng cao», mục «Đường nội bộ cho OpenCode» trên bảng Key API).', file=sys.stderr)
         return 2
     cong, argv = t
     if len(argv) >= 2 and argv[0] == 'opencode' and '--' in argv:

@@ -1,4 +1,4 @@
-// Chữ để CHÉP ở mục «Cách dùng»: lệnh mở OpenCode và mẫu opencode.json. Bảng hiện đúng chuỗi mà worker chép vào
+// Chữ để CHÉP ở thẻ «OpenCode»: lệnh mở OpenCode và mẫu opencode.json. Bảng hiện đúng chuỗi mà worker chép vào
 // clipboard (cùng hàm), nên «thấy gì chép nấy». Mã thuần, không nhập `node:` (bảng dùng). Không chứa bí mật: token nội
 // bộ đi qua biến môi trường do goi_cong.py đặt.
 

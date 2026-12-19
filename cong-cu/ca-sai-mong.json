@@ -735,5 +735,45 @@
  ],
  "p18-6: không có uptime lúc nạp thì chỉ theo mốc gốc (đổi giờ trước lưu làm gửi sớm, ô 28)": [
   "quy tắc thời gian: bảng trạng thái (cong-cu/bang-trang-thai-thoi-gian.md) — {nạp ngay, khởi động lại plugin, khởi động lại máy} × đổi giờ {trước lưu, giữa lưu–nạp, sau nạp} × {0, ±120 s, ±2 h} × 8 kiểu mốc lưu × {uptime đúng, bước 1 s, có/không ngủ, không có uptime, uptime hỏng chỉ lúc nạp}"
+ ],
+ "xn-6: kiểm tra nhanh OpenCode không nói chưa có token": [
+  "kiemNhanh: key, đường nội bộ, dự án — mỗi trạng thái một câu đúng"
+ ],
+ "b2-1: câu tổng chỉ tới thẻ cũ «Cổng»": [
+  "chữ dẫn đường: «thẻ «…»» và «mục «…»» chỉ tới thẻ, mục đang có"
+ ],
+ "b2-2: goi_cong.py chỉ tới thẻ cũ «Cổng»": [
+  "chữ dẫn đường: «thẻ «…»» và «mục «…»» chỉ tới thẻ, mục đang có"
+ ],
+ "b2-3: bỏ câu tổng trên thanh thẻ": [
+  "bước 2: bốn thẻ đúng thứ tự, mở đầu ở «Key của tôi»; câu tổng nằm trên thanh thẻ",
+  "thẻ Key: câu tổng hiện ở đầu; chi tiết kỹ thuật (mã 429, %) chỉ hiện khi mở «Xem chi tiết»"
+ ],
+ "b2-4: thẻ đã lưu tên cũ không lùi về thẻ đầu": [
+  "bước 2: thẻ đã lưu là tên cũ («cong») thì mở «Key của tôi»; tên còn đúng thì mở thẻ đó"
+ ],
+ "b2-5: mục Nâng cao mở sẵn": [
+  "bước 2: Cổng, Chuỗi, Nhà khác, tải tin và gỡ chặn chỉ ở «Nâng cao», trong khung thu gọn"
+ ],
+ "b2-6: bảng Key miễn phí ẩn khi tắt tải tin": [
+  "bước 2: «Key miễn phí» hiện bảng dữ liệu đang có cả khi tắt tải tin; tin từ mạng trong khung thu gọn cuối thẻ"
+ ],
+ "b2-7: tin từ mạng không thu gọn": [
+  "bước 2: «Key miễn phí» hiện bảng dữ liệu đang có cả khi tắt tải tin; tin từ mạng trong khung thu gọn cuối thẻ"
+ ],
+ "b2-8: kiểm tra nhanh đếm cả key đang nghỉ": [
+  "kiemNhanh: key, đường nội bộ, dự án — mỗi trạng thái một câu đúng"
+ ],
+ "b2-9: chuỗi mac-dinh gợi ý bật sẵn chuyển nhà": [
+  "bước 2: worker mới cài, mở «Nâng cao» → mọi chuỗi gợi ý đều TẮT «Cho sang nhà khác khi lỗi»"
+ ],
+ "b2-10: Nhà khác còn ở thẻ Key của tôi": [
+  "bước 2: Cổng, Chuỗi, Nhà khác, tải tin và gỡ chặn chỉ ở «Nâng cao», trong khung thu gọn"
+ ],
+ "b2-11: kiểm tra nhanh chỉ 2 dòng": [
+  "bước 2: thẻ «OpenCode» có kiểm tra nhanh 3 dòng và hai khối chép; thẻ «Key của tôi» chỉ chỉ đường sang"
+ ],
+ "b2-12: Đổi token còn ở thẻ OpenCode": [
+  "bước 2: Cổng, Chuỗi, Nhà khác, tải tin và gỡ chặn chỉ ở «Nâng cao», trong khung thu gọn"
  ]
 }

@@ -72,11 +72,11 @@ const requests = (them: Record<string, unknown> = {}) =>
     ...them
   }) as any
 
-const the = (ten: string, moBuoc3 = false) => ({ plugin: { 'keyApi.theMoDau': ten, 'keyApi.moBuoc3': moBuoc3 } })
+const the = (ten: string, them: Record<string, unknown> = {}) => ({ plugin: { 'keyApi.theMoDau': ten, ...them } })
+const moHet = { 'keyApi.ncMo': { cong: true, chuoi: true, nhaKhac: true, tin: true } }
 
 export default defineCheck({
   'key': { requests: requests() },
-  'key-buoc-3': { requests: requests(), persisted: the('key', true) },
   // Câu tổng màu xanh: mọi key dùng được (DE-XUAT.md §3).
   'key-xanh': { requests: requests({ 'key.ds': { khoa: null, keys: [keys[0], key('e', { nha: 'groq', nhan: 'groq 2', che: '…T7aa' })] } }) },
   'key-rong': {
@@ -91,9 +91,12 @@ export default defineCheck({
       'cong.trangThai': { ...cong, khoa: 'khong_bao_ve', dangNghe: false, diaChi: null, coToken: false }
     })
   },
-  'cong': { requests: requests(), persisted: the('cong') },
-  'cong-loi': { requests: requests({ 'cong.trangThai': { ...cong, dangNghe: false, diaChi: null, loi: 'cong_dang_ban' } }), persisted: the('cong') },
-  'chuoi': { requests: requests(), persisted: the('chuoi') },
+  'opencode': { requests: requests(), persisted: the('opencode') },
+  'opencode-chua-chay': { requests: requests({ 'cong.trangThai': { ...cong, dangNghe: false, diaChi: null, loi: 'cong_dang_ban' } }), persisted: the('opencode') },
+  'nang-cao': { requests: requests(), persisted: the('nang-cao') },
+  'nang-cao-mo': { requests: requests(), persisted: the('nang-cao', moHet) },
+  'nang-cao-loi': { requests: requests({ 'cong.trangThai': { ...cong, dangNghe: false, diaChi: null, loi: 'cong_dang_ban' } }), persisted: the('nang-cao', { 'keyApi.ncMo': { cong: true } }) },
   'km': { requests: requests(), persisted: the('km') },
-  'km-tat': { requests: requests({ 'km.ds': { bat: false, tin: [], loc: trangThaiLocRong() } }), persisted: the('km') }
+  'km-tin': { requests: requests(), persisted: the('km', { 'keyApi.tinMo': true }) },
+  'km-tat': { requests: requests({ 'km.ds': { bat: false, tin: [], loc: trangThaiLocRong() } }), persisted: the('km', { 'keyApi.tinMo': true }) }
 })

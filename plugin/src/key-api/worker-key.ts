@@ -396,7 +396,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       return { ok: false, ma: kq.ma }
     }
     // Chưa có token nội bộ thì tạo luôn: không có token mọi yêu cầu tới cổng bị từ chối, người dùng không biết phải
-    // sang thẻ «Cổng» bấm «Đổi token» (kiểm mù PR #7, VỪA 1). Tạo lỗi: key vẫn đã lưu, báo mã để bảng hướng dẫn.
+    // sang mục cổng bấm «Đổi token» (kiểm mù PR #7, VỪA 1). Tạo lỗi: key vẫn đã lưu, báo mã để bảng hướng dẫn.
     let maToken: string | undefined
     if (!kho.coToken && kho.baoVe.ok) {
       const t = await kho.doiToken().catch(() => ({ ok: false, ma: 'loi_noi_bo' }))

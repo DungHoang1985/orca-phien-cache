@@ -1,4 +1,4 @@
-// Danh sách model đề xuất (gợi ý mặc định, anh sửa được trên thẻ «Chuỗi»).
+// Danh sách model đề xuất (gợi ý mặc định, anh sửa được ở thẻ «Nâng cao», mục «Thứ tự đổi model (chuỗi)»).
 // CHỈ dùng tên đã đối chiếu trên trang chính thức ngày 18/12/2026 (TIEN-DO.md, bàn giao ~23:30). Bản Muse đề xuất
 // (docs/key-api/model-de-xuat-muse-18-12.json) có nhiều tên SAI: không chép từ đó (danh sách TEN_SAI_DA_BIET bên dưới
 // được phép thử chặn).

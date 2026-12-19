@@ -10,6 +10,17 @@ import { coChuCam } from './chu-cam'
 let panel: TestPanel | undefined
 afterEach(() => panel?.unmount())
 
+/** Mở một mục thu gọn của thẻ «Nâng cao» (bước 2: Cổng, Chuỗi, Nhà khác, tải tin/gỡ chặn nay nằm ở đây). */
+async function moNangCao(p: TestPanel, muc: keyof typeof panelModule.MUC_NANG_CAO) {
+  await p.select({ type: 'Tabs' }, 'nang-cao')
+  await p.toggle({ type: 'Collapsible', label: panelModule.MUC_NANG_CAO[muc] })
+}
+/** Mở khung «Tin khuyến mại mới từ mạng» ở thẻ «Key miễn phí». */
+async function moTin(p: TestPanel) {
+  await p.select({ type: 'Tabs' }, 'km')
+  await p.toggle({ type: 'Collapsible', label: 'Tin khuyến mại mới từ mạng' })
+}
+
 const NOW = Date.now()
 const locTot: TrangThaiLoc = { ...apBlocklist(trangThaiLocRong(), { ok: true, domains: ['xau.example'] }, NOW), watch: { luc: NOW, muc: [] } }
 const tin = [
@@ -71,7 +82,7 @@ test('panel không gọi openExternal lúc nạp; bấm link chính chủ thì m
   const h = host()
   h.respond('shell.openExternal', { opened: false, reason: 'cancelled' })
   panel = await mount(panelModule, { host: h })
-  await panel.select({ type: 'Tabs' }, 'km')
+  await moTin(panel)
   assert.equal(h.callsOf('shell.openExternal').length, 0)
   const nut = panel.findAll({ text: 'Mở trang' })
   assert.equal(nut.length, 2)
@@ -85,7 +96,7 @@ test('panel không gọi openExternal lúc nạp; bấm link chính chủ thì m
 test('tin cũ, rồi tên miền của nó vào blocklist: bấm không mở (xét lại lúc bấm, không dùng màu đã lưu)', async () => {
   const h = host()
   panel = await mount(panelModule, { host: h })
-  await panel.select({ type: 'Tabs' }, 'km')
+  await moTin(panel)
   // Worker vừa ghi trạng thái lọc mới: moi.example vào blocklist.
   await storage.set('keyApi.km.loc', apBlocklist(locTot, { ok: true, domains: ['xau.example', 'moi.example'] }, NOW + 1) as any)
   await panel.settled()
@@ -101,7 +112,7 @@ test('tin cũ, rồi tên miền của nó vào blocklist: bấm không mở (x�
 test('mở link khi danh sách chưa xác minh (chưa tải lần nào): chỉ link chính chủ', async () => {
   const h = host({}, { 'keyApi.km.loc': trangThaiLocRong() })
   panel = await mount(panelModule, { host: h })
-  await panel.select({ type: 'Tabs' }, 'km')
+  await moTin(panel)
   await panel.press(panel.findAll({ text: 'Mở trang' })[1])
   assert.equal(h.callsOf('shell.openExternal').length, 0)
   await panel.press(panel.findAll({ text: 'Mở trang' })[0])
@@ -118,7 +129,7 @@ test('kho bị khóa: bảng hiện lý do, nút Thêm và Đổi token bị t�
   // Thẻ Key (mở đầu): nút «Lưu key» tắt và nói lý do ngay cạnh nút.
   assert.equal(panel.find({ type: 'Button', text: 'Lưu key' })?.props.disabled, true)
   assert.ok(JSON.stringify(panel.tree()).includes('Chưa lưu được'))
-  await panel.select({ type: 'Tabs' }, 'cong')
+  await moNangCao(panel, 'cong')
   assert.ok(panel.summary().some((x) => x.includes('Đã khóa kho key và cổng')))
   assert.equal(panel.find({ text: 'Đổi token' })?.props.disabled, true)
 })
@@ -155,7 +166,7 @@ function hostGhi(them: Record<string, unknown> = {}) {
 test('điểm 13: thêm model nhà B vào chuỗi rồi bật dự phòng: chuoi.dat nhận cả hai đích và cả hai nhà', async () => {
   const { h, nhan } = hostGhi()
   panel = await mount(panelModule, { host: h })
-  await panel.select({ type: 'Tabs' }, 'chuoi')
+  await moNangCao(panel, 'chuoi')
   await panel.press({ type: 'Button', text: 'Thêm vào chuỗi' })
   assert.deepEqual(nhan.at(-1), { ten: 'chuoi.dat', input: { ten: 'mac-dinh', dich: ['openrouter/m:free', 'groq/llama'], nhomDuPhong: null } })
 })
@@ -176,7 +187,7 @@ test('chọn model thứ hai trong ba, thêm vào chuỗi, bấm thêm lần n�
     }
   })
   panel = await mount(panelModule, { host: h })
-  await panel.select({ type: 'Tabs' }, 'chuoi')
+  await moNangCao(panel, 'chuoi')
   await panel.select({ label: 'Thêm model vào chuoi:mac-dinh' }, 'groq/b')
   await panel.press({ type: 'Button', text: 'Thêm vào chuỗi' })
   assert.deepEqual(nhan.at(-1), ['openrouter/m:free', 'groq/b'])
@@ -199,7 +210,7 @@ test('điểm 13: bật dự phòng gửi nhóm nhận gồm mọi nhà trong ch
     }
   })
   panel = await mount(panelModule, { host: h })
-  await panel.select({ type: 'Tabs' }, 'chuoi')
+  await moNangCao(panel, 'chuoi')
   await panel.toggle({ label: 'Cho groq nhận' })
   assert.deepEqual(nhan.at(-1), { ten: 'chuoi.dat', input: { ten: 'c', dich: ['openrouter/m:free', 'groq/llama'], nhomDuPhong: ['openrouter'] } })
 })
@@ -207,7 +218,7 @@ test('điểm 13: bật dự phòng gửi nhóm nhận gồm mọi nhà trong ch
 test('điểm 13: lưu ngân sách, đặt giới hạn ngày cho key, gỡ chặn tên miền: đi qua đúng lệnh', async () => {
   const { h, nhan } = hostGhi()
   panel = await mount(panelModule, { host: h })
-  await panel.select({ type: 'Tabs' }, 'cong')
+  await moNangCao(panel, 'cong')
   await panel.type({ label: 'Toàn cổng' }, '7', { replace: true })
   await panel.press({ type: 'Button', text: 'Lưu ngân sách' })
   assert.deepEqual(nhan.at(-1), { ten: 'cong.nganSach', input: { key: 500, nha: 1000, tong: 7 } })
@@ -216,7 +227,7 @@ test('điểm 13: lưu ngân sách, đặt giới hạn ngày cho key, gỡ ch�
   await panel.type({ label: 'Giới hạn lượt/ngày Groq 1' }, '40')
   await panel.press({ type: 'Button', text: 'Đặt giới hạn' })
   assert.deepEqual(nhan.at(-1), { ten: 'key.gioiHan', input: { id: 'a', gioiHanNgay: 40 } })
-  await panel.select({ type: 'Tabs' }, 'km')
+  await moNangCao(panel, 'tin')
   await panel.type({ label: 'Gỡ chặn tên miền' }, 'Xau.Example')
   await panel.press({ type: 'Button', text: 'Gỡ chặn' })
   assert.deepEqual(nhan.at(-1), { ten: 'km.goChan', input: { domain: 'xau.example' } })
@@ -232,7 +243,7 @@ test('NHẸ 7: một lệnh lỗi (key.ds) không làm trống các thẻ khác 
       }
     })
   })
-  await panel.select({ type: 'Tabs' }, 'cong')
+  await moNangCao(panel, 'cong')
   const s = JSON.stringify(panel.tree())
   assert.ok(s.includes('đang nghe 127.0.0.1:3101'), 'thẻ Cổng trống vì key.ds lỗi')
   assert.ok(s.includes('Không hỏi được worker'))
@@ -251,11 +262,10 @@ test('Duet 4: cổng chưa chạy → Bước 3 lấy số cổng trong Cài đ�
     host: host({ 'cong.trangThai': { khoa: null, dangNghe: false, diaChi: null, loi: null, coToken: false, congCaiDat: 4567, luotHomNay: 0, nganSach: { key: 1, nha: 1, tong: 1 }, conTong: 1 } })
   })
   const s = JSON.stringify(panel.tree())
-  assert.ok(s.includes('127.0.0.1:4567'))
   // Lệnh OpenCode truyền đúng cổng theo Cài đặt (kiểm mù PR #8, VỪA): không để goi_cong.py tự gọi 3101.
   assert.ok(s.includes('goi_cong.py\\" --cong 4567 opencode -- opencode'), 'lệnh OpenCode không mang cổng theo Cài đặt')
   assert.equal(s.includes('3101'), false)
-  assert.ok(s.includes('Chưa có token nội bộ'), 'không nói chưa có token')
+  assert.ok(s.includes('Đường nội bộ cho OpenCode chưa chạy'), 'kiểm tra nhanh không nói đường nội bộ chưa chạy')
 })
 
 test('Sonnet 2: Bước 3 có mẫu cấu hình OpenCode đủ npm, options, models; chạy ở thư mục dự án của người dùng', async () => {
@@ -267,7 +277,7 @@ test('Sonnet 2: Bước 3 có mẫu cấu hình OpenCode đủ npm, options, mod
 
 test('Duet 5: thẻ Cổng nói rõ lưu key kế tiếp sau «Thu hồi» sẽ tạo token mới', async () => {
   panel = await mount(panelModule, { host: host() })
-  await panel.select({ type: 'Tabs' }, 'cong')
+  await moNangCao(panel, 'cong')
   assert.ok(JSON.stringify(panel.tree()).includes('sẽ tự tạo token mới'))
 })
 
@@ -288,7 +298,7 @@ function hostXacNhan(traVe: { ok: boolean; ma?: string }, docLaiDuoc: boolean) {
 
 test('lượt 3 (audit-confirm-readback): worker trả {ok, cho_xac_minh} → bảng báo CHỜ xác minh, không báo «Đã xác nhận»', async () => {
   panel = await mount(panelModule, { host: hostXacNhan({ ok: true, ma: 'cho_xac_minh' }, false) })
-  await panel.select({ type: 'Tabs' }, 'key')
+  await moNangCao(panel, 'nhaKhac')
   await panel.press({ type: 'Button', text: 'Xác nhận gửi key tới api.vidu.com' })
   const s = JSON.stringify(panel.tree())
   assert.equal(s.includes('Đã xác nhận gửi key'), false)
@@ -297,12 +307,12 @@ test('lượt 3 (audit-confirm-readback): worker trả {ok, cho_xac_minh} → b�
 
 test('lượt 3 (audit-confirm-readback): worker trả ok trơn mà bảng đọc lại CHƯA thấy đúng URL → vẫn báo chờ; đọc lại đúng URL → «Đã xác nhận»', async () => {
   panel = await mount(panelModule, { host: hostXacNhan({ ok: true }, false) })
-  await panel.select({ type: 'Tabs' }, 'key')
+  await moNangCao(panel, 'nhaKhac')
   await panel.press({ type: 'Button', text: 'Xác nhận gửi key tới api.vidu.com' })
   assert.equal(JSON.stringify(panel.tree()).includes('Đã xác nhận gửi key'), false)
   panel.unmount()
   panel = await mount(panelModule, { host: hostXacNhan({ ok: true }, true) })
-  await panel.select({ type: 'Tabs' }, 'key')
+  await moNangCao(panel, 'nhaKhac')
   await panel.press({ type: 'Button', text: 'Xác nhận gửi key tới api.vidu.com' })
   assert.ok(JSON.stringify(panel.tree()).includes('Đã xác nhận gửi key tới https://api.vidu.com/v1'))
 })
@@ -317,8 +327,8 @@ test('khối mã: opencode.json giữ xuống dòng, lệnh mang đường dẫn
   panel = await mount(panelModule, {
     host: host({ 'cong.trangThai': { khoa: null, dangNghe: true, diaChi: '127.0.0.1:3101', loi: null, coToken: true, congCaiDat: 3101, goiCong: 'E:\\noi khac\\cong-cu\\key-api\\goi_cong.py', luotHomNay: 0, nganSach: { key: 1, nha: 1, tong: 1 }, conTong: 1 } })
   })
-  assert.equal(panel.findAll({ type: 'CodeView' }).length, 0, 'Bước 3 gấp lại lúc mở bảng: ô dán key nằm trong tầm mắt')
-  await panel.toggle({ type: 'Collapsible', label: /^Bước 3/ })
+  assert.equal(panel.findAll({ type: 'CodeView' }).length, 0, 'thẻ đầu có khối mã: ô dán key phải nằm trong tầm mắt')
+  await panel.select({ type: 'Tabs' }, 'opencode')
   const khoi = panel.findAll({ type: 'CodeView' }).map((e: any) => e.props.code as string)
   assert.equal(khoi.length, 2)
   assert.equal(khoi[1], 'python "E:\\noi khac\\cong-cu\\key-api\\goi_cong.py" --cong 3101 opencode -- opencode')
@@ -331,7 +341,7 @@ test('nút «Chép»: gọi worker theo mục, báo «Đã chép» cạnh đúng
   const goi: unknown[] = []
   let ok = true
   panel = await mount(panelModule, { host: host({ 'huongDan.chep': (i: unknown) => (goi.push(i), ok ? { ok: true } : { ok: false, ma: 'chep_loi' }) }) })
-  await panel.toggle({ type: 'Collapsible', label: /^Bước 3/ })
+  await panel.select({ type: 'Tabs' }, 'opencode')
   await panel.press({ type: 'Button', text: 'Chép nội dung tệp' })
   await panel.settled()
   assert.deepEqual(goi, [{ muc: 'json' }])
@@ -393,7 +403,7 @@ test('chưa hỏi được cổng thì không cho chép lệnh (chữ đang hi�
       }
     })
   })
-  await panel.toggle({ type: 'Collapsible', label: /^Bước 3/ })
+  await panel.select({ type: 'Tabs' }, 'opencode')
   assert.equal(panel.find({ type: 'Button', text: 'Chép lệnh' })?.disabled, true)
   assert.equal(panel.find({ type: 'Button', text: 'Chép nội dung tệp' })?.disabled, false)
 })
@@ -414,7 +424,7 @@ test('bảng key: bị từ chối nhưng lượt khác vừa gọi được →
 test('thẻ Chuỗi: thêm model lỗi thì ô giữ chữ để sửa; thêm được thì xóa', async () => {
   let ok = false
   panel = await mount(panelModule, { host: host({ 'model.dat': () => (ok ? { ok: true } : { ok: false, ma: 'model_sai' }) }) })
-  await panel.select({ type: 'Tabs' }, 'chuoi')
+  await moNangCao(panel, 'chuoi')
   const o = () => panel!.find({ type: 'Input', label: 'Thêm model (nhà/model)' })!.props.value
   await panel.type({ type: 'Input', label: 'Thêm model (nhà/model)' }, 'groq/sai')
   await panel.press({ type: 'Button', text: 'Thêm' })
@@ -426,7 +436,7 @@ test('thẻ Chuỗi: thêm model lỗi thì ô giữ chữ để sửa; thêm đ
 
 test('thẻ Khuyến mại: không có dòng lệnh cho lập trình viên, không in nguyên link dài (tràn ngang khung hẹp)', async () => {
   panel = await mount(panelModule, { host: host() })
-  await panel.select({ type: 'Tabs' }, 'km')
+  await moTin(panel)
   const chu = panel.findAll({ type: 'Text' }).map((t) => t.text)
   assert.equal(chu.some((x) => x.includes('python -I')), false)
   assert.equal(chu.some((x) => x.startsWith('https://')), false)
@@ -435,7 +445,7 @@ test('thẻ Khuyến mại: không có dòng lệnh cho lập trình viên, khô
 
 test('thẻ Khuyến mại: lý do chặn link ở dòng chữ riêng, không nhét vào huy hiệu cạnh nút (tràn ngang khung hẹp)', async () => {
   panel = await mount(panelModule, { host: host() })
-  await panel.select({ type: 'Tabs' }, 'km')
+  await moTin(panel)
   assert.ok(panel.findAll({ type: 'Text' }).some((t) => t.text.startsWith('www.youtube.com · ')), 'phải hiện lý do')
   assert.equal(panel.findAll({ type: 'Badge' }).some((b) => b.text.includes('www.youtube.com')), false)
 })
@@ -546,7 +556,7 @@ test('chữ cấm: bảng vẽ ra ở mọi thẻ không nói «kho mật khẩu
   const k = (id: string, them: Record<string, unknown>) => ({ id, nha: 'groq', nhan: id, che: '…wxyz', bat: true, them: NOW, matKhoa: false, phanTram: null, so429: 0, luot: 1, maLoi: null, nghiDen: null, cham90: false, nghiVi: null, nghiModel: null, thuDuoc: true, ...them })
   const keys = [k('xoa', { bat: false, choXoa: true }), k('mat', { matKhoa: true }), k('sai', { maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: den }), k('tien', { maLoi: 'nha_402', nghiVi: 'nha_402', nghiDen: den }), k('tat', { bat: false }), k('ok', {})]
   panel = await mount(panelModule, { host: host({ 'key.ds': { khoa: null, keys } }) })
-  for (const the of ['key', 'cong', 'chuoi', 'km']) {
+  for (const the of panelModule.CAC_THE.map((t) => t.value)) {
     await panel.select({ type: 'Tabs' }, the)
     // Dò trên CHỮ của từng nút (mỗi chuỗi một dòng), không trên chuỗi JSON: JSON biến xuống dòng thành «\n» dạng chữ
     // làm mẫu `\s+` không khớp (phản biện PR #12).
@@ -613,4 +623,134 @@ test('khung key: «Thử key» ẩn với key chờ xóa và key mất trong kho
   assert.equal(panel.findAll({ type: 'Button', text: 'Thử key' }).length, 3, '«Thử key» hiện ở key không thể thử')
   assert.ok(panel.find({ type: 'Text', text: 'Hôm nay đã dùng 12 lượt.' }))
   assert.deepEqual(panel.findAll({ type: 'Badge' }).map((b) => b.text), ['Đang xóa', 'Cần bạn xử lý', 'Dùng được', 'Chờ thử lại', 'Chờ thử lại'])
+})
+
+// ---------- Bước 2 (DE-XUAT.md §3, §4.3, §4.4, §6): bố cục 4 thẻ ----------
+
+/** Nhãn các thẻ theo thứ tự trong cây. */
+function nhanThe(p: TestPanel): string[] {
+  const ra: string[] = []
+  const di = (x: any) => {
+    if (!x || typeof x !== 'object') return
+    if (x.type === 'Tab') ra.push(x.props.label)
+    for (const c of Array.isArray(x) ? x : (x.children ?? [])) di(c)
+  }
+  di(p.tree())
+  return ra
+}
+
+test('bước 2: bốn thẻ đúng thứ tự, mở đầu ở «Key của tôi»; câu tổng nằm trên thanh thẻ', async () => {
+  panel = await mount(panelModule, { host: host() })
+  assert.deepEqual(nhanThe(panel), ['Key của tôi', 'Key miễn phí', 'OpenCode', 'Nâng cao'])
+  assert.ok(panel.find({ type: 'Button', text: 'Lưu key' }), 'mở bảng không thấy ngay ô lưu key')
+  const s = JSON.stringify(panel.tree())
+  const iTong = s.indexOf('Bạn có 1 key')
+  assert.ok(iTong >= 0 && iTong < s.indexOf('"Tabs"'), 'câu tổng không ở trên thanh thẻ')
+  // Thẻ khác vẫn thấy câu tổng (ở trên thanh thẻ, không nằm trong thẻ «Key của tôi»).
+  await panel.select({ type: 'Tabs' }, 'nang-cao')
+  assert.ok(panel.find({ type: 'Callout', text: /^Bạn có 1 key/ }), 'sang thẻ khác mất câu tổng')
+})
+
+test('bước 2: thẻ đã lưu là tên cũ («cong») thì mở «Key của tôi»; tên còn đúng thì mở thẻ đó', async () => {
+  panel = await mount(panelModule, { host: host(), persisted: { plugin: { 'keyApi.theMoDau': 'cong' } } } as any)
+  assert.ok(panel.find({ type: 'Button', text: 'Lưu key' }), 'thẻ cũ «cong» làm bảng trống')
+  // Không đưa tên thẻ không có cho Orca (bộ vẽ thử tự lùi về thẻ đầu, Orca bản khác chưa chắc).
+  assert.equal(panel.find({ type: 'Tabs' })?.props.defaultValue, 'key', 'đưa tên thẻ cũ cho Tabs')
+  panel.unmount()
+  panel = await mount(panelModule, { host: host(), persisted: { plugin: { 'keyApi.theMoDau': 'opencode' } } } as any)
+  assert.equal(panel.findAll({ type: 'CodeView' }).length, 2, 'không mở đúng thẻ OpenCode')
+  assert.equal(panel.find({ type: 'Button', text: 'Lưu key' }), null)
+})
+
+test('bước 2: Cổng, Chuỗi, Nhà khác, tải tin và gỡ chặn chỉ ở «Nâng cao», trong khung thu gọn', async () => {
+  panel = await mount(panelModule, { host: hostGhi().h })
+  const nut = ['Đổi token', 'Thu hồi', 'Lưu ngân sách', 'Thêm vào chuỗi', 'Nhà khác…', 'Kiểm ngay', 'Nhận bản mới', 'Gỡ chặn']
+  for (const the of ['key', 'km', 'opencode']) {
+    await panel.select({ type: 'Tabs' }, the)
+    for (const n of nut) assert.equal(panel.find({ type: 'Button', text: n }), null, `thẻ ${the} còn nút «${n}»`)
+  }
+  await panel.select({ type: 'Tabs' }, 'nang-cao')
+  assert.ok(panel.find({ type: 'Text', text: /^Bình thường bạn không cần mở thẻ này/ }))
+  for (const n of nut) assert.equal(panel.find({ type: 'Button', text: n }), null, `«${n}» không nằm trong khung thu gọn`)
+  for (const muc of Object.keys(panelModule.MUC_NANG_CAO) as (keyof typeof panelModule.MUC_NANG_CAO)[])
+    await panel.toggle({ type: 'Collapsible', label: panelModule.MUC_NANG_CAO[muc] })
+  for (const n of nut) assert.ok(panel.find({ type: 'Button', text: n }), `mở hết «Nâng cao» mà không thấy «${n}»`)
+})
+
+test('bước 2: «Key miễn phí» hiện bảng dữ liệu đang có cả khi tắt tải tin; tin từ mạng trong khung thu gọn cuối thẻ', async () => {
+  panel = await mount(panelModule, { host: host({ 'km.ds': { bat: false, tin: [], loc: locTot } }) })
+  await panel.select({ type: 'Tabs' }, 'km')
+  assert.ok(panel.findAll({ type: 'Button', text: 'Đăng ký' }).length > 0, 'tắt tải tin làm mất bảng dữ liệu đang có')
+  assert.ok(panel.find({ type: 'Text', text: /^Nhà cho dùng AI miễn phí hoặc tặng tín dụng/ }))
+  panel.unmount()
+  panel = await mount(panelModule, { host: host() })
+  await panel.select({ type: 'Tabs' }, 'km')
+  assert.equal(panel.find({ type: 'Button', text: 'Mở trang' }), null, 'tin từ mạng không nằm trong khung thu gọn')
+  await panel.toggle({ type: 'Collapsible', label: 'Tin khuyến mại mới từ mạng' })
+  assert.equal(panel.findAll({ type: 'Button', text: 'Mở trang' }).length, 2)
+  // Khung tin đứng sau bảng dữ liệu.
+  const s = JSON.stringify(panel.tree())
+  assert.ok(s.indexOf('Nhà cho dùng AI miễn phí') < s.indexOf('Tin khuyến mại mới từ mạng'))
+})
+
+test('bước 2: thẻ «OpenCode» có kiểm tra nhanh 3 dòng và hai khối chép; thẻ «Key của tôi» chỉ chỉ đường sang', async () => {
+  panel = await mount(panelModule, { host: host() })
+  assert.ok(panel.find({ type: 'Text', text: 'Bước 3 — Dùng với OpenCode: mở thẻ «OpenCode».' }))
+  await panel.select({ type: 'Tabs' }, 'opencode')
+  const dong = panel.findAll({ type: 'Text', text: /^[✓!?] / }).map((t) => t.text)
+  assert.equal(dong.length, 3, `kiểm tra nhanh phải 3 dòng: ${dong.join(' | ')}`)
+  assert.equal(panel.findAll({ type: 'CodeView' }).length, 2)
+  assert.ok(panel.find({ type: 'Button', text: 'Chép nội dung tệp' }) && panel.find({ type: 'Button', text: 'Chép lệnh' }))
+})
+
+test('kiemNhanh: key, đường nội bộ, dự án — mỗi trạng thái một câu đúng', () => {
+  const den = NOW + 5 * 60_000
+  const k = (id: string, them: Record<string, unknown> = {}) =>
+    ({ id, nha: 'groq', nhan: id, che: '…wxyz', bat: true, them: NOW, matKhoa: false, phanTram: null, so429: 0, luot: 1, maLoi: null, nghiDen: null, cham90: false, nghiVi: null, nghiModel: null, thuDuoc: true, ...them }) as any
+  const cong = { khoa: null, dangNghe: true, diaChi: '127.0.0.1:3101', loi: null, coToken: true, congCaiDat: 3101, luotHomNay: 0, nganSach: { key: 1, nha: 1, tong: 1 }, conTong: 1 } as any
+  const kn = (keys: any[] | null, c: any = cong, khoa: string | null = null) => panelModule.kiemNhanh(keys ? { khoa, keys } : null, c)
+  const tot = kn([k('a'), k('b', { nghiDen: den })])
+  assert.deepEqual(tot.map((d) => d.ok), [true, true, null])
+  assert.ok(tot[0].chu.startsWith('Có 1 key dùng được') && tot[1].chu.includes('đang chạy'))
+  assert.ok(tot[2].chu.includes('Bước 1'), 'dòng dự án không nói việc cần làm')
+  assert.equal(kn([])[0].ok, false)
+  assert.ok(kn([])[0].chu.includes('«Key của tôi»'))
+  assert.equal(kn([k('n', { nghiDen: den })])[0].ok, false, 'key đang nghỉ bị tính là dùng được ngay')
+  assert.equal(kn([k('a')], cong, 'kho_khoa')[0].ok, false)
+  assert.equal(kn(null)[0].ok, null)
+  assert.equal(kn([k('a')], null)[1].ok, null)
+  const chuaChay = kn([k('a')], { ...cong, dangNghe: false, diaChi: null })[1]
+  assert.equal(chuaChay.ok, false)
+  // Đã có key thì không đoán «do chưa có key» (Muse soát chữ bước 2); chưa có key thì nói thêm key.
+  assert.ok(chuaChay.chu.includes('mục «Đường nội bộ cho OpenCode»') && !chuaChay.chu.includes('chưa có key'))
+  assert.ok(kn([], { ...cong, dangNghe: false, diaChi: null })[1].chu.includes('chưa có key'))
+  assert.ok(kn([k('a')], { ...cong, dangNghe: false, diaChi: null, loi: 'cong_dang_ban' })[1].chu.includes('chương trình khác đang nghe'))
+  const tk = kn([k('a')], { ...cong, coToken: false })[1]
+  assert.equal(tk.ok, false, 'đang chạy mà thiếu token bị báo ✓')
+  assert.ok(tk.chu.includes('«Đổi token»'))
+  assert.equal(kn([k('a')], { ...cong, khoa: 'kho_khoa', dangNghe: false })[1].ok, false)
+})
+
+/** Lỗi đã gặp: đổi tên/gộp thẻ mà câu chữ còn chỉ tới thẻ cũ (thẻ «Cổng», «Chuỗi», «Nhà khác»). Mọi «thẻ «X»» trong mã
+ *  bảng, worker và goi_cong.py phải là nhãn thẻ đang có; mọi «mục «Y»» phải là mục của «Nâng cao». */
+test('chữ dẫn đường: «thẻ «…»» và «mục «…»» chỉ tới thẻ, mục đang có', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs')
+  const { join, dirname } = await import('node:path')
+  const { fileURLToPath } = await import('node:url')
+  const dir = dirname(fileURLToPath(import.meta.url))
+  const tep = [
+    ...readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f)).map((f) => join(dir, f)),
+    join(dir, '..', '..', '..', 'cong-cu', 'key-api', 'goi_cong.py')
+  ]
+  const the = new Set<string>(panelModule.CAC_THE.map((t) => t.label))
+  const muc = new Set<string>(Object.values(panelModule.MUC_NANG_CAO))
+  const sai: string[] = []
+  let dem = 0
+  for (const f of tep) {
+    const s = readFileSync(f, 'utf8')
+    for (const m of s.matchAll(/[tT]hẻ «([^»]+)»/g)) (dem++, the.has(m[1]) || sai.push(`${f}: thẻ «${m[1]}»`))
+    for (const m of s.matchAll(/mục «([^»]+)»/g)) (dem++, muc.has(m[1]) || sai.push(`${f}: mục «${m[1]}»`))
+  }
+  assert.deepEqual(sai, [])
+  assert.ok(dem >= 10, `quét được quá ít chỗ (${dem}): mẫu dò hỏng?`)
 })

@@ -67,9 +67,27 @@ export const kqDong = atom<Record<string, { tone: Tone; chu: string }>>({})
 const xoaChoAtom = atom<string | null>(null)
 /** Khung «Xem chi tiết» của từng key đang mở (theo id). */
 export const chiTietMo = atom<Record<string, boolean>>({})
-/** Thẻ mở đầu: bảng KHÔNG ghi atom này (luôn mở ở «Key»); chỉ kịch bản chụp (panel.check.ts) đặt để chụp thẻ khác. */
+/** Thẻ mở đầu: bảng KHÔNG ghi atom này (luôn mở ở «Key của tôi»); chỉ kịch bản chụp (panel.check.ts) đặt để chụp thẻ khác. */
 const theMoDau = atom('keyApi.theMoDau', 'key', { persist: 'plugin' })
-export const moBuoc3 = atom('keyApi.moBuoc3', false, { persist: 'plugin' })
+/** Bốn thẻ (thiet-ke/key-api-ux/DE-XUAT.md §3, bước 2). Tên thẻ trong chữ dẫn đường của bảng (dạng: thẻ + tên trong ngoặc kép góc) phải là một nhãn ở đây
+ *  (phép thử «chữ dẫn đường» quét mã nguồn). */
+export const CAC_THE = [
+  { value: 'key', label: 'Key của tôi' },
+  { value: 'km', label: 'Key miễn phí' },
+  { value: 'opencode', label: 'OpenCode' },
+  { value: 'nang-cao', label: 'Nâng cao' }
+] as const
+/** Các mục thu gọn của thẻ «Nâng cao» (§4.4): tên mục trong chữ dẫn đường phải là một tên ở đây. */
+export const MUC_NANG_CAO = {
+  cong: 'Đường nội bộ cho OpenCode',
+  chuoi: 'Thứ tự đổi model (chuỗi)',
+  nhaKhac: 'Nhà khác (tự nhập)',
+  tin: 'Tin khuyến mại và chặn tên miền'
+} as const
+/** Mục «Nâng cao» đang mở (lưu theo plugin để mở lại bảng vẫn giữ; kịch bản chụp đặt để chụp mục đang mở). */
+export const ncMo = atom<Record<string, boolean>>('keyApi.ncMo', {}, { persist: 'plugin' })
+/** Khung «Tin khuyến mại mới từ mạng» ở thẻ «Key miễn phí» (§5.6: thu gọn, cuối thẻ). */
+export const tinMo = atom<boolean>('keyApi.tinMo', false, { persist: 'plugin' })
 const kqChep = atom<{ muc: MucChep; ma?: string } | null>(null)
 const modelNhap = atom('')
 // Điều khiển cấu hình (Codex vòng 1, điểm 13).
@@ -157,7 +175,7 @@ export const MA_CHU: Record<string, string> = {
   qua_lon: 'Yêu cầu quá lớn (> 4 MB).',
   tai_khoan_sai: 'Account ID phải là 32 ký tự hex (0–9, a–f), lấy ở trang Workers AI của Cloudflare. Nhà khác không cần ô này.',
   tai_khoan_giong_key: 'Account ID trùng một đoạn của key (dán nhầm key vào ô Account ID?).',
-  nha_chua_xac_nhan: 'Chưa gửi key: nhà này chưa được xác nhận tên miền nhận key (thẻ «Nhà khác»), hoặc không còn, hoặc thiếu Account ID.',
+  nha_chua_xac_nhan: 'Chưa gửi key: nhà này chưa được xác nhận tên miền nhận key (thẻ «Nâng cao», mục «Nhà khác (tự nhập)»), hoặc không còn, hoặc thiếu Account ID.',
   thu_khong_ho_tro: 'Nhà này không có trang /models để thử key (404): chưa kết luận được key đúng hay sai; thử bằng một lượt gọi model thật.',
   ten_nha_sai: 'Tên nhà chỉ gồm chữ, số, khoảng trắng, _ . ( ) - (tối đa 40 ký tự).',
   url_sai: 'URL gốc không hợp lệ: chỉ dạng https://tên-miền/…/v1, không cổng, không ?…, không #…, không tên đăng nhập.',
@@ -167,7 +185,7 @@ export const MA_CHU: Record<string, string> = {
   link_sai: 'Link lấy key phải là https:// và không có tên đăng nhập.',
   link_bo_bot: 'Đã thêm nhà; link lấy key đã bỏ phần sau «?» hoặc «#» (phần đó có thể chứa mã bí mật).',
   link_co_bi_mat: 'Link lấy key có vẻ chứa mã bí mật (tham số token/key/code… hay một chuỗi dài giống token): không lưu. Mở trang lấy key, chép link trên thanh địa chỉ khi CHƯA đăng nhập, hoặc chỉ dán phần tên miền.',
-  url_doi: 'Địa chỉ của nhà này đã đổi so với lúc lưu key: key KHÔNG được gửi tới địa chỉ mới. Nếu đúng ý bạn: xác nhận địa chỉ mới ở «Nhà khác», xóa key này rồi lưu lại.',
+  url_doi: 'Địa chỉ của nhà này đã đổi so với lúc lưu key: key KHÔNG được gửi tới địa chỉ mới. Nếu đúng ý bạn: xác nhận địa chỉ mới ở thẻ «Nâng cao», mục «Nhà khác (tự nhập)», xóa key này rồi lưu lại.',
   chua_ghim: 'Key này thiếu thông tin nơi nhận trong kho bí mật (khôi phục dữ liệu cũ?): key không được gửi đi. Xóa key rồi lưu lại.',
   ghim_hong: 'Thông tin nơi nhận của key trong kho bí mật bị hỏng (sửa tay hay khôi phục lệch?): key không được gửi đi. Xóa key rồi lưu lại.',
   cho_xac_minh: 'Đã ghi xác nhận nhưng chưa đọc lại được từ kho bí mật: nhà tạm chưa được gửi key. Mở lại bảng sau ít phút.',
@@ -178,7 +196,7 @@ export const MA_CHU: Record<string, string> = {
   nha_trung: 'Đã có nhà với tên miền này.',
   qua_nhieu_nha: 'Tối đa 20 nhà tự nhập.',
   nha_con_key: 'Nhà này còn key: xóa hết key của nhà trước rồi mới xóa nhà.',
-  nha_con_dung: 'Nhà này còn nằm trong một chuỗi hay một model đang bật (thẻ «Chuỗi»): bỏ model đó khỏi chuỗi và tắt model của nhà trước rồi mới xóa nhà.',
+  nha_con_dung: 'Nhà này còn nằm trong một chuỗi hay một model đang bật (thẻ «Nâng cao», mục «Thứ tự đổi model (chuỗi)»): bỏ model đó khỏi chuỗi và tắt model của nhà trước rồi mới xóa nhà.',
   // lý do khóa / lý do lọc link (hiện trên huy hiệu)
   chinh_chu: 'trang chính chủ',
   blocklist: 'trong danh sách chặn',
@@ -203,7 +221,7 @@ const yeuCau: typeof plugin.request = ((ten: string, input?: unknown) => plugin.
 export const chu = (ma: string | null | undefined) => (ma ? (MA_CHU[ma] ?? `Mã: ${ma}`) : '')
 
 async function tai(): Promise<void> {
-  // Từng lệnh riêng: một lệnh lỗi không làm trống cả bảng (trước đây Promise.all: một lỗi là mọi thẻ «Đang tải…»).
+  // Từng lệnh riêng: một lệnh lỗi không làm trống cả bảng (trước đây Promise.all: một lỗi là mọi thẻ hiện «Đang tải…»).
   const [c, k, ch, km] = await Promise.allSettled([yeuCau('cong.trangThai'), yeuCau('key.ds'), yeuCau('chuoi.ds'), yeuCau('km.ds')])
   if (c.status === 'fulfilled') set(congAtom, c.value)
   if (k.status === 'fulfilled') set(keysAtom, k.value)
@@ -235,7 +253,7 @@ async function themKey(): Promise<void> {
   const tb = !kq.ok
     ? { tone: 'danger' as Tone, chu: `Chưa lưu: ${chu(kq.ma)} Ô «Key» đã được xóa để key không nằm lại trên màn hình: dán lại key rồi bấm «Lưu key».` }
     : kq.maToken
-      ? { tone: 'warning' as Tone, chu: `Đã lưu key, nhưng chưa tạo được token nội bộ cho cổng (${chu(kq.maToken)}). Mở thẻ «Cổng», bấm «Đổi token».` }
+      ? { tone: 'warning' as Tone, chu: `Đã lưu key, nhưng chưa tạo được token nội bộ cho cổng (${chu(kq.maToken)}). Mở thẻ «Nâng cao», mục «Đường nội bộ cho OpenCode», bấm «Đổi token».` }
       : { tone: 'success' as Tone, chu: 'Đã lưu key. Bấm «Thử key» ở khung của key này (danh sách key ở đầu thẻ) để kiểm.' }
   // Chỉ hiện ngay dưới nút «Lưu key» (không lặp ở đầu bảng: hai chỗ cùng câu làm người dùng không biết nhìn đâu).
   set(thongBao, null)
@@ -289,6 +307,9 @@ export async function moLink(url: string): Promise<void> {
   } catch {}
 }
 
+/** Đường tới nút «Đổi token» (thẻ Cổng cũ nay là một mục của thẻ «Nâng cao»). */
+const DOI_TOKEN = 'mở thẻ «Nâng cao», mục «Đường nội bộ cho OpenCode», bấm «Đổi token»'
+
 const LAU_HON = 'Lỗi lặp lại thì chờ lâu hơn (5 tới 60 phút).'
 
 /** Nhóm trạng thái key cho người không chuyên (thiet-ke/key-api-ux/DE-XUAT.md §4.2): xanh dùng được, vàng có lưu ý
@@ -303,7 +324,7 @@ export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; th
   if (d.matKhoa) return { nhom: 'do', tone: 'danger', chu: 'Cần bạn xử lý', them: 'Kho bí mật không còn key này: bấm «Xóa» rồi thêm lại key.' }
   // Key bị khóa gửi vì nơi nhận lệch ghim trong kho bí mật (kiểm mù PR #8, NẶNG).
   if (d.khoaGui)
-    return { nhom: 'do', tone: 'danger', chu: 'Cần bạn xử lý', them: d.khoaGui === 'nha_chua_xac_nhan' ? 'Nhà chưa xác nhận địa chỉ nhận key (thẻ «Nhà khác»).' : chu(d.khoaGui) }
+    return { nhom: 'do', tone: 'danger', chu: 'Cần bạn xử lý', them: d.khoaGui === 'nha_chua_xac_nhan' ? 'Nhà chưa xác nhận địa chỉ nhận key (thẻ «Nâng cao», mục «Nhà khác (tự nhập)»).' : chu(d.khoaGui) }
   if (!d.bat) return { nhom: 'xam', tone: 'neutral', chu: 'Tạm tắt', them: 'Bạn đã tạm tắt key này. Bấm «Bật lại» để dùng.' }
   if (d.nghiDen && d.nghiVi === 'nha_402')
     return { nhom: 'do', tone: 'danger', chu: 'Cần nạp tiền', them: `Nhà cung cấp báo cần thanh toán. Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Chờ không tự khỏi: hãy nạp tiền ở trang của họ hoặc dùng key khác.`, chiTiet: LAU_HON }
@@ -359,7 +380,7 @@ export function cauTong(
   const n = ds.length
   const xuLy = canXuLy ? ` ${canXuLy} key cần bạn xử lý (key có nhãn đỏ bên dưới).` : ''
   // Cổng nghe mà chưa có token: nhắc cả khi mọi key đang nghỉ, không chỉ hứa «bạn không cần làm gì» (phản biện PR #12).
-  const thieuToken = c && c.dangNghe && !c.coToken ? ' Chưa có token nội bộ cho OpenCode: mở thẻ «Cổng» bấm «Đổi token».' : ''
+  const thieuToken = c && c.dangNghe && !c.coToken ? ` Chưa có token nội bộ cho OpenCode: ${DOI_TOKEN}.` : ''
   if (dung === 0 && tuHoi.length === 0 && thuLai > 0)
     return { tone: 'warning', cau: `Bạn có ${n} key, chưa chắc key nào dùng được.`, phu: `${thuLai} key vừa hết giờ nghỉ sau khi bị từ chối: lượt gọi kế tiếp sẽ thử lại.${xuLy}${thieuToken}` }
   if (dung === 0 && tuHoi.length === 0)
@@ -374,10 +395,10 @@ export function cauTong(
   }
   const dau = `Bạn có ${n} key, ${dung} key đang dùng được.`
   if (c && !c.dangNghe)
-    return { tone: 'warning', cau: `${dau} Đường cho OpenCode chưa chạy.`, phu: `${c.loi ? chu(c.loi) : 'Mở thẻ «Cổng» để xem lý do.'}${xuLy}` }
+    return { tone: 'warning', cau: `${dau} Đường cho OpenCode chưa chạy.`, phu: `${c.loi ? chu(c.loi) : 'Mở thẻ «Nâng cao», mục «Đường nội bộ cho OpenCode» để xem lý do.'}${xuLy}` }
   // Cổng nghe mà chưa có token nội bộ: mọi yêu cầu bị từ chối (401), không được báo xanh (kiểm mù PR #12, VỪA).
   if (c && !c.coToken)
-    return { tone: 'warning', cau: `${dau} Chưa có token nội bộ cho OpenCode.`, phu: `Mở thẻ «Cổng» bấm «Đổi token» (hoặc lưu một key mới).${xuLy}` }
+    return { tone: 'warning', cau: `${dau} Chưa có token nội bộ cho OpenCode.`, phu: `${DOI_TOKEN[0].toUpperCase()}${DOI_TOKEN.slice(1)} (hoặc lưu một key mới).${xuLy}` }
   if (canXuLy) return { tone: 'warning', cau: dau, phu: xuLy.trim() }
   const nghi = tuHoi.length + thuLai
   // Chưa đọc được trạng thái cổng (null): không khẳng định gì về OpenCode.
@@ -435,7 +456,7 @@ function TabCong() {
         </Callout>
       ) : null}
       {c.loi ? <Callout tone="danger">{chu(c.loi)}</Callout> : null}
-      <Text size="sm">Cổng là cửa nội bộ (chỉ máy này dùng được) để OpenCode gọi AI bằng key đã lưu. Bình thường bạn không cần làm gì ở thẻ này.</Text>
+      <Text size="sm">Cổng là cửa nội bộ (chỉ máy này dùng được) để OpenCode gọi AI bằng key đã lưu. Bình thường bạn không cần làm gì ở mục này.</Text>
       <KeyValue
         items={[
           { label: 'Cổng', value: c.dangNghe ? `đang nghe ${c.diaChi}` : 'không chạy' },
@@ -453,7 +474,7 @@ function TabCong() {
         </Button>
       </Row>
       <Text muted size="sm">
-        Đổi token: token cũ hết hiệu lực, OpenCode đang mở phải mở lại. Thu hồi: mọi chương trình đang dùng cổng bị từ chối. Lần «Lưu key» kế tiếp sẽ tự tạo token mới (cổng dùng lại được); muốn tắt hẳn thì tạm tắt hay xóa các key.
+        Đổi token: token cũ hết hiệu lực, OpenCode đang mở phải mở lại. Thu hồi: mọi chương trình đang dùng cổng bị từ chối, OpenCode đang mở mất kết nối tới khi chạy lại lệnh ở thẻ «OpenCode», Bước 2. Lần «Lưu key» kế tiếp sẽ tự tạo token mới (cổng dùng lại được); muốn tắt hẳn thì tạm tắt hay xóa các key.
       </Text>
       <OSoNganSach ns={c.nganSach} />
       <Text muted size="sm">
@@ -489,14 +510,9 @@ function KhoiChep({ muc, nhan, nut, ma, ngonNgu, tat }: { muc: MucChep; nhan: st
   )
 }
 
-/** Hướng dẫn 3 bước cho người không chuyên: lấy key ở đâu, dán ở đâu, dùng thế nào. Bước 3 (dài) gấp lại để ô dán
- *  key nằm ngay trong tầm mắt. */
+/** Hướng dẫn ở thẻ «Key của tôi»: lấy key ở đâu, dán ở đâu; phần dùng với OpenCode nay là thẻ riêng. */
 function HuongDan() {
   const c = read(congAtom)
-  // Cổng chưa chạy: lấy số cổng trong Cài đặt (không ghi cứng 3101: Duet vòng 1).
-  const dc = c?.diaChi ?? `127.0.0.1:${c?.congCaiDat ?? 3101}`
-  // Lệnh truyền đúng cổng đang nghe (hay cổng theo Cài đặt): goi_cong.py mặc định 3101 (kiểm mù PR #8, VỪA).
-  const soCong = dc.slice(dc.lastIndexOf(':') + 1)
   return (
     <Callout tone="neutral" title="Cách dùng (3 bước)">
       <Stack gap="xs">
@@ -506,23 +522,72 @@ function HuongDan() {
             ? 'Bước 2 — Đang tạm chưa lưu được key: xem thông báo đỏ.'
             : 'Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho bí mật của Orca (được hệ điều hành bảo vệ), bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.'}
         </Text>
-        <Collapsible title="Bước 3 — Dùng với OpenCode" description="Lệnh và tệp để chép" open={read(moBuoc3)} onChange={(v) => set(moBuoc3, v)}>
-          <Stack gap="sm">
-            <Text size="sm">Làm một lần: trong thư mục dự án bạn muốn làm, tạo tệp tên opencode.json, dán nội dung dưới đây rồi lưu. Tệp đó đã có sẵn thì KHÔNG dán đè: chỉ thêm mục "phien-cache" vào phần "provider" (hoặc nhờ trợ lý lập trình làm giúp).</Text>
-            <KhoiChep muc="json" nhan="Nội dung opencode.json" nut="Chép nội dung tệp" ma={MAU_OPENCODE} ngonNgu="json" />
-            <Text size="sm">Mỗi lần dùng: mở PowerShell tại thư mục dự án đó, dán lệnh dưới đây rồi nhấn Enter. Bạn không phải chép token: lệnh tự lấy.</Text>
-            <KhoiChep muc="lenh" nhan="Lệnh mở OpenCode" nut="Chép lệnh" ma={lenhOpencode(c?.goiCong ?? null, soCong)} ngonNgu="powershell" tat={!c} />
-            {c && !c.goiCong ? (
-              <Text size="sm" tone="warning">Không thấy goi_cong.py cạnh plugin: thay phần trong dấu &lt; &gt; bằng thư mục chứa phien-cache.</Text>
-            ) : null}
-          </Stack>
-        </Collapsible>
-        {c && !c.coToken && !c.khoa ? (
-          <Text size="sm" tone="warning">Chưa có token nội bộ: lưu một key sẽ tự tạo, hoặc mở thẻ «Cổng» bấm «Đổi token».</Text>
-        ) : null}
-        <Text size="sm" muted>{c?.dangNghe ? `Cổng đang nghe ${dc}.` : c?.khoa ? 'Cổng chưa chạy vì kho key đang bị khóa.' : c?.loi ? `Cổng chưa chạy: ${chu(c.loi)}` : `Cổng chưa chạy (thường do chưa có key). Địa chỉ theo Cài đặt: ${dc}.`}</Text>
+        <Text size="sm">Bước 3 — Dùng với OpenCode: mở thẻ «OpenCode».</Text>
       </Stack>
     </Callout>
+  )
+}
+
+/** Một dòng «kiểm tra nhanh» ở thẻ OpenCode: `ok` true ✓, false ! (cần làm), null ? (chưa biết). */
+export type DongKiem = { ok: boolean | null; chu: string }
+
+/** Kiểm tra nhanh 3 dòng (DE-XUAT.md §4.3): có key dùng được · đường nội bộ đang chạy · đã cài vào dự án chưa.
+ *  Dòng 3 chưa kiểm được tự động (cài tự động là bước 6), nên luôn là «chưa biết» kèm việc cần làm. */
+export function kiemNhanh(k: { khoa: string | null; keys: DongKey[] } | null, c: TrangThaiCong | null): DongKiem[] {
+  const ds = k ? k.keys.filter((d) => !d.choXoa) : []
+  const dung = ds.filter((d) => dungNgay(d)).length
+  const dongKey: DongKiem = !k
+    ? { ok: null, chu: 'Chưa đọc được danh sách key.' }
+    : k.khoa
+      ? { ok: false, chu: `Kho key đang bị khóa: ${chu(k.khoa)}` }
+      : dung
+        ? { ok: true, chu: `Có ${dung} key dùng được.` }
+        : { ok: false, chu: ds.length ? 'Chưa key nào dùng được ngay: câu ở đầu bảng nói lý do và giờ dùng lại.' : 'Chưa có key: thêm key ở thẻ «Key của tôi».' }
+  const dongCong: DongKiem = !c
+    ? { ok: null, chu: 'Chưa đọc được trạng thái đường nội bộ.' }
+    : c.khoa
+      ? { ok: false, chu: 'Đường nội bộ cho OpenCode chưa chạy vì kho key đang bị khóa.' }
+      : !c.dangNghe
+        ? {
+            ok: false,
+            chu: c.loi
+              ? `Đường nội bộ cho OpenCode chưa chạy: ${chu(c.loi)}`
+              : ds.length
+                ? 'Đường nội bộ cho OpenCode chưa chạy: xem lý do ở thẻ «Nâng cao», mục «Đường nội bộ cho OpenCode».'
+                : 'Đường nội bộ cho OpenCode chưa chạy vì chưa có key: thêm key ở thẻ «Key của tôi».'
+          }
+        : !c.coToken
+          ? { ok: false, chu: `Đường nội bộ cho OpenCode đang chạy nhưng thiếu token nội bộ (mã để OpenCode nối vào): ${DOI_TOKEN}.` }
+          : { ok: true, chu: 'Đường nội bộ cho OpenCode đang chạy.' }
+  return [dongKey, dongCong, { ok: null, chu: 'Plugin chưa kiểm được bạn đã cài vào dự án nào: mỗi dự án mới làm Bước 1 dưới đây một lần.' }]
+}
+
+/** Thẻ «OpenCode» (§4.3, bước 2): kiểm tra nhanh + chép cấu hình, chép lệnh. Cài tự động vào dự án là bước 6. */
+function TabOpenCode() {
+  const c = read(congAtom)
+  // Cổng chưa chạy: lấy số cổng trong Cài đặt (không ghi cứng 3101: Duet vòng 1).
+  const dc = c?.diaChi ?? `127.0.0.1:${c?.congCaiDat ?? 3101}`
+  // Lệnh truyền đúng cổng đang nghe (hay cổng theo Cài đặt): goi_cong.py mặc định 3101 (kiểm mù PR #8, VỪA).
+  const soCong = dc.slice(dc.lastIndexOf(':') + 1)
+  return (
+    <Stack gap="sm">
+      <Card title="Kiểm tra nhanh">
+        <Stack gap="xs">
+          {kiemNhanh(read(keysAtom), c).map((d, i) => (
+            <Text key={i} size="sm" tone={d.ok === true ? 'success' : d.ok === false ? 'warning' : undefined}>
+              {`${d.ok === true ? '✓' : d.ok === false ? '!' : '?'} ${d.chu}`}
+            </Text>
+          ))}
+        </Stack>
+      </Card>
+      <Text size="sm">Bước 1 — Cài vào dự án (làm một lần cho mỗi dự án): trong thư mục dự án bạn muốn làm, tạo tệp tên opencode.json, dán nội dung dưới đây rồi lưu. Tệp đó đã có sẵn thì KHÔNG dán đè: giữ nguyên nội dung cũ, chỉ thêm mục "phien-cache" vào phần "provider"; không chắc thì nhờ trợ lý lập trình (như OpenCode) làm giúp.</Text>
+      <KhoiChep muc="json" nhan="Nội dung opencode.json" nut="Chép nội dung tệp" ma={MAU_OPENCODE} ngonNgu="json" />
+      <Text size="sm">Bước 2 — Mở OpenCode (mỗi lần dùng): mở PowerShell tại thư mục dự án đó, dán lệnh dưới đây rồi nhấn Enter. Bạn không phải chép token: lệnh tự lấy.</Text>
+      <KhoiChep muc="lenh" nhan="Lệnh mở OpenCode" nut="Chép lệnh" ma={lenhOpencode(c?.goiCong ?? null, soCong)} ngonNgu="powershell" tat={!c} />
+      {c && !c.goiCong ? (
+        <Text size="sm" tone="warning">Không thấy goi_cong.py cạnh plugin: thay phần trong dấu &lt; &gt; bằng thư mục chứa phien-cache.</Text>
+      ) : null}
+    </Stack>
   )
 }
 
@@ -588,8 +653,9 @@ function NhaKhac() {
     hostXem = v.baseUrl.trim() ? new URL(v.baseUrl.trim()).hostname : null
   } catch {}
   return (
-    <Card title="Nhà khác (tự nhập)">
+    <Stack gap="xs">
       <Stack gap="xs">
+        <Text size="sm" muted>Nhà không có trong danh sách mà có cổng kiểu OpenAI: thêm ở đây. Key chỉ được gửi sau khi bạn xác nhận tên máy nhận key.</Text>
         {ch?.loiNhaKhac ? <Callout tone="danger" title="Không đọc được danh sách nhà đã lưu">{chu('nha_khac_doc_loi')}</Callout> : null}
         {tuNhap.map((n) => (
           <Stack gap="xs" key={n.id}>
@@ -648,7 +714,7 @@ function NhaKhac() {
           </Button>
         )}
       </Stack>
-    </Card>
+    </Stack>
   )
 }
 
@@ -657,7 +723,6 @@ function TabKey() {
   const ch = read(chuoiAtom)
   const xoaCho = read(xoaChoAtom)
   if (!k) return <Text muted>Đang tải…</Text>
-  const tong = cauTong(k, read(congAtom))
   // Đã có key thì danh sách key đứng ngay dưới câu tổng: trạng thái trước, biểu mẫu thêm key sau (ảnh thật 360 px:
   // khung key đầu tiên nằm dưới ~900 px biểu mẫu, ngoài màn đầu).
   const dsKey = k.keys.map((d) => {
@@ -788,11 +853,6 @@ function TabKey() {
     })
   return (
     <Stack gap="sm">
-      {tong ? (
-        <Callout tone={tong.tone} title={tong.cau}>
-          {tong.phu ?? ''}
-        </Callout>
-      ) : null}
       {dsKey}
       <HuongDan />
       <Card title="Lưu key mới">
@@ -821,7 +881,7 @@ function TabKey() {
           {read(ketQuaLuu) ? <Callout tone={read(ketQuaLuu)!.tone}>{read(ketQuaLuu)!.chu}</Callout> : null}
         </Stack>
       </Card>
-      <NhaKhac />
+      <Text size="sm" muted>Nhà bạn cần không có trong ô «Nhà cung cấp»: thẻ «Nâng cao», mục «Nhà khác (tự nhập)».</Text>
       {k.keys.length === 0 ? (
         <EmptyState title="Chưa có key" description="Lấy key ở trang chính chủ của nhà cung cấp rồi dán vào ô «Key» ở trên." icon="plug" />
       ) : null}
@@ -847,7 +907,7 @@ function TabChuoi() {
         Chương trình gọi AI phải ghi rõ «nhà/model» hoặc «chuoi:tên». Tên model lạ bị từ chối; không có «auto».
       </Text>
       <Text size="sm">
-        Chuỗi gợi ý có sẵn: «chuoi:mac-dinh» (các model miễn phí của OpenRouter), «chuoi:viet-ma» (viết mã), «chuoi:tieng-viet» (trả lời tiếng Việt), «chuoi:doc-dai» (đọc tài liệu dài). Thứ tự là thứ tự xoay; sửa bằng nút «Lên», «Bỏ», «Thêm vào chuỗi». Khi tắt «Cho sang nhà khác khi lỗi», chuỗi chỉ dùng nhà của model đầu tiên.
+        Chuỗi gợi ý có sẵn: «chuoi:mac-dinh» (các model miễn phí của OpenRouter), «chuoi:viet-ma» (viết mã), «chuoi:tieng-viet» (trả lời tiếng Việt), «chuoi:doc-dai» (đọc tài liệu dài). Thứ tự là thứ tự xoay; sửa bằng nút «Lên», «Bỏ», «Thêm vào chuỗi». «Cho sang nhà khác khi lỗi» mặc định tắt: chuỗi chỉ gọi nhà của model đứng đầu, không gửi hội thoại sang nhà khác.
       </Text>
       {ch.models.map((m) => (
         <Switch
@@ -939,7 +999,7 @@ function BangApiMienPhi({ now }: { now: number }) {
   return (
     <Stack gap="xs">
       <Text size="sm" muted>
-        API miễn phí / khuyến mại ({KM_DU_LIEU.length} nhà, Muse kiểm trên web; chỉ là đầu mối).
+        {`Nhà cho dùng AI miễn phí hoặc tặng tín dụng (${KM_DU_LIEU.length} nhà), tra trên web, ngày kiểm ghi ở từng nhà. Số liệu có thể đã đổi: bấm «Nguồn» xem lại trước khi đăng ký.`}
       </Text>
       {cu ? <Callout tone="warning" title="Cần cập nhật">{`${cu}/${KM_DU_LIEU.length} mục kiểm đã quá ${KM_CU_SAU_NGAY} ngày: số liệu có thể đã đổi.`}</Callout> : null}
       {KM_DU_LIEU.map((m) => {
@@ -970,17 +1030,14 @@ function BangApiMienPhi({ now }: { now: number }) {
   )
 }
 
-function TabKhuyenMai() {
+/** Mục «Tin khuyến mại và chặn tên miền» của «Nâng cao» (§5.6): nút tải tin, nhận bản mới, gỡ chặn. */
+function MucTin() {
   const km = read(kmAtom)
   const loc = read(locAtom) ?? trangThaiLocRong()
   if (!km) return <Text muted>Đang tải…</Text>
-  const now = Date.now()
   return (
     <Stack gap="sm">
-      <Callout tone="neutral" title="Chỉ là đầu mối, chưa kiểm">
-        RSS DEVKIT AI và hai danh mục free chỉ là đầu mối; ưu đãi chưa được kiểm. Không tự đăng ký, không tự mở trang.
-      </Callout>
-      {!km.bat ? <Text muted>Công tắc «Tải tin khuyến mại» đang tắt (Cài đặt của plugin). Tắt thì không có lệnh gọi mạng nào cho mục này.</Text> : null}
+      {!km.bat ? <Text size="sm" muted>Công tắc «Tải tin khuyến mại» đang tắt (Cài đặt của plugin). Tắt thì không có lệnh gọi mạng nào cho mục này.</Text> : null}
       {loc.lanTai && !loc.lanTai.ok ? <Callout tone="warning">Lần tải blocklist gần nhất bị bỏ ({chu(loc.lanTai.lyDo)}); chỉ mở link nhà chính chủ.</Callout> : null}
       <Row gap="sm">
         <Button icon="refresh" disabled={!km.bat} onPress={() => lenh(yeuCau('km.kiem', {}), 'Đã kiểm.')}>
@@ -1006,53 +1063,101 @@ function TabKhuyenMai() {
           Gỡ chặn
         </Button>
       </Row>
-      {km.bat ? <BangApiMienPhi now={now} /> : null}
-      {km.tin.length === 0 ? <EmptyState title="Chưa có tin" icon="star" /> : null}
-      {km.tin.map((t) => {
-        const x = t.link ? xepMau(t.link, loc, now) : null
-        return (
-          <Card key={t.id} title={t.tieuDe} description={`${t.nguon} · chưa kiểm`}>
-            <Stack gap="xs">
-              {t.tenMien.length ? <Text size="sm" muted>Tên miền nhắc trong mô tả (chỉ là chữ): {t.tenMien.join(', ')}</Text> : null}
-              {/* Dòng riêng, tự xuống dòng: để chung hàng với nút thì thẻ tràn ngang ở khung hẹp. */}
-              {x ? <Text size="sm" tone={MAU_TONE[x.mau]}>{`${x.host ?? ''} · ${chu(x.lyDo)}`}</Text> : null}
-              <Row gap="xs">
-                {t.link ? (
-                  <Button size="sm" icon="open-external" variant="outline" onPress={() => moLink(t.link!)}>
-                    Mở trang
-                  </Button>
-                ) : null}
-                {!t.daXem ? (
-                  <Button size="sm" variant="ghost" onPress={() => lenh(yeuCau('km.daXem', { id: t.id }), 'Đã đánh dấu.')}>
-                    Đã xem
-                  </Button>
-                ) : null}
-              </Row>
-            </Stack>
-          </Card>
-        )
-      })}
+    </Stack>
+  )
+}
+
+/** Thẻ «Key miễn phí» (bước 2): bảng dữ liệu khuyến mại đang có (đóng gói trong mã, không gọi mạng) và tin từ mạng
+ *  trong khung thu gọn cuối thẻ. Bảng hiện cả khi công tắc tải tin tắt: công tắc chỉ quyết việc TẢI tin. */
+function TabKhuyenMai() {
+  const km = read(kmAtom)
+  const loc = read(locAtom) ?? trangThaiLocRong()
+  const now = Date.now()
+  return (
+    <Stack gap="sm">
+      <BangApiMienPhi now={now} />
+      <Collapsible title="Tin khuyến mại mới từ mạng" description="Chưa kiểm, chỉ để tham khảo" open={read(tinMo)} onChange={(v) => set(tinMo, v)}>
+        <Stack gap="xs">
+          {!km ? <Text muted>Đang tải…</Text> : null}
+          {km && !km.bat ? <Text size="sm" muted>Công tắc «Tải tin khuyến mại» đang tắt (Cài đặt của plugin): plugin không tải tin mới. Bật công tắc đó nếu muốn xem.</Text> : null}
+          {km && km.bat && km.tin.length === 0 ? <EmptyState title="Chưa có tin" icon="star" /> : null}
+          {(km?.tin ?? []).map((t) => {
+            const x = t.link ? xepMau(t.link, loc, now) : null
+            return (
+              <Card key={t.id} title={t.tieuDe} description={`${t.nguon} · chưa kiểm`}>
+                <Stack gap="xs">
+                  {t.tenMien.length ? <Text size="sm" muted>Tên miền nhắc trong mô tả (chỉ là chữ): {t.tenMien.join(', ')}</Text> : null}
+                  {/* Dòng riêng, tự xuống dòng: để chung hàng với nút thì thẻ tràn ngang ở khung hẹp. */}
+                  {x ? <Text size="sm" tone={MAU_TONE[x.mau]}>{`${x.host ?? ''} · ${chu(x.lyDo)}`}</Text> : null}
+                  <Row gap="xs">
+                    {t.link ? (
+                      <Button size="sm" icon="open-external" variant="outline" onPress={() => moLink(t.link!)}>
+                        Mở trang
+                      </Button>
+                    ) : null}
+                    {!t.daXem ? (
+                      <Button size="sm" variant="ghost" onPress={() => lenh(yeuCau('km.daXem', { id: t.id }), 'Đã đánh dấu.')}>
+                        Đã xem
+                      </Button>
+                    ) : null}
+                  </Row>
+                </Stack>
+              </Card>
+            )
+          })}
+          <Text size="sm" muted>Tải tin, nhận bản mới, gỡ chặn tên miền: thẻ «Nâng cao», mục «Tin khuyến mại và chặn tên miền».</Text>
+        </Stack>
+      </Collapsible>
+    </Stack>
+  )
+}
+
+/** Thẻ «Nâng cao» (§4.4): mọi phần kỹ thuật, mỗi phần một khung thu gọn. */
+function TabNangCao() {
+  const mo = read(ncMo)
+  const muc = (id: keyof typeof MUC_NANG_CAO, moTa: string, noiDung: unknown) => (
+    <Collapsible key={id} title={MUC_NANG_CAO[id]} description={moTa} open={!!mo[id]} onChange={(v) => set(ncMo, { ...read(ncMo), [id]: v })}>
+      {noiDung as any}
+    </Collapsible>
+  )
+  return (
+    <Stack gap="sm">
+      <Text size="sm" muted>Bình thường bạn không cần mở thẻ này: plugin đã đặt sẵn mặc định an toàn.</Text>
+      {muc('cong', 'Cổng, token nội bộ, ngân sách lượt/ngày', <TabCong />)}
+      {muc('chuoi', 'Model nào dùng trước, có cho sang nhà khác khi lỗi', <TabChuoi />)}
+      {muc('nhaKhac', 'Thêm nhà có cổng kiểu OpenAI', <NhaKhac />)}
+      {muc('tin', 'Tải tin, nhận bản mới, gỡ chặn', <MucTin />)}
     </Stack>
   )
 }
 
 export default function Panel() {
   const tb = read(thongBao)
+  // Câu tổng luôn ở đầu bảng, trên thanh thẻ (DE-XUAT.md §3).
+  const tong = cauTong(read(keysAtom), read(congAtom))
+  // Giá trị cũ không còn là thẻ (vd. «cong», «chuoi» trước bước 2): mở thẻ đầu.
+  const dau = read(theMoDau)
+  const theDau = CAC_THE.some((t) => t.value === dau) ? dau : 'key'
   return (
     <Stack gap="md">
+      {tong ? (
+        <Callout tone={tong.tone} title={tong.cau}>
+          {tong.phu ?? ''}
+        </Callout>
+      ) : null}
       {tb ? <Callout tone={tb.tone}>{tb.chu}</Callout> : null}
-      <Tabs label="Key API" defaultValue={read(theMoDau)}>
-        <Tab value="key" label="Key">
+      <Tabs label="Key API" defaultValue={theDau}>
+        <Tab value="key" label={CAC_THE[0].label}>
           <TabKey />
         </Tab>
-        <Tab value="cong" label="Cổng">
-          <TabCong />
-        </Tab>
-        <Tab value="chuoi" label="Chuỗi">
-          <TabChuoi />
-        </Tab>
-        <Tab value="km" label="Khuyến mại">
+        <Tab value="km" label={CAC_THE[1].label}>
           <TabKhuyenMai />
+        </Tab>
+        <Tab value="opencode" label={CAC_THE[2].label}>
+          <TabOpenCode />
+        </Tab>
+        <Tab value="nang-cao" label={CAC_THE[3].label}>
+          <TabNangCao />
         </Tab>
       </Tabs>
     </Stack>
