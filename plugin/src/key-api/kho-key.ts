@@ -328,8 +328,11 @@ export class KhoKey {
     if (o.khoa.startsWith('sk-') && !nhaTienTo && !nhanSkTron(String(o.nha))) return { ok: false, ma: 'key_sk_tron' }
     // Nhãn để trống: tự đặt «<nhà> <số>» (người không chuyên không phải đoán ô nào bắt buộc; anh Dũng 18/12/2026).
     // Số = số lớn nhất đang có + 1 (đếm số dòng thì xóa key giữa chừng sẽ đặt trùng nhãn: kiểm mù NHẸ 3, Duet vòng 1).
-    const soCo = this.meta.map((m) => (m.nhan.startsWith(`${o.nha} `) ? Number(m.nhan.slice(String(o.nha).length + 1)) : 0)).filter((x) => Number.isInteger(x) && x > 0)
-    const nhan = typeof o.nhan === 'string' && o.nhan.trim() ? o.nhan : `${o.nha} ${Math.max(0, ...soCo) + 1}`.slice(0, 32)
+    // Gốc nhãn ngắn: nhà tự nhập dùng «khac» (mã nhà sinh từ tên máy có thể dài hay giống key: kiểm mù PR #8, NHẸ — bị
+    // chính bộ lọc nhãn từ chối, hoặc cắt 32 ký tự làm mất số thứ tự).
+    const gocNhan = laNhaTuNhap(o.nha) ? 'khac' : o.nha
+    const soCo = this.meta.map((m) => (m.nhan.startsWith(`${gocNhan} `) ? Number(m.nhan.slice(gocNhan.length + 1)) : 0)).filter((x) => Number.isInteger(x) && x > 0)
+    const nhan = typeof o.nhan === 'string' && o.nhan.trim() ? o.nhan : `${gocNhan} ${Math.max(0, ...soCo) + 1}`
     const ln = kiemNhan(nhan, o.khoa, this.che)
     if (ln) return { ok: false, ma: ln }
     if (o.duAn !== undefined && o.duAn !== '' && (typeof o.duAn !== 'string' || !MAU_DU_AN.test(o.duAn))) return { ok: false, ma: 'du_an_sai' }

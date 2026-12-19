@@ -314,6 +314,7 @@ test('NẶNG PR #8: xóa key xóa luôn ghim; xóa nhà xóa xác nhận ở kho
   const w = await dungWorker(host)
   assert.deepEqual(await w.request('key.xoa', { id: KID }, KEY_PANEL), { ok: true })
   assert.equal(host.data().secrets[`ghim.${KID}`], undefined)
+  assert.deepEqual(await w.request('model.dat', { dich: `${ID_TOT}/m`, bat: false }, KEY_PANEL), { ok: true })
   assert.deepEqual(await w.request('nha.xoa', { id: ID_TOT }, KEY_PANEL), { ok: true })
   assert.equal(host.data().secrets[`xacnhan.${ID_TOT}`], undefined)
   // Thêm lại cùng host, đường dẫn khác: chưa xác nhận.
@@ -449,4 +450,17 @@ test('VỪA PR #8: worker — nhà tự nhập đã xác nhận nhưng DNS trỏ
   const r = await goiCong({ port: congHienTai()!.diaChi!.port, token }, { body: { model: `${ID_TOT}/m`, messages: [{ role: 'user', content: 'x' }] } })
   assert.notEqual(r.status, 200)
   assert.deepEqual(hoi, ['api.tot.com'])
+})
+
+test('NHẸ PR #8: nhãn tự đặt cho nhà tự nhập có tên máy dài → «khac 1», «khac 2» (không bị bộ lọc từ chối, không trùng)', async () => {
+  const host = hostMoi()
+  const w = await dungWorker(host)
+  for (const u of ['https://abcdefghijklmnop.example.org/v1', 'https://api.long-service-name-for-testing-purposes.example.org/v1']) {
+    assert.deepEqual(await w.request('nha.them', { ten: 'Dai', baseUrl: u }, KEY_PANEL), { ok: true })
+    const n = ((await w.request('chuoi.ds', undefined, KEY_PANEL)) as any).nha.find((x: any) => x.baseUrl === u)
+    assert.deepEqual(await w.request('nha.xacNhan', { id: n.id, url: u }, KEY_PANEL), { ok: true })
+    assert.deepEqual(await w.request('key.them', { nha: n.id, nhan: '', khoa: keyThuong() }, KEY_PANEL), { ok: true })
+  }
+  const nhan = ((await w.request('key.ds', undefined, KEY_PANEL)) as any).keys.map((k: any) => k.nhan)
+  assert.deepEqual(nhan, ['khac 1', 'khac 2'])
 })

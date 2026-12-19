@@ -34,7 +34,8 @@ import './giao-thuc'
 import type { ChuoiBang, DongKey, KetQua, NhaBang, TrangThaiCong } from './giao-thuc'
 import type { Tin } from './khuyen-mai'
 import { KM_DU_LIEU } from './khuyen-mai-du-lieu'
-import { canCapNhat, KM_CU_SAU_NGAY, LOAI_KM_CHU, tuoiNgay } from './khuyen-mai-kieu'
+import { MODEL_DE_XUAT } from './model-de-xuat'
+import { canCapNhat, KM_CU_SAU_NGAY, LOAI_KM_CHU, loaiHienThi, tuoiNgay } from './khuyen-mai-kieu'
 import { trangThaiLocRong, xepMau, type TrangThaiLoc } from './km-loc'
 import { jsonThuan } from './json-thuan'
 
@@ -163,6 +164,7 @@ export const MA_CHU: Record<string, string> = {
   nha_trung: 'Đã có nhà với tên miền này.',
   qua_nhieu_nha: 'Tối đa 20 nhà tự nhập.',
   nha_con_key: 'Nhà này còn key: xóa hết key của nhà trước rồi mới xóa nhà.',
+  nha_con_dung: 'Nhà này còn nằm trong một chuỗi hay một model đang bật (thẻ «Chuỗi»): bỏ đích đó và tắt model của nhà trước rồi mới xóa nhà.',
   // lý do khóa / lý do lọc link (hiện trên huy hiệu)
   chinh_chu: 'trang chính chủ',
   blocklist: 'trong danh sách chặn',
@@ -603,6 +605,13 @@ function TabKey() {
   )
 }
 
+/** Điều kiện dùng của model đề xuất (tín dụng có hạn…) kèm ngày kiểm, hiện ngay cạnh công tắc (kiểm mù PR #8, VỪA). */
+export function dieuKienModel(dich: string): string {
+  const m = MODEL_DE_XUAT.find((x) => x.dich === dich)
+  if (!m?.dieuKien) return ''
+  return ` — ${m.coTheTinhPhi ? 'CÓ THỂ TÍNH PHÍ, không tự bật: ' : ''}${m.dieuKien} (kiểm ${m.kiemNgay ?? '?'})`
+}
+
 function TabChuoi() {
   const ch = read(chuoiAtom)
   if (!ch) return <Text muted>Đang tải…</Text>
@@ -616,7 +625,12 @@ function TabChuoi() {
         Chuỗi gợi ý có sẵn: «chuoi:mac-dinh» (các model miễn phí của OpenRouter), «chuoi:viet-ma» (viết mã), «chuoi:tieng-viet» (trả lời tiếng Việt), «chuoi:doc-dai» (đọc tài liệu dài). Thứ tự là thứ tự xoay; sửa bằng nút «Lên», «Bỏ», «Thêm đích». Khi nhóm dự phòng tắt, chuỗi chỉ dùng nhà của đích đầu tiên.
       </Text>
       {ch.models.map((m) => (
-        <Switch key={m.dich} label={`${m.dich}${trungGian.has(m.dich.split('/')[0]) ? ' (trung gian: chuyển prompt cho bên thứ ba)' : ''}`} checked={m.bat} onChange={(b) => lenh(yeuCau('model.dat', { dich: m.dich, bat: b }), 'Đã lưu.')} />
+        <Switch
+          key={m.dich}
+          label={`${m.dich}${trungGian.has(m.dich.split('/')[0]) ? ' (trung gian: chuyển prompt cho bên thứ ba)' : ''}${dieuKienModel(m.dich)}`}
+          checked={m.bat}
+          onChange={(b) => lenh(yeuCau('model.dat', { dich: m.dich, bat: b }), 'Đã lưu.')}
+        />
       ))}
       <Row gap="xs">
         <Input label="Thêm model (nhà/model)" value={read(modelNhap)} maxLength={140} onChange={(v) => set(modelNhap, v)} />
@@ -698,7 +712,7 @@ function BangApiMienPhi({ now }: { now: number }) {
         const tuoi = tuoiNgay(m.checked_at, now)
         const canCN = canCapNhat(m.checked_at, now)
         return (
-          <Card key={m.provider} title={m.provider} description={`${LOAI_KM_CHU[m.kind] ?? m.kind} · kiểm ${m.checked_at}${canCN ? ' · cần cập nhật' : tuoi !== null ? ` (${tuoi} ngày trước)` : ''}`}>
+          <Card key={m.provider} title={m.provider} description={`${LOAI_KM_CHU[loaiHienThi(m, now)] ?? m.kind} · kiểm ${m.checked_at}${canCN ? ' · cần cập nhật' : tuoi !== null ? ` (${tuoi} ngày trước)` : ''}`}>
             <Stack gap="xs">
               <Text size="sm">{m.limits}</Text>
               {m.best_models.length ? <Text size="sm" muted>{`Model: ${m.best_models.join(', ')}`}</Text> : null}

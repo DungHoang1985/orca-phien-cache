@@ -1,6 +1,6 @@
 // Tin khuyến mại cũ hơn 14 ngày (hoặc ngày kiểm hỏng) phải ghi «cần cập nhật».
 import { assert, test } from 'orca/testing'
-import { canCapNhat, KM_CU_SAU_NGAY, tuoiNgay } from './khuyen-mai-kieu'
+import { loaiHienThi, canCapNhat, KM_CU_SAU_NGAY, tuoiNgay } from './khuyen-mai-kieu'
 
 const NGAY_MS = 86_400_000
 const NOW = Date.parse('2026-12-19T12:00:00Z')
@@ -16,4 +16,20 @@ test('ngày kiểm hỏng (sai dạng) coi như cần cập nhật, không coi l
   assert.equal(tuoiNgay('19/12/2026', NOW), null)
   assert.equal(canCapNhat('19/12/2026', NOW), true)
   assert.equal(canCapNhat('', NOW), true)
+})
+
+test('NHẸ PR #8: ngày kiểm ở tương lai hay không có thật (2026-02-30) → cần cập nhật, không coi là mới', () => {
+  const now = Date.parse('2026-12-19T08:00:00Z')
+  assert.equal(canCapNhat('2028-01-01', now), true)
+  assert.equal(canCapNhat('2026-02-30', now), true)
+  assert.equal(canCapNhat('2026-12-20', now), false) // lệch múi giờ một ngày: chấp nhận
+  assert.equal(canCapNhat('2026-12-18', now), false)
+})
+
+test('NHẸ PR #8: khuyến mại có hạn đã qua ngày hết hạn → hiện «đã hết» dù ngày kiểm còn mới; mô tả không có ngày thì giữ loại', () => {
+  const now = Date.parse('2026-12-19T08:00:00Z')
+  assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: 'đến 2026-12-10' }, now), 'expired_promotion')
+  assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: 'đến 2027-01-31' }, now), 'limited_promotion')
+  assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: '30 ngày sau cấp' }, now), 'limited_promotion')
+  assert.equal(loaiHienThi({ kind: 'one_time_credit', expires: '2026-01-01' }, now), 'one_time_credit')
 })

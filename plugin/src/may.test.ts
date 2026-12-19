@@ -111,7 +111,29 @@ test('ghi đồng thời nhiều lần cùng một tệp (capNhat chạy chồng
   const kq = await Promise.allSettled(Array.from({ length: 20 }, (_, i) => t.capNhat([], NOW + i)))
   assert.deepEqual(kq.filter((x) => x.status === 'rejected').map((x) => String((x as PromiseRejectedResult).reason?.code)), [])
   assert.equal(JSON.parse(await fs.readFile(thu, 'utf8')).soSapNguoi, 0)
+  // Bản cuối là lần gọi CUỐI (ghi theo đúng thứ tự gọi; kiểm mù PR #8, NHẸ: chỉ đếm 0 thì đảo thứ tự vẫn đạt).
+  assert.equal(JSON.parse(await fs.readFile(thu, 'utf8')).capNhatMs, NOW + 19)
   assert.deepEqual((await fs.readdir(path.dirname(thu))).filter((f) => f.endsWith('.tam')), [])
+})
+
+test('TepSapNguoi: lần ghi đầu lỗi → lỗi về đúng bên gọi; hai lần sau vẫn chạy, đúng thứ tự, không chồng', async () => {
+  const thuTu: number[] = []
+  let dangGhi = 0
+  let chong = 0
+  let lan = 0
+  const t = new TepSapNguoi('x', async (_d, nd: any) => {
+    dangGhi++
+    if (dangGhi > 1) chong++
+    await new Promise((r) => setTimeout(r, 3))
+    dangGhi--
+    if (lan++ === 0) throw Object.assign(new Error('EPERM'), { code: 'EPERM' })
+    thuTu.push(nd.capNhatMs)
+  }, 0)
+  const kq = await Promise.allSettled([t.capNhat([], NOW), t.capNhat([], NOW + 1), t.capNhat([], NOW + 2)])
+  assert.deepEqual(kq.map((x) => x.status), ['rejected', 'fulfilled', 'fulfilled'])
+  assert.equal(String((kq[0] as PromiseRejectedResult).reason.code), 'EPERM')
+  assert.deepEqual(thuTu, [NOW + 1, NOW + 2])
+  assert.equal(chong, 0)
 })
 
 test('TepSapNguoi: hai capNhat gọi chồng nhau thì ghi lần lượt, không chồng lên nhau', async () => {

@@ -11,7 +11,12 @@ export type Viec = 'ma' | 'tieng-viet' | 'doc-dai'
 export const DS_VIEC: readonly Viec[] = ['ma', 'tieng-viet', 'doc-dai']
 export const TEN_VIEC: Record<Viec, string> = { ma: 'viết mã', 'tieng-viet': 'tiếng Việt', 'doc-dai': 'đọc dài' }
 
-export type ModelDeXuat = { dich: string; viec: readonly Viec[] }
+/** `dieuKien`: điều kiện dùng (tín dụng có hạn, hạn mức) hiện cạnh model trên bảng, kèm `kiemNgay`. `coTheTinhPhi`:
+ *  dùng tín dụng một lần/có hạn hay cần gắn thanh toán → KHÔNG tự bật, anh tự chọn bật (kiểm mù PR #8, VỪA). */
+export type ModelDeXuat = { dich: string; viec: readonly Viec[]; dieuKien?: string; kiemNgay?: string; coTheTinhPhi?: boolean }
+const CEREBRAS = { dieuKien: 'Cerebras: tín dụng dùng thử $5 một lần, hết sau 30 ngày; phải thêm phương thức thanh toán', kiemNgay: '2026-12-18', coTheTinhPhi: true } as const
+const SAMBANOVA = { dieuKien: 'SambaNova: Free Tier khi chưa gắn thẻ, hạn mức thấp', kiemNgay: '2026-12-18' } as const
+const COHERE = { dieuKien: 'Cohere: key dùng thử 1.000 lượt/tháng', kiemNgay: '2026-12-18' } as const
 
 export const MODEL_DE_XUAT: readonly ModelDeXuat[] = [
   // OpenRouter (openrouter.ai/models?max_price=0, kiểm 18/12/2026)
@@ -29,17 +34,17 @@ export const MODEL_DE_XUAT: readonly ModelDeXuat[] = [
   { dich: 'groq/openai/gpt-oss-20b', viec: ['ma'] },
   { dich: 'groq/qwen/qwen3.8-27b', viec: ['ma'] },
   // Cerebras
-  { dich: 'cerebras/gpt-oss-120b', viec: ['ma'] },
-  { dich: 'cerebras/qwen-3.8-27b', viec: ['ma', 'tieng-viet'] },
-  { dich: 'cerebras/inkling-2-small', viec: ['tieng-viet'] },
+  { dich: 'cerebras/gpt-oss-120b', viec: ['ma'], ...CEREBRAS },
+  { dich: 'cerebras/qwen-3.8-27b', viec: ['ma', 'tieng-viet'], ...CEREBRAS },
+  { dich: 'cerebras/inkling-2-small', viec: ['tieng-viet'], ...CEREBRAS },
   // SambaNova
-  { dich: 'sambanova/GLM-5.3', viec: ['ma', 'tieng-viet'] },
-  { dich: 'sambanova/gpt-oss-120b', viec: ['ma'] },
-  { dich: 'sambanova/MiniMax-M3.1-Flash', viec: ['doc-dai'] },
-  { dich: 'sambanova/gemma-4-31B-it', viec: ['tieng-viet'] },
+  { dich: 'sambanova/GLM-5.3', viec: ['ma', 'tieng-viet'], ...SAMBANOVA },
+  { dich: 'sambanova/gpt-oss-120b', viec: ['ma'], ...SAMBANOVA },
+  { dich: 'sambanova/MiniMax-M3.1-Flash', viec: ['doc-dai'], ...SAMBANOVA },
+  { dich: 'sambanova/gemma-4-31B-it', viec: ['tieng-viet'], ...SAMBANOVA },
   // Cohere
-  { dich: 'cohere/command-a-plus-05-2026', viec: ['tieng-viet', 'doc-dai'] },
-  { dich: 'cohere/command-a-reasoning-08-2025', viec: ['doc-dai'] }
+  { dich: 'cohere/command-a-plus-05-2026', viec: ['tieng-viet', 'doc-dai'], ...COHERE },
+  { dich: 'cohere/command-a-reasoning-08-2025', viec: ['doc-dai'], ...COHERE }
 ]
 
 /** Tên model đã biết là SAI hoặc đã bị gỡ (Muse 18/12/2026, OpenRouter gỡ): không được xuất hiện trong gợi ý. */
@@ -64,6 +69,12 @@ export const dichMacDinh = (): string[] =>
   MODEL_DE_XUAT.filter((m) => m.dich.startsWith(`${NHA_CHUOI_MAC_DINH}/`))
     .map((m) => m.dich)
     .slice(0, 12)
+
+/** Model đề xuất được TỰ BẬT khi mới cài (không tính model có thể tính phí). */
+export const tuBat = (m: ModelDeXuat) => !m.coTheTinhPhi
+/** Phiên bản cấu hình chuỗi: nâng `mac-dinh` cũ CHỈ MỘT LẦN, rồi ghi số này (kiểm mù PR #8, VỪA: trước đây nâng ở
+ *  mỗi lần khởi động, ghi đè cả chuỗi anh vừa cắt còn đúng một đích trùng bản cũ). */
+export const PHIEN_BAN_CHUOI = 2
 
 /** Các bản `mac-dinh` mặc định cũ (anh chưa sửa thì nâng lên bản mới). */
 export const MAC_DINH_CU: readonly (readonly string[])[] = [

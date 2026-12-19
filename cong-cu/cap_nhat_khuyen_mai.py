@@ -72,7 +72,8 @@ def kiem(d: object, hom_nay: dt.date | None = None) -> list[str]:
             loi.append(f'{n}: provider trùng')
         else:
             ten_da.add(m['provider'])
-        if m['kind'] not in LOAI:
+        # Kiểu khác chuỗi (mảng, đối tượng) không tra được trong tập: báo lỗi theo mục, không văng TypeError (kiểm mù PR #8).
+        if not isinstance(m['kind'], str) or m['kind'] not in LOAI:
             loi.append(f'{n}: kind {m["kind"]!r}')
         for k in ('limits', 'signup_requirements'):
             if not _chu(m[k], 1500):
@@ -159,6 +160,8 @@ def tu_kiem() -> int:
         'thiếu khóa': [{k: v for k, v in mau.items() if k != 'source_url'}],
         'thừa khóa': [{**mau, 'x': 1}],
         'kind lạ': [{**mau, 'kind': 'free'}],
+        'kind là mảng': [{**mau, 'kind': []}],
+        'kind là đối tượng': [{**mau, 'kind': {}}],
         'url http': [{**mau, 'source_url': 'http://x.example'}],
         'url có mật khẩu': [{**mau, 'signup_url': 'https://a:b@x.example'}],
         'ngày sai': [{**mau, 'checked_at': '18/12/2026'}],

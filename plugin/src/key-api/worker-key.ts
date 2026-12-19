@@ -13,7 +13,7 @@ import { giongBiMat, KhoKey, type GhiCred } from './kho-key'
 import { KhuyenMai, KM_DICH } from './khuyen-mai'
 import { MAU_TEN_MIEN } from './km-loc'
 import { jsonThuan, KhoGhi, LoiGhi } from './json-thuan'
-import { chuoiViec, dichMacDinh, DS_VIEC, MAC_DINH_CU, MODEL_DE_XUAT, TEN_CHUOI_VIEC } from './model-de-xuat'
+import { chuoiViec, dichMacDinh, DS_VIEC, MAC_DINH_CU, MODEL_DE_XUAT, PHIEN_BAN_CHUOI, TEN_CHUOI_VIEC, tuBat } from './model-de-xuat'
 import {
   canKiemIp,
   canTaiKhoan,
@@ -30,6 +30,7 @@ import {
   MAU_ID_KHAC,
   MAU_TEN_NHA,
   MODEL_MOI,
+  modelHopLe,
   nhaCua,
   tachDich,
   TOI_DA_NHA_KHAC,
@@ -42,6 +43,8 @@ const KHOA_MODEL = 'keyApi.models'
 const KHOA_CHUOI = 'keyApi.chuoi'
 const KHOA_NGAN_SACH = 'keyApi.nganSach'
 const KHOA_TRANG_THAI = 'keyApi.trangThai'
+/** Số phiên bản chuỗi đã nâng (xem PHIEN_BAN_CHUOI). */
+const KHOA_PB_CHUOI = 'keyApi.phienBanChuoi'
 /** Cấu hình «nhà khác» anh tự nhập (không có key): tên, URL gốc, link lấy key, đã xác nhận tên miền chưa. */
 export const KHOA_NHA_KHAC = 'keyApi.nhaKhac'
 const NGAN_SACH_MAC_DINH = { key: 500, nha: 1000, tong: 2000 }
@@ -110,9 +113,14 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   let models: Record<string, boolean> = {}
   let chuoi: Record<string, Chuoi> = {}
   let nganSach = { ...NGAN_SACH_MAC_DINH }
-  // Chỉ kiểm cấu trúc (không lọc bí mật, không ghi lại): dữ liệu đã lưu sạch theo bất biến của KhoGhi.
+  // Chỉ kiểm CẤU TRÚC (không lọc bí mật, không ghi lại): dữ liệu đã lưu sạch theo bất biến của KhoGhi. KHÔNG đòi nhà
+  // trong đích còn có: nhà tự nhập chưa nạp được (đọc lỗi) hay đã mất thì chuỗi vẫn giữ nguyên, cổng từ chối đích đó chứ
+  // không thay chuỗi bằng gợi ý (kiểm mù PR #8, VỪA: bỏ cả chuỗi làm `mac-dinh` về OpenRouter, đổi nhà nhận hội thoại).
+  const dangDich = (d: unknown) => typeof d === 'string' && /^[a-z0-9-]{1,46}\/./.test(d) && modelHopLe(d.slice(d.indexOf('/') + 1))
   const locChuoi = (c: Record<string, Chuoi>) =>
-    Object.fromEntries(Object.entries(c).filter(([ten, v]) => MAU_TEN_CHUOI.test(ten) && Array.isArray(v?.dich) && v.dich.every((d) => tachDich(d)))) as Record<string, Chuoi>
+    Object.fromEntries(
+      Object.entries(c).filter(([ten, v]) => MAU_TEN_CHUOI.test(ten) && Array.isArray(v?.dich) && v.dich.length > 0 && v.dich.every(dangDich) && (v.nhomDuPhong === null || Array.isArray(v.nhomDuPhong)))
+    ) as Record<string, Chuoi>
   /** Nhà tự nhập đã lưu: chỉ nhận mục đúng mọi luật lúc thêm (URL kiểm lại; sai thì bỏ, không gửi key tới đó);
    *  mã nhà phải đúng mã sinh từ tên máy, không trùng. Cờ `daXacNhan` trong storage KHÔNG được tin: xác nhận đọc từ kho
    *  bí mật (`kho.docXacNhan`), xem nha-cung-cap.ts. */
@@ -155,11 +163,14 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     const m = await luuTru.get(KHOA_MODEL)
     // Model đề xuất (model-de-xuat.ts) bật sẵn; model mồi khác tắt. Bảng đã lưu: GIỮ nguyên lựa chọn của anh, chỉ thêm
     // model đề xuất chưa có (bật). Mọi model chỉ được gọi khi có key của nhà đó.
-    const deXuat = new Set(MODEL_DE_XUAT.map((x) => x.dich))
-    const moi = Object.fromEntries(DS_NHA.flatMap((n) => MODEL_MOI[n].map((x) => [`${n}/${x}`, deXuat.has(`${n}/${x}`)]))) as Record<string, boolean>
+    // Model đề xuất bật, TRỪ model có thể tính phí (tín dụng một lần, cần thẻ: kiểm mù PR #8, VỪA). Đã có cấu hình: GIỮ
+    // mọi lựa chọn đã lưu; model đề xuất chưa có trong đó theo cùng luật (miễn phí bật — chuỗi gợi ý cần chúng — có thể
+    // tính phí thì tắt, anh tự bật trên thẻ «Chuỗi», điều kiện hiện ngay cạnh).
+    const batSan = new Set(MODEL_DE_XUAT.filter(tuBat).map((x) => x.dich))
+    const moi = Object.fromEntries(DS_NHA.flatMap((n) => MODEL_MOI[n].map((x) => [`${n}/${x}`, batSan.has(`${n}/${x}`)]))) as Record<string, boolean>
     if (m && typeof m === 'object' && !Array.isArray(m)) {
       const daLuu = Object.fromEntries(Object.entries(m).filter(([k, v]) => tachDich(k) && typeof v === 'boolean')) as Record<string, boolean>
-      models = { ...Object.fromEntries([...deXuat].map((d) => [d, true])), ...daLuu }
+      models = { ...Object.fromEntries(MODEL_DE_XUAT.map((x) => [x.dich, tuBat(x)])), ...daLuu }
     } else models = moi
     // Chuỗi gợi ý: mac-dinh (mọi model đề xuất) và một chuỗi cho mỗi việc. Nhóm dự phòng TẮT: chỉ dùng nhà của đích đầu
     // (không tự gửi hội thoại sang nhà khác; anh bật trên thẻ «Chuỗi»). Chuỗi anh đã có (kể cả đã sửa) không bị ghi đè.
@@ -167,10 +178,21 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     for (const v of DS_VIEC) goiY[TEN_CHUOI_VIEC[v]] = { dich: chuoiViec(v), nhomDuPhong: null }
     const c = await luuTru.get(KHOA_CHUOI)
     chuoi = c && typeof c === 'object' && !Array.isArray(c) ? { ...goiY, ...locChuoi(c as unknown as Record<string, Chuoi>) } : goiY
-    // Chuỗi mặc định còn đúng bản mặc định cũ (anh chưa sửa; gồm bản trỏ model đã bị nhà gỡ): dùng bản gợi ý mới.
-    const md = chuoi['mac-dinh']
-    if (md && MAC_DINH_CU.some((cu) => cu.length === md.dich.length && cu.every((x, i) => x === md.dich[i]))) {
-      chuoi = { ...chuoi, 'mac-dinh': { dich: goiY['mac-dinh'].dich, nhomDuPhong: md.nhomDuPhong } }
+    // Nâng MỘT LẦN (theo số phiên bản đã ghi): chuỗi mặc định đã lưu còn đúng bản mặc định cũ (anh chưa sửa; gồm bản trỏ
+    // model đã bị nhà gỡ) → dùng bản gợi ý mới và ghi lại. Đã ghi số phiên bản (hay anh đã lưu chuỗi ở bản này) thì
+    // không bao giờ nâng nữa, kể cả khi anh cắt chuỗi còn đúng một đích trùng bản cũ.
+    const pb = await luuTru.get(KHOA_PB_CHUOI).catch(() => null)
+    if (pb !== PHIEN_BAN_CHUOI && c && typeof c === 'object' && !Array.isArray(c)) {
+      const md = chuoi['mac-dinh']
+      const nang = md && MAC_DINH_CU.some((cu) => cu.length === md.dich.length && cu.every((x, i) => x === md.dich[i]))
+      if (nang) chuoi = { ...chuoi, 'mac-dinh': { dich: goiY['mac-dinh'].dich, nhomDuPhong: md.nhomDuPhong } }
+      const c2 = chuoi
+      await luuTru
+        .doc(async (w) => {
+          if (nang) await w.set(KHOA_CHUOI, c2)
+          await w.set(KHOA_PB_CHUOI, PHIEN_BAN_CHUOI)
+        })
+        .catch(() => log('[key] nang_chuoi_loi')) // lần sau thử lại; trong phiên này đã dùng bản đã nâng
     }
     const ns = (await luuTru.get(KHOA_NGAN_SACH)) as typeof nganSach | null
     if (ns && [ns.key, ns.nha, ns.tong].every((x) => Number.isInteger(x) && x >= 0 && x <= 1e6)) nganSach = { key: ns.key, nha: ns.nha, tong: ns.tong }
@@ -455,9 +477,12 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     return kq
   })
   xu('nha.xoa', async (i: { id: string }) => {
-    // Còn key của nhà này: không xóa. Kiểm TRONG khóa ghi (cùng khóa với key.them, không lọt key thêm xen giữa).
+    // Còn key, hay còn chuỗi/model đang bật trỏ tới nhà này: không xóa (xóa sẽ làm chuỗi mất đích, cổng có thể chuyển hội
+    // thoại sang nhà khác: kiểm mù PR #8, VỪA). Kiểm TRONG khóa ghi (cùng khóa với key.them, không lọt key thêm xen giữa).
+    const dungNha = (id: string) =>
+      Object.values(chuoi).some((c) => c.dich.some((d) => d.startsWith(`${id}/`)) || !!c.nhomDuPhong?.includes(id)) || Object.entries(models).some(([d, b]) => b && d.startsWith(`${id}/`))
     const kq = await suaNhaKhac(
-      (ds) => (!ds.some((n) => n.id === i.id) ? 'khong_co' : kho.coKeyCua(String(i.id)) ? 'nha_con_key' : ds.filter((n) => n.id !== i.id)),
+      (ds) => (!ds.some((n) => n.id === i.id) ? 'khong_co' : kho.coKeyCua(String(i.id)) ? 'nha_con_key' : dungNha(String(i.id)) ? 'nha_con_dung' : ds.filter((n) => n.id !== i.id)),
       // Bỏ xác nhận ở kho bí mật (lỗi: vô hại — thêm lại đúng URL đó mới dùng lại được xác nhận cũ).
       async () => ((await kho.xoaXacNhan(String(i.id))) ? { ok: true } : (log('[key] xoa_xac_nhan_loi'), { ok: true }))
     )
@@ -489,6 +514,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     await luuTru.doc(async (w) => {
       const c2 = { ...chuoi, [i.ten]: { dich: i.dich, nhomDuPhong: nhom } }
       await w.set(KHOA_CHUOI, c2)
+      // Anh đã lưu chuỗi ở bản này: không bao giờ tự nâng `mac-dinh` nữa.
+      await w.set(KHOA_PB_CHUOI, PHIEN_BAN_CHUOI)
       chuoi = c2
     })
     baoDoi()

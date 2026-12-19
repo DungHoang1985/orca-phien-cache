@@ -279,16 +279,27 @@ test('mọi mã worker trả bảng có câu giải thích (MA_CHU); máy dò b�
   assert.deepEqual(maThieuCau(tep, thieu), ['xoa_loi'])
 })
 
-// ---------- 5b: key chỉ đi tới nhà được phép — mọi chỗ lấy baseUrl qua baseCua ----------
+// ---------- 5b: key chỉ đi tới nhà được phép ----------
+// Phép kiểm TĨNH này chỉ dò hai dạng đọc trực tiếp (`NHA.x.baseUrl`, `nhaCua(..).baseUrl`) và việc dùng `baseCua` ở hai
+// tệp gửi key; đọc qua biến trung gian thì không thấy (kiểm mù PR #8, NHẸ). Hành vi thật ở nơi gửi được kiểm bằng đích
+// giả và cấu hình nạp lại: vong2.test.ts, các phép thử «NẶNG PR #8».
 
-test('tĩnh: không chỗ nào lấy baseUrl nhà ngoài nha-cung-cap.ts (mọi lần gửi key qua baseCua); máy dò bắt ca cố ý sai', () => {
+test('tĩnh (chỉ dò dạng trực tiếp): không đọc NHA.x.baseUrl / nhaCua(..).baseUrl ngoài nha-cung-cap.ts; cong.ts và worker-key.ts không gọi baseCua (gửi key chỉ qua gocGuiKey); máy dò bắt ca cố ý sai', () => {
   const tep: Record<string, string> = {}
   for (const p of tepNguon(KEY)) tep[p] = docTep(p)
   const vp = (t: Record<string, string>) =>
     Object.entries(t)
-      .filter(([p, s]) => !p.endsWith('nha-cung-cap.ts') && /\bNHA(?:\.\w+|\[[^\]]+\])\.baseUrl|\bnhaCua\([^)]*\)!?\??\.baseUrl/.test(boChuThich(s)))
+      .filter(([p, s]) => {
+        const s2 = boChuThich(s)
+        if (p.endsWith('nha-cung-cap.ts')) return false
+        if (/\bNHA(?:\.\w+|\[[^\]]+\])\.baseUrl|\bnhaCua\([^)]*\)!?\??\.baseUrl/.test(s2)) return true
+        return /(?:^|[\\/])(cong|worker-key)\.ts$/.test(p) && /\bbaseCua\(/.test(s2)
+      })
       .map(([p]) => path.basename(p))
   assert.deepEqual(vp(tep), [])
   const w = path.join(KEY, 'worker-key.ts')
   assert.deepEqual(vp({ [w]: tep[w] + '\nconst x = NHA.groq.baseUrl\n' }), ['worker-key.ts'])
+  const c = path.join(KEY, 'cong.ts')
+  assert.deepEqual(vp({ [c]: tep[c].replace('const goc = gocGuiKey(key)', 'const goc = baseCua(key.nha, key.taiKhoan)') }), ['cong.ts'])
+  assert.ok(tep[c].includes('const goc = gocGuiKey(key)'), 'mốc ca cố ý sai không còn trong cong.ts')
 })
