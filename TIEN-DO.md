@@ -5,6 +5,16 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 20/12/2026 ~00:30 — Key API bước 2 (bố cục 4 thẻ), PR #16 nháp (task_afe84a98236b)
+Viết 20/12/2026 ~00:30 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log -3 origin/key-api-ux-buoc2`, `gh pr checks 16`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration (worker), ux-ui-audit (khi chụp ảnh).
+- Lời giao: `%LOCALAPPDATA%/thuy-coi/giao-viec/key-api-buoc2-3-2026-12-19.md`. Bước 3 (trình hướng dẫn thêm key) làm SAU khi bước 2 gộp.
+- Đã làm: 4 thẻ; câu tổng trên thanh thẻ; Nâng cao gồm 4 khung thu gọn (`MUC_NANG_CAO`); thẻ OpenCode có `kiemNhanh` + chép cấu hình/lệnh; Key miễn phí hiện bảng cả khi tắt tải tin, link sẽ bị từ chối thì khóa kèm lý do.
+- Chặn bằng máy: phép thử «chữ dẫn đường» (`thẻ «X»`/`mục «Y»` trong mã bảng, worker, goi_cong.py phải đang có); ca cố ý sai b2-1…17 (có tên mong đợi), xn-6 gắn tên (nợ 145 → 144).
+- Phản biện Opus chỉ đọc: 3 VỪA + 4 NHẸ, đã sửa hết. Muse soát chữ: sửa phần chữ mới; thuật ngữ token/cổng cũ để lại.
+- **Ảnh chưa chụp:** `orca plugin shot --scenario` cần cửa sổ Orca ẩn/thu nhỏ. Kịch bản: key, key-xanh, key-rong, key-loi-kho, opencode, opencode-chua-chay, nang-cao, nang-cao-mo, nang-cao-loi, km, km-tin, km-tat (`--width 360|720`).
+- **Bước tiếp:** chụp ảnh + ux-ui-audit → Thủy Còi giao kiểm mù → anh duyệt gộp → bước 3.
+
 ## BÀN GIAO 19/12/2026 23:10 — PR #12 gộp main sau khi PR #9 vào main (task_2c25c9c08892)
 Viết 19/12/2026 23:10 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log -3 origin/key-api-ux-buoc1`, `gh pr checks 12`) trước khi làm tiếp.
 Kỹ năng nên gọi: orchestration.
