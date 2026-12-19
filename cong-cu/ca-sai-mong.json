@@ -1,10 +1,53 @@
 {
+ "bật dò cổng khi bận": [
+  "cổng bận: báo lỗi, không tự nghe cổng khác"
+ ],
+ "bỏ kiểm Host": [
+  "Host sai, token sai, token đã thu hồi, Host/Authorization lặp: đều từ chối, máy chủ giả nhận 0"
+ ],
+ "bỏ kiểm Origin": [
+  "Origin null, Origin lạ, OPTIONS: 403, không có header CORS"
+ ],
+ "bỏ lọc contributionId": [
+  "panel phien-cache gọi key.ds, key.them, cong.doiToken: bị từ chối"
+ ],
+ "bỏ lớp che mảnh (trả nguyên chuỗi)": [
+  "Codex lần 4 ca 3: nhà trả K viết thường, mảnh MNopQRst, K tách qua hai sự kiện SSE, K sau ký tự İ: khách không nhận mảnh nào"
+ ],
+ "chuyển byte SSE nguyên văn": [
+  "SSE: sự kiện lỗi chia ba đoạn chứa key, và trường lạ trong sự kiện thường: không lọt",
+  "key trong content chia qua hai sự kiện SSE: khách nhận chuỗi đã thay; chuỗi giống sk-… không phải key thì giữ"
+ ],
+ "chép header của nhà": [
+  "phản hồi thành công (không stream): key trong id, model, fingerprint, usage lồng, trường lạ, tool id, header: không lọt"
+ ],
+ "chép id của nhà": [
+  "phản hồi thành công (SSE): key trong id, model, fingerprint, usage lồng, trường lạ, tool id, header: không lọt",
+  "phản hồi thành công (không stream): key trong id, model, fingerprint, usage lồng, trường lạ, tool id, header: không lọt"
+ ],
+ "chép model của nhà": [
+  "phản hồi thành công (SSE): key trong id, model, fingerprint, usage lồng, trường lạ, tool id, header: không lọt",
+  "phản hồi thành công (không stream): key trong id, model, fingerprint, usage lồng, trường lạ, tool id, header: không lọt"
+ ],
+ "chép nguyên usage": [
+  "phản hồi thành công (không stream): key trong id, model, fingerprint, usage lồng, trường lạ, tool id, header: không lọt",
+  "usage.total_tokens là chuỗi hoặc số âm: bị bỏ, không chép"
+ ],
  "chỉ đọc Content-Length": [
   "thân chia đoạn (chunked, không Content-Length) vượt 4 MB: 413 (10 lần liền, không bị RST), máy chủ giả nhận 0"
+ ],
+ "handler trả e.message": [
+  "handler ném lỗi có token trong thông điệp: panel chỉ nhận mã"
+ ],
+ "không lọc theo nhóm dự phòng": [
+  "dự phòng bật với nhóm {A, B}: C không bao giờ nhận"
  ],
  "lb-9: chuỗi mặc định vẫn trỏ model đã bị gỡ": [
   "mac-dinh còn đúng bản mặc định cũ (một model nemotron) → nâng lên danh sách đề xuất",
   "model mặc định cũ (llama-3.3-70b:free) đã bị OpenRouter gỡ: chuỗi mac-dinh còn nguyên bản cũ thì chuyển sang mặc định mới"
+ ],
+ "maskKey lộ 4 ký tự đầu (bản gốc)": [
+  "maskKey: key 40 ký tự chỉ lộ 4 ký tự cuối; key 12 ký tự ra ****"
  ],
  "md-1: chuỗi gợi ý ghi đè chuỗi anh đã sửa": [
   "anh đã sửa chuỗi mac-dinh / tắt một model đề xuất: giữ nguyên lựa chọn của anh; chuỗi gợi ý còn thiếu thì thêm"
@@ -32,6 +75,44 @@
  "md-8: chuỗi mặc định trộn nhiều nhà": [
   "chuỗi mặc định: một nhà duy nhất (OpenRouter), dự phòng tắt",
   "mỗi việc có chuỗi gợi ý ≥ 1 đích, ≤ 12 đích, đúng thứ tự xoay của danh sách"
+ ],
+ "miễn token cho /v1/models": [
+  "mọi route (kể cả GET /v1/models và đường dẫn lạ) thiếu token: 401, máy chủ giả nhận 0"
+ ],
+ "model lạ lùi về chuỗi mặc định": [
+  "model không có trong bảng: 400 model_khong_ro, mọi máy chủ giả nhận 0 (không lùi về chuỗi mặc định)"
+ ],
+ "mặc định bật dự phòng": [
+  "hai nhà cùng tên model, dự phòng tắt: A lỗi 500 hoặc quá giờ thì B nhận 0"
+ ],
+ "nghe 0.0.0.0": [
+  "cổng chỉ nghe 127.0.0.1; nối tới IP LAN của máy bị từ chối"
+ ],
+ "p10-1: bỏ qua dấu phiên bản rời lượt 1": [
+  "lượt 3 (A2): dữ liệu định dạng lượt 1 (dấu rời keyApi.phienBanChuoi = 2, chưa có pb) → GIỮ chuỗi anh đã cắt; lưu chuỗi khác chuyển dấu vào pb cùng lần ghi; mở lại vẫn giữ"
+ ],
+ "p10-2: đọc dấu phiên bản lỗi coi như chưa có": [
+  "lượt 3 (A2): đọc dấu rời lượt 1 LỖI → không nâng (giữ lựa chọn), chuoi.dat từ chối thay vì đoán"
+ ],
+ "p10-3: đường dẫn link bỏ «key» số ít": [
+  "B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận",
+  "B4 (xác nhận hẹp PR #8): thêm nhà với link đường dẫn mang bí mật → không lưu; link cũ như vậy trong storage → bảng không hiện"
+ ],
+ "p10-4: bảng chỉ xét ok, bỏ mã đi kèm": [
+  "lượt 3 (audit-confirm-readback): worker trả {ok, cho_xac_minh} → bảng báo CHỜ xác minh, không báo «Đã xác nhận»",
+  "lượt 3: thongBaoKq — ok kèm mã là cảnh báo theo mã, ok trơn mới là thành công"
+ ],
+ "p10-5: bảng báo đã xác nhận không đọc lại URL": [
+  "lượt 3 (audit-confirm-readback): worker trả ok trơn mà bảng đọc lại CHƯA thấy đúng URL → vẫn báo chờ; đọc lại đúng URL → «Đã xác nhận»"
+ ],
+ "p10-6: khoảng ngày khuyến mại lấy ngày đầu": [
+  "A7 (xác nhận hẹp PR #8): chỉ hạn TUYỆT ĐỐI làm hết hạn; ngày bắt đầu kèm thời lượng không phải hạn"
+ ],
+ "p10-7: ngày bắt đầu kèm thời lượng coi là hạn": [
+  "A7 (xác nhận hẹp PR #8): chỉ hạn TUYỆT ĐỐI làm hết hạn; ngày bắt đầu kèm thời lượng không phải hạn"
+ ],
+ "p10-8: xóa nhà khi kho key chưa nạp đủ": [
+  "Duet VỪA 1 (lượt 3): kho bí mật chưa đạt bảo vệ / danh mục key chưa nạp → nha.xoa từ chối nap_thieu, nhà và key còn nguyên"
  ],
  "p8-11: xác nhận không so URL bảng gửi": [
   "5b: nhà khác CHƯA xác nhận: cổng và «Thử» không gửi key (máy giả nhận 0), không có trong đích gọi ra; xác nhận rồi mới gửi"
@@ -217,8 +298,30 @@
  "p9-9: model.dat đọc lại lỗi vẫn ghi": [
   "A2 (xác nhận hẹp PR #8): chuoi.dat / model.dat đọc lại storage trong khóa ghi; đọc lỗi → cau_hinh_doc_loi, KHÔNG ghi đè"
  ],
+ "panel giữ giá trị ô key khi lỗi": [
+  "VỪA 2: lưu lỗi → câu lỗi nói ô key đã xóa, dán lại; nút tắt có dòng giải thích",
+  "thêm key thất bại: ô key bị xóa, thông báo chỉ là chữ theo mã, không chứa key"
+ ],
+ "panel gọi secrets.get": [
+  "toàn plugin: chỉ key-api/kho-key.ts được nhắc tới secrets (ngoài secrets.protection trong chú thích)",
+  "đồ thị nhập của mọi panel không chạm kho bí mật (secrets) dưới bất kỳ dạng nào"
+ ],
+ "panel nhập node:fs": [
+  "MỌI panel trong manifest không kéo theo mô-đun node: nào (khung bảng chặn node:)",
+  "manifest có hai panel; đồ thị nhập của MỌI panel không kéo mô-đun node:"
+ ],
+ "protection: bỏ nhánh status": [
+  "protection: thiếu phương thức, ném lỗi, hay khác os-keyring: key.them từ chối, không ghi kho",
+  "worker: protection = unavailable thì cổng KHÔNG listen và bảng thấy lý do khóa"
+ ],
+ "protection: bỏ nhánh thiếu phương thức": [
+  "protection: thiếu phương thức, ném lỗi, hay khác os-keyring: key.them từ chối, không ghi kho"
+ ],
  "py-p9-20: --cong dùng isdigit đơn thuần": [
   "test_cong_chu_so_la_hay_qua_dai_bao_loi_khong_nem"
+ ],
+ "thêm lại route xac-thuc miễn token": [
+  "bảng route: mọi route chạy sau kiemCua (Bearer, không ngoại lệ), không còn route xac-thuc"
  ],
  "vt-8: Thử key gửi key tới nhà chưa xác nhận": [
   "NẶNG PR #8: anh xác nhận URL mới nhưng key ghim URL cũ → key vẫn không đi tới URL mới (phải lưu lại key)",
@@ -229,5 +332,8 @@
   "Codex lần 4 ca 4c: key trong danh mục đọc ra null: hiện mất key, chặn chữ mới; xóa key đó thì dùng tiếp",
   "Duet nợ 2: key đọc lỗi rồi xóa lỗi kéo dài → key chờ xóa, plugin vẫn nhận chữ mới; kho chạy lại thì tự xóa nốt",
   "key đọc lỗi mãi + secrets.delete lỗi: xóa trả xoa_loi, key KHÔNG bị quên (còn trong danh sách, chờ xóa, vẫn trong bộ che); delete chạy lại được thì xóa xong"
+ ],
+ "đổi token không bỏ token cũ": [
+  "đổi token: ghi cả Credential Manager (qua hàm cred) và kho; token cũ 401 ngay; thu hồi: 401 mọi yêu cầu"
  ]
 }

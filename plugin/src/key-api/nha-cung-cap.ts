@@ -245,9 +245,9 @@ const safeDecode = (x: string) => {
 }
 /** Tên tham số hay mang bí mật (link dán nhầm từ trang đã đăng nhập: `?token=…`, `#access_token=…`). */
 const THAM_SO_BI_MAT = /(?:^|[_-])(?:key|apikey|api_key|token|secret|sig|signature|auth|password|pass|pwd|code|session|sid|jwt|bearer|credential)s?$/i
-/** Tên đoạn đường dẫn mà đoạn SAU nó là giá trị bí mật (`/token/<giá trị>`). Không gồm `keys`/`api-keys`: tên trang
- *  quản lý key thường gặp (`/settings/api-keys`). */
-const TEN_DOAN_BI_MAT = /^(?:access[_-]?token|refresh[_-]?token|auth[_-]?token|token|secret|client[_-]?secret|password|pass|pwd|sig|signature|jwt|bearer|apikey|api[_-]key)$/i
+/** Tên đoạn đường dẫn mà đoạn SAU nó là giá trị bí mật (`/token/<giá trị>`, `/key/<giá trị>` — số ít, xác nhận hẹp PR #8
+ *  lượt 2). Không gồm `keys`/`api-keys`: tên trang quản lý key thường gặp (`/settings/api-keys`, `/api-keys/create`). */
+const TEN_DOAN_BI_MAT = /^(?:access[_-]?token|refresh[_-]?token|auth[_-]?token|token|secret|client[_-]?secret|password|pass|pwd|sig|signature|jwt|bearer|apikey|api[_-]key|key)$/i
 /** Tiền tố công khai của key (các nhà trong danh mục và dịch vụ không hỗ trợ): đoạn đường dẫn mở đầu bằng nó là key dán nhầm. */
 const TIEN_TO_KEY = /^(?:sk-|gsk_|nvapi-|AIza|csk-|ghp_|gho_|github_pat_|hf_|xai-)/
 /** Đường dẫn của link lấy key có mang bí mật (xác nhận hẹp PR #8, B4: `/token/demo-only-value` từng được lưu nguyên):

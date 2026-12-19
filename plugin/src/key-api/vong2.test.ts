@@ -408,6 +408,25 @@ test('NẶNG PR #8: xóa key xóa luôn ghim; xóa nhà xóa xác nhận ở kho
   assert.equal(baseCua(ID_TOT), null)
 })
 
+test('Duet VỪA 1 (lượt 3): kho bí mật chưa đạt bảo vệ / danh mục key chưa nạp → nha.xoa từ chối nap_thieu, nhà và key còn nguyên', async () => {
+  const K = keyThuong()
+  const st = {
+    [KHOA_NHA_KHAC]: [{ id: ID_TOT, ten: 'Tot', baseUrl: URL_TOT, linkKey: '', daXacNhan: true }],
+    'keyApi.keys': [{ id: KID, nha: ID_TOT, nhan: 't', duoi: K.slice(-4), bat: true, them: 1 }]
+  }
+  const host = mockHost({
+    capabilities: ['storage:own', 'settings:own', 'secrets:own'],
+    results: { 'secrets.protection': { status: 'plaintext' } },
+    settings: { taiTinKhuyenMai: false },
+    storage: JSON.parse(JSON.stringify(st)) as any,
+    secrets: { [`key.${KID}`]: K, [`xacnhan.${ID_TOT}`]: URL_TOT }
+  })
+  const w = await dungWorker(host)
+  assert.deepEqual(await w.request('nha.xoa', { id: ID_TOT }, KEY_PANEL), { ok: false, ma: 'nap_thieu' })
+  assert.equal((host.data().storage as any)[KHOA_NHA_KHAC].length, 1)
+  assert.equal(host.data().secrets[`xacnhan.${ID_TOT}`], URL_TOT)
+})
+
 test('NẶNG PR #8: storage có hai mục trùng id → chỉ nhận mục đầu', async () => {
   const host = hostMoi(
     { [KHOA_NHA_KHAC]: [{ id: ID_TOT, ten: 'A', baseUrl: URL_TOT, linkKey: '', daXacNhan: true }, { id: ID_TOT, ten: 'B', baseUrl: 'https://api.tot.com/b/v1', linkKey: '', daXacNhan: true }] },
@@ -495,6 +514,9 @@ test('VỪA PR #8: link lấy key có tham số bí mật hay chuỗi giống to
 test('B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận', () => {
   for (const l of [
     'https://nha.com/token/demo-only-value',
+    'https://example.org/key/demo-only-value',
+    'https://example.org/KEY/demo-only-value',
+    'https://example.org/%6Bey/demo-only-value',
     'https://nha.com/u/access_token/abc',
     'https://nha.com/x/token=demo-only',
     'https://nha.com/x/api_key:abc',
@@ -509,14 +531,20 @@ test('B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu ph
 })
 
 test('B4 (xác nhận hẹp PR #8): thêm nhà với link đường dẫn mang bí mật → không lưu; link cũ như vậy trong storage → bảng không hiện', async () => {
-  const bad = 'https://nha.com/token/demo-only-value'
-  const host = hostMoi({ [KHOA_NHA_KHAC]: [{ id: ID_TOT, ten: 'Tot', baseUrl: URL_TOT, linkKey: bad, daXacNhan: false }] })
-  const w = await dungWorker(host)
-  assert.deepEqual(await w.request('nha.them', { ten: 'Moi', baseUrl: 'https://api.moi.com/v1', linkKey: bad }, KEY_PANEL), { ok: false, ma: 'link_co_bi_mat' })
-  assert.equal(JSON.stringify(host.data().storage).includes('api.moi.com'), false)
-  const d = (await w.request('chuoi.ds', undefined, KEY_PANEL)) as any
-  assert.equal(d.nha.find((n: any) => n.id === ID_TOT).linkKey, '')
-  assert.equal(JSON.stringify(d).includes('demo-only-value'), false)
+  for (const bad of ['https://nha.com/token/demo-only-value', 'https://example.org/key/demo-only-value']) {
+    const host = hostMoi({ [KHOA_NHA_KHAC]: [{ id: ID_TOT, ten: 'Tot', baseUrl: URL_TOT, linkKey: bad, daXacNhan: false }] })
+    const w = await dungWorker(host)
+    assert.deepEqual(await w.request('nha.them', { ten: 'Moi', baseUrl: 'https://api.moi.com/v1', linkKey: bad }, KEY_PANEL), { ok: false, ma: 'link_co_bi_mat' }, bad)
+    assert.equal(JSON.stringify(host.data().storage).includes('api.moi.com'), false)
+    const d = (await w.request('chuoi.ds', undefined, KEY_PANEL)) as any
+    assert.equal(d.nha.find((n: any) => n.id === ID_TOT).linkKey, '', bad)
+    assert.equal(JSON.stringify(d).includes('demo-only-value'), false, bad)
+    // Lần ghi danh sách nhà kế tiếp không ghi lại link cũ vào storage.
+    assert.deepEqual(await w.request('nha.them', { ten: 'Moi', baseUrl: 'https://api.moi.com/v1' }, KEY_PANEL), { ok: true })
+    assert.equal(JSON.stringify(host.data().storage).includes('demo-only-value'), false, bad)
+    await tatKeyApi()
+    datNhaKhac([])
+  }
 })
 
 test('NHẸ PR #8: URL gốc kiểm chuỗi gốc trước khi chuẩn hóa (:443, ? rỗng, # rỗng, tab giữa tên máy bị chặn)', () => {

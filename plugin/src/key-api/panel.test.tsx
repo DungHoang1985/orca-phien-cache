@@ -238,3 +238,45 @@ test('Duet 5: thẻ Cổng nói rõ lưu key kế tiếp sau «Thu hồi» sẽ 
   await panel.select({ type: 'Tabs' }, 'cong')
   assert.ok(JSON.stringify(panel.tree()).includes('sẽ tự tạo token mới'))
 })
+
+// ---------- Xác nhận hẹp PR #8 lượt 2: bảng hiện «đã xác nhận» khi worker trả cho_xac_minh ----------
+
+function hostXacNhan(traVe: { ok: boolean; ma?: string }, docLaiDuoc: boolean) {
+  const U = 'https://api.vidu.com/v1'
+  let daGhi = false
+  const nha = () => ({
+    id: 'khac-api-vidu-com', ten: 'Vidu', trungGian: false, linkKey: '', tuNhap: true, host: 'api.vidu.com', baseUrl: U,
+    daXacNhan: daGhi && docLaiDuoc, urlDaXacNhan: daGhi && docLaiDuoc ? U : null
+  })
+  return host({
+    'chuoi.ds': () => ({ models: [], chuoi: {}, nha: [nha()], loiNhaKhac: daGhi && !docLaiDuoc }),
+    'nha.xacNhan': () => ((daGhi = true), traVe)
+  })
+}
+
+test('lượt 3 (audit-confirm-readback): worker trả {ok, cho_xac_minh} → bảng báo CHỜ xác minh, không báo «Đã xác nhận»', async () => {
+  panel = await mount(panelModule, { host: hostXacNhan({ ok: true, ma: 'cho_xac_minh' }, false) })
+  await panel.select({ type: 'Tabs' }, 'key')
+  await panel.press({ type: 'Button', text: 'Xác nhận gửi key tới api.vidu.com' })
+  const s = JSON.stringify(panel.tree())
+  assert.equal(s.includes('Đã xác nhận gửi key'), false)
+  assert.ok(s.includes('chưa đọc lại được từ kho bí mật'))
+})
+
+test('lượt 3 (audit-confirm-readback): worker trả ok trơn mà bảng đọc lại CHƯA thấy đúng URL → vẫn báo chờ; đọc lại đúng URL → «Đã xác nhận»', async () => {
+  panel = await mount(panelModule, { host: hostXacNhan({ ok: true }, false) })
+  await panel.select({ type: 'Tabs' }, 'key')
+  await panel.press({ type: 'Button', text: 'Xác nhận gửi key tới api.vidu.com' })
+  assert.equal(JSON.stringify(panel.tree()).includes('Đã xác nhận gửi key'), false)
+  panel.unmount()
+  panel = await mount(panelModule, { host: hostXacNhan({ ok: true }, true) })
+  await panel.select({ type: 'Tabs' }, 'key')
+  await panel.press({ type: 'Button', text: 'Xác nhận gửi key tới api.vidu.com' })
+  assert.ok(JSON.stringify(panel.tree()).includes('Đã xác nhận gửi key tới https://api.vidu.com/v1'))
+})
+
+test('lượt 3: thongBaoKq — ok kèm mã là cảnh báo theo mã, ok trơn mới là thành công', () => {
+  assert.deepEqual(panelModule.thongBaoKq({ ok: true }, 'xong'), { tone: 'success', chu: 'xong' })
+  assert.equal(panelModule.thongBaoKq({ ok: true, ma: 'cho_xac_minh' }, 'xong').tone, 'warning')
+  assert.equal(panelModule.thongBaoKq({ ok: false, ma: 'cho_xac_minh' }, 'xong').tone, 'danger')
+})

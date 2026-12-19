@@ -41,6 +41,9 @@ import {
 export const PANEL_KEY = 'key-api'
 const KHOA_MODEL = 'keyApi.models'
 const KHOA_CHUOI = 'keyApi.chuoi'
+/** Dấu phiên bản chuỗi RỜI của định dạng lượt 1 (c3f9407): chỉ ĐỌC để nhận diện (không ghi nữa); lần ghi chuỗi hợp lệ kế
+ *  tiếp chuyển nó vào `mac-dinh.pb` (xác nhận hẹp PR #8 lượt 2, A2: bỏ qua dấu này từng nâng lại chuỗi anh đã cắt). */
+const KHOA_PB_CU = 'keyApi.phienBanChuoi'
 const KHOA_NGAN_SACH = 'keyApi.nganSach'
 const KHOA_TRANG_THAI = 'keyApi.trangThai'
 /** Cấu hình «nhà khác» anh tự nhập (không có key): tên, URL gốc, link lấy key, đã xác nhận tên miền chưa. */
@@ -192,11 +195,14 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   /** Chuỗi hiệu lực từ bản đã lưu (null: chưa có): gợi ý + bản đã lưu; `mac-dinh` CHƯA mang `pb` hiện hành mà còn đúng bản
    *  mặc định cũ (anh chưa sửa; gồm bản trỏ model đã bị nhà gỡ) → dùng bản gợi ý mới. Chỉ trong bộ nhớ: lúc nạp KHÔNG ghi
    *  gì (phản biện chỉ đọc: ghi lúc nạp đè được chuỗi anh vừa lưu); `pb` chỉ được đóng khi anh lưu chuỗi (`chuoi.dat`). */
-  const chuoiHieuLuc = (c: unknown): Record<string, Chuoi> => {
+  /** `pbCu`: giá trị dấu rời lượt 1 đã đọc (`undefined` = đọc LỖI → không nâng, giữ nguyên lựa chọn). */
+  const chuoiHieuLuc = (c: unknown, pbCu: unknown): Record<string, Chuoi> => {
     const goiY = chuoiGoiY()
     const ra = c && typeof c === 'object' && !Array.isArray(c) ? { ...goiY, ...locChuoi(c as Record<string, Chuoi>) } : goiY
     const md = ra['mac-dinh']
-    if (md && md.pb !== PHIEN_BAN_CHUOI && MAC_DINH_CU.some((cu) => cu.length === md.dich.length && cu.every((x, i) => x === md.dich[i])))
+    // Đã nâng theo định dạng lượt 1 (dấu rời) hay không biết (đọc dấu lỗi): không nâng.
+    const daNangCu = pbCu === undefined || pbCu === PHIEN_BAN_CHUOI
+    if (md && md.pb !== PHIEN_BAN_CHUOI && !daNangCu && MAC_DINH_CU.some((cu) => cu.length === md.dich.length && cu.every((x, i) => x === md.dich[i])))
       ra['mac-dinh'] = { dich: goiY['mac-dinh'].dich, nhomDuPhong: md.nhomDuPhong }
     return ra
   }
@@ -215,7 +221,11 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     // Model đề xuất bật theo luật (miễn phí bật, có thể tính phí tắt: kiểm mù PR #8, VỪA); bản đã lưu GIỮ mọi lựa chọn.
     if (m !== undefined) models = modelTu(m)
     const c = await doc(KHOA_CHUOI)
-    if (c !== undefined) chuoi = chuoiHieuLuc(c)
+    // Dấu rời lượt 1 chỉ cần khi `mac-dinh` chưa mang `pb` (đọc lỗi → không nâng; cờ lỗi để lệnh sau đọc lại).
+    if (c !== undefined) {
+      const coPb = (c as Record<string, Chuoi> | null)?.['mac-dinh']?.pb === PHIEN_BAN_CHUOI
+      chuoi = chuoiHieuLuc(c, coPb ? PHIEN_BAN_CHUOI : await doc(KHOA_PB_CU))
+    }
     const ns = (await doc(KHOA_NGAN_SACH)) as typeof nganSach | null | undefined
     if (ns && [ns.key, ns.nha, ns.tong].every((x) => Number.isInteger(x) && x >= 0 && x <= 1e6)) nganSach = { key: ns.key, nha: ns.nha, tong: ns.tong }
     cauHinhLoi = loi
@@ -505,6 +515,9 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     // thoại sang nhà khác: kiểm mù PR #8, VỪA). Kiểm TRONG khóa ghi (cùng khóa với key.them, không lọt key thêm xen giữa).
     // Cấu hình đọc lỗi: bản trong bộ nhớ có thể thiếu chuỗi/model đang trỏ tới nhà này — không xóa (mặc định chặn).
     if (cauHinhLoi) return { ok: false, ma: 'cau_hinh_doc_loi' }
+    // Kho key chưa nạp đủ (kho bí mật chưa đạt bảo vệ, đọc danh mục key lỗi…): không biết nhà còn key hay không → không xóa
+    // (Duet kiểm mù c2e7498, VỪA 1: `coKeyCua` trên danh mục rỗng cho xóa nhà còn key, key thành mồ côi).
+    if (!kho.napDu) return { ok: false, ma: 'nap_thieu' }
     const dungNha = (id: string) =>
       Object.values(chuoi).some((c) => c.dich.some((d) => d.startsWith(`${id}/`)) || !!c.nhomDuPhong?.includes(id)) || Object.entries(models).some(([d, b]) => b && d.startsWith(`${id}/`))
     const kq = await suaNhaKhac(
@@ -553,7 +566,15 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       } catch {
         return { ok: false, ma: 'cau_hinh_doc_loi' }
       }
-      const c2 = { ...chuoiHieuLuc(c ?? null), [i.ten]: { dich: i.dich, nhomDuPhong: nhom } }
+      // Dấu rời lượt 1: chỉ đọc khi `mac-dinh` đã lưu chưa mang `pb`; đọc lỗi → không ghi (không đoán).
+      let pbCu: unknown = PHIEN_BAN_CHUOI
+      if ((c as Record<string, Chuoi> | null)?.['mac-dinh']?.pb !== PHIEN_BAN_CHUOI)
+        try {
+          pbCu = (await w.get(KHOA_PB_CU)) ?? null
+        } catch {
+          return { ok: false, ma: 'cau_hinh_doc_loi' }
+        }
+      const c2 = { ...chuoiHieuLuc(c ?? null, pbCu), [i.ten]: { dich: i.dich, nhomDuPhong: nhom } }
       // Anh đã lưu chuỗi ở bản này: không bao giờ tự nâng `mac-dinh` nữa.
       c2['mac-dinh'] = { ...c2['mac-dinh'], pb: PHIEN_BAN_CHUOI }
       await w.set(KHOA_CHUOI, c2)

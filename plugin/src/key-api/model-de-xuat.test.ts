@@ -200,6 +200,29 @@ test('A2 (xác nhận hẹp PR #8): cấu hình đọc lỗi → không xóa nh�
   assert.equal((a.host.data().storage as any)['keyApi.nhaKhac'].length, 1)
 })
 
+test('lượt 3 (A2): dữ liệu định dạng lượt 1 (dấu rời keyApi.phienBanChuoi = 2, chưa có pb) → GIỮ chuỗi anh đã cắt; lưu chuỗi khác chuyển dấu vào pb cùng lần ghi; mở lại vẫn giữ', async () => {
+  const luu1 = { 'keyApi.chuoi': { 'mac-dinh': { dich: [NEMO], nhomDuPhong: null } }, 'keyApi.phienBanChuoi': 2 }
+  const a = await dung(JSON.parse(JSON.stringify(luu1)))
+  assert.deepEqual((await a.ds()).chuoi['mac-dinh'].dich, [NEMO])
+  assert.deepEqual(await (a.w.request as any)('chuoi.dat', { ten: 'viet-ma', dich: ['groq/openai/gpt-oss-120b'], nhomDuPhong: null }, P), { ok: true })
+  const sau = a.host.data().storage as any
+  assert.deepEqual(sau['keyApi.chuoi']['mac-dinh'], { dich: [NEMO], nhomDuPhong: null, pb: 2 })
+  await tatKeyApi()
+  // Mở lại (kể cả khi dấu rời đã mất): pb trong chuỗi đủ để không nâng.
+  const { 'keyApi.phienBanChuoi': _bo, ...khongDau } = JSON.parse(JSON.stringify(sau))
+  void _bo
+  const b = await dung(khongDau)
+  assert.deepEqual((await b.ds()).chuoi['mac-dinh'].dich, [NEMO])
+})
+
+test('lượt 3 (A2): đọc dấu rời lượt 1 LỖI → không nâng (giữ lựa chọn), chuoi.dat từ chối thay vì đoán', async () => {
+  const luu1 = { 'keyApi.chuoi': { 'mac-dinh': { dich: [NEMO], nhomDuPhong: null } }, 'keyApi.phienBanChuoi': 2 }
+  const a = await dungLoi(JSON.parse(JSON.stringify(luu1)), (k) => k === 'keyApi.phienBanChuoi')
+  assert.deepEqual((await a.ds()).chuoi['mac-dinh'].dich, [NEMO])
+  assert.deepEqual(await (a.w.request as any)('chuoi.dat', { ten: 'viet-ma', dich: ['groq/openai/gpt-oss-120b'], nhomDuPhong: null }, P), { ok: false, ma: 'cau_hinh_doc_loi' })
+  assert.deepEqual((a.host.data().storage as any)['keyApi.chuoi'], luu1['keyApi.chuoi'])
+})
+
 test('audit-retry-model (xác nhận hẹp PR #8): đọc danh sách nhà lỗi một lần → model của nhà tự nhập KHÔNG bị lọc; đổi model khác vẫn giữ mục cũ trong storage', async () => {
   const ID = 'khac-api-vidu-com'
   const luu = {

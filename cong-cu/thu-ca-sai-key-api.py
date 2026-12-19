@@ -229,7 +229,7 @@ CA: list[tuple] = [
     ('lb-5: kết quả lưu không hiện cạnh nút', 'plugin', K + 'panel.tsx', '          {read(ketQuaLuu) ? <Callout tone={read(ketQuaLuu)!.tone}>{read(ketQuaLuu)!.chu}</Callout> : null}\n', ''),
     ('lb-7: không cắt khoảng trắng khi dán key', 'plugin', K + 'panel.tsx', '  const khoa = read(khoaNhap).trim()', '  const khoa = read(khoaNhap)'),
     ('lb-8: nhận key mang tiền tố của nhà khác', 'plugin', K + 'kho-key.ts', "    if (nhaTienTo && nhaTienTo !== o.nha) return { ok: false, ma: 'key_khac_nha' }\n", ''),
-    ('lb-9: chuỗi mặc định vẫn trỏ model đã bị gỡ', 'plugin', K + 'worker-key.ts', '    if (md && md.pb !== PHIEN_BAN_CHUOI && MAC_DINH_CU.some(', '    if (false && MAC_DINH_CU.some('),
+    ('lb-9: chuỗi mặc định vẫn trỏ model đã bị gỡ', 'plugin', K + 'worker-key.ts', '    if (md && md.pb !== PHIEN_BAN_CHUOI && !daNangCu && MAC_DINH_CU.some(', '    if (false && MAC_DINH_CU.some('),
     ('lb-6: «Thử key» không báo ĐẠT/LỖI', 'plugin', K + 'panel.tsx', "  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' } })", '  void kq'),
     # Sửa theo kiểm mù PR #7 (18/12/2026).
     ('lb-10: «Thử key» quay về GET /models (OpenRouter trả 200 cho key bịa)', 'plugin', K + 'worker-key.ts', '    const diem = nha?.diemThu\n', "    const diem = '/models'\n"),
@@ -263,7 +263,7 @@ CA: list[tuple] = [
     ('p8-18: link lấy key giữ truy vấn/fragment', 'plugin', K + 'nha-cung-cap.ts', 'url: `${u.origin}${u.pathname}`', 'url: u.href'),
     ('p8-19: URL gốc bỏ kiểm chuỗi gốc', 'plugin', K + 'nha-cung-cap.ts', "  if (!/^https:\\/\\/[A-Za-z0-9.-]+(?:\\/[A-Za-z0-9._~-]+)*\\/?$/i.test(s.trim())) return { ok: false, ma: 'url_sai' }\n", ''),
     ('p8-20: chuỗi lại đòi nhà còn có (bỏ cả chuỗi)', 'plugin', K + 'worker-key.ts', 'v.dich.every(dangDich)', 'v.dich.every((d) => tachDich(d))'),
-    ('p8-21: nâng mac-dinh ở mọi lần mở', 'plugin', K + 'worker-key.ts', 'if (md && md.pb !== PHIEN_BAN_CHUOI && MAC_DINH_CU', 'if (md && MAC_DINH_CU'),
+    ('p8-21: nâng mac-dinh ở mọi lần mở', 'plugin', K + 'worker-key.ts', 'if (md && md.pb !== PHIEN_BAN_CHUOI && !daNangCu && MAC_DINH_CU', 'if (md && MAC_DINH_CU'),
     # p8-22 (chuoi.dat không ghi khóa phiên bản riêng) thay bằng p9-7: phiên bản nay nằm trong chuỗi, ghi cùng một lần.
     ('p8-23: model có thể tính phí tự bật', 'plugin', K + 'model-de-xuat.ts', 'export const tuBat = (m: ModelDeXuat) => !m.coTheTinhPhi', 'export const tuBat = (m: ModelDeXuat) => !!m'),
     ('p8-24: xóa nhà không xét chuỗi/model', 'plugin', K + 'worker-key.ts', ": dungNha(String(i.id)) ? 'nha_con_dung' ", ' '),
@@ -301,6 +301,15 @@ CA: list[tuple] = [
     ('p9-19: datNhaKhac gọi thêm ngoài apXacNhan', 'plugin', K + 'worker-key.ts', "      await w.set(KHOA_NHA_KHAC, moi)\n", "      await w.set(KHOA_NHA_KHAC, moi)\n      datNhaKhac(moi, {})\n"),
     ('p9-21: trả 413 ngay khi khách còn gửi (RST mất câu trả lời)', 'plugin', K + 'cong.ts', "          phan.length = 0\n", "          phan.length = 0\n          this.traLoi(res, 'qua_lon')\n"),
     ('p9-22: ghi ghim chuyển đổi lỗi không thử lại trong phiên', 'plugin', K + 'kho-key.ts', "                } catch {\n                  chuyenDoiLoi = true\n                }", "                } catch {}"),
+    # --- Lượt 3 (xác nhận hẹp lượt 2) ---
+    ('p10-1: bỏ qua dấu phiên bản rời lượt 1', 'plugin', K + 'worker-key.ts', '    const daNangCu = pbCu === undefined || pbCu === PHIEN_BAN_CHUOI', '    const daNangCu = pbCu === undefined'),
+    ('p10-2: đọc dấu phiên bản lỗi coi như chưa có', 'plugin', K + 'worker-key.ts', '    const daNangCu = pbCu === undefined || pbCu === PHIEN_BAN_CHUOI', '    const daNangCu = pbCu === PHIEN_BAN_CHUOI'),
+    ('p10-3: đường dẫn link bỏ «key» số ít', 'plugin', K + 'nha-cung-cap.ts', '|api[_-]key|key)$/i', '|api[_-]key)$/i'),
+    ('p10-4: bảng chỉ xét ok, bỏ mã đi kèm', 'plugin', K + 'panel.tsx', "  return kq.ma ? { tone: 'warning', chu: chu(kq.ma) } : { tone: 'success', chu: ok }", "  return { tone: 'success', chu: ok }"),
+    ('p10-5: bảng báo đã xác nhận không đọc lại URL', 'plugin', K + 'panel.tsx', '  const daDocLai = !!n && n.daXacNhan && n.urlDaXacNhan === url', '  const daDocLai = true'),
+    ('p10-6: khoảng ngày khuyến mại lấy ngày đầu', 'plugin', K + 'khuyen-mai-kieu.ts', '  if (k) return ngayThat(k[2])', '  if (k) return ngayThat(k[1])'),
+    ('p10-7: ngày bắt đầu kèm thời lượng coi là hạn', 'plugin', K + 'khuyen-mai-kieu.ts', "  if (/\\b(?:start|starts|started|from|valid for|after)\\b|bắt đầu|kể từ|từ ngày|sau khi|trong \\d+ ngày/iu.test(expires)) return null\n", ''),
+    ('p10-8: xóa nhà khi kho key chưa nạp đủ', 'plugin', K + 'worker-key.ts', "    if (!kho.napDu) return { ok: false, ma: 'nap_thieu' }\n", ''),
     ('py-p9-20: --cong dùng isdigit đơn thuần', 'py', 'goi_cong.py', "not re.fullmatch(r'[0-9]{1,5}', argv[1], re.ASCII)", "not argv[1].isdigit()"),
     ('lb-20: Bước 3 không chỉ lệnh OpenCode', 'plugin', K + 'panel.tsx', 'goi_cong.py --cong ${soCong} opencode -- opencode', 'goi_cong.py'),
     ('lb-21: lưu lỗi không nói ô key đã bị xóa', 'plugin', K + 'panel.tsx', ' Ô «Key» đã được xóa để key không nằm lại trên màn hình: dán lại key rồi bấm «Lưu key».', ''),
@@ -458,6 +467,36 @@ def doc_mong() -> dict[str, list[str]]:
         return {}
 
 
+# DANH SÁCH NỢ đóng băng (xác nhận hẹp PR #8 lượt 2, MỚI VỪA): ca cũ CHƯA gắn tên mong đợi lúc bắt đầu đo độ phủ
+# (19/12/2026). Chỉ được GIẢM (gắn tên cho ca nào thì xóa ca đó khỏi tệp); không được tăng: trần NO_TOI_DA, và ca mới thêm
+# mà không có tên mong đợi thì kiểm độ phủ trượt. Ngoại lệ có chủ ý (không cần tên trong ca-sai-mong.json): ca Python
+# lỗi-là-bắt (CA_LOI_LA_BAT, đã ghi đúng tên phép thử) và ca được phép treo (CA_CHO_TREO).
+TEP_CHO_DUYET = os.path.join(tempfile.gettempdir(), 'ca-sai-mong-cho-duyet.json')
+TEP_NO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ca-sai-no.json')
+NO_TOI_DA = 150
+
+
+def doc_no() -> list[str]:
+    try:
+        return json.load(open(TEP_NO, encoding='utf-8'))
+    except FileNotFoundError:
+        return []
+
+
+def kiem_do_phu(ten_ca: list[str], mong: dict[str, list[str]], no: list[str]) -> list[str]:
+    """Đối chiếu HAI CHIỀU giữa danh mục ca và tên mong đợi (chạy trước mọi lượt chạy). Trả danh sách lỗi."""
+    ca = set(ten_ca)
+    ngoai = set(CA_LOI_LA_BAT) | set(CA_CHO_TREO)
+    loi = [f'tên mong đợi cho ca không có: {t}' for t in mong if t not in ca]
+    loi += [f'ca có tên mong đợi rỗng: {t}' for t, v in mong.items() if t in ca and not v]
+    loi += [f'danh sách nợ có ca không có: {t}' for t in no if t not in ca]
+    loi += [f'ca đã gắn tên mong đợi mà còn trong danh sách nợ (xóa khỏi {os.path.basename(TEP_NO)}): {t}' for t in no if t in mong]
+    if len(no) > NO_TOI_DA or len(set(no)) != len(no):
+        loi.append(f'danh sách nợ TĂNG hoặc trùng ({len(no)} > {NO_TOI_DA}): nợ chỉ được giảm')
+    loi += [f'ca CHƯA gắn tên mong đợi (ca mới phải có tên trong {os.path.basename(TEP_MONG)}): {t}' for t in ten_ca if t not in mong and t not in ngoai and t not in no]
+    return loi
+
+
 def ten_truot(loai: str, ra: str) -> tuple[set[str], set[str]]:
     """(tên phép thử TRƯỢT khẳng định, tên phép thử LỖI ngoại lệ). Plugin: đọc mục «✖ failing tests:» của node (lỗi nạp cả
     tệp hiện thành một mục mang tên tệp `x.test.ts`). Python: dòng `FAIL: tên` / `ERROR: tên` của unittest."""
@@ -534,7 +573,17 @@ def tu_kiem() -> list[str]:
     if phan_loai('py', 1, mau_e, ['test_a'], 'test_a') != BAT_DUNG or phan_loai('py', 1, mau_e, ['test_b'], 'test_b') != LOI_CONG_CU:
         loi.append('phân loại SAI: ca khai báo lỗi-là-bắt')
     mong = doc_mong()
-    loi += [f'{os.path.basename(TEP_MONG)} có tên không thuộc CA: {t}' for t in mong if t not in {c[0] for c in CA}]
+    ten_ca = [c[0] for c in CA]
+    loi += kiem_do_phu(ten_ca, mong, doc_no())
+    # Ca cố ý sai CỦA CHÍNH kiểm độ phủ: bỏ ánh xạ của một ca đang dùng, thêm một ca mới không tên, tăng nợ → đều phải bị bắt.
+    if mong:
+        bo = sorted(mong)[0]
+        if not kiem_do_phu(ten_ca, {k: v for k, v in mong.items() if k != bo}, doc_no()):
+            loi.append(f'kiểm độ phủ BỎ SÓT ca bị bỏ ánh xạ: {bo}')
+    if not kiem_do_phu(ten_ca + ['ca mới chưa có tên'], mong, doc_no()):
+        loi.append('kiểm độ phủ BỎ SÓT ca mới chưa có tên')
+    if not kiem_do_phu(ten_ca, mong, doc_no() + [f'x{i}' for i in range(NO_TOI_DA + 1)]):
+        loi.append('kiểm độ phủ BỎ SÓT danh sách nợ tăng')
     loi += [f'CA_LOI_LA_BAT có tên không thuộc CA: {t}' for t in CA_LOI_LA_BAT if t not in {c[0] for c in CA}]
     ten_ca = {c[0] for c in CA}
     loi += [f'CA_CHO_TREO có tên không thuộc CA: {t}' for t in CA_CHO_TREO if t not in ten_ca]
@@ -617,7 +666,7 @@ def main() -> int:
     ts.add_argument('--kiem-doan', action='store_true', help='chỉ kiểm nhanh: mọi ca tìm thấy đoạn cần đổi (vài giây, không chạy phép thử)')
     ts.add_argument('--nhom', default='', help='i/n: chạy nhóm thứ i (1..n) trong n nhóm nhỏ (chạy dần qua cho_may.py --nhe)')
     ts.add_argument('--liet-ke', action='store_true', help='in tên các ca sẽ chạy rồi thôi')
-    ts.add_argument('--ghi-nhan', action='store_true', help=f'ca CHƯA gắn tên mong đợi: ghi tên phép thử đã trượt vào {os.path.basename(TEP_MONG)} (soát lại bằng mắt)')
+    ts.add_argument('--ghi-nhan', action='store_true', help='ca CHƯA gắn tên mong đợi: ghi tên phép thử đã trượt vào tệp CHỜ DUYỆT trong thư mục tạm (soát bằng mắt rồi mới chuyển sang ca-sai-mong.json)')
     a = ts.parse_args()
     # Luôn kiểm nhanh TRƯỚC: một ca hỏng thì dừng, không tốn lượt chạy nặng nào.
     loi = tu_kiem()
@@ -626,6 +675,8 @@ def main() -> int:
     if loi:
         return 1
     print(f'kiểm nhanh đạt: {len(CA)} ca đều thấy đoạn cần đổi; {len(CA_HONG_MAU)} ca mẫu hỏng đều bị bắt', flush=True)
+    print(f'độ phủ tên mong đợi: {len(doc_mong())} ca có tên; ngoại lệ có chủ ý {len(CA_LOI_LA_BAT)} ca Python lỗi-là-bắt + {len(CA_CHO_TREO)} ca treo; '
+          f'NỢ {len(doc_no())} ca chưa gắn (trần {NO_TOI_DA}, chỉ được giảm)', flush=True)
     if a.kiem_doan:
         return 0
     loc = a.loc
@@ -654,17 +705,26 @@ def main() -> int:
         print(f'đối chứng đạt: {dc[0]}', flush=True)
     dem: dict[str, int] = {}
     mong = doc_mong()
+    no = set(doc_no())
     for ca in ds:
         kq, chu, truot = chay(ca, mong.get(ca[0]))
         print(chu, flush=True)
         if kq == CHUA_GAN and a.ghi_nhan and truot:
-            # Đọc lại rồi ghi (chạy nhiều nhóm nối tiếp không đè nhau); sắp theo tên cho diff gọn.
-            m2 = doc_mong()
+            # Ghi vào tệp CHỜ DUYỆT, không vào ca-sai-mong.json: tên do lần chạy sinh ra phải được người soát bằng mắt rồi
+            # mới chuyển sang (xác nhận hẹp PR #8 lượt 2: không tự duyệt). Đọc lại rồi ghi (nhóm nối tiếp không đè nhau).
+            try:
+                m2 = json.load(open(TEP_CHO_DUYET, encoding='utf-8'))
+            except FileNotFoundError:
+                m2 = {}
             m2[ca[0]] = sorted(truot)
-            json.dump(dict(sorted(m2.items())), open(TEP_MONG, 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, indent=1)
-            print(f'  → đã ghi nhận {len(truot)} tên mong đợi', flush=True)
+            json.dump(dict(sorted(m2.items())), open(TEP_CHO_DUYET, 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, indent=1)
+            print(f'  → {len(truot)} tên vào tệp chờ duyệt', flush=True)
+        # Ca trong danh sách nợ: có phép thử trượt nhưng chưa có tên để xét «đúng chỗ» → đếm riêng là NỢ, không tính bắt đúng,
+        # không làm hỏng lượt (nợ đã ghi nhận); mọi kết quả khác của ca nợ (HỞ, lỗi công cụ, quá giờ) vẫn là hỏng.
+        if kq == CHUA_GAN and ca[0] in no:
+            kq = 'no_chua_gan'
         dem[kq] = dem.get(kq, 0) + 1
-        if kq not in (BAT_DUNG, TREO_DUNG):
+        if kq not in (BAT_DUNG, TREO_DUNG, 'no_chua_gan'):
             hong = 1
     print('tổng: ' + ', '.join(f'{k} {v}' for k, v in sorted(dem.items())), flush=True)
     return hong

@@ -5,6 +5,28 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 (tối) — PR #8 lượt 3 (task_9c66c26a602a), DỪNG vì phiên vượt 400K token
+Viết tối 19/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log origin/DungHoang1985/key-api-vong-tiep-2`, `gh pr view 8`, `python -I cong-cu/thu-ca-sai-key-api.py --kiem-doan`) trước khi làm tiếp.
+- Đã sửa theo xác nhận hẹp lượt 2 của Codex (`giao-viec/kq-xac-nhan-hep-2-key-api-pr8.md`):
+  - A2: nhận dấu rời `keyApi.phienBanChuoi` của lượt 1; đọc dấu lỗi thì không nâng và `chuoi.dat` từ chối.
+  - B4: đoạn đường dẫn `key` số ít.
+  - audit-confirm-readback: bảng hiện mã đi kèm `ok` thành cảnh báo; chỉ báo «Đã xác nhận» khi đọc lại thấy đúng URL.
+  - A7: khoảng ngày lấy ngày kết thúc; ngày bắt đầu hay ngày giữa lời mô tả thì giữ loại gốc.
+- Đã sửa theo Duet:
+  - VỪA 1: `nha.xoa` trả `nap_thieu` khi kho key chưa nạp đủ.
+  - NHẸ: `may.ts` và `may.test.ts` giữ CRLF như main. Khi commit KHÔNG chạy `git add -A` trên hai tệp này (autocrlf đổi về LF); đã đưa vào index bằng `git hash-object --no-filters`.
+- Công cụ ca cố ý sai:
+  - Kiểm độ phủ hai chiều chạy trong `--kiem-doan`, có ca cố ý sai tự kiểm.
+  - Danh sách nợ đóng băng `cong-cu/ca-sai-no.json` với trần `NO_TOI_DA` (chỉ được giảm).
+  - `--ghi-nhan` nay ghi vào tệp CHỜ DUYỆT `%TEMP%/ca-sai-mong-cho-duyet.json`; tên phải soát bằng mắt rồi mới chuyển.
+  - Script chuyển và chạy nhóm (tạm, ngoài repo): `%TEMP%/duyet-ten.py`, `%TEMP%/chay-nhom-no.sh`. Mất thì viết lại theo mô tả: chạy 12 ca nợ một lượt qua `cho_may.py --nhe`, soát, chuyển tên, xóa khỏi nợ, hạ trần.
+- Kiểm: key-api 249/249; tsc sạch. Ca p10-1…8 trượt đúng; p9-16 lọt một lần, đã thêm phép thử rồi trượt đúng. Đã gắn tên đã soát cho 24 ca cũ. **NỢ còn 150 ca.**
+- **CHƯA LÀM (phiên sau):**
+  1. Phản biện chỉ đọc diff `c2e7498..HEAD` (gửi nguyên văn status, diff stat, kết quả kiểm).
+  2. Gắn tiếp tên cho 150 ca nợ theo nhóm nhỏ.
+  3. Chạy lại `test_goi_cong.py` / `test_vong1.py` và `plugin/src` (may.test) sau khi đổi CRLF.
+- Kỹ năng nên gọi: orchestration, debugging-and-error-recovery, test-driven-development, security-and-hardening.
+
 ## BÀN GIAO 19/12/2026 (chiều) — PR #8 lượt 2 sau xác nhận hẹp Codex, mặc định chặn (task_37ba1b9e3780)
 Viết chiều 19/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log origin/DungHoang1985/key-api-vong-tiep-2`, `gh pr view 8`) trước khi làm tiếp.
 - Codex xác nhận hẹp c3f9407: CHƯA ĐẠT (B1 NẶNG sửa một phần; A2, A5, B2, B4 VỪA sửa một phần; 2 MỚI VỪA; NHẸ). Lượt này viết lại mô hình trạng thái (ghim, xác nhận, cấu hình) theo nguyên tắc MẶC ĐỊNH CHẶN, chỉ một trạng thái cho gửi key; mô hình và bảng từng điểm nằm trong mô tả PR #8.

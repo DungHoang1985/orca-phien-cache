@@ -44,6 +44,12 @@ test('A7 (xác nhận hẹp PR #8): chỉ hạn TUYỆT ĐỐI làm hết hạn;
   assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: 'until 2026-12-01' }, now), 'expired_promotion')
   assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: 'Hết hạn: 2026-12-18' }, now), 'expired_promotion')
   assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: '2027-01-31' }, now), 'limited_promotion')
+  // Lượt 3: khoảng ngày lấy ngày KẾT THÚC; ngày bắt đầu kèm thời lượng là mô tả mơ hồ → giữ loại gốc.
+  assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: '2026-12-10 to 2027-01-01' }, now), 'limited_promotion')
+  assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: '2026-12-10 (start date), valid for 30 days' }, now), 'limited_promotion')
+  assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: '2026-11-01 to 2026-12-01' }, now), 'expired_promotion')
+  // Ngày nằm GIỮA lời mô tả (không phải đầu chuỗi, không sau «đến / until / hết hạn»): mơ hồ → giữ loại gốc.
+  assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: 'Công bố ngày 2026-12-01, chưa có hạn cụ thể' }, now), 'limited_promotion')
   // Ngày không có thật: không phải hạn.
   assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: '2026-02-30' }, now), 'limited_promotion')
 })

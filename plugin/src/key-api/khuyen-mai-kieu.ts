@@ -51,6 +51,11 @@ export function canCapNhat(checkedAt: string, now: number): boolean {
  *  until / expires» + ngày. Ngày nằm giữa lời mô tả (`30 days from 2026-12-10`: ngày BẮT ĐẦU kèm thời lượng) không phải
  *  hạn: null (xác nhận hẹp PR #8, A7 — lấy ngày lớn nhất bất kỳ từng báo hết hạn khi còn hạn). */
 export function hanTuyetDoi(expires: string): number | null {
+  // Khoảng ngày «D1 to D2» / «D1 – D2» / «D1 đến D2»: hạn là ngày KẾT THÚC (xác nhận hẹp PR #8 lượt 2, A7).
+  const k = /^\s*(\d{4}-\d{2}-\d{2})\s*(?:to|until|through|đến|tới|–|—|-)\s*(\d{4}-\d{2}-\d{2})\b/iu.exec(expires)
+  if (k) return ngayThat(k[2])
+  // Ngày là MỐC BẮT ĐẦU (start, from, kể từ, bắt đầu, valid for…, sau khi…): mô tả mơ hồ → không phải hạn, giữ loại gốc.
+  if (/\b(?:start|starts|started|from|valid for|after)\b|bắt đầu|kể từ|từ ngày|sau khi|trong \d+ ngày/iu.test(expires)) return null
   const m = /^\s*(?:(?:đến|hết hạn|until|expires?)\s*:?\s*)?(\d{4}-\d{2}-\d{2})\b/iu.exec(expires)
   return m ? ngayThat(m[1]) : null
 }

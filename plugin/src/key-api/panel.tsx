@@ -237,16 +237,32 @@ async function themKey(): Promise<void> {
   await tai()
 }
 
+/** Kết quả lệnh → thông báo. `ok` KÈM mã (`cho_xac_minh`, `link_bo_bot`…) là thành công CÓ ĐIỀU KIỆN: hiện câu của mã
+ *  (cảnh báo), không hiện câu thành công chung (xác nhận hẹp PR #8 lượt 2: «Đã xác nhận…» từng hiện khi chưa xác minh). */
+export function thongBaoKq(kq: { ok: boolean; ma?: string }, ok: string): { tone: Tone; chu: string } {
+  if (!kq.ok) return { tone: 'danger', chu: chu(kq.ma) }
+  return kq.ma ? { tone: 'warning', chu: chu(kq.ma) } : { tone: 'success', chu: ok }
+}
+
 async function lenh(p: Promise<{ ok: boolean; ma?: string }>, ok: string): Promise<void> {
   const kq = await p.catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
-  set(thongBao, kq.ok ? { tone: 'success', chu: ok } : { tone: 'danger', chu: chu(kq.ma) })
+  set(thongBao, thongBaoKq(kq, ok))
   await tai()
+}
+
+/** Xác nhận nhà tự nhập: chỉ báo «đã xác nhận» khi bảng ĐỌC LẠI thấy nhà đã xác nhận đúng URL vừa gửi. */
+async function xacNhanNha(id: string, url: string): Promise<void> {
+  const kq = await yeuCau('nha.xacNhan', { id, url }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+  await tai()
+  const n = read(chuoiAtom)?.nha.find((x) => x.id === id)
+  const daDocLai = !!n && n.daXacNhan && n.urlDaXacNhan === url
+  set(thongBao, kq.ok && !kq.ma && !daDocLai ? { tone: 'warning', chu: chu('cho_xac_minh') } : thongBaoKq(kq, `Đã xác nhận gửi key tới ${url}.`))
 }
 
 /** Lệnh trên một dòng key: kết quả (đạt hay lỗi) hiện ngay ở dòng đó, không ở đầu bảng. */
 async function lenhDong(id: string, p: Promise<{ ok: boolean; ma?: string }>, ok: string): Promise<void> {
   const kq = await p.catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
-  set(kqDong, { ...read(kqDong), [id]: kq.ok ? { tone: 'success', chu: ok } : { tone: 'danger', chu: chu(kq.ma) } })
+  set(kqDong, { ...read(kqDong), [id]: thongBaoKq(kq, ok) })
   await tai()
 }
 
@@ -430,7 +446,7 @@ function NhaKhac() {
                     <Text size="sm" tone="danger">{`Địa chỉ đã ĐỔI sau khi bạn xác nhận: trước là ${n.urlDaXacNhan}, nay là ${n.baseUrl}. Key đã lưu vẫn chỉ gửi tới địa chỉ cũ nên đang bị khóa; xác nhận địa chỉ mới thì phải lưu lại key.`}</Text>
                   ) : null}
                   <Text size="sm">{`Mọi key bạn thêm cho «${n.ten}» sẽ được gửi (header Authorization) tới đúng địa chỉ ${n.baseUrl}, cùng toàn bộ prompt. Chỉ xác nhận nếu bạn tin tên miền ${n.host}.`}</Text>
-                  <Button size="xs" tone="danger" onPress={() => lenh(yeuCau('nha.xacNhan', { id: n.id, url: n.baseUrl ?? '' }), `Đã xác nhận gửi key tới ${n.baseUrl}.`)}>
+                  <Button size="xs" tone="danger" onPress={() => xacNhanNha(n.id, n.baseUrl ?? '')}>
                     {`Xác nhận gửi key tới ${n.host}`}
                   </Button>
                 </Stack>
