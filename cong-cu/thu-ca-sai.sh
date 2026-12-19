@@ -41,7 +41,12 @@ cp -r "$REPO_GOC/thiet-ke" "$REPO_GOC/docs" "$LUOT/" || exit 1
 # Đối chứng: bản sao KHÔNG sửa gì phải đạt; trượt thì mọi «TRƯỢT đúng» bên dưới vô nghĩa (thêm 17/12/2026).
 DC="$LUOT/doi-chung"
 mkdir -- "$DC" && cp -r "$GOC/." "$DC/" || exit 1
-if ! orca plugin test "$DC" --json >/dev/null 2>&1; then echo "ĐỐI CHỨNG HỎNG: bản sao không sửa vẫn trượt"; rm -r -- "$DC"; exit 1; fi
+if ! orca plugin test "$DC" --json >"$LUOT/doi-chung.ra" 2>&1; then
+  # In phép thử trượt (không in cả đầu ra): CI không xem được tệp tạm (gặp 19/12/2026).
+  echo "ĐỐI CHỨNG HỎNG: bản sao không sửa vẫn trượt"
+  grep -E '^✖|ERR_|Error:|AssertionError|thiếu ' "$LUOT/doi-chung.ra" | head -40
+  rm -r -- "$DC"; exit 1
+fi
 rm -r -- "$DC"; echo "đối chứng đạt"
 fi
 # khop_doan <tệp> <cũ>: đoạn cần đổi còn có trong tệp không (không ghi gì).

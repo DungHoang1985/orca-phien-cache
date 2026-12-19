@@ -603,8 +603,8 @@ Head PR trên GitHub vẫn 46a7209b (commit WIP này chỉ ở máy, chưa push)
 **Còn lại:** trọn bộ `python -I cong-cu/thu-ca-sai-key-api.py` (một lượt, qua `cho_may.py`, chưa chạy); đạt thì `gh pr ready 6` + `gh pr merge 6 --merge` (không squash, không xóa nhánh) khi head còn 46a7209b; rồi push commit TIEN-DO.md riêng.
 
 ## Bàn giao 19/12/2026 20:53 — PR #10 ĐỔI HƯỚNG (tin làm ấm tự mang lời dặn), ĐANG DỞ
-**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`git fetch`, nhánh `tu-main-quy-tac-chung`, HEAD có khớp commit «WIP đổi hướng» không). Phiếu giao: `C:/Users/Admin/AppData/Local/thuy-coi/giao-viec/phien-cache-pr10-doi-huong-2026-12-19.md`.
-**Kỹ năng nên gọi:** orchestration (worker Orca), security-review (tin gửi vào phiên khác), phản biện chỉ đọc (tác tử Opus, đặt `model`), chạy kiểm qua `python -I C:/Users/Admin/AppData/Local/thuy-coi/cho_may.py --chay --nhe -- <lệnh>`.
+**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`git fetch`, nhánh `tu-main-quy-tac-chung`, HEAD có khớp commit «WIP đổi hướng» không). Phiếu giao: `%LOCALAPPDATA%/thuy-coi/giao-viec/phien-cache-pr10-doi-huong-2026-12-19.md`.
+**Kỹ năng nên gọi:** orchestration (worker Orca), security-review (tin gửi vào phiên khác), phản biện chỉ đọc (tác tử Opus, đặt `model`), chạy kiểm qua `python -I %LOCALAPPDATA%/thuy-coi/cho_may.py --chay --nhe -- <lệnh>`.
 
 **Đã làm:**
 - Gỡ toàn bộ phần dò quy tắc/nhật ký của PR #10 cũ: lam-am-chay, worker, theo-doi, quet-dieu-phoi và phép thử đưa về bản main; xóa `quy-tac.ts` và `quy-tac.test.ts`; đã gộp `origin/main` (PR #13) vào nhánh.
