@@ -99,7 +99,7 @@ export type TrangThaiLuu = {
   nghi: Record<string, Record<string, number>>
   /** Chuỗi lỗi 401/402/403: khóa nghỉ (`k:<id>` hay `p:<id>|<model>`) → lý do → số lần LIÊN TIẾP và giờ hết nghỉ.
    *  Lưu cả khi đã hết nghỉ (còn nhớ bậc). Chỉ id, mã, số và giờ. */
-  lanLoi?: Record<string, ChuoiKhoa>
+  lanLoi?: Record<string, Partial<Record<LyDoKey, ChuoiLuu>>>
   /** Hạn mức đo được của nhóm key chung dự án (khóa `n:<nhà>:<dự án>`), điểm 10. */
   hanMucNhom?: Record<string, CuaSo[]>
 }
@@ -135,8 +135,16 @@ const LY_DO_KEY = ['key_hong', 'nha_402'] as const
 type LyDoKey = (typeof LY_DO_KEY)[number]
 const laLyDoKey = (ma: string): ma is LyDoKey => (LY_DO_KEY as readonly string[]).includes(ma)
 /** `dai` (chỉ trong bộ nhớ, không lưu): độ dài đợt nghỉ lúc đặt; phần còn lại không bao giờ vượt nó (`kepHan`). */
-type ChuoiLoi = { lan: number; den: number; dai?: number }
+/** Mốc gốc của đợt nghỉ đang chạy (quy tắc thời gian, PR #9): độ dài đợt, đồng hồ khởi động và giờ hệ thống đọc CÙNG
+ *  lúc (lúc đặt đợt hay lúc nạp). */
+type MocGoc = { dai: number; kd: number | null; g: number }
+type ChuoiLoi = { lan: number; den: number; dai?: number; goc?: MocGoc }
 type ChuoiKhoa = Partial<Record<LyDoKey, ChuoiLoi>>
+/** Bản lưu một chuỗi: `den` (giờ hệ thống) để hiển thị; `dai`, `kd`, `g` là mốc gốc khi đợt còn chạy; `con`: phần còn
+ *  lại lúc lưu (nạp xong không bao giờ dài hơn). */
+type ChuoiLuu = { lan: number; den: number; dai?: number; kd?: number | null; g?: number; con?: number }
+/** Dung sai so đồng hồ khởi động giữa hai lần đọc (macOS bước 1 s). */
+const DUNG_SAI_KD_MS = 2000
 
 class LoiLuot extends Error {
   constructor(
@@ -219,6 +227,15 @@ export class Cong {
   private readonly mocKhoiDong: number
   private nguThap = 0
   private ngu = 0
+  /** Đồng hồ khởi động lúc này; null nếu không đọc được. */
+  private docKd(): number | null {
+    try {
+      const kd = this.khoiDong()
+      return Number.isFinite(kd) ? kd : null
+    } catch {
+      return null
+    }
+  }
   private gio(): number {
     const don = this.mono()
     let kd = NaN
@@ -369,6 +386,7 @@ export class Cong {
       c.lan++
       c.den = Math.max(c.den, m + thoiNghiLoiKey(c.lan))
       c.dai = c.den - m
+      c.goc = { dai: c.dai, kd: this.docKd(), g: this.now() }
     }
     this.dot.set(khoa, theoLyDo)
     return this.gioTu(c.den)
@@ -427,6 +445,15 @@ export class Cong {
     if (key && key.den >= den - 1000) return key.ma
     if (cap && cap.den >= den - 1000) return cap.ma === 'vua_duoc' ? 'vua_duoc' : 'model_cam'
     return null
+  }
+
+  /** Ứng viên nghỉ tự hết (không vì bị từ chối) tới `den` vì gì: lỗi nhà 5xx → `nha_5xx`; còn lại (429, ngưỡng 90%,
+   *  giới hạn ngày) → `nha_429`. Lấy theo hạn đang giữ `den`, cùng ứng viên. */
+  private maTuHet(u: UngVien, den: number): 'nha_429' | 'nha_5xx' {
+    const nhom = this.khoaNhom(u.key)
+    const khoa = [`k:${u.key.id}`, `p:${u.key.id}|${u.model}`, ...(nhom ? [nhom, `np:${nhom}|${u.model}`] : [])]
+    const giu = khoa.flatMap((k) => Object.entries(this.st.nghi[k] ?? {})).filter(([, d]) => d >= den - 1000)
+    return giu.length && giu.every(([ma]) => ma === 'nha_5xx') ? 'nha_5xx' : 'nha_429'
   }
 
   /** Giờ hết nghỉ của ứng viên (0: dùng được). Gồm cả ngưỡng 90% đo được. */
@@ -709,7 +736,7 @@ export class Cong {
     let biDongThoi = false
     // Mọi ứng viên đều nghỉ thì mã, nhà và giờ thử lại lấy từ MỘT ứng viên: ứng viên tự hết nghỉ (hạn mức, lỗi nhà,
     // `vua_duoc`) trước ứng viên bị từ chối (cần người sửa), rồi hạn sớm nhất, rồi thứ tự trong chuỗi.
-    let nghiChon: { ma: LyDoKey | 'model_cam' | 'vua_duoc' | 'nha_429'; nha: IdNha; den: number; tuHet: boolean } | null = null
+    let nghiChon: { ma: LyDoKey | 'model_cam' | 'vua_duoc' | 'nha_429' | 'nha_5xx'; nha: IdNha; den: number; tuHet: boolean } | null = null
     for (const u of ds) {
       if (dem >= this.cfg.toiDaLanGoi) break
       if (ctl.signal.aborted) throw new LoiLuot(lyDo() === 'khach_ngat' ? 'khach_ngat' : 'het_gio', nhaCuoi)
@@ -719,7 +746,7 @@ export class Cong {
         const lyDoNghi = this.biTuChoi(u, den)
         const tuHet = lyDoNghi === null || lyDoNghi === 'vua_duoc'
         if (!nghiChon || (tuHet && !nghiChon.tuHet) || (tuHet === nghiChon.tuHet && den < nghiChon.den))
-          nghiChon = { ma: lyDoNghi ?? 'nha_429', nha: u.key.nha, den, tuHet }
+          nghiChon = { ma: lyDoNghi ?? this.maTuHet(u, den), nha: u.key.nha, den, tuHet }
         continue
       }
       // Ngân sách ngày: key, nhà, toàn cổng. Hết thì không gọi.
@@ -1026,7 +1053,13 @@ export class Cong {
     for (const [k, theoLyDo] of this.dot)
       for (const ma of LY_DO_KEY) {
         const c = theoLyDo[ma]
-        if (this.conChuoi(c)) (o.lanLoi[k] ??= {})[ma] = { lan: c.lan, den: this.gioTu(c.den) }
+        if (!this.conChuoi(c)) continue
+        // Kẹp hạn với CÙNG mốc đọc đồng hồ trước khi đổi sang giờ lưu (cả khi lan > 0).
+        const den = this.kepHan(c)
+        const ra: ChuoiLuu = { lan: c.lan, den: this.gioTu(den) }
+        const con = den - this.gio()
+        if (con > 0 && c.goc) Object.assign(ra, { dai: c.goc.dai, kd: c.goc.kd, g: c.goc.g, con: Math.min(con, c.goc.dai) })
+        ;(o.lanLoi[k] ??= {})[ma] = ra
       }
     return o
   }
@@ -1068,10 +1101,37 @@ export class Cong {
       if (!theoLyDo) dot.set(k, (theoLyDo = {}))
       return (theoLyDo[ma] ??= { lan: 0, den: 0 })
     }
+    /** Quy tắc thời gian khi nạp (mô tả trong PR #9): thời gian đã trôi `t` kể từ mốc gốc, còn lại = kẹp(dai − t, 0, dai). */
+    const kdNay = this.docKd()
+    const gNay = this.now()
+    const napGoc = (x: Partial<ChuoiLuu>): { con: number; goc: MocGoc } => {
+      const dai = Math.min(so(x.dai), NGHI_LOI_KEY_TRAN_MS)
+      const g0 = so(x.g)
+      const kd0 = typeof x.kd === 'number' && Number.isFinite(x.kd) && x.kd >= 0 ? x.kd : null
+      let t: number
+      if (kd0 === null || kdNay === null) t = Math.max(0, gNay - g0)
+      else if (kdNay < kd0 - DUNG_SAI_KD_MS) t = Math.max(kdNay, gNay - g0) // chắc chắn đã khởi động lại máy
+      else {
+        // Coi là cùng phiên máy: thời lượng thật, gồm cả ngủ; đổi giờ hệ thống không ảnh hưởng. Khởi động lại máy rồi
+        // chạy lâu hơn lúc lưu cũng rơi vào đây: nghỉ dài hơn thật nhưng không quá phần đã lưu (không gửi key sớm).
+        t = Math.max(0, kdNay - kd0)
+      }
+      // Đã trôi ít nhất bằng lúc lưu: nạp xong không bao giờ còn dài hơn lúc lưu (giờ lùi khi chỉ còn giờ hệ thống).
+      if (typeof x.con === 'number' && Number.isFinite(x.con)) t = Math.max(t, dai - Math.min(dai, Math.max(0, x.con)))
+      const con = Math.max(0, dai - t) // mọi nhánh cho t ≥ 0, nên con ≤ dai
+      // Mốc gốc mới lúc nạp: đồng hồ khởi động (kể cả làm tròn xuống) đơn điệu nên các vòng lưu–nạp cộng lại không dồn sai số.
+      return { con, goc: { dai: con, kd: kdNay, g: gNay } }
+    }
     const napChuoi = (k: string, ma: LyDoKey, c: unknown) => {
       if (!c || typeof c !== 'object') return
-      const x = c as Partial<ChuoiLoi>
-      Object.assign(chuoiCua(k, ma), { lan: Math.floor(so(x.lan)), den: sangMono(x.den) })
+      const x = c as Partial<ChuoiLuu>
+      const ch = chuoiCua(k, ma)
+      ch.lan = Math.floor(so(x.lan))
+      if (typeof x.dai === 'number' && typeof x.g === 'number') {
+        const { con, goc } = napGoc(x)
+        ch.den = this.gio() + con
+        if (con > 0) ch.goc = goc
+      } else ch.den = sangMono(x.den)
     }
     /** Lý do của chuỗi dạng bản thử 06635c7 (đếm chung 401/402/403): `nghi` cùng khóa chỉ có MỘT lý do xác thực thì
      *  là lý do đó; có cả hai thì lý do có hạn trùng hạn của chuỗi. Không đủ thông tin (không có, hay hai hạn đều trùng
@@ -1102,14 +1162,22 @@ export class Cong {
         // Bản lưu cũ để hạn «bị từ chối» trong `nghi` (chưa đếm bậc): tính là đã lỗi một lần.
         if (laLyDoKey(ma)) {
           const c = chuoiCua(k, ma)
-          c.den = Math.max(c.den, sangMono(den))
+          const d = sangMono(den)
+          // Hạn cũ dài hơn: mốc gốc (nếu có) không còn đúng, đặt lại ở cuối `nap`.
+          if (d > c.den) [c.den, c.goc] = [d, undefined]
           // Hạn cũ còn chạy thì tính là đã lỗi một lần; đã hết thì không giữ bậc.
           if (c.den > this.gio()) c.lan = Math.max(c.lan, 1)
         } else (st.nghi[k] ??= {})[ma] = so(den)
       }
     }
     const g = this.gio()
-    for (const theoLyDo of dot.values()) for (const c of Object.values(theoLyDo)) if (c.den > g) c.dai = c.den - g
+    for (const theoLyDo of dot.values())
+      for (const c of Object.values(theoLyDo))
+        if (c.den > g) {
+          c.dai = c.den - g
+          // Bản lưu cũ (chỉ có `den`): đặt mốc gốc mới lúc nạp.
+          c.goc ??= { dai: c.dai, kd: kdNay, g: gNay }
+        }
     this.st = st
     this.dot = dot
   }

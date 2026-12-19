@@ -559,5 +559,27 @@
  ],
  "p15-14: đồng hồ khởi động bỏ ngưỡng làm tròn": [
   "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi, bị từ chối}: đếm đúng thời lượng và phần nghỉ thật; đồng hồ giây chẵn lệch dưới 1 giây; đồng hồ khởi động xấu thì khớp tham chiếu, không kéo dài nghỉ quá bậc"
+ ],
+ "p16-1: hạn tự hết nào cũng báo nha_429": [
+  "ứng viên duy nhất nghỉ vì nhà trả 500: cổng trả 502 nha_5xx (không phải nha_429), đúng nhà và giờ; 429 thật vẫn 429 nha_429"
+ ],
+ "p16-2: chỉ trừ giờ hệ thống khi nạp": [
+  "quy tắc thời gian: 401 lúc T, lưu, 60 s, khởi động lại plugin, giờ giữ / tiến 2 h / lùi 2 h → còn 240 s cả ba",
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin, khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+ ],
+ "p16-3: máy đã khởi động lại vẫn coi cùng phiên": [
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin, khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+ ],
+ "p16-4: dự phòng giờ hệ thống bỏ chặn dưới 0": [
+  "quy tắc thời gian: bản lưu thiếu `con` và thiếu đồng hồ khởi động, giờ lùi 2 h → không dài hơn đợt"
+ ],
+ "p16-7: xuất hạn chưa kẹp": [
+  "quy tắc thời gian: đồng hồ khởi động nhảy theo giờ, đặt 401 rồi đồng hồ lùi lại: xuất thẳng hay sau khi xem bảng đều ≤ 300 s, nạp lại cũng vậy"
+ ],
+ "p16-8: nạp không giữ phần đã trôi lúc lưu": [
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin, khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+ ],
+ "p16-9: không lưu số lần lỗi": [
+  "bộ đếm lỗi còn sau khi lưu rồi nạp lại; bản nghỉ 24 giờ cũ bị kéo về trần 60 phút"
  ]
 }
