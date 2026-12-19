@@ -1,9 +1,26 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
-Cập nhật: 18/12/2026 ~23:40 (PR #7 đã gộp và nạp). Trước đó: 18/12/2026 ~17:55 (PR #6 đã gộp).
+Cập nhật: 19/12/2026 13:41 (PR #8 đã gộp và nạp). Trước đó: 18/12/2026 ~23:40 (PR #7 đã gộp và nạp).
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
+
+## 19/12/2026 13:41 — PR #8 ĐÃ GỘP (merge `b612e583`, head `eff6d90`), đã nạp vào Orca (task_781da0b0d347)
+
+Viết 19/12/2026 13:41 (giờ máy). **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3 origin/main`, `orca plugin list --json`, `orca plugin logs local.phien-cache`, cổng 3101).
+Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `agent-skills:test-driven-development`.
+
+- Trước khi gộp: Codex xác nhận hẹp lượt 3 ĐẠT; Duet vòng 2 DUYỆT đúng SHA `eff6d90`; kiểm thử xanh.
+- Nạp: `D:/orca-phien-cache` fast-forward lên `b612e58`; `orca plugin dev reload plugin` → running, restarts 0, không cần duyệt quyền lại; cổng nghe `127.0.0.1:3101`, gọi không token trả 401 `chua_xac_thuc`.
+- Ảnh tab Key API: `plugin/.orca/shots/key-api-sau-pr8-2026-12-19.png` (chỉ ở máy, không commit). Bảng vẽ xong, không lỗi; ảnh chỉ thấy phần «Cách dùng» và đầu ô «Lưu key mới».
+- **Chưa làm:** anh thử với key thật; chụp các thẻ Cổng, Chuỗi, Khuyến mại.
+
+**Nợ sau PR #8:**
+1. **150 ca cố ý sai chưa gắn tên phép thử mong đợi** (`cong-cu/ca-sai-no.json`); trọn bộ ca cố ý sai chưa chạy lại trên `eff6d90`. Chạy dần nhóm nhỏ bằng `--ghi-nhan`, soát tên bằng mắt.
+2. **A7 NHẸ, hạn khuyến mại** (`plugin/src/key-api/khuyen-mai-kieu.ts`): `2026-12-10 ~ 2027-01-01` và dạng `..` vẫn bị gắn đã hết; `until 2026-12-10 (30 days from signup)` chưa báo hết vì chữ `from` chặn trước khi xét hạn tường minh. Gợi ý Codex: ưu tiên ngày kết thúc có nhãn rõ; khoảng ngày lạ thì để chưa xác định.
+3. **Dấu nối khác trong khoảng ngày** (`→`, `/`, «đến hết», «đến ngày», ngày cuối kèm `T…`): vẫn lấy ngày đầu. Sửa chung với mục 2.
+4. **NHẸ kiểm nợ** (`cong-cu/thu-ca-sai-key-api.py`): chưa chặn giảm rồi tăng lại giữa các commit trên cùng nhánh (150 → 149 → 150, hay tráo giữ 149). Gợi ý Codex: so từng lần đổi tệp với bản liền trước và so bản làm việc với HEAD, giữ kiểm với mốc gốc; thêm hai ca đó.
+5. Nhỏ: `CA_CHO_TREO`/`CA_LOI_LA_BAT` sửa tay được; `idTuHost` có thể trùng mã giữa hai tên máy (an toàn); trên bảng, mẫu `opencode.json` ở «Cách dùng» hiện thành một đoạn chữ liền, khó chép đúng.
 
 ## BÀN GIAO 19/12/2026 13:25 — PR #8: đóng băng thật danh sách nợ + 2 NHẸ (task_2711aed7597c)
 Viết 19/12/2026 13:25 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/DungHoang1985/key-api-vong-tiep-2`, `gh pr view 8`) trước khi làm tiếp.
