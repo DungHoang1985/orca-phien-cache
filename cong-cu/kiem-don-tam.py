@@ -19,20 +19,31 @@ REPO = Path(__file__).resolve().parents[1]
 PREFIXES = ('td-', 'dt-', 'pc-', 'qt-', 'cm-', 'gd0-', 'phien-cache-thu-')
 
 
-def lien_ket(p):
-    s = p.lstat()
+def la_lien_ket(s):
     return stat.S_ISLNK(s.st_mode) or bool(getattr(s, 'st_file_attributes', 0) & 0x400)
 
 
+def lien_ket(p):
+    return la_lien_ket(p.lstat())
+
+
+# Bộ thử khác có thể đang tự dọn thư mục của nó giữa lúc quét: mục biến mất (FileNotFound),
+# đang xóa dở trên Windows (PermissionError, delete-pending) hay bị tráo loại (NotADirectory) thì bỏ qua.
+DANG_DON = (FileNotFoundError, PermissionError, NotADirectoryError)
+
+
 def thong_ke(root):
-    # Bộ thử khác có thể đang tự dọn thư mục của nó giữa lúc quét: mục biến mất thì bỏ qua.
+    """Chỉ đọc. Mỗi đường dẫn lstat đúng một lần; không theo symlink/junction."""
     out = {}
     for p in root.iterdir():
         prefix = next((x for x in PREFIXES if p.name.startswith(x)), None)
+        if not prefix:
+            continue
         try:
-            if not prefix or lien_ket(p) or not p.is_dir():
-                continue
-        except FileNotFoundError:
+            s = p.lstat()
+        except DANG_DON:
+            continue
+        if la_lien_ket(s) or not stat.S_ISDIR(s.st_mode):
             continue
         row = out.setdefault(prefix, [0, 0, 0])
         row[0] += 1
@@ -40,20 +51,19 @@ def thong_ke(root):
             giu = []
             for d in dirs:
                 try:
-                    if not lien_ket(Path(base, d)):
+                    if not la_lien_ket(Path(base, d).lstat()):
                         giu.append(d)
-                except FileNotFoundError:
+                except DANG_DON:
                     pass
             dirs[:] = giu
             for f in files:
-                fp = Path(base, f)
                 try:
-                    if not lien_ket(fp):
-                        size = fp.lstat().st_size
-                        row[1] += 1
-                        row[2] += size
-                except FileNotFoundError:
-                    pass
+                    st = Path(base, f).lstat()
+                except DANG_DON:
+                    continue
+                if not la_lien_ket(st):
+                    row[1] += 1
+                    row[2] += st.st_size
     return out
 
 
@@ -63,7 +73,7 @@ def chay(cmd, env=None, mong=0):
     log = p.stdout + p.stderr
     tom = [s for s in log.splitlines() if re.search(r'(tests |pass |fail |cancelled |skipped |duration_ms |Ran \d+ tests|^OK)', s)]
     print(Path(cmd[0]).name, 'exit=' + str(p.returncode), ' | '.join(tom[-7:]), flush=True)
-    if mong is not None and p.returncode != mong:
+    if p.returncode != mong:
         raise AssertionError(log[-8000:])
     return log
 
@@ -126,9 +136,9 @@ def hoi_quy(orca, luot, bash=None):
         fixture.write_text(FIXTURE.replace('HELPER', json.dumps(helper)), encoding='utf-8')
         env = dict(os.environ, TMP=str(roots), TEMP=str(roots), TMPDIR=str(roots), OUTSIDE=str(outside))
 
-        def kiem_trong():
+        def kiem_trong(vung=roots):
             assert sentinel.read_bytes() == b'outside must survive\x00\xff'
-            ton = list(roots.iterdir())
+            ton = list(vung.iterdir())
             assert not ton, 'Còn sót: ' + ', '.join(p.name for p in ton)
             print('Sau lượt: 0 thư mục, 0 byte; tệp ngoài nguyên vẹn', flush=True)
 
@@ -141,24 +151,32 @@ def hoi_quy(orca, luot, bash=None):
                        dict(env, FAIL_FIXTURE='1'), mong=1)
             assert re.search(r'fail 2\b', log) and re.search(r'cancelled 0\b', log), log[-3000:]
             kiem_trong()
-        # Ca cố ý sai: helper đăng ký dọn TRỄ (sau khi setup đã chạy) thì lượt lỗi setup phải để sót
-        # và kiem_trong phải bắt được; không bắt được là phép kiểm hở (kiểm mù Duet PR #15).
+        # Ca cố ý sai (kiểm mù Duet + Neon PR #15): helper đăng ký dọn TRỄ (timer 60 s, unref nên tiến
+        # trình thoát trước khi kịp đăng ký) thì cả hai ca lỗi (td- setup, dt- test) phải để sót, và
+        # chính kiem_trong phải trượt. Chạy trong vùng riêng roots-tre để không dọn tay xen vào roots.
         goc = (REPO / 'plugin/src/thu-muc-tam.ts').read_text(encoding='utf-8')
         assert goc.count('t.after(don)') == 1, 'thu-muc-tam.ts đổi dạng: sửa ca cố ý sai'
         tre = base / 'thu-muc-tam-tre.ts'
-        tre.write_text(goc.replace('t.after(don)', 'setTimeout(() => { try { t.after(don) } catch {} }, 300)'),
+        tre.write_text(goc.replace('t.after(don)',
+                                   'setTimeout(() => { try { t.after(don) } catch {} }, 60_000).unref()'),
                        encoding='utf-8')
         fixture_tre = base / 'cleanup-tre.test.mts'
         fixture_tre.write_text(FIXTURE.replace('HELPER', json.dumps(tre.as_uri())), encoding='utf-8')
-        chay([shutil.which('node'), '--test', '--test-reporter=spec', str(fixture_tre)],
-             dict(env, FAIL_FIXTURE='1'), mong=None)
-        sot = list(roots.iterdir())
-        if not sot:
+        roots_tre = base / 'roots-tre'
+        roots_tre.mkdir()
+        env_tre = dict(env, TMP=str(roots_tre), TEMP=str(roots_tre), TMPDIR=str(roots_tre), FAIL_FIXTURE='1')
+        log = chay([shutil.which('node'), '--test', '--test-reporter=spec', str(fixture_tre)], env_tre, mong=1)
+        assert re.search(r'fail 2\b', log) and re.search(r'cancelled 0\b', log), log[-3000:]
+        sot = sorted(p.name[:3] for p in roots_tre.iterdir())
+        if sot != ['dt-', 'td-']:
+            raise AssertionError(f'Ca cố ý sai «đăng ký dọn trễ» không để sót đúng td- và dt-: {sot}')
+        try:
+            kiem_trong(roots_tre)
+        except AssertionError:
+            print('Ca cố ý sai (đăng ký dọn trễ): kiem_trong trượt đúng, sót td- và dt-', flush=True)
+        else:
             raise AssertionError('Ca cố ý sai «đăng ký dọn trễ» KHÔNG bị bắt: phép kiểm hở')
-        print(f'Ca cố ý sai (đăng ký dọn trễ): bị bắt, sót {len(sot)} thư mục', flush=True)
-        for p in sot:  # chỉ trong roots do trình đo này sở hữu
-            shutil.rmtree(p)
-        kiem_trong()
+        kiem_trong()  # roots chung không bị ca trễ đụng; roots-tre dọn cùng TemporaryDirectory
         if bash:
             # Lỗi sao chép setup và lỗi đối chứng: EXIT phải dọn cả hai.
             fake_bin = base / 'bin'
