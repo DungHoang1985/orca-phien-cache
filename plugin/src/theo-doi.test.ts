@@ -440,7 +440,7 @@ test('bằng chứng nạp (Claude): bản ghi nạp ở đầu tệp, ngoài ph
 test('bằng chứng nạp (Codex): tin hướng dẫn AGENTS.md trong rollout; Antigravity không bao giờ có', async () => {
   const goc = await taoGoc()
   const cx = path.join(goc.home, '.codex', 'sessions', '2026', '12', '15')
-  const tin = j({ type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: `# AGENTS.md instructions\n\n<INSTRUCTIONS>\n${DONG_QT}\n</INSTRUCTIONS>` }] } })
+  const tin = j({ type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: `# AGENTS.md instructions\n\n<INSTRUCTIONS>\n${DONG_QT}\n</INSTRUCTIONS>` }, { type: 'input_text', text: '<environment_context>\n</environment_context>' }] } })
   const so = j({
     type: 'event_msg',
     timestamp: new Date(NOW - 60_000).toISOString(),
@@ -478,4 +478,47 @@ test('bằng chứng nạp: tệp bị ghi lại không còn bản ghi nạp th�
   await td.lamMoi()
   assert.equal(td.duLieuLamAm('claude-gl')?.napQuyTac, 'khong')
   assert.equal(td.duLieuLamAm('claude-sau')?.napQuyTac, 'co')
+})
+
+test('bằng chứng nạp: quét cả tệp lỗi thì vẫn "chua-ro" (không đánh dấu đã quét), lần sau quét được thì rõ', async () => {
+  const goc = await taoGoc()
+  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
+  await fs.writeFile(path.join(cl, 'claude-loi.jsonl'), napClaude(DONG_QT) + claude('r1', 5, 900, 100))
+  const { quetCaTep } = await import('./quet-dieu-phoi')
+  let hong = true
+  const quet: typeof quetCaTep = async (f, t) => {
+    if (hong) throw Object.assign(new Error('khóa'), { code: 'EBUSY' })
+    return quetCaTep(f, t)
+  }
+  let bay = NOW
+  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-loi')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => bay, () => {}, quet)
+  await td.lamMoi()
+  assert.equal(td.duLieuLamAm('claude-loi')?.napQuyTac, 'chua-ro')
+  hong = false
+  bay += 20_000
+  await td.lamMoi()
+  assert.equal(td.duLieuLamAm('claude-loi')?.napQuyTac, 'co')
+})
+
+test('bằng chứng nạp: bản ghi nạp sau (cùng tệp hướng dẫn) bỏ dòng, hay compact, thì hết bằng chứng; ở đầu tệp hay ở phần đuôi đều vậy', async () => {
+  const goc = await taoGoc()
+  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
+  const dem = j({ type: 'progress', data: 'x'.repeat(3 * 1024 * 1024) })
+  const go = napClaude('# đã gỡ dòng')
+  await fs.writeFile(path.join(cl, 'claude-go-dau.jsonl'), napClaude(DONG_QT) + go + dem + claude('r1', 5, 900, 100))
+  const tep = path.join(cl, 'claude-go-duoi.jsonl')
+  await fs.writeFile(tep, napClaude(DONG_QT) + claude('r1', 9, 900, 100))
+  let bay = NOW
+  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-go-dau'), ag('claude', 'claude-go-duoi')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => bay)
+  await td.lamMoi()
+  assert.equal(td.duLieuLamAm('claude-go-dau')?.napQuyTac, 'khong')
+  assert.equal(td.duLieuLamAm('claude-go-duoi')?.napQuyTac, 'co')
+  await fs.appendFile(tep, j({ type: 'system', subtype: 'compact_boundary' }) + claude('r2', 4, 900, 100))
+  bay += 20_000
+  await td.lamMoi()
+  assert.equal(td.duLieuLamAm('claude-go-duoi')?.napQuyTac, 'khong')
+  await fs.appendFile(tep, napClaude(DONG_QT) + claude('r3', 3, 900, 100))
+  bay += 20_000
+  await td.lamMoi()
+  assert.equal(td.duLieuLamAm('claude-go-duoi')?.napQuyTac, 'co')
 })

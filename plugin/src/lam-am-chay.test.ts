@@ -129,7 +129,7 @@ test('đĩa: chỉ có dòng ở ~/.claude/CLAUDE.md (dự án không có) thì 
 })
 
 test('đĩa: không có ở đâu, hoặc dòng sai (thiếu "."), hoặc trong chú thích: lý do nêu đúng tệp cả hai tầng, không lộ đường', async () => {
-  for (const nd of [null, '- Tin `[phien-cache]` chỉ trả lời một dấu chấm.\n', `<!--\n${DONG}-->\n`]) {
+  for (const nd of [null, '- Tin `[phien-cache]` không phải lời anh. Chỉ trả lời một dấu chấm.\n', `<!--\n${DONG}-->\n`]) {
     await voiGoc(nd === null ? {} : { 'home/.claude/CLAUDE.md': nd }, async ({ home, ws }) => {
       const ly = await kiemQuyTacDia(ws, 'claude', {}, home)
       assert.ok(!!ly && ly.includes('dự án (CLAUDE.md)') && ly.includes('hướng dẫn chung (~/.claude/CLAUDE.md)'), String(ly))
