@@ -493,5 +493,20 @@
  ],
  "p14-9: in nguyên link nguồn dài": [
   "thẻ Khuyến mại: không có dòng lệnh cho lập trình viên, không in nguyên link dài (tràn ngang khung hẹp)"
+ ],
+ "p14-10: đồng hồ cộng dồn ở mỗi lần đọc": [
+  "gọi dày không làm đồng hồ nghỉ chạy nhanh"
+ ],
+ "p14-11: giờ chỉnh tiến lại rút ngắn nghỉ": [
+  "giờ hệ thống lùi 2 giờ rồi chỉnh tiến lại: nghỉ không bị rút ngắn"
+ ],
+ "p14-12: model bị cấm báo như key hỏng": [
+  "mọi key nghỉ vì bị từ chối: cổng trả đúng lý do (502 key_hong, 402 nha_402), còn key hết hạn mức thì vẫn 429"
+ ],
+ "p14-13: hạn cũ đã hết vẫn giữ bậc": [
+  "bản lưu cũ có hạn đã hết: không giữ bậc"
+ ],
+ "p14-14: lý do chặn link nằm cùng hàng với nút": [
+  "thẻ Khuyến mại: lý do chặn link ở dòng chữ riêng, không nhét vào huy hiệu cạnh nút (tràn ngang khung hẹp)"
  ]
 }

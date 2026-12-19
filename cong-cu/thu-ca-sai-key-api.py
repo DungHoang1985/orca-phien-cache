@@ -398,15 +398,20 @@ CA: list[tuple] = [
     ('p13-2: «Thử key» đạt xóa mọi lỗi gần nhất', 'plugin', K + 'cong.ts', "if (t.maLoi === 'key_hong') t.maLoi = this.conChuoi(theoLyDo?.nha_402) ? 'nha_402' : null", 't.maLoi = null'),
     ('p13-3: 401 và 402 đếm chung một chuỗi', 'plugin', K + 'cong.ts', 'const c = (theoLyDo[ma] ??= { lan: 0, den: 0 })', 'const c = (theoLyDo.key_hong ??= { lan: 0, den: 0 })'),
     ('p13-4: gọi được đếm lại cả cặp model khác', 'plugin', K + 'cong.ts', 'for (const k of [`k:${id}`, `p:${id}|${model}`]) for', 'for (const k of [...this.dot.keys()].filter((x) => x === `k:${id}` || x.startsWith(`p:${id}|`))) for'),
-    ('p14-1: máy ngủ không tính là thời gian trôi', 'plugin', K + 'cong.ts', 'Math.max(don - this.moc.don, he - this.moc.he, 0)', 'Math.max(don - this.moc.don, 0)'),
+    ('p14-1: máy ngủ không tính là thời gian trôi', 'plugin', K + 'cong.ts', 'return don + (this.lechCao - this.lechDau)', 'return don'),
     ('p14-2: lượt vừa gọi được vẫn báo key sai', 'plugin', K + 'cong.ts', ": tuChoi || doiTien ? 'vua_duoc' : null", ": tuChoi ? 'key_hong' : null"),
-    ('p14-3: cấm model ghi như key hỏng', 'plugin', K + 'cong.ts', 't.maLoi = kq.hienThi ?? kq.ma', 't.maLoi = kq.ma'),
+    ('p14-3: cấm model ghi như key hỏng', 'plugin', K + 'cong.ts', 'maCuoi = kq.hienThi ?? kq.ma', 'maCuoi = kq.ma'),
     ('p14-4: key bị từ chối báo hết hạn mức', 'plugin', K + 'cong.ts', '!nghiHanMuc && tuChoi.size ?', 'false ?'),
     ('p14-5: còn key hết hạn mức vẫn báo key hỏng', 'plugin', K + 'cong.ts', '!nghiHanMuc && tuChoi.size ?', 'tuChoi.size ?'),
     ('p14-6: bỏ đọc bản lưu chưa tách lý do', 'plugin', K + 'cong.ts', "      if (typeof (theoLyDo as Partial<ChuoiLoi>).lan === 'number') napChuoi(k, 'key_hong', theoLyDo)\n      else for", '      for'),
     ('p14-7: bảng báo key sai khi lượt khác vừa gọi được', 'plugin', K + 'panel.tsx', "if (d.nghiDen && d.nghiVi === 'vua_duoc')", 'if (false)'),
     ('p14-8: thêm model lỗi vẫn xóa ô', 'plugin', K + 'panel.tsx', "&& read(modelNhap) === d) set(modelNhap, '')", "|| true) set(modelNhap, '')"),
     ('p14-9: in nguyên link nguồn dài', 'plugin', K + 'panel.tsx', '{`Nguồn ở: ${tenMay(m.source_url)}`}', '{m.source_url}'),
+    ('p14-10: đồng hồ cộng dồn ở mỗi lần đọc', 'plugin', K + 'cong.ts', 'this.lechCao = Math.max(this.lechCao, this.now() - don)', 'this.lechCao += Math.max(this.now() - don - this.lechDau, 0)'),
+    ('p14-11: giờ chỉnh tiến lại rút ngắn nghỉ', 'plugin', K + 'cong.ts', 'this.lechCao = Math.max(this.lechCao, this.now() - don)', 'this.lechCao = this.now() - don > this.lechCao ? this.now() - don : this.lechCao + 0; if (this.now() - don < this.lechCao) this.lechCao = this.now() - don'),
+    ('p14-12: model bị cấm báo như key hỏng', 'plugin', K + 'cong.ts', "['model_cam', this.nghiLoi(", "['key_hong', this.nghiLoi("),
+    ('p14-13: hạn cũ đã hết vẫn giữ bậc', 'plugin', K + 'cong.ts', 'if (c.den > this.gio()) c.lan', 'c.lan'),
+    ('p14-14: lý do chặn link nằm cùng hàng với nút', 'plugin', K + 'panel.tsx', '{x ? <Text size="sm" tone={MAU_TONE[x.mau]}>{`${x.host ?? \'\'} · ${chu(x.lyDo)}`}</Text> : null}', "{x ? <Badge tone={MAU_TONE[x.mau]}>{`${x.host ?? ''} · ${chu(x.lyDo)}`}</Badge> : null}"),
 ]
 
 
@@ -589,18 +594,14 @@ def kiem_no_cac_ban(no: list[str], cac_ban: list[tuple[list[str], str]]) -> list
     return loi
 
 
-def doc_ngoai_le(chu: str) -> set[tuple[str, str]]:
-    """Hai danh sách ngoại lệ trong một bản của tệp này: {(tên danh sách, tên ca)}."""
-    ra: set[tuple[str, str]] = set()
-    for n in ast.parse(chu).body:
-        if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name) and n.targets[0].id in ('CA_CHO_TREO', 'CA_LOI_LA_BAT'):
-            ra |= {(n.targets[0].id, x) for x in ast.literal_eval(n.value)}
-    return ra
+def ngoai_le(cho_treo, loi_la_bat) -> set[tuple[str, str]]:
+    return {('CA_CHO_TREO', x) for x in cho_treo} | {('CA_LOI_LA_BAT', f'{k} → {v}') for k, v in loi_la_bat.items()}
 
 
-def kiem_ngoai_le(hien: str, kho: str = GOC) -> list[str]:
+def kiem_ngoai_le(cho_treo, loi_la_bat, kho: str = GOC) -> list[str]:
     """Ngoại lệ (ca được treo, ca lỗi-là-bắt) chỉ được GIẢM so với bản ở merge-base với origin/main: thêm tay là nới
-    cổng kiểm. Base chưa có tệp thì không có gì để so. Ném RuntimeError khi git không trả lời được."""
+    cổng kiểm. So giá trị đang chạy (thêm bằng cách nào cũng thấy), kể cả tên phép thử. Base chưa có tệp thì không có gì
+    để so. Ném RuntimeError khi git không trả lời được."""
     def git(*a: str) -> str:
         r = subprocess.run(['git', '-C', kho, *a], capture_output=True, encoding='utf-8')
         if r.returncode:
@@ -611,8 +612,10 @@ def kiem_ngoai_le(hien: str, kho: str = GOC) -> list[str]:
     goc = git('merge-base', 'HEAD', 'origin/main').strip()
     if not git('ls-tree', '--name-only', goc, '--', tep).strip():
         return []
-    cu = doc_ngoai_le(git('show', f'{goc}:{tep}'))
-    return [f'ngoại lệ MỚI trong {ds} so với bản ở {goc[:7]} (chỉ được giảm): {t}' for ds, t in sorted(doc_ngoai_le(hien) - cu)]
+    cu = {n.targets[0].id: ast.literal_eval(n.value) for n in ast.parse(git('show', f'{goc}:{tep}')).body
+          if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name) and n.targets[0].id in ('CA_CHO_TREO', 'CA_LOI_LA_BAT')}
+    moi = ngoai_le(cho_treo, loi_la_bat) - ngoai_le(cu.get('CA_CHO_TREO', ()), cu.get('CA_LOI_LA_BAT', {}))
+    return [f'ngoại lệ MỚI trong {ds} so với bản ở {goc[:7]} (chỉ được giảm): {t}' for ds, t in sorted(moi)]
 
 
 def kiem_no_dong_bang(no: list[str], no_goc: list[str] | None, nguon: str) -> list[str]:
@@ -716,7 +719,7 @@ def tu_kiem() -> list[str]:
     loi += kiem_do_phu(ten_ca, mong, doc_no())
     try:
         loi += kiem_no_cac_ban(doc_no(), doc_no_cac_ban())
-        loi += kiem_ngoai_le(doc_tep(os.path.abspath(__file__)))
+        loi += kiem_ngoai_le(CA_CHO_TREO, CA_LOI_LA_BAT)
     except (RuntimeError, OSError, ValueError) as e:
         loi.append(f'không so được danh sách nợ với bản gốc (kiểm origin/main): {e}')
     # Ca cố ý sai CỦA CHÍNH kiểm đóng băng: bớt thì đạt, thêm hay tráo một mục thì phải bị bắt.

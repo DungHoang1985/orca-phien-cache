@@ -145,9 +145,10 @@ class NgoaiLeChiDuocGiam(unittest.TestCase):
         k.ghi(os.path.join('cong-cu', 'thu-ca-sai-key-api.py'), "CA_CHO_TREO = {'a'}\nCA_LOI_LA_BAT = {'b': 't'}\n")
         k.commit()
         k.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
-        self.assertEqual(m.kiem_ngoai_le("CA_CHO_TREO = {'a'}\nCA_LOI_LA_BAT = {}\n", k.goc), [])
-        loi = m.kiem_ngoai_le("CA_CHO_TREO = {'a', 'c'}\nCA_LOI_LA_BAT = {'b': 't', 'd': 't'}\n", k.goc)
-        self.assertEqual([x.rsplit(': ', 1)[1] for x in loi], ['c', 'd'], loi)
+        self.assertEqual(m.kiem_ngoai_le({'a'}, {}, k.goc), [])
+        # Thêm mục, và đổi tên phép thử của mục cũ: đều trượt.
+        loi = m.kiem_ngoai_le({'a', 'c'}, {'b': 'khác', 'd': 't'}, k.goc)
+        self.assertEqual([x.rsplit(': ', 1)[1] for x in loi], ['c', 'b → khác', 'd → t'], loi)
 
 
 if __name__ == '__main__':

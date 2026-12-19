@@ -890,8 +890,9 @@ function TabKhuyenMai() {
           <Card key={t.id} title={t.tieuDe} description={`${t.nguon} · chưa kiểm`}>
             <Stack gap="xs">
               {t.tenMien.length ? <Text size="sm" muted>Tên miền nhắc trong mô tả (chỉ là chữ): {t.tenMien.join(', ')}</Text> : null}
+              {/* Dòng riêng, tự xuống dòng: để chung hàng với nút thì thẻ tràn ngang ở khung hẹp. */}
+              {x ? <Text size="sm" tone={MAU_TONE[x.mau]}>{`${x.host ?? ''} · ${chu(x.lyDo)}`}</Text> : null}
               <Row gap="xs">
-                {x ? <Badge tone={MAU_TONE[x.mau]}>{`${x.host ?? ''} · ${chu(x.lyDo)}`}</Badge> : null}
                 {t.link ? (
                   <Button size="sm" icon="open-external" variant="outline" onPress={() => moLink(t.link!)}>
                     Mở trang

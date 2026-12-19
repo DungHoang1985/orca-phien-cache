@@ -400,3 +400,10 @@ test('thẻ Khuyến mại: không có dòng lệnh cho lập trình viên, khô
   assert.equal(chu.some((x) => x.startsWith('https://')), false)
   assert.ok(chu.some((x) => x.startsWith('Nguồn ở: ')))
 })
+
+test('thẻ Khuyến mại: lý do chặn link ở dòng chữ riêng, không nhét vào huy hiệu cạnh nút (tràn ngang khung hẹp)', async () => {
+  panel = await mount(panelModule, { host: host() })
+  await panel.select({ type: 'Tabs' }, 'km')
+  assert.ok(panel.findAll({ type: 'Text' }).some((t) => t.text.startsWith('www.youtube.com · ')), 'phải hiện lý do')
+  assert.equal(panel.findAll({ type: 'Badge' }).some((b) => b.text.includes('www.youtube.com')), false)
+})

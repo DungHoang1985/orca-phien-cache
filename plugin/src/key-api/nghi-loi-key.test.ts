@@ -491,6 +491,36 @@ test('tới bậc 60 phút, lưu → nạp, «Thử key» đạt: về bậc 5 p
   assert.equal(con(b, 12), 60 * PHUT)
 })
 
+test('gọi dày không làm đồng hồ nghỉ chạy nhanh', () => {
+  const nguonThat = congTran(Date.now)
+  const key = keyCua('groq', 'k1')
+  const t0 = performance.now()
+  nguonThat.ghiThuKey(key, 'key_hong')
+  while (performance.now() - t0 < 600) nguonThat.tinhTrangKey(key)
+  const con = nguonThat.tinhTrangKey(key).nghiDen! - Date.now()
+  const troi = performance.now() - t0
+  assert.ok(con > 5 * PHUT - troi - 100, `đã trôi ${Math.round(troi)} ms mà chỉ còn ${Math.round(con)} ms`)
+})
+
+test('giờ hệ thống lùi 2 giờ rồi chỉnh tiến lại: nghỉ không bị rút ngắn', () => {
+  const dh = { t: T0 }
+  const c = congTran(() => dh.t, () => 1000)
+  const key = keyCua('groq', 'k1')
+  c.ghiThuKey(key, 'key_hong')
+  dh.t -= 120 * PHUT
+  assert.equal(c.tinhTrangKey(key).nghiDen, dh.t + 5 * PHUT)
+  dh.t += 120 * PHUT
+  assert.equal(c.tinhTrangKey(key).nghiDen, dh.t + 5 * PHUT)
+})
+
+test('bản lưu cũ có hạn đã hết: không giữ bậc', () => {
+  const c = congTran(() => T0, () => T0)
+  const key = keyCua('groq', 'k1')
+  c.nap({ ngay: '2026-12-19', tong: 0, nghi: { 'k:k1': { den: T0 - 1, ma: 'key_hong' } } })
+  c.ghiThuKey(key, 'key_hong')
+  assert.equal(c.tinhTrangKey(key).nghiDen, T0 + 5 * PHUT)
+})
+
 test('máy ngủ giữa đợt (đơn điệu đứng yên, giờ hệ thống trôi): vẫn hết nghỉ đúng giờ, lỗi tiếp nghỉ bậc sau', () => {
   const dh = { t: T0 }
   const c = congTran(() => dh.t, () => 1000)
@@ -523,6 +553,16 @@ test('mọi key nghỉ vì bị từ chối: cổng trả đúng lý do (502 key
     assert.equal(r.status, http)
     assert.equal(JSON.parse(r.body).error.code, ma)
   }
+  const cam = await dung()
+  cam.tra.status = 403
+  cam.tra.body = { error: 'model not allowed for this project' }
+  for (let i = 0; i < 2; i++) {
+    const r = await goiCong(cam.b, { body: chat() })
+    assert.equal(r.status, 502)
+    assert.equal(JSON.parse(r.body).error.code, 'model_cam', `lượt ${i + 1}`)
+  }
+  assert.equal(cam.A.nhan.length, 1)
+  assert.equal(tt(cam.b, cam.key).maLoi, 'model_cam')
   const { b, tra } = await dung([M], 2)
   tra.status = 429
   tra.body = { error: 'daily quota exceeded' }
