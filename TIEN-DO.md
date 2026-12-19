@@ -6,7 +6,9 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
 ## BÀN GIAO 19/12/2026 14:45 — tab Key API: trả nợ giao diện sau PR #8 (task_7ba31f2b8912, nhánh `key-api-giao-dien`)
-Viết 19/12/2026 14:45 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr list --head key-api-giao-dien`) trước khi làm tiếp. PR nháp, KHÔNG gộp; chờ kiểm mù.
+Viết 19/12/2026 14:37 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+**Đã xong:** mọi việc của task; PR nháp #9 (KHÔNG gộp); phản biện chỉ đọc 2 lượt (lượt 1: 1 VỪA + 2 NHẸ đã sửa; lượt 2 trên `997d27e`: không lỗi). Phiên dừng vì ngữ cảnh vượt 400K token.
+**Đang dở:** không. **Bước tiếp:** Thủy Còi giao Codex kiểm mù PR #9 → phiên mới sửa theo kết quả (phiên đó sở hữu PR tới khi sẵn sàng gộp) → sau khi gộp thì nạp vào Orca, anh thử chép và key thật.
 Kỹ năng nên gọi: orchestration, agent-skills:frontend-ui-engineering, agent-skills:test-driven-development.
 - «Cách dùng»: lệnh + opencode.json là khối mã có nút «Chép» (worker chạy PowerShell `Set-Clipboard`, chỉ hai mục cố định); đường dẫn `goi_cong.py` lấy theo chỗ plugin đang chạy; Bước 3 gấp lại.
 - Bảng 7 cột thay bằng MỘT KHUNG MỖI KEY (trạng thái, giờ dùng lại, việc người dùng cần làm, nút của chính key đó).
