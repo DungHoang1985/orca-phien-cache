@@ -8,7 +8,10 @@ import { keyGia } from './thu-chung'
 import { coChuCam } from './chu-cam'
 
 let panel: TestPanel | undefined
-afterEach(() => panel?.unmount())
+afterEach(() => {
+  panel?.unmount()
+  panelModule.dongHoBang.now = () => Date.now()
+})
 
 /** Mở một mục thu gọn của thẻ «Nâng cao» (bước 2: Cổng, Chuỗi, Nhà khác, tải tin/gỡ chặn nay nằm ở đây). */
 async function moNangCao(p: TestPanel, muc: keyof typeof panelModule.MUC_NANG_CAO) {
@@ -874,4 +877,22 @@ test('kiemNhanh (kiểm mù PR #16): cổng báo kho khóa mà danh sách key ch
   assert.equal(d.ok, false)
   assert.equal(d.nang, true)
   assert.equal(panelModule.cauTong({ khoa: null, keys: [k] }, c, NOW)?.tone, 'danger')
+})
+
+/** Xác nhận hẹp PR #16 (NHẸ): mọi chỗ bảng cần giờ đều qua dongHoBang (một đồng hồ, thay được trong phép thử). */
+test('đồng hồ bảng: mở link và thẻ Miễn phí theo dongHoBang; mã bảng không gọi Date.now() ngoài dongHoBang', async () => {
+  const h = host()
+  panel = await mount(panelModule, { host: h })
+  // Danh sách trang xấu dựng lúc NOW: 8 ngày sau theo đồng hồ bảng thì quá hạn 7 ngày → link không chính chủ bị từ chối.
+  panelModule.dongHoBang.now = () => NOW + 8 * 86_400_000
+  await panelModule.moLink('https://moi.example/dang-ky')
+  assert.equal(h.callsOf('shell.openExternal').length, 0, 'moLink không theo đồng hồ bảng')
+  await panel.select({ type: 'Tabs' }, 'km')
+  assert.ok(panel.find({ type: 'Callout', text: /Một số link chưa mở được/ }), 'thẻ Miễn phí không theo đồng hồ bảng')
+  panelModule.dongHoBang.now = () => Date.now()
+  await panelModule.moLink('https://moi.example/dang-ky')
+  assert.equal(h.callsOf('shell.openExternal').length, 1, 'đối chứng: đồng hồ thật thì mở được')
+  const { readFileSync } = await import('node:fs')
+  const nguon = readFileSync(new URL('./panel.tsx', import.meta.url), 'utf8')
+  assert.equal(nguon.split('Date.now()').length - 1, 1, 'panel.tsx gọi Date.now() ngoài dongHoBang')
 })

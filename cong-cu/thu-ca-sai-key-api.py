@@ -122,7 +122,7 @@ CA: list[tuple] = [
     ('bỏ kiểm số mục giảm', 'plugin', K + 'km-loc.ts', "  if (!ep && soMucTot && ds.length < soMucTot * (1 - GIAM_TOI_DA)) return { ok: false, lyDo: 'giam_qua_20' }\n", ''),
     ('bỏ kiểm tuổi bản tốt', 'plugin', K + 'km-loc.ts', ' && now - st.banTot.luc <= TUOI_TOI_DA_MS', ''),
     ('bảng dùng màu đã lưu (không xét lại lúc bấm)', 'plugin', K + 'panel.tsx',
-     '  const kq = xepMau(url, read(locAtom) ?? trangThaiLocRong(), Date.now())', "  const kq = { moDuoc: true, host: null, lyDo: '' } as ReturnType<typeof xepMau>"),
+     '  const kq = xepMau(url, read(locAtom) ?? trangThaiLocRong(), dongHoBang.now())', "  const kq = { moDuoc: true, host: null, lyDo: '' } as ReturnType<typeof xepMau>"),
     ('gọi openExternal lúc nạp', 'plugin', K + 'panel.tsx', '  void tai()\n}', "  void tai()\n  void shell.openExternal('https://openrouter.ai/keys').catch(() => {})\n}"),
     # §9 ghi công
     ('xóa một dòng ghi công', 'plugin', K + 'che.ts', '// PATTERNS chép/chỉnh từ FreeLLMAPI (MIT, © 2026 Tashfeen Ahmed), server/src/lib/log-redaction.ts@294c23f (dòng 31–84).\n', ''),
@@ -489,6 +489,9 @@ CA: list[tuple] = [
     ('b2-23: dò dẫn đường bỏ «Mục» chữ hoa', 'plugin', K + 'panel.test.tsx', '[/[mM]ục (?:', '[/mục (?:'),
     ('b2-24: CACH-DUNG.md chỉ thẻ cũ «Cổng»', 'plugin', '../docs/key-api/CACH-DUNG.md', '1. Mở thẻ **OpenCode**, xem khung', '1. Mở thẻ **Cổng**, xem khung'),
     ('b2-25: bảng dùng Date.now() thay đồng hồ chung', 'plugin', K + 'panel.tsx', 'export function gioDungLai(den: number, now = dongHoBang.now()): string {', 'export function gioDungLai(den: number, now = Date.now()): string {'),
+    # Xác nhận hẹp PR #16 (NHẸ)
+    ('b2-26: moLink dùng Date.now()', 'plugin', K + 'panel.tsx', "xepMau(url, read(locAtom) ?? trangThaiLocRong(), dongHoBang.now())", "xepMau(url, read(locAtom) ?? trangThaiLocRong(), Date.now())"),
+    ('b2-27: thẻ Miễn phí dùng Date.now()', 'plugin', K + 'panel.tsx', '  const now = dongHoBang.now()\n  return (\n    <Stack gap="sm">\n      <BangApiMienPhi', '  const now = Date.now()\n  return (\n    <Stack gap="sm">\n      <BangApiMienPhi'),
     ('p16-1: hạn tự hết nào cũng báo nha_429', 'plugin', K + 'cong.ts', 'lyDoNghi ?? this.maTuHet(u, den)', "lyDoNghi ?? 'nha_429'"),
     ('p16-2: chỉ trừ giờ hệ thống khi nạp', 'plugin', K + 'cong.ts', 't = Math.max(0, kdNay - kd0)\n', 't = Math.max(0, gNay - g0)\n'),
     ('p16-3: máy đã khởi động lại vẫn coi cùng phiên', 'plugin', K + 'cong.ts',

@@ -818,5 +818,11 @@
  ],
  "b2-25: bảng dùng Date.now() thay đồng hồ chung": [
   "«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; kiểm lại ĐẠT thì hết nghỉ"
+ ],
+ "b2-26: moLink dùng Date.now()": [
+  "đồng hồ bảng: mở link và thẻ Miễn phí theo dongHoBang; mã bảng không gọi Date.now() ngoài dongHoBang"
+ ],
+ "b2-27: thẻ Miễn phí dùng Date.now()": [
+  "đồng hồ bảng: mở link và thẻ Miễn phí theo dongHoBang; mã bảng không gọi Date.now() ngoài dongHoBang"
  ]
 }

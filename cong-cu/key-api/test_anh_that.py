@@ -12,6 +12,12 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import kiem_anh_that as k  # noqa: E402
+import importlib.util  # noqa: E402
+import tempfile  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location('chup_anh', os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'chup-anh-key-api.py'))
+chup_anh = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(chup_anh)
 
 
 def png(w: int, h: int, mau) -> bytes:
@@ -53,7 +59,7 @@ class AnhThat(unittest.TestCase):
     def test_ca_co_y_sai_anh_thanh_ben_bi_tu_choi(self):
         w, h, hang = k.doc_png(png(360, 300, thanh_ben))
         loi = k.kiem_diem(w, h, hang)
-        self.assertEqual(len(loi), 2, loi)
+        self.assertTrue(any('nền bảng' in x for x in loi) and any('mép trái' in x for x in loi), loi)
 
     def test_anh_bang_tong_hop_dat_va_giai_loc_dung(self):
         w, h, hang = k.doc_png(png(360, 300, bang))
@@ -62,10 +68,78 @@ class AnhThat(unittest.TestCase):
         self.assertEqual(hang[151][5], k.NEN)
         self.assertEqual(k.kiem_diem(w, h, hang), [])
 
+    # Xác nhận hẹp PR #16 (VỪA): ba kiểu lộ mà luật cũ (cả ảnh + một cột mép trái) để lọt; mỗi ca phải trượt.
+    def test_ca_co_y_sai_lo_nua_phai(self):
+        # Ảnh 720: nửa trái là bảng, nửa phải là khung hội thoại/dự án nền (42,42,42) có chữ sáng.
+        w, h, hang = k.doc_png(png(720, 400, lambda x, y: bang(x, y) if x < 360 else thanh_ben(x - 360 + 40, y)))
+        loi = k.kiem_diem(w, h, hang)
+        self.assertTrue(any('nửa phải' in x for x in loi) and any('mép phải' in x for x in loi), loi)
+
+    def test_ca_co_y_sai_lo_dai_duoi(self):
+        # Thanh trạng thái / terminal 40 px dưới đáy, trải ngang cả ảnh.
+        w, h, hang = k.doc_png(png(360, 400, lambda x, y: (36, 36, 40) if y >= 360 else bang(x, y)))
+        loi = k.kiem_diem(w, h, hang)
+        self.assertTrue(any('hàng 352' in x or 'hàng 368' in x for x in loi), loi)
+
+    def test_ca_co_y_sai_lo_dai_tren(self):
+        # Thanh tiêu đề cửa sổ 30 px ở trên.
+        w, h, hang = k.doc_png(png(360, 400, lambda x, y: (50, 50, 54) if y < 30 else bang(x, y)))
+        loi = k.kiem_diem(w, h, hang)
+        self.assertTrue(any('hàng 0–15' in x for x in loi), loi)
+
+    def test_anh_qua_nho_bi_tu_choi(self):
+        self.assertEqual(len(k.kiem_diem(*k.doc_png(png(20, 20, bang)))), 1)
+
     def test_mep_trai_la_cua_so_khac_thi_truot(self):
         # Nền đúng nhưng mép trái là dải khác màu (chụp lệch sang cửa sổ bên cạnh).
         w, h, hang = k.doc_png(png(360, 300, lambda x, y: (60, 60, 60) if x < 30 else k.NEN))
-        self.assertEqual(len(k.kiem_diem(w, h, hang)), 1)
+        loi = k.kiem_diem(w, h, hang)
+        self.assertTrue(loi and all('mép trái' in x for x in loi), loi)
+
+
+class ChupAnh(unittest.TestCase):
+    """Xác nhận hẹp PR #16 (NHẸ): ảnh chưa kiểm không bao giờ nằm trong thư mục đích; bản sạch cũ không bị xóa."""
+
+    def setUp(self):
+        self.tam = tempfile.TemporaryDirectory()
+        self.dich = self.tam.name
+        self.cu = os.path.join(self.dich, 'key-360.png')
+        with open(self.cu, 'wb') as f:
+            f.write(png(360, 300, bang))
+
+    def tearDown(self):
+        self.tam.cleanup()
+
+    def ghi(self, mau):
+        def chup(sc, rong, cao, ra):
+            with open(ra, 'wb') as f:
+                f.write(png(360, 300, mau))
+        return chup
+
+    def test_anh_lo_bi_bo_ban_cu_giu_nguyen(self):
+        truoc = open(self.cu, 'rb').read()
+        ly_do = chup_anh.chup_va_kiem(self.dich, 'key:360', self.ghi(thanh_ben))
+        self.assertIn('mép trái', ly_do or '')
+        self.assertEqual(open(self.cu, 'rb').read(), truoc, 'bản sạch cũ bị ghi đè hay xóa')
+        self.assertEqual(sorted(os.listdir(self.dich)), ['key-360.png'], 'sót tệp chưa kiểm trong thư mục đích')
+
+    def test_chup_loi_hay_anh_hong_khong_de_sot(self):
+        def loi(sc, rong, cao, ra):
+            with open(ra, 'wb') as f:
+                f.write(b'khong-phai-png')
+        self.assertIn('không đọc được ảnh', chup_anh.chup_va_kiem(self.dich, 'km:360', loi) or '')
+        self.assertEqual(chup_anh.chup_va_kiem(self.dich, 'km:360', lambda *a: 'orca lỗi'), 'orca lỗi')
+        self.assertEqual(sorted(os.listdir(self.dich)), ['key-360.png'])
+
+    def test_anh_dat_moi_vao_thu_muc_dich(self):
+        self.assertIsNone(chup_anh.chup_va_kiem(self.dich, 'km:360', self.ghi(bang)))
+        self.assertEqual(sorted(os.listdir(self.dich)), ['key-360.png', 'km-360.png'])
+
+    def test_muc_sai_dang_bi_tu_choi(self):
+        for m in ('../x:360', 'key:0', 'key:abc', 'Key:360', 'key:360:-1', 'key'):
+            with self.assertRaises(ValueError, msg=m):
+                chup_anh.doc_muc(m)
+        self.assertEqual(chup_anh.doc_muc('nang-cao:720:1800'), ('nang-cao', '720', '1800'))
 
 
 if __name__ == '__main__':

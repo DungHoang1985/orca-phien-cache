@@ -1,8 +1,13 @@
 """Kiểm ảnh chụp bảng plugin trước khi đưa vào repo công khai (kiểm mù PR #16, NẶNG: một ảnh «bảng» thật ra là thanh bên
 của cửa sổ Orca, lộ tên bot, hội thoại và danh sách dự án riêng).
 
-Ảnh đúng là ảnh `orca plugin shot --panel` chụp bảng ở giao diện tối: nền bảng màu (23, 23, 23) chiếm phần lớn ảnh và
-mép trái là nền bảng. Thanh bên Orca có nền (42, 42, 42) và dải biểu tượng ở mép trái, nên trượt cả hai luật.
+Ảnh đúng là ảnh `orca plugin shot --panel` chụp bảng ở giao diện tối. Luật (đo trên 26 ảnh thật bước 1–2):
+- nền bảng (23, 23, 23) chiếm ≥ 30% cả ảnh và ≥ 30% MỖI nửa trái/phải (ảnh thật: nửa nào cũng ≥ 42%): chặn ảnh ghép
+  nửa bảng + nửa cửa sổ khác;
+- mỗi băng 16 hàng, dải mép trái (x 1–6) và dải mép phải trong thanh cuộn (x w−16…w−11) đều ≥ 75% nền bảng (ảnh thật:
+  ≥ 91%): chặn thanh bên, cửa sổ lộ ở mép phải, thanh tiêu đề ở trên, thanh trạng thái hay terminal ở dưới.
+Xác nhận hẹp PR #16 (VỪA): luật cũ chỉ xét cả ảnh và một cột mép trái nên lọt ba kiểu lộ trên.
+GIỚI HẠN: chỉ xét màu. Một khung tối khác của Orca có nền đúng (23, 23, 23) vẫn có thể lọt: vẫn phải mở xem từng ảnh.
 Chỉ dùng thư viện chuẩn (CI không cài Pillow): tự giải PNG 8 bit RGB/RGBA không xen kẽ.
 
 Dùng: python -I cong-cu/kiem_anh_that.py [tệp.png …]   (không đối số: mọi ảnh trong thiet-ke/**/anh-that-*/)
@@ -20,7 +25,9 @@ from collections import Counter
 NEN = (23, 23, 23)  # nền bảng plugin, giao diện tối (đo trên 23 ảnh bước 1–2)
 SAI_SO = 3
 TI_LE_NEN_TOI_THIEU = 0.30  # nền bảng chiếm ít nhất 30% điểm ảnh (ảnh thật: 34–75%)
-TI_LE_MEP_TRAI = 0.85  # cột x=2: ít nhất 85% điểm là nền bảng
+TI_LE_MEP = 0.75  # mỗi băng: dải mép trái và mép phải ít nhất 75% là nền bảng
+BANG = 16  # chiều cao một băng (hàng)
+NHO_NHAT = 40  # ảnh nhỏ hơn 40×40 không phải ảnh bảng
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -75,17 +82,31 @@ def gan(m: tuple[int, int, int], n: tuple[int, int, int] = NEN) -> bool:
     return all(abs(x - y) <= SAI_SO for x, y in zip(m, n))
 
 
+def ti_le_nen(hang: list, xs: range, ys: range) -> float:
+    n = sum(1 for y in ys for x in xs if gan(hang[y][x]))
+    return n / max(1, len(xs) * len(ys))
+
+
 def kiem_diem(w: int, h: int, hang: list) -> list[str]:
     """Lý do ảnh KHÔNG phải ảnh bảng plugin (rỗng: đạt)."""
+    if w < NHO_NHAT or h < NHO_NHAT:
+        return [f'ảnh {w}×{h} quá nhỏ để là ảnh bảng']
     loi = []
-    dem = Counter(px for r in hang for px in r)
-    nen = sum(v for k, v in dem.items() if gan(k))
-    if nen < TI_LE_NEN_TOI_THIEU * w * h:
-        loi.append(f'nền bảng {NEN} chỉ chiếm {nen / (w * h):.0%} (màu nhiều nhất {dem.most_common(1)[0][0]})')
-    if w > 2:
-        mep = sum(1 for r in hang if gan(r[2]))
-        if mep < TI_LE_MEP_TRAI * h:
-            loi.append(f'mép trái chỉ {mep / h:.0%} là nền bảng (thanh bên hay cửa sổ khác?)')
+    tong = ti_le_nen(hang, range(w), range(h))
+    if tong < TI_LE_NEN_TOI_THIEU:
+        mau = Counter(px for r in hang for px in r).most_common(1)[0][0]
+        loi.append(f'nền bảng {NEN} chỉ chiếm {tong:.0%} (màu nhiều nhất {mau})')
+    for ten, xs in (('nửa trái', range(w // 2)), ('nửa phải', range(w // 2, w))):
+        t = ti_le_nen(hang, xs, range(h))
+        if t < TI_LE_NEN_TOI_THIEU:
+            loi.append(f'{ten} chỉ {t:.0%} là nền bảng (ghép với cửa sổ khác?)')
+    for ten, xs in (('mép trái', range(1, 7)), ('mép phải', range(w - 16, w - 10))):
+        for y0 in range(0, h, BANG):
+            ys = range(y0, min(h, y0 + BANG))
+            t = ti_le_nen(hang, xs, ys)
+            if t < TI_LE_MEP:
+                loi.append(f'{ten} ở hàng {y0}–{ys[-1]} chỉ {t:.0%} là nền bảng (thanh bên, thanh tiêu đề/trạng thái hay cửa sổ khác?)')
+                break
     return loi
 
 

@@ -301,7 +301,7 @@ async function lenhDong(id: string, p: Promise<{ ok: boolean; ma?: string }>, ok
 
 /** Mở link: xét lại NGAY LÚC BẤM với danh sách lọc hiện có (không dùng màu đã lưu). */
 export async function moLink(url: string): Promise<void> {
-  const kq = xepMau(url, read(locAtom) ?? trangThaiLocRong(), Date.now())
+  const kq = xepMau(url, read(locAtom) ?? trangThaiLocRong(), dongHoBang.now())
   if (!kq.moDuoc) {
     set(thongBao, { tone: 'warning', chu: `Không mở ${kq.host ?? 'link'}: ${chu(kq.lyDo)}.` })
     return
@@ -1099,7 +1099,7 @@ function MucTin() {
 function TabKhuyenMai() {
   const km = read(kmAtom)
   const loc = read(locAtom) ?? trangThaiLocRong()
-  const now = Date.now()
+  const now = dongHoBang.now()
   return (
     <Stack gap="sm">
       <BangApiMienPhi now={now} loc={loc} bat={!!km?.bat} />
