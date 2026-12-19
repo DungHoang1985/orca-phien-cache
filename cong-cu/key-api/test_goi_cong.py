@@ -352,19 +352,19 @@ class TestCongTuCaiDat(unittest.TestCase):
     def test_opencode_nhan_cong_khac_mac_dinh(self):
         thay = self._bat('chay_opencode')
         self.assertEqual(g.main(['--cong', '4567', 'opencode', '--', 'opencode']), 0)
-        self.assertEqual(thay['k']['cong'], 4567)
+        self.assertEqual(thay['k'].get('cong'), 4567)
         self.assertEqual(thay['a'][0], ['opencode'])
 
     def test_hoi_nhan_cong_khac_mac_dinh(self):
         thay = self._bat('goi_model')
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(g.main(['--cong', '4567', 'hoi', 'chuoi:mac-dinh', 'x']), 0)
-        self.assertEqual(thay['k']['cong'], 4567)
+        self.assertEqual(thay['k'].get('cong'), 4567)
 
     def test_khong_co_cong_dung_3101(self):
         thay = self._bat('chay_opencode')
         g.main(['opencode', '--', 'opencode'])
-        self.assertEqual(thay['k']['cong'], 3101)
+        self.assertEqual(thay['k'].get('cong'), 3101)
 
     def test_cong_sai_dang_bao_loi(self):
         thay = self._bat('chay_opencode')
