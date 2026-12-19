@@ -322,7 +322,7 @@ CA: list[tuple] = [
     ('p11-5: gọi được không đếm lại từ đầu', 'plugin', K + 'cong.ts', '      this.quenLoi(u.key.id, u.model)\n', ''),
     ('p11-6: bộ đếm lỗi không nạp lại', 'plugin', K + 'cong.ts', 'ch.lan = Math.floor(so(x.lan))', 'ch.lan = 0'),
     ('p11-7: «Thử key» bị từ chối không cho key nghỉ', 'plugin', K + 'worker-key.ts', "        st.cong?.ghiThuKey(keyThu, keyHong ? 'key_hong' : 'nha_402')\n", ''),
-    ('p11-8: bảng không nói giờ dùng lại', 'plugin', K + 'panel.tsx', 'them: `Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Key sai', 'them: `Tạm nghỉ. Key sai'),
+    ('p11-8: bảng không nói giờ dùng lại', 'plugin', K + 'panel.tsx', 'chép thiếu). Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Key sai', 'chép thiếu). Tạm nghỉ. Key sai'),
     ('p11-9: huongDan.chep nhận mục lạ', 'plugin', K + 'worker-key.ts', "    if (i.muc !== 'lenh' && i.muc !== 'json') return { ok: false, ma: 'yeu_cau_sai' }\n", ''),
     ('p11-10: đường dẫn goi_cong ghi cứng ổ D', 'plugin', K + 'worker-key.ts', '    const p = tc.goiCong ?? GOI_CONG\n', "    const p = tc.goiCong ?? 'D:/orca-phien-cache/cong-cu/key-api/goi_cong.py'\n"),
     ('p11-11: chép làm hỏng dấu tiếng Việt', 'plugin', K + 'chep.ts', '[Text.Encoding]::UTF8.GetString', '[Text.Encoding]::ASCII.GetString'),
@@ -340,7 +340,7 @@ CA: list[tuple] = [
     ('lb-24: lỗi Đặt giới hạn hiện ở đầu bảng', 'plugin', K + 'panel.tsx', "return set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: 'Giới hạn", "return set(thongBao, { tone: 'danger', chu: 'Giới hạn"),
     ('lb-25: Tạm tắt / Bật báo ở đầu bảng', 'plugin', K + 'panel.tsx', "onPress={() => lenhDong(d.id, yeuCau('key.bat'", "onPress={() => lenh(yeuCau('key.bat'"),
     ('lb-26: kết quả dòng không hiện', 'plugin', K + 'panel.tsx', "          {read(kqDong)[d.id] ? (", "          {false ? ("),
-    ('lb-27: xóa key mà câu «Đã lưu key (dòng mới…)» còn nguyên', 'plugin', K + 'panel.tsx', "                  set(ketQuaLuu, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })\n", ''),
+    ('lb-27: xóa key mà câu «Đã lưu key (dòng mới…)» còn nguyên', 'plugin', K + 'panel.tsx', '                    set(ketQuaLuu, null)\n', ''),
     ('py-2: chạy OpenCode không tìm đuôi .cmd (npm)', 'py', 'goi_cong.py', 'subprocess.Popen(phan_giai_lenh(lenh, env), env=env', 'subprocess.Popen(lenh, env=env'),
     # Xác nhận hẹp PR #7 (Sonnet) + Duet vòng 1.
     ('xn-1: nhận key sk- trơn dưới nhà không dùng sk-', 'plugin', K + 'kho-key.ts', "    if (o.khoa.startsWith('sk-') && !nhaTienTo && !nhanSkTron(String(o.nha))) return { ok: false, ma: 'key_sk_tron' }\n", ''),
@@ -428,6 +428,39 @@ CA: list[tuple] = [
     ('p15-13: hạn nghỉ không kẹp theo độ dài đợt', 'plugin', K + 'cong.ts', 'if (c.dai !== undefined && c.den - g > c.dai) c.den = g + c.dai', ''),
     ('p15-14: đồng hồ khởi động bỏ ngưỡng làm tròn', 'plugin', K + 'cong.ts', 'this.ngu = g - this.nguThap > SAI_SO_KHOI_DONG_MS ?', 'this.ngu = g - this.nguThap > 0 ?'),
     ('p15-15: ô chọn thêm vào chuỗi hiện lựa chọn cũ', 'plugin', K + 'panel.tsx', 'value={chonHopLe(read(themDichNhap)[ten], conLai)}', 'value={read(themDichNhap)[ten] ?? conLai[0].value}'),
+    # PR #12 bước 1 Key API (kiểm mù Neon). Chữ cấm «kho mật khẩu»: một ca cho mỗi nguồn chữ mà chu-cam.test.ts quét.
+    # Tệp ngoài plugin/ ghi đường dẫn tương đối từ plugin/ (bản sao tạm chép cả cong-cu/key-api và docs/).
+    ('b1-1: MA_CHU nói «kho mật khẩu Windows»', 'plugin', K + 'panel.tsx', 'Kho bí mật của Orca chưa xóa được key', 'Kho mật khẩu Windows chưa xóa được key'),
+    ('b1-2: chữ Bước 2 nói «kho mật khẩu Windows»', 'plugin', K + 'panel.tsx', 'Key nằm trong kho bí mật của Orca (được hệ điều hành bảo vệ)', 'Key nằm trong kho mật khẩu của Windows'),
+    ('b1-3: CACH-DUNG.md nói «kho mật khẩu Windows»', 'plugin', '../docs/key-api/CACH-DUNG.md', 'kho khóa của hệ điều hành chưa sẵn sàng', 'kho mật khẩu Windows chưa sẵn sàng'),
+    ('b1-4: tệp src khác nói «kho mật khẩu»', 'plugin', K + 'cred.ts', "import { spawn } from 'node:child_process'\n", "import { spawn } from 'node:child_process' // ghi vào kho mật khẩu Windows\n"),
+    ('b1-5: goi_cong.py nói «kho mật khẩu Windows»', 'plugin', '../cong-cu/key-api/goi_cong.py', 'Đọc token cổng từ Windows Credential Manager', 'Đọc token cổng từ kho mật khẩu Windows'),
+    ('b1-6: manifest nói «kho mật khẩu»', 'plugin', 'orca-plugin.json', 'tab Key API: kho key cùng cổng', 'tab Key API: kho mật khẩu cùng cổng'),
+    # Các nhánh mới của bước 1.
+    ('b1-7: câu tổng xanh khi còn key đỏ', 'plugin', K + 'panel.tsx', "  if (canXuLy) return { tone: 'warning', cau: dau, phu: xuLy.trim() }\n", ''),
+    ('b1-8: câu tổng xanh khi cổng chưa có token', 'plugin', K + 'panel.tsx', 'if (c && !c.coToken)\n', 'if (false)\n'),
+    ('b1-9: mã 429 ra mặt chính khung key', 'plugin', K + 'panel.tsx', "chu: 'Đang nghỉ', them: `${d.cham90", "chu: 'Đang nghỉ', them: `(mã 429) ${d.cham90"),
+    ('b1-10: «Xóa» không hỏi xác nhận', 'plugin', K + 'panel.tsx', 'onPress={() => set(xoaChoAtom, d.id)}', "onPress={() => void yeuCau('key.xoa', { id: d.id })}"),
+    ('b1-11: xóa nhầm key đầu danh sách', 'plugin', K + 'panel.tsx', "yeuCau('key.xoa', { id: d.id })", "yeuCau('key.xoa', { id: k.keys[0].id })"),
+    ('b1-12: nút mở trang cho nhà tự nhập', 'plugin', K + 'panel.tsx', ' && !!linkNha && !nhaObj?.tuNhap', ' && !!linkNha'),
+    ('b1-13: «chờ thử lại» đếm cả key đã tắt / mất / khóa gửi', 'plugin', K + 'panel.tsx', '  d.bat && !d.choXoa && !d.matKhoa && !d.khoaGui && !d.nghiDen && (', '  !d.nghiDen && ('),
+    ('b1-14: link bị chặn in mã thô', 'plugin', K + 'panel.tsx', "chu: `Không mở ${kq.host ?? 'link'}: ${chu(kq.lyDo)}.`", "chu: `Không mở ${kq.host ?? 'link'}: ${kq.lyDo}.`"),
+    ('b1-15: «Thử key» hiện ở key chờ xóa / mất', 'plugin', K + 'panel.tsx', '{d.choXoa || d.matKhoa ? null : (', '{false ? null : ('),
+    ('b1-16: key xanh không nói số lượt hôm nay', 'plugin', K + 'panel.tsx', "chu: 'Dùng được', them: `Hôm nay đã dùng ${d.luot} lượt.` }", "chu: 'Dùng được' }"),
+    ('b1-17: «gần hết lượt» xét trước «chờ thử lại»', 'plugin', K + 'panel.tsx', "if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { nhom: 'vang'", "if (!d.cham90 && (d.maLoi === 'key_hong' || d.maLoi === 'nha_402')) return { nhom: 'vang'"),
+    ('b1-18: «Đã xóa key» báo trong khung «Lưu key mới»', 'plugin', K + 'panel.tsx', "set(thongBao, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })\n                    set(ketQuaLuu, null)", "set(ketQuaLuu, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })"),
+    # Phản biện chỉ đọc PR #12.
+    ('b1-19: mọi key đang nghỉ mà thiếu token: câu tổng không nhắc', 'plugin', K + 'panel.tsx', 'bạn không cần làm gì.${xuLy}${thieuToken}`', 'bạn không cần làm gì.${xuLy}`'),
+    ('b1-20: nhà tự nhập: khung key đỏ không chỉ đường tới trang lấy key', 'plugin', K + 'panel.tsx', '<Text size="sm" muted>{`Trang lấy key (anh tự nhập, tự mở): ${linkNha}`}</Text>', 'null'),
+    ('b1-21: bộ dò bỏ mẫu «key … Credential Manager»', 'plugin', K + 'chu-cam.ts', ',\n  /\\bkeys?\\b(?:(?!token)[^.\\n]){0,60}credential\\s+manager/iu', ''),
+    ('b1-22: tệp lịch sử được miễn mà thiếu dòng đầu', 'plugin', '../docs/key-api/MO-TA-MAN-HINH-PR7.txt', 'BẢN GHI LỊCH SỬ: ', ''),
+    # Xác nhận hẹp Neon PR #12 (4 NHẸ).
+    ('b1-23: bộ dò bỏ chiều «Credential Manager … key»', 'plugin', K + 'chu-cam.ts', ",\n  /credential\\s+manager(?:(?!token)[^.;\\n]){0,60}\\bkeys?\\b/iu\n]", '\n]'),
+    ('b1-24: MA_CHU nói key ở Credential Manager (chiều ngược)', 'plugin', K + 'panel.tsx', 'Kho bí mật của Orca chưa xóa được key', 'Windows Credential Manager chưa xóa được key'),
+    ('b1-25: thiet-ke/ nói «kho mật khẩu»', 'plugin', '../thiet-ke/key-api-ux/anh-that-buoc1/README.md', 'Key nằm trong kho bí mật của Orca;', 'Key nằm trong kho mật khẩu Windows;'),
+    ('b1-26: tệp .json trong docs/ nói «kho mật khẩu»', 'plugin', '../docs/key-api/model-de-xuat-muse-18-12.json', '[', '["key nằm trong kho mật khẩu Windows",'),
+    ('b1-27: cap_nhat_khuyen_mai.py nói «kho mật khẩu»', 'plugin', '../cong-cu/cap_nhat_khuyen_mai.py', '\nimport ', '\n# key nằm trong kho mật khẩu Windows\nimport '),
+    ('b1-28: «chờ thử lại» đếm key khóa gửi', 'plugin', K + 'panel.tsx', '  d.bat && !d.choXoa && !d.matKhoa && !d.khoaGui && !d.nghiDen && (', '  d.bat && !d.choXoa && !d.matKhoa && !d.nghiDen && ('),
     ('p16-1: hạn tự hết nào cũng báo nha_429', 'plugin', K + 'cong.ts', 'lyDoNghi ?? this.maTuHet(u, den)', "lyDoNghi ?? 'nha_429'"),
     ('p16-2: chỉ trừ giờ hệ thống khi nạp', 'plugin', K + 'cong.ts', 't = Math.max(0, kdNay - kd0)\n', 't = Math.max(0, gNay - g0)\n'),
     ('p16-3: máy đã khởi động lại vẫn coi cùng phiên', 'plugin', K + 'cong.ts',
@@ -813,6 +846,11 @@ def chay(ca: tuple, mong: list[str] | None = None) -> tuple[str, str, set[str]]:
             shutil.copytree(PLUGIN, dich, ignore=shutil.ignore_patterns('node_modules', 'shots'))
             # Bảng lấy đường dẫn goi_cong.py cạnh plugin: bản sao phải có đúng chỗ đó.
             shutil.copytree(PY, os.path.join(T, 'cong-cu', 'key-api'), ignore=shutil.ignore_patterns('__pycache__'))
+            # chu-cam.test.ts quét docs/**/*.md và TRƯỢT khi thiếu docs/ (PR #12): bản sao phải có docs/ cạnh plugin/.
+            shutil.copytree(os.path.join(GOC, 'docs'), os.path.join(T, 'docs'))
+            # Xác nhận hẹp Neon PR #12: chu-cam.test.ts quét thêm thiet-ke/ (bỏ ảnh) và cong-cu/cap_nhat_khuyen_mai.py.
+            shutil.copytree(os.path.join(GOC, 'thiet-ke'), os.path.join(T, 'thiet-ke'), ignore=shutil.ignore_patterns('*.png', '*.jpg'))
+            shutil.copy2(os.path.join(GOC, 'cong-cu', 'cap_nhat_khuyen_mai.py'), os.path.join(T, 'cong-cu', 'cap_nhat_khuyen_mai.py'))
         else:
             dich = os.path.join(T, 'key-api')
             shutil.copytree(PY, dich, ignore=shutil.ignore_patterns('__pycache__'))

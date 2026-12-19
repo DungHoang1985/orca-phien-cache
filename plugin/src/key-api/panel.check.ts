@@ -77,6 +77,8 @@ const the = (ten: string, moBuoc3 = false) => ({ plugin: { 'keyApi.theMoDau': te
 export default defineCheck({
   'key': { requests: requests() },
   'key-buoc-3': { requests: requests(), persisted: the('key', true) },
+  // Câu tổng màu xanh: mọi key dùng được (DE-XUAT.md §3).
+  'key-xanh': { requests: requests({ 'key.ds': { khoa: null, keys: [keys[0], key('e', { nha: 'groq', nhan: 'groq 2', che: '…T7aa' })] } }) },
   'key-rong': {
     requests: requests({
       'key.ds': { khoa: null, keys: [] },

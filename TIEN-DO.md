@@ -5,6 +5,13 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 23:10 — PR #12 gộp main sau khi PR #9 vào main (task_2c25c9c08892)
+Viết 19/12/2026 23:10 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log -3 origin/key-api-ux-buoc1`, `gh pr checks 12`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration.
+- Base PR #12 nay là main. Gộp `origin/main` (190426a), xung đột chỉ ở TIEN-DO.md (giữ cả hai bên); phần đồng hồ/nghỉ key lấy nguyên bản main vòng 6.
+- Phép kiểm `test_khong_lo_duong_dan.py` của main bắt 2 đường dẫn có tên tài khoản trong mục bàn giao PR #12 → đổi sang `%LOCALAPPDATA%`.
+- **Bước tiếp:** xác nhận hẹp đúng SHA mới nếu Thủy Còi cần → gỡ nháp. PR vẫn nháp, không gộp.
+
 ## BÀN GIAO 19/12/2026 22:40 — PR #9 sửa 2 NHẸ của Duet (soát cuối DUYỆT tại 16e67bf) ĐÃ LÀM (task_48fb2dd3c5b8 → task_5cb071e65e81)
 Viết 19/12/2026 22:40 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr checks 9`) trước khi làm tiếp.
 Kỹ năng nên gọi: orchestration.
@@ -23,6 +30,37 @@ Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agen
 - Kiểm: plugin 443/443 (key-api 327), tsc sạch 22/24/26, test_ca_sai_no OK, --kiem-doan 348 ca (198 có tên, nợ 146).
 - Ghi nhận: phép thử «deactivate: cổng đóng, nối lại bị từ chối» (kho-key.test.ts:230) trượt một lần khi máy tải cao (cổng vừa đóng bị tiến trình khác dùng lại), chạy lại đạt — chưa chặn; nếu gặp lần 2 thì sửa phép thử (kiểm bằng cổng không thể tái dùng ngay).
 - **Bước tiếp:** Duet soát lần cuối (anh Dũng chốt: không gửi Codex nữa) → gộp → nạp. PR vẫn nháp.
+
+## BÀN GIAO 19/12/2026 20:30 — PR #12: sửa 4 NHẸ của xác nhận hẹp Neon tại 3b0db93 (task_d0f8441afeff)
+Viết 19/12/2026 20:30 (giờ máy). **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3 origin/key-api-ux-buoc1`, `orca plugin test plugin`, `python -I cong-cu/thu-ca-sai-key-api.py --kiem-doan`).
+**Kỹ năng nên gọi:** orchestration (worker), ux-ui-audit (khi chụp lại ảnh).
+
+- Lời giao: `%LOCALAPPDATA%/thuy-coi/giao-viec/kq-neon-xac-nhan-hep-key-api-pr12.md` (KẾT LUẬN: ĐẠT, 4 NHẸ). Đã sửa 3 điểm ở bộ kiểm; điểm ảnh CHƯA làm (xem dưới).
+- `chu-cam.ts`: thêm mẫu chiều ngược «Credential Manager … key» (dừng ở «;» và ở «token»), kèm ca tự kiểm cả bắt lẫn không bắt nhầm.
+- `chu-cam.test.ts` quét thêm: mọi tệp chữ trong `docs/` (kể cả `.json`), `thiet-ke/`, `cong-cu/cap_nhat_khuyen_mai.py`; tệp miễn so đúng đường dẫn tương đối. `thiet-ke/` của nhánh này chỉ có ảnh nên thêm `thiet-ke/key-api-ux/anh-that-buoc1/README.md` (mô tả bộ ảnh và trạng thái chụp).
+- `panel.test.tsx`: thêm khẳng định key `khoaGui` kèm `key_hong` không bị tính là «chờ thử lại».
+- Công cụ ca cố ý sai: bản sao tạm chép thêm `thiet-ke/` (bỏ ảnh) và `cap_nhat_khuyen_mai.py`; ca mới b1-23…28; neo b1-21 cập nhật. b1-3, b1-21…28 đều trượt đúng.
+- Kiểm: plugin 438/438, tsc mã 0, `--kiem-doan` 350 ca (201 có tên, nợ 145), test_ca_sai_no 10/10.
+- **ẢNH CHƯA CHỤP LẠI (điểm NHẸ thứ 3 của Neon):** 8 ảnh trong `thiet-ke/key-api-ux/anh-that-buoc1/` vẫn là bản ở `19d7a4b`, chưa có chữ mới. Chờ anh Dũng thu nhỏ Orca rồi chụp bằng `orca plugin shot plugin --panel key-api --scenario key|key-xanh|key-rong|key-loi-kho --width 360|720`, xem từng ảnh trước khi commit, rồi sửa dòng «Trạng thái» trong README.md cạnh ảnh.
+- **Bước tiếp:** chụp lại ảnh → xác nhận hẹp đúng SHA mới → gỡ nháp. PR #12 vẫn nháp, không gộp.
+
+## BÀN GIAO 19/12/2026 19:30 — PR #12 (bước 1 Key API): xanh lại sau kiểm mù Neon (task_f4e7df3a86e4)
+Viết 19/12/2026 19:30 (giờ máy). **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3 origin/key-api-ux-buoc1`, `orca plugin test plugin`, `python -I cong-cu/thu-ca-sai-key-api.py --kiem-doan`).
+**Kỹ năng nên gọi:** orchestration (worker), ux-ui-audit (khi chụp lại ảnh), claude-security hoặc security-review (chỉ khi tới bước 7: OAuth, Gmail, key).
+
+- Lời giao: `%LOCALAPPDATA%/thuy-coi/giao-viec/kq-neon-kiem-mu-key-api-pr12.md` (0 NẶNG, 5 VỪA, 5 NHẸ tại 19d7a4b). Đã sửa cả 10 điểm (phản biện chỉ đọc xác nhận).
+- Gốc lỗi `panel.test.tsx` hỏng cả tệp: 4 dòng đuôi của phép thử cũ còn sót sau khi viết lại (lỗi cú pháp dòng 545). Không cần chặn riêng: `orca plugin test` đã trượt cả tệp.
+- `thu-ca-sai-key-api.py`: sửa neo p11-8, lb-27; bản sao tạm chép cả `docs/`. Ca mới b1-1…22: chữ cấm ở 6 nguồn, các nhánh bước 1, các điểm phản biện. lb-27 gắn tên, nợ 146 → 145.
+- Hai ca từng HỞ đã bịt: NHẸ 4 (`panel-that.test.tsx`) dò đầu câu «Đã lưu key»; thông báo đã xóa phải nằm trên thanh thẻ.
+- Phản biện chỉ đọc (Opus) trên a2703e9: 0 NẶNG, 0 VỪA, 6 NHẸ, đã sửa hết:
+  - câu tổng nhắc thiếu token cả khi mọi key đang nghỉ;
+  - khung key đỏ của nhà tự nhập hiện link dạng chữ;
+  - bộ dò chữ cấm thêm mẫu «key … Credential Manager» (không có «token» ở giữa), quét chữ từng nút thay vì chuỗi JSON;
+  - quét cả `.txt` trong `docs/`; `MO-TA-MAN-HINH-PR7.txt` là bản ghi lịch sử nên được miễn có chủ ý (dòng đầu «BẢN GHI LỊCH SỬ», phép thử kiểm dòng này);
+  - sửa `indexOf` −1 trong phép thử; thêm ca `nghiModel` kèm `nha_402`.
+- Lỗi lặp lại trong phiên: chú thích trong `chu-cam.ts` chứa đúng cụm cấm (2 lần). Đã chặn bằng máy: `chu-cam.test.ts` quét cả `chu-cam.ts` và trượt.
+- **Chữ trên thẻ đã đổi** (huy hiệu «Chờ thử lại», «Hôm nay đã dùng N lượt.», câu tổng, link nhà tự nhập): **cần chụp lại ảnh** trong `thiet-ke/key-api-ux/anh-that-buoc1/`. Lệnh: `orca plugin shot plugin --panel key-api --scenario key|key-xanh|key-rong|key-loi-kho --width 360|720`. Chỉ chụp khi anh Dũng thu nhỏ Orca; xem TỪNG ảnh trước khi commit.
+- **Bước tiếp:** chụp lại ảnh → gửi Thủy Còi xin xác nhận hẹp đúng SHA mới. PR #12 vẫn nháp, không gộp.
 
 ## BÀN GIAO 19/12/2026 20:35 — PR #9 vòng 5 ĐÃ LÀM: mốc gốc bất biến + 2 NHẸ + 4 lượt phản biện (task_eec2bc7e8202)
 Viết 19/12/2026 20:35 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
