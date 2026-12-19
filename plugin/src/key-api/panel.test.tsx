@@ -178,6 +178,7 @@ test('chọn model thứ hai trong ba, thêm vào chuỗi, bấm thêm lần n�
   await panel.select({ label: 'Thêm model vào chuoi:mac-dinh' }, 'groq/b')
   await panel.press({ type: 'Button', text: 'Thêm vào chuỗi' })
   assert.deepEqual(nhan.at(-1), ['openrouter/m:free', 'groq/b'])
+  assert.equal(panel.valueOf({ label: 'Thêm model vào chuoi:mac-dinh' }), 'groq/a', 'ô chọn phải hiện model còn trong danh sách')
   await panel.press({ type: 'Button', text: 'Thêm vào chuỗi' })
   assert.deepEqual(nhan.at(-1), ['openrouter/m:free', 'groq/b', 'groq/a'], 'lần hai phải lấy model đầu còn lại, không gửi lại groq/b')
   assert.equal(panelModule.chonHopLe('x', [{ value: 'a' }]), 'a')

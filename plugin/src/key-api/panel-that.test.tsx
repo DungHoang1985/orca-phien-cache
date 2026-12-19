@@ -384,3 +384,20 @@ test('«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; ki�
   await p.settled()
   assert.equal(tt(), 'dùng được')
 })
+
+test('worker với đồng hồ giả lùi 2 giờ sau «Thử key» bị 401: key vẫn nghỉ đủ 5 phút (đồng hồ khởi động đi cùng đồng hồ giả)', async () => {
+  const A = await mayGia((_q, r) => traJson(r, 401, { error: 'x' }))
+  let t = Date.parse('2026-12-19T08:00:00Z')
+  const { p } = await dung({ cfg: { baseUrl: { openrouter: A.url } }, dichThem: [A.url], now: () => t })
+  await p.type({ label: 'Key' }, keyGia())
+  await p.press({ type: 'Button', text: 'Lưu key' })
+  await p.settled()
+  await p.press({ type: 'Button', text: 'Thử key' })
+  await p.settled()
+  t -= 2 * 60 * 60_000
+  // Thử lại khi còn nghỉ: không mở đợt mới, giờ dùng lại vẫn là 5 phút (đồng hồ hỏng thì nghỉ đã hết và đợt mới 10 phút).
+  await p.press({ type: 'Button', text: 'Thử key' })
+  await p.settled()
+  assert.equal(p.findAll({ type: 'Badge' })[0].text, 'bị từ chối')
+  assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`), 'nghỉ phải còn đủ 5 phút')
+})

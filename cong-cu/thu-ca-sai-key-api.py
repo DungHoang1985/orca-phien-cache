@@ -318,7 +318,7 @@ CA: list[tuple] = [
     ('p11-1: nghỉ lỗi key không nhân đôi', 'plugin', K + 'loi.ts', 'NGHI_LOI_KEY_GOC_MS * 2 ** Math.max(0, lan - 1), NGHI', 'NGHI_LOI_KEY_GOC_MS, NGHI'),
     ('p11-2: nghỉ lỗi key không có trần', 'plugin', K + 'loi.ts', 'Math.min(NGHI_LOI_KEY_GOC_MS * 2 ** Math.max(0, lan - 1), NGHI_LOI_KEY_TRAN_MS)', 'NGHI_LOI_KEY_GOC_MS * 2 ** Math.max(0, lan - 1)'),
     ('p11-3: coi 401 như 429', 'plugin', K + 'loi.ts', "  if (isKeyAuthError(err)) return { ma: 'key_hong', phamVi: 'key', ...loiKey }\n", "  if (isKeyAuthError(err)) return { ma: 'nha_429', phamVi: 'capNhom', denLuc: now + (err.retryAfterMs ?? PHUT), thuTiep: true }\n"),
-    ('p11-4: lượt song song cũng nhân đôi', 'plugin', K + 'cong.ts', '    if (c.lan === 0 || c.den <= m) {\n', '    if (true) {\n'),
+    ('p11-4: lượt song song cũng nhân đôi', 'plugin', K + 'cong.ts', '    if (c.lan === 0 || this.kepHan(c) <= m) {\n', '    if (true) {\n'),
     ('p11-5: gọi được không đếm lại từ đầu', 'plugin', K + 'cong.ts', '      this.quenLoi(u.key.id, u.model)\n', ''),
     ('p11-6: bộ đếm lỗi không nạp lại', 'plugin', K + 'cong.ts', 'lan: Math.floor(so(x.lan)), ', 'lan: 0, '),
     ('p11-7: «Thử key» bị từ chối không cho key nghỉ', 'plugin', K + 'worker-key.ts', "        st.cong?.ghiThuKey(keyThu, keyHong ? 'key_hong' : 'nha_402')\n", ''),
@@ -385,7 +385,7 @@ CA: list[tuple] = [
     ('p12-1: «Thử key» đạt xóa cả hạn 429', 'plugin', K + 'cong.ts', '      delete theoLyDo?.key_hong\n', '      delete theoLyDo?.key_hong\n      delete this.st.nghi[`k:${key.id}`]\n'),
     ('p12-2: «Thử key» đạt xóa cả hạn 402', 'plugin', K + 'cong.ts', '      delete theoLyDo?.key_hong\n', '      delete theoLyDo?.key_hong\n      delete theoLyDo?.nha_402\n'),
     ('p12-3: trong phiên chỉ dùng giờ hệ thống', 'plugin', K + 'cong.ts', 'private mono: () => number = () => performance.now()', 'private mono: () => number = () => this.now()'),
-    ('p12-4: đúng mốc vẫn tính đợt cũ', 'plugin', K + 'cong.ts', '    if (c.lan === 0 || c.den <= m) {\n', '    if (c.lan === 0 || c.den < m) {\n'),
+    ('p12-4: đúng mốc vẫn tính đợt cũ', 'plugin', K + 'cong.ts', '    if (c.lan === 0 || this.kepHan(c) <= m) {\n', '    if (c.lan === 0 || this.kepHan(c) < m) {\n'),
     ('p12-5: đúng mốc vẫn chặn', 'plugin', K + 'cong.ts', 'return den > this.gio() ? this.gioTu(den) : 0', 'return den >= this.gio() ? this.gioTu(den) : 0'),
     ('p12-6: khoảng mở sau ngày cuối vẫn lấy làm hạn', 'plugin', K + 'khuyen-mai-kieu.ts', '!KHOANG_MO.test(conLai) && !GACH_MO.test(conLai) && ', ''),
     ('p12-7: hứa «Thử key» gỡ nghỉ cho mọi nhà', 'plugin', K + 'panel.tsx', 'const daSua = d.thuDuoc\n', 'const daSua = true\n'),
@@ -423,6 +423,11 @@ CA: list[tuple] = [
     ('p15-8: thêm vào chuỗi dùng lại lựa chọn cũ không kiểm danh sách', 'plugin', K + 'panel.tsx', 'return daChon !== undefined && ds.some((x) => x.value === daChon) ? daChon : ds[0].value', 'return daChon ?? ds[0].value'),
     ('p15-9: giờ đặt lại lấy từ ứng viên nghỉ khác', 'plugin', K + 'cong.ts', "maCuoi === 'nha_429' && goiCuoi ? this.hetNghiLuc(goiCuoi) : 0", "maCuoi === 'nha_429' && goiCuoi ? this.hetNghiLuc(ds[0]) : 0"),
     ('p15-10: đồng hồ không so với mức thấp nhất', 'plugin', K + 'cong.ts', 'this.nguThap = Math.min(this.nguThap, g)', 'this.nguThap = Math.min(0, g)'),
+    ('p15-11: worker không truyền đồng hồ khởi động giả', 'plugin', K + 'worker-key.ts', '      tc.khoiDong ?? tc.mono ?? tc.now\n', ''),
+    ('p15-12: Retry-After lấy nhỏ nhất của mọi lần gọi', 'plugin', K + 'cong.ts', 'thuLaiCuoi = kq.status === 429 ? kq.retryAfterMs : undefined', 'thuLaiCuoi = kq.status === 429 ? Math.min(thuLaiCuoi ?? Infinity, kq.retryAfterMs ?? Infinity) : undefined'),
+    ('p15-13: hạn nghỉ không kẹp theo độ dài đợt', 'plugin', K + 'cong.ts', 'if (c.dai !== undefined && c.den - g > c.dai) c.den = g + c.dai', ''),
+    ('p15-14: đồng hồ khởi động bỏ ngưỡng làm tròn', 'plugin', K + 'cong.ts', 'this.ngu = g - this.nguThap > SAI_SO_KHOI_DONG_MS ?', 'this.ngu = g - this.nguThap > 0 ?'),
+    ('p15-15: ô chọn thêm vào chuỗi hiện lựa chọn cũ', 'plugin', K + 'panel.tsx', 'value={chonHopLe(read(themDichNhap)[ten], conLai)}', 'value={read(themDichNhap)[ten] ?? conLai[0].value}'),
 ]
 
 

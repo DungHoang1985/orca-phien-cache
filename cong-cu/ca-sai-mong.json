@@ -469,7 +469,7 @@
  ],
  "p14-1: máy ngủ không tính là thời gian trôi": [
   "máy ngủ giữa đợt (đơn điệu đứng yên, đồng hồ khởi động và giờ hệ thống trôi): vẫn hết nghỉ đúng giờ, lỗi tiếp nghỉ bậc sau",
-  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi}: đếm đúng thời lượng thật; đồng hồ khởi động xấu thì khớp tham chiếu và không bao giờ kéo dài hay rút ngắn quá thực tế"
+  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi, bị từ chối}: đếm đúng thời lượng và phần nghỉ thật; đồng hồ giây chẵn lệch dưới 1 giây; đồng hồ khởi động xấu thì khớp tham chiếu, không kéo dài nghỉ quá bậc"
  ],
  "p14-2: lượt vừa gọi được vẫn báo key sai": [
   "mọi chuỗi ≤ 4 sự kiện (cả «mọi ứng viên nghỉ» và «gọi song song thành công»): cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau",
@@ -498,10 +498,10 @@
  ],
  "p14-10: đồng hồ cộng dồn ở mỗi lần đọc": [
   "gọi dày không làm đồng hồ nghỉ chạy nhanh",
-  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi}: đếm đúng thời lượng thật; đồng hồ khởi động xấu thì khớp tham chiếu và không bao giờ kéo dài hay rút ngắn quá thực tế"
+  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi, bị từ chối}: đếm đúng thời lượng và phần nghỉ thật; đồng hồ giây chẵn lệch dưới 1 giây; đồng hồ khởi động xấu thì khớp tham chiếu, không kéo dài nghỉ quá bậc"
  ],
  "p14-11: giờ chỉnh tiến lại rút ngắn nghỉ": [
-  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi}: đếm đúng thời lượng thật; đồng hồ khởi động xấu thì khớp tham chiếu và không bao giờ kéo dài hay rút ngắn quá thực tế",
+  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi, bị từ chối}: đếm đúng thời lượng và phần nghỉ thật; đồng hồ giây chẵn lệch dưới 1 giây; đồng hồ khởi động xấu thì khớp tham chiếu, không kéo dài nghỉ quá bậc",
   "đồng hồ nghỉ: lùi 2 giờ rồi ngủ 301 giây → hết nghỉ 300 giây; tới 2 giờ rồi lùi 2 giờ → nghỉ không ngắn đi; lùi rồi chỉnh lại ngay → giữ nguyên"
  ],
  "p14-12: model bị cấm báo như key hỏng": [
@@ -543,6 +543,21 @@
   "chuỗi hai nhà: nhà đầu nghỉ 429 dài, nhà sau vừa trả 429: giờ đặt lại là của nhà sau (cùng nguồn với mã và nhà)"
  ],
  "p15-10: đồng hồ không so với mức thấp nhất": [
-  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi}: đếm đúng thời lượng thật; đồng hồ khởi động xấu thì khớp tham chiếu và không bao giờ kéo dài hay rút ngắn quá thực tế"
+  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi, bị từ chối}: đếm đúng thời lượng và phần nghỉ thật; đồng hồ giây chẵn lệch dưới 1 giây; đồng hồ khởi động xấu thì khớp tham chiếu, không kéo dài nghỉ quá bậc"
+ ],
+ "p15-11: worker không truyền đồng hồ khởi động giả": [
+  "worker với đồng hồ giả lùi 2 giờ sau «Thử key» bị 401: key vẫn nghỉ đủ 5 phút (đồng hồ khởi động đi cùng đồng hồ giả)"
+ ],
+ "p15-12: Retry-After lấy nhỏ nhất của mọi lần gọi": [
+  "chuỗi hai nhà: nhà đầu nghỉ 429 dài, nhà sau vừa trả 429: giờ đặt lại là của nhà sau (cùng nguồn với mã và nhà)"
+ ],
+ "p15-13: hạn nghỉ không kẹp theo độ dài đợt": [
+  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi, bị từ chối}: đếm đúng thời lượng và phần nghỉ thật; đồng hồ giây chẵn lệch dưới 1 giây; đồng hồ khởi động xấu thì khớp tham chiếu, không kéo dài nghỉ quá bậc"
+ ],
+ "p15-15: ô chọn thêm vào chuỗi hiện lựa chọn cũ": [
+  "chọn model thứ hai trong ba, thêm vào chuỗi, bấm thêm lần nữa không chọn lại: không gửi trùng model vừa thêm"
+ ],
+ "p15-14: đồng hồ khởi động bỏ ngưỡng làm tròn": [
+  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi, bị từ chối}: đếm đúng thời lượng và phần nghỉ thật; đồng hồ giây chẵn lệch dưới 1 giây; đồng hồ khởi động xấu thì khớp tham chiếu, không kéo dài nghỉ quá bậc"
  ]
 }

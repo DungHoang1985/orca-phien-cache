@@ -493,7 +493,10 @@ test('đối chứng theo yêu cầu: bậc còn nhớ sau hết hạn, gọi đ
     [['goi401', 'quaHan', 'goiLai'], 'ok'],
     [['goi403cap', 'song200', 'goiLai'], { ma: 'vua_duoc', con: 5 * PHUT }],
     [['goi403cap', 'goiLai'], { ma: 'model_cam', con: 5 * PHUT }],
-    [['goi429', 'goiLai'], { ma: 'nha_429', con: 2 * PHUT }]
+    [['goi429', 'goiLai'], { ma: 'nha_429', con: 2 * PHUT }],
+    // 402 (bậc 2, 10 phút) đã đếm lại, rồi 401 mới (5 phút): mã là lý do cần người sửa (key_hong), giờ thử lại là lúc
+    // ứng viên được thử lại thật (hết đợt 402) — cùng một ứng viên, có chủ ý.
+    [['thu402', 'quaHan', 'thu402', 'song200', 'thu401', 'goiLai'], { ma: 'key_hong', con: 10 * PHUT }]
   ]
   for (const [ds, cho] of traKhach) {
     const ra = await chayChuoi(ds)
@@ -622,14 +625,16 @@ test('mọi key nghỉ vì bị từ chối: cổng trả đúng lý do (502 key
 // Mô hình THẬT: thời lượng đúng = tổng thời gian thức + tổng thời gian ngủ; chỉnh giờ hệ thống không phải thời gian.
 // Hai kiểu máy: đồng hồ đơn điệu đứng yên lúc ngủ (macOS/Linux) hay chạy cả lúc ngủ (Windows). Hai kiểu đồng hồ khởi
 // động: đúng (chạy cả lúc ngủ, không theo giờ hệ thống) hay «xấu» (suy từ giờ hệ thống, nhảy theo mỗi lần chỉnh giờ).
-const SK_GIO = ['thuc', 'ngu', 'toi', 'lui', 'thuc1s'] as const
+const SK_GIO = ['thuc', 'ngu', 'toi', 'lui', 'thuc1s', 'loi'] as const
 type SkGio = (typeof SK_GIO)[number]
 const BUOC_GIO: Record<SkGio, { thuc: number; ngu: number; chinh: number }> = {
   thuc: { thuc: 60_000, ngu: 0, chinh: 0 },
   thuc1s: { thuc: 900, ngu: 0, chinh: 0 },
   ngu: { thuc: 0, ngu: 301_000, chinh: 0 },
   toi: { thuc: 0, ngu: 0, chinh: 120 * PHUT },
-  lui: { thuc: 0, ngu: 0, chinh: -120 * PHUT }
+  lui: { thuc: 0, ngu: 0, chinh: -120 * PHUT },
+  // «loi»: key bị từ chối (401) đúng lúc này; không tốn thời gian.
+  loi: { thuc: 0, ngu: 0, chinh: 0 }
 }
 function* moiChuoiGio(dai: number, dau: SkGio[] = []): Generator<SkGio[]> {
   for (const x of SK_GIO) {
@@ -638,11 +643,13 @@ function* moiChuoiGio(dai: number, dau: SkGio[] = []): Generator<SkGio[]> {
     if (ds.length < dai) yield* moiChuoiGio(dai, ds)
   }
 }
-/** Chạy một chuỗi trên cổng với ba đồng hồ giả; trả thời lượng cổng đếm được sau từng bước. */
-function demGio(ds: readonly SkGio[], monoNgu: boolean, kdXau: boolean, sai?: (c: Cong) => void) {
-  const dh = { he: T0, mono: 1000, kd: 7_000_000 }
-  const c = congTran(() => dh.he, () => dh.mono, () => (kdXau ? dh.he - T0 + 7_000_000 : dh.kd))
-  sai?.(c)
+type KieuKd = 'dung' | 'giayChan' | 'xau'
+/** Chạy một chuỗi trên cổng với ba đồng hồ giả; sau từng bước trả thời lượng cổng đếm được và phần nghỉ còn lại. */
+function demGio(ds: readonly SkGio[], monoNgu: boolean, kd: KieuKd) {
+  const key = keyCua('groq', 'k1')
+  const dh = { he: T0, mono: 1000, kd: 7_000_400 }
+  const docKd = () => (kd === 'xau' ? dh.he - T0 + 7_000_000 : kd === 'giayChan' ? Math.floor(dh.kd / 1000) * 1000 : dh.kd)
+  const c = congTran(() => dh.he, () => dh.mono, docKd)
   const gio = () => (c as unknown as { gio(): number }).gio()
   const dau = gio()
   return ds.map((x) => {
@@ -650,47 +657,72 @@ function demGio(ds: readonly SkGio[], monoNgu: boolean, kdXau: boolean, sai?: (c
     dh.he += b.thuc + b.ngu + b.chinh
     dh.mono += b.thuc + (monoNgu ? b.ngu : 0)
     dh.kd += b.thuc + b.ngu
-    return gio() - dau
+    if (x === 'loi') c.ghiThuKey(key, 'key_hong')
+    const n = c.tinhTrangKey(key).nghiDen
+    return { troi: gio() - dau, con: n ? n - dh.he : 0 }
   })
 }
-/** Tham chiếu cho đồng hồ khởi động «xấu»: phần ngủ = đệ quy Lindley B ← max(0, B + phần nhảy của bước) trên phần
- *  đồng hồ khởi động vượt đồng hồ đơn điệu, ≤ 1 giây coi là 0 (viết khác cách cổng tính: cổng so với mức thấp nhất). */
-function thamChieuXau(ds: readonly SkGio[], monoNgu: boolean): number[] {
-  let B = 0
-  let thuc = 0
+/** Mô hình THẬT của nghỉ theo thời gian thật: lỗi khi đang nghỉ không mở đợt mới; hết nghỉ thì bậc kế (5, 10, 20…). */
+function nghiThat(ds: readonly SkGio[]) {
+  let that = 0
+  let lan = 0
+  let den = 0
   return ds.map((x) => {
-    const b = BUOC_GIO[x]
-    thuc += b.thuc + (monoNgu ? b.ngu : 0)
-    B = Math.max(0, B + (monoNgu ? 0 : b.ngu) + b.chinh)
-    return thuc + (B > 1000 ? B : 0)
+    that += BUOC_GIO[x].thuc + BUOC_GIO[x].ngu
+    if (x === 'loi' && (lan === 0 || den <= that)) den = that + thoiNghiLoiKey(++lan)
+    return { troi: that, con: Math.max(0, den - that), lan }
+  })
+}
+/** Tham chiếu cho đồng hồ khởi động «xấu» (suy từ giờ hệ thống): phần ngủ = tổng LỚN NHẤT của một đoạn cuối các bước
+ *  (gồm đoạn rỗng), tính vét cạn mọi đoạn cuối; ≤ 1 giây coi là 0. Cổng tính bằng «g trừ mức thấp nhất». */
+function thamChieuXau(ds: readonly SkGio[], monoNgu: boolean): number[] {
+  return ds.map((_, i) => {
+    let lon = 0
+    for (let j = 0; j <= i; j++) {
+      let tong = 0
+      for (let k = j; k <= i; k++) tong += (monoNgu ? 0 : BUOC_GIO[ds[k]].ngu) + BUOC_GIO[ds[k]].chinh
+      lon = Math.max(lon, tong)
+    }
+    const thuc = ds.slice(0, i + 1).reduce((a, x) => a + BUOC_GIO[x].thuc + (monoNgu ? BUOC_GIO[x].ngu : 0), 0)
+    return thuc + (lon > 1000 ? lon : 0)
   })
 }
 
-test('đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi}: đếm đúng thời lượng thật; đồng hồ khởi động xấu thì khớp tham chiếu và không bao giờ kéo dài hay rút ngắn quá thực tế', () => {
+test('đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi, bị từ chối}: đếm đúng thời lượng và phần nghỉ thật; đồng hồ giây chẵn lệch dưới 1 giây; đồng hồ khởi động xấu thì khớp tham chiếu, không kéo dài nghỉ quá bậc', () => {
   const sai: string[] = []
   let so = 0
   for (const ds of moiChuoiGio(5))
     for (const monoNgu of [false, true]) {
       so++
-      let thuc = 0
-      let that = 0
-      const that_ = ds.map((x) => ((thuc += BUOC_GIO[x].thuc), (that += BUOC_GIO[x].thuc + BUOC_GIO[x].ngu), that))
-      const thucTung = ds.map((_, i) => ds.slice(0, i + 1).reduce((a, x) => a + BUOC_GIO[x].thuc + (monoNgu ? BUOC_GIO[x].ngu : 0), 0))
-      const dung = demGio(ds, monoNgu, false)
-      if (JSON.stringify(dung) !== JSON.stringify(that_)) sai.push(`đúng ${monoNgu ? 'Windows' : 'mac/Linux'} ${ds.join(' → ')}: ${dung} ≠ ${that_}`)
-      const xau = demGio(ds, monoNgu, true)
+      const may = monoNgu ? 'Windows' : 'mac/Linux'
+      const that = nghiThat(ds)
+      const dung = demGio(ds, monoNgu, 'dung')
+      if (JSON.stringify(dung) !== JSON.stringify(that.map(({ troi, con }) => ({ troi, con })))) sai.push(`đúng ${may} ${ds.join(' → ')}: ${JSON.stringify(dung)} ≠ ${JSON.stringify(that)}`)
+      const chan = demGio(ds, monoNgu, 'giayChan')
+      chan.forEach((r, i) => {
+        // Chưa ngủ (hay đơn điệu chạy cả lúc ngủ): làm tròn không được thành thời gian; đã ngủ: lệch dưới 1 giây.
+        const daNgu = !monoNgu && ds.slice(0, i + 1).includes('ngu')
+        const lech = daNgu ? 1000 : 0
+        if (Math.abs(r.troi - that[i].troi) > lech || Math.abs(r.con - that[i].con) > lech) sai.push(`giây chẵn ${may} ${ds.join(' → ')} bước ${i + 1}: ${JSON.stringify(r)} ≠ ${JSON.stringify(that[i])}`)
+      })
+      const xau = demGio(ds, monoNgu, 'xau')
       const tc = thamChieuXau(ds, monoNgu)
-      ds.forEach((_, i) => {
-        // Hậu tố lớn nhất của các lần chỉnh giờ: phần duy nhất được phép làm nghỉ NGẮN hơn thật (chỉnh tới không lùi lại).
+      const thucTung = ds.map((_, i) => ds.slice(0, i + 1).reduce((a, x) => a + BUOC_GIO[x].thuc + (monoNgu ? BUOC_GIO[x].ngu : 0), 0))
+      xau.forEach((r, i) => {
         let hau = 0
         let maxHau = 0
         for (let j = i; j >= 0; j--) maxHau = Math.max(maxHau, (hau += BUOC_GIO[ds[j]].chinh))
+        const soLoi = ds.slice(0, i + 1).filter((x) => x === 'loi').length
         const loi =
-          xau[i] !== tc[i] ? 'lệch tham chiếu' : xau[i] < thucTung[i] ? 'giờ lùi kéo dài nghỉ' : xau[i] > that_[i] + maxHau ? 'chỉnh giờ rút ngắn quá thực tế' : ''
-        if (loi) sai.push(`xấu ${monoNgu ? 'Windows' : 'mac/Linux'} ${ds.join(' → ')} bước ${i + 1}: ${loi} (${xau[i]}, tham chiếu ${tc[i]}, thật ${that_[i]})`)
+          r.troi !== tc[i] ? 'lệch tham chiếu'
+          : r.troi < thucTung[i] ? 'giờ lùi kéo dài nghỉ'
+          : r.troi > that[i].troi + maxHau ? 'chỉnh giờ rút ngắn quá thực tế'
+          : r.con > (soLoi ? thoiNghiLoiKey(soLoi) : 0) ? 'nghỉ còn lại dài hơn bậc'
+          : ''
+        if (loi) sai.push(`xấu ${may} ${ds.join(' → ')} bước ${i + 1}: ${loi} (${JSON.stringify(r)}, tham chiếu ${tc[i]}, thật ${JSON.stringify(that[i])})`)
       })
     }
-  assert.equal(so, 2 * (5 + 25 + 125 + 625 + 3125))
+  assert.equal(so, 2 * (6 + 36 + 216 + 1296 + 7776))
   assert.deepEqual(sai.slice(0, 5), [], `${sai.length} chuỗi lệch`)
 })
 
@@ -814,4 +846,19 @@ test('chuỗi hai nhà: nhà đầu nghỉ 429 dài, nhà sau vừa trả 429: g
   assert.deepEqual([G.nhan.length, N.nhan.length], [1, 1], 'nhà đầu đang nghỉ: chỉ gọi nhà sau')
   assert.deepEqual([r.status, loi.code, loi.nha], [429, 'nha_429', 'nvidia'])
   assert.ok(loi.dat_lai_luc > T0 && loi.dat_lai_luc <= T0 + 121_000, `giờ đặt lại ${loi.dat_lai_luc - T0} ms phải là của nvidia (120 s), không phải groq (600 s)`)
+  assert.equal(r.headers['retry-after'], '120')
+  // Cả hai cùng được gọi: groq 429 Retry-After 30 s, nvidia 429 Retry-After 600 s → Retry-After, giờ đặt lại, nhà đều của nvidia.
+  const G2 = await mayGia((_q, r) => traJson(r, 429, { error: 'rate limit' }, { 'Retry-After': '30' }))
+  const N2 = await mayGia((_q, r) => traJson(r, 429, { error: 'rate limit' }, { 'Retry-After': '600' }))
+  const b2 = await dungCong({
+    baseUrl: { groq: G2.url, nvidia: N2.url },
+    keys: [kg, kn],
+    models: ['groq/m', 'nvidia/m'],
+    chuoi: { c: { dich: ['groq/m', 'nvidia/m'], nhomDuPhong: ['groq', 'nvidia'] } },
+    now: () => dh.t
+  })
+  const r2 = await goiCong(b2, { body: chat('chuoi:c') })
+  const loi2 = JSON.parse(r2.body).error
+  assert.deepEqual([G2.nhan.length, N2.nhan.length, loi2.nha, r2.headers['retry-after']], [1, 1, 'nvidia', '600'])
+  assert.ok(loi2.dat_lai_luc >= T0 + 599_000 && loi2.dat_lai_luc <= T0 + 601_000, `giờ đặt lại ${loi2.dat_lai_luc - T0} ms`)
 })

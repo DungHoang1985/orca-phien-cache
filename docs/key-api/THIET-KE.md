@@ -200,7 +200,7 @@ Kẽ hở còn lại phải ghi rõ: tiến trình **cùng tài khoản** vốn 
 
 Nguyên tắc: **dữ liệu trả lại cho khách do cổng tự dựng.** Không chuyển nguyên văn thân lỗi, header hay luồng của nhà cung cấp.
 - **Lỗi:** khách chỉ nhận `{"error":{"code":"<mã tự định nghĩa>","nha":"groq","thu_lai_sau":<giây|null>}}`. Thân lỗi của nhà cung cấp chỉ dùng trong bộ nhớ để phân loại và đọc số giây chờ, rồi bỏ đi.
-  - Mã: `nha_429`, `nha_402`, `key_hong`, `nha_5xx`, `het_gio`, `chuyen_huong`, `khong_ro_ket_qua`, `het_ngan_sach`, `cong_ban`, `model_khong_ro`.
+  - Mã: `nha_429`, `nha_402`, `key_hong`, `nha_5xx`, `het_gio`, `chuyen_huong`, `khong_ro_ket_qua`, `het_ngan_sach`, `cong_ban`, `model_khong_ro`, `model_cam` (502: model bị cấm với key này), `vua_duoc` (503: key đang nghỉ nốt sau một lượt bị từ chối nhưng lượt khác vừa gọi được; tự hết, khách thử lại sau `dat_lai_luc`).
   - Mọi handler bọc `try/catch` rồi trả mã. Không bao giờ dùng `String(e)` hay `e.message`.
 - **Header trả lời:** không chép header nào của nhà cung cấp. Header hạn mức chỉ đọc thành **số nguyên không âm** (`/^\d{1,12}$/`) để lưu; giá trị khác bỏ qua.
 - **Phản hồi thành công, cả không stream lẫn SSE** (sửa theo xác nhận hẹp NẶNG 2): đi qua **cùng một hàm** `dungLai(obj, cheDo)`. Hàm này dựng **đối tượng mới** theo danh sách trắng, kiểm kiểu từng trường con. Trường lạ ở mọi tầng bị bỏ.

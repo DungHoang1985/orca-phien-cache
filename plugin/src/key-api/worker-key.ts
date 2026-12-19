@@ -72,6 +72,8 @@ export type TuyChonKeyApi = {
   now?: () => number
   /** Chỉ phép thử: đồng hồ đơn điệu của cổng (không truyền thì đi cùng `now`). */
   mono?: () => number
+  /** Chỉ phép thử: đồng hồ khởi động (chạy cả lúc máy ngủ); không truyền thì đi cùng `mono`. */
+  khoiDong?: () => number
   /** Chỉ phép thử: thay đường dẫn goi_cong.py và việc chép vào clipboard thật. */
   goiCong?: string
   chep?: Chep
@@ -274,7 +276,9 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       log,
       () => (ban = true),
       // Đồng hồ giả của phép thử đóng luôn vai đơn điệu; chạy thật thì `tc.now` trống, cổng dùng `performance.now`.
-      tc.mono ?? tc.now
+      tc.mono ?? tc.now,
+      // Đồng hồ khởi động giả đi cùng đồng hồ đơn điệu giả (máy không ngủ); chạy thật thì dùng `os.uptime`.
+      tc.khoiDong ?? tc.mono ?? tc.now
     )
     c.nap(trangThaiNho ?? (await luuTru.get(KHOA_TRANG_THAI).catch(() => null)))
     if (!st.dangChay || the !== st) return
