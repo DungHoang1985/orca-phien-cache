@@ -1,6 +1,6 @@
 // Tin khuyến mại cũ hơn 14 ngày (hoặc ngày kiểm hỏng) phải ghi «cần cập nhật».
 import { assert, test } from 'orca/testing'
-import { loaiHienThi, canCapNhat, KM_CU_SAU_NGAY, tuoiNgay } from './khuyen-mai-kieu'
+import { loaiHienThi, canCapNhat, hanTuyetDoi, KM_CU_SAU_NGAY, tuoiNgay } from './khuyen-mai-kieu'
 
 const NGAY_MS = 86_400_000
 const NOW = Date.parse('2026-12-19T12:00:00Z')
@@ -52,4 +52,56 @@ test('A7 (xác nhận hẹp PR #8): chỉ hạn TUYỆT ĐỐI làm hết hạn;
   assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: 'Công bố ngày 2026-12-01, chưa có hạn cụ thể' }, now), 'limited_promotion')
   // Ngày không có thật: không phải hạn.
   assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: '2026-02-30' }, now), 'limited_promotion')
+})
+
+test('nợ PR #8: khoảng ngày «~», «..», mũi tên, «/», «đến hết», ngày kèm giờ → lấy ngày KẾT THÚC', () => {
+  const t = (s: string) => hanTuyetDoi(s)
+  const cuoi = Date.parse('2027-01-01T00:00:00Z')
+  for (const s of [
+    '2026-12-10 ~ 2027-01-01',
+    '2026-12-10～2027-01-01',
+    '2026-12-10..2027-01-01',
+    '2026-12-10 ... 2027-01-01',
+    '2026-12-10 → 2027-01-01',
+    '2026-12-10 -> 2027-01-01',
+    '2026-12-10/2027-01-01',
+    '2026-12-10 đến hết 2027-01-01',
+    '2026-12-10 đến ngày 2027-01-01',
+    '2026-12-10 đến hết ngày 2027-01-01',
+    '2026-12-10T00:00:00Z/2027-01-01T23:59:00Z',
+    '2026-12-10 00:00 - 2027-01-01T23:59'
+  ])
+    assert.equal(t(s), cuoi, s)
+})
+
+test('nợ PR #8: «until …» có nhãn rõ thì hạn là ngày đó, dù sau đó nói «30 days from …»', () => {
+  const han = Date.parse('2026-12-10T00:00:00Z')
+  for (const s of ['until 2026-12-10 (30 days from signup)', 'until 2026-12-10 (30 days from 2026-11-10)', 'đến hết 2026-12-10, tính từ ngày đăng ký', 'Expires on 2026-12-10 after signup'])
+    assert.equal(hanTuyetDoi(s), han, s)
+})
+
+test('khoảng LẠ thì để chưa xác định (không báo hết hạn)', () => {
+  for (const s of [
+    '2026-12-10 ~',
+    '2026-12-10 - TBD',
+    '2026-12-10 – nay',
+    '2026-12-10 — present',
+    '2026-12-10 / ongoing',
+    '2026-12-10.. còn mở',
+    '2026-12-10 đến khi hết tín dụng',
+    '2026-12-10 until further notice',
+    '2026-12-10 | 2027-01-01',
+    '2026-12-10 và 2027-01-01',
+    'until 2026-12-10, extended to 2027-01-01',
+    '2027-01-01 ~ 2026-12-10',
+    '2026-12-10 ~ 2027-02-30',
+    '30 days (until 2026-12-10)',
+    '2026-12-01..2026-12-15..TBD',
+    '2026-12-01 ~ 2026-12-15 ~ ongoing',
+    '2026-12-01 to 2026-12-15 / TBD'
+  ])
+    assert.equal(hanTuyetDoi(s), null, s)
+  // Đối chứng: khoảng đủ hai ngày, phần sau chỉ là lời ghi thêm.
+  for (const s of ['2026-12-01..2026-12-15', '2026-12-01 ~ 2026-12-15 (new users)', '2026-12-01 to 2026-12-15 - new users only', '2026-12-01 ~ 2026-12-15 tokens x2', '2026-12-01 ~ 2026-12-15 total 100 credits'])
+    assert.equal(hanTuyetDoi(s), Date.parse('2026-12-15'), s)
 })

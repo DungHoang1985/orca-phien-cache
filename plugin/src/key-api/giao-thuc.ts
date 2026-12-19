@@ -23,6 +23,13 @@ export type DongKey = {
   maLoi: string | null
   nghiDen: number | null
   cham90: boolean
+  /** Đang nghỉ cả key vì lỗi nào (`key_hong`, `nha_402`; `vua_duoc`: bị từ chối nhưng lượt khác vừa gọi được);
+   *  null: không (hay nghỉ vì hạn mức). */
+  nghiVi: string | null
+  /** Model riêng đang nghỉ vì bị cấm với key này: số lượng và giờ dùng lại sớm nhất. */
+  nghiModel: { so: number; den: number } | null
+  /** Nhà có điểm kiểm key: chỉ khi đó «Thử key» mới gỡ được nghỉ vì bị từ chối. */
+  thuDuoc: boolean
   /** Vì sao key KHÔNG được gửi đi (ghim trong kho bí mật lệch cấu hình); null: không bị khóa vì ghim. */
   khoaGui: 'chua_ghim' | 'ghim_hong' | 'ghim_lech_nha' | 'nha_chua_xac_nhan' | 'url_doi' | null
 }
@@ -57,6 +64,8 @@ export type TrangThaiCong = {
   coToken: boolean
   /** Cổng ghi trong Cài đặt của plugin (cổng sẽ nghe khi chạy). */
   congCaiDat: number
+  /** Đường dẫn goi_cong.py theo chỗ plugin đang chạy; null: không thấy tệp đó. */
+  goiCong: string | null
   luotHomNay: number
   nganSach: { key: number; nha: number; tong: number }
   conTong: number
@@ -76,6 +85,7 @@ declare module 'orca' {
     'nha.xoa': { input: { id: string }; output: KetQua }
     'chuoi.dat': { input: { ten: string; dich: string[]; nhomDuPhong: string[] | null }; output: KetQua }
     'model.dat': { input: { dich: string; bat: boolean }; output: KetQua }
+    'huongDan.chep': { input: { muc: string }; output: KetQua }
     'cong.trangThai': { output: TrangThaiCong }
     'cong.doiToken': { output: KetQua }
     'cong.thuHoi': { output: KetQua }

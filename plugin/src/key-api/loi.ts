@@ -201,12 +201,14 @@ export type MaLoi =
  * - 'capNhom': 429 theo phút, tính chung cho các key cùng dự án trên cùng model; không dự án thì như 'cap'.
  */
 export type PhamVi = 'cap' | 'key' | 'nhom' | 'capNhom'
-export type QuyetDinhNghi = { ma: MaLoi; phamVi: PhamVi; denLuc: number; thuTiep: boolean }
+/** `luyThua`: lỗi của key (401/402/403) — thời gian nghỉ theo số lần lỗi liên tiếp (`thoiNghiLoiKey`), cổng đếm. */
+export type QuyetDinhNghi = { ma: MaLoi; phamVi: PhamVi; denLuc: number; thuTiep: boolean; luyThua?: boolean }
 
 const PHUT = 60_000
-const AUTH_NGHI_MS = 24 * 60 * PHUT
-const MODEL_CAM_MS = 24 * 60 * PHUT
-const PAY_NGHI_MS = 24 * 60 * PHUT
+/** Nghỉ sau lỗi 401/402/403 (anh Dũng duyệt 19/12/2026): 5 phút, mỗi lần lỗi tiếp nhân đôi, trần 60 phút. */
+export const NGHI_LOI_KEY_GOC_MS = 5 * PHUT
+export const NGHI_LOI_KEY_TRAN_MS = 60 * PHUT
+export const thoiNghiLoiKey = (lan: number) => Math.min(NGHI_LOI_KEY_GOC_MS * 2 ** Math.max(0, lan - 1), NGHI_LOI_KEY_TRAN_MS)
 
 /** Model bị cấm với key này (403 không phải key hỏng). */
 /** Chỉ thử ứng viên khác khi đã nhận mã HTTP 401/402/403/429/5xx (điểm 11): 400/404/413… là lỗi của yêu cầu,
@@ -220,9 +222,10 @@ export const isModelForbidden = (err: LoiNha) => err.status === 403 && !isKeyAut
  * Lỗi 4xx khác (400, 404, 413…) là lỗi của yêu cầu, không thử tiếp, không nghỉ.
  */
 export function quyetDinhNghi(err: LoiNha, now: number, ngayPacific: boolean): QuyetDinhNghi | null {
-  if (isPaymentRequiredError(err)) return { ma: 'nha_402', phamVi: 'key', denLuc: now + PAY_NGHI_MS, thuTiep: true }
-  if (isKeyAuthError(err)) return { ma: 'key_hong', phamVi: 'key', denLuc: now + AUTH_NGHI_MS, thuTiep: true }
-  if (isModelForbidden(err)) return { ma: 'key_hong', phamVi: 'cap', denLuc: now + MODEL_CAM_MS, thuTiep: true }
+  const loiKey = { denLuc: now + NGHI_LOI_KEY_GOC_MS, thuTiep: true, luyThua: true }
+  if (isPaymentRequiredError(err)) return { ma: 'nha_402', phamVi: 'key', ...loiKey }
+  if (isKeyAuthError(err)) return { ma: 'key_hong', phamVi: 'key', ...loiKey }
+  if (isModelForbidden(err)) return { ma: 'key_hong', phamVi: 'cap', ...loiKey }
   if (err.status === 429 || (err.status === 0 && isRateLimitSignal(err))) {
     if (isDailyQuotaExhaustedError(err)) {
       const den = ngayPacific ? Math.max(nuaDemPacificKe(now), now + (err.retryAfterMs ?? 0)) : now + (err.retryAfterMs ?? nuaDemUtcKe(now) - now)
