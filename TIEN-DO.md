@@ -5,6 +5,16 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 16:03 — PR #9 vòng 2: sửa theo xác nhận hẹp Codex, trả hết nợ (task_591a8a0bdac5)
+Viết 19/12/2026 16:03 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development.
+- Gốc lỗi: chuỗi lỗi thuộc lý do nào được suy từ việc «còn hạn hay không». Nay theo mô hình trạng thái ghi ở đầu `cong.ts`: mỗi lý do một chuỗi `{lan, den}`, lưu trọn; `nghi-loi-key.test.ts` liệt kê mọi chuỗi sự kiện ngắn so với mô hình viết riêng.
+- Đã trả: đồng hồ khi máy ngủ / giờ lùi rồi chỉnh lại; mọi key bị từ chối thì trả `key_hong`/`nha_402`/`model_cam`; lượt song song vừa gọi được thì báo `vua_duoc`; chữ thẻ Chuỗi và giữ chữ ô «Thêm model» khi lỗi; thẻ Khuyến mại hết tràn ngang ở 360 px; `tsc` sạch với `@types/node` 24 và 26; `CA_CHO_TREO`/`CA_LOI_LA_BAT` chỉ được giảm.
+- Công tắc của Orca cao 21 px: giữ nguyên, vì `SwitchProps` không có cỡ và nút thay thế không có tên gọi cho trình đọc màn hình; các hàng cách nhau trên 24 px nên đạt WCAG 2.5.8 theo ngoại lệ khoảng cách.
+- Còn mở (công cụ kiểm, không đụng tab): 146 ca cố ý sai chưa gắn tên phép thử (`cong-cu/ca-sai-no.json`); gắn tên cần chạy khoảng 85 phút rồi soát tay, chưa chạy vì anh Dũng cần tab sớm.
+- Ảnh (chỉ ở máy): `D:/orca-phien-cache/plugin/.orca/shots/key-api-pr9-sua-2026-12-19/`.
+- **Bước tiếp:** xác nhận hẹp đúng SHA mới → gộp → nạp vào Orca, anh thêm model và thử key thật.
+
 ## BÀN GIAO 19/12/2026 15:13 — PR #9: sửa theo kiểm mù Codex + Duet (task_d9ce233d2f14, nhánh `key-api-giao-dien`)
 Viết 19/12/2026 15:13 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
 Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development.
@@ -26,12 +36,7 @@ Kỹ năng nên gọi: orchestration, agent-skills:frontend-ui-engineering, agen
 - Chụp: `orca plugin shot . --panel key-api --scenario <tên>` (kịch bản ở `plugin/src/key-api/panel.check.ts`; CHỈ chạy khi cửa sổ Orca thu nhỏ). Ảnh: `D:/orca-phien-cache/plugin/.orca/shots/key-api-giao-dien-2026-12-19/` (chỉ ở máy).
 - CHƯA làm: chép thử vào clipboard thật; thử với key thật trên Orca; nạp bản này vào Orca (sau khi gộp).
 
-**Nợ còn lại:**
-1. Khi MỌI key đang nghỉ vì bị từ chối, cổng vẫn trả `nha_429` («hết hạn mức») cho khách.
-2. Thẻ Khuyến mại có thanh cuộn ngang ở khung 360 px (có từ trước); dòng «Làm mới: python -I …» là chữ cho lập trình viên.
-3. Công tắc của Orca cao 21 px (dưới 24 px, WCAG 2.5.8): linh kiện của host.
-4. Muse còn gợi ý chữ thẻ Chuỗi (thuật ngữ «khách», «đích», «nhóm dự phòng») và giữ chữ ô «Thêm model» khi lỗi.
-5. 146 ca cố ý sai chưa gắn tên; `tsc` với `@types/node` 26 báo 1 lỗi ở `thu-chung.ts:157` (22 và 24 sạch).
+Nợ ghi lúc đó đã trả ở vòng 2 (mục trên cùng).
 
 ## 19/12/2026 13:41 — PR #8 ĐÃ GỘP (merge `b612e583`, head `eff6d90`), đã nạp vào Orca (task_781da0b0d347)
 
@@ -43,12 +48,7 @@ Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `agent-skills:test-d
 - Ảnh tab Key API: `plugin/.orca/shots/key-api-sau-pr8-2026-12-19.png` (chỉ ở máy, không commit). Bảng vẽ xong, không lỗi; ảnh chỉ thấy phần «Cách dùng» và đầu ô «Lưu key mới».
 - **Chưa làm:** anh thử với key thật; chụp các thẻ Cổng, Chuỗi, Khuyến mại.
 
-**Nợ sau PR #8:**
-1. **150 ca cố ý sai chưa gắn tên phép thử mong đợi** (`cong-cu/ca-sai-no.json`); trọn bộ ca cố ý sai chưa chạy lại trên `eff6d90`. Chạy dần nhóm nhỏ bằng `--ghi-nhan`, soát tên bằng mắt.
-2. **A7 NHẸ, hạn khuyến mại** (`plugin/src/key-api/khuyen-mai-kieu.ts`): `2026-12-10 ~ 2027-01-01` và dạng `..` vẫn bị gắn đã hết; `until 2026-12-10 (30 days from signup)` chưa báo hết vì chữ `from` chặn trước khi xét hạn tường minh. Gợi ý Codex: ưu tiên ngày kết thúc có nhãn rõ; khoảng ngày lạ thì để chưa xác định.
-3. **Dấu nối khác trong khoảng ngày** (`→`, `/`, «đến hết», «đến ngày», ngày cuối kèm `T…`): vẫn lấy ngày đầu. Sửa chung với mục 2.
-4. **NHẸ kiểm nợ** (`cong-cu/thu-ca-sai-key-api.py`): chưa chặn giảm rồi tăng lại giữa các commit trên cùng nhánh (150 → 149 → 150, hay tráo giữ 149). Gợi ý Codex: so từng lần đổi tệp với bản liền trước và so bản làm việc với HEAD, giữ kiểm với mốc gốc; thêm hai ca đó.
-5. Nhỏ: `CA_CHO_TREO`/`CA_LOI_LA_BAT` sửa tay được; `idTuHost` có thể trùng mã giữa hai tên máy (an toàn); trên bảng, mẫu `opencode.json` ở «Cách dùng» hiện thành một đoạn chữ liền, khó chép đúng.
+Nợ sau PR #8 đã trả trong PR #9 (trừ việc gắn tên ca cố ý sai, xem mục trên cùng). `idTuHost` trùng mã giữa hai tên máy là từ chối an toàn (`nha_trung`), giữ nguyên để không đổi mã nhà đã lưu key.
 
 ## BÀN GIAO 19/12/2026 13:25 — PR #8: đóng băng thật danh sách nợ + 2 NHẸ (task_2711aed7597c)
 Viết 19/12/2026 13:25 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/DungHoang1985/key-api-vong-tiep-2`, `gh pr view 8`) trước khi làm tiếp.
