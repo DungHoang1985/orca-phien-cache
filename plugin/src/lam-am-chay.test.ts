@@ -119,10 +119,16 @@ test('danh bạ: phiên đang chạy trong terminal (terminalId khác null) thì
   assert.equal(daGui.length, 0)
 })
 
+/**
+ * Có lời hỏi không bao giờ trả: khẳng định xét xong trong 3 giây (không dựa vào hạn của bộ thử: phép thử hết hạn
+ * bị tính «cancelled», không phải «fail», nên bản thiếu hạn giờ không bị bắt đúng; CI 20/12/2026).
+ */
+const xongTrong = (p: Promise<unknown>, ms = 3_000) => Promise.race([p.then(() => 'xong'), ngu(ms).then(() => 'treo')])
+
 test('danh bạ: hỏi lỗi, hết hạn, hay phiên không còn (đã đóng) thì không gửi', async () => {
   for (const danhBa of [async () => null, () => new Promise<MucDanhBa[] | null>(() => {}), async () => [] as MucDanhBa[], async () => { throw new Error('x') }]) {
     const { la, daGui } = dung({ danhBa })
-    await la.xet()
+    assert.equal(await xongTrong(la.xet()), 'xong')
     assert.equal(daGui.length, 0)
   }
 })
@@ -139,7 +145,7 @@ test('chat X: hỏi lỗi / hết hạn / không phải chat / mở hai chỗ / 
   ]
   for (const xemChat of cac) {
     const { la, daGui } = dung({ xemChat })
-    await la.xet()
+    assert.equal(await xongTrong(la.xet()), 'xong')
     assert.equal(daGui.length, 0)
   }
 })

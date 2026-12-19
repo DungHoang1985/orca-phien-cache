@@ -97,8 +97,13 @@ PY
   fi
   # Chỉ tính «bắt đúng» khi bộ thử chạy xong và có phép thử trượt; lỗi nạp tệp / không có tổng kết là LỖI CÔNG CỤ
   # (kiểm mù PR #8: trước đây mọi mã thoát khác 0 đều được coi là phép kiểm bắt được lỗi).
-  if orca plugin test "$T" --json >"$T.ra" 2>&1; then
+  # Hạn mỗi ca: một bản đột biến làm bộ thử treo thì báo TREO (ca hỏng), không treo cả job (CI 20/12/2026).
+  local ma=0
+  timeout 600 orca plugin test "$T" --json >"$T.ra" 2>&1 || ma=$?
+  if [ "$ma" = 0 ]; then
     echo "HỞ  : $ten (phép kiểm vẫn đạt)"; hong=1
+  elif [ "$ma" = 124 ]; then
+    echo "TREO (quá 600 giây, ca HỎNG): $ten"; hong=1
   # Mục trượt mang tên TỆP thử (`✖ x.test.ts (…)`): tệp hỏng lúc dựng bộ thử (TypeError khi nạp), không phải khẳng định sai.
   elif grep -qE 'ERR_MODULE_NOT_FOUND|ERR_INVALID_TYPESCRIPT_SYNTAX|SyntaxError:|cannot import' "$T.ra" || ! grep -qE '^ℹ fail [1-9]' "$T.ra" || grep -qE '^✖ [^ ]+\.test\.tsx? \(' "$T.ra"; then
     echo "LỖI CÔNG CỤ (không đo được, ca HỎNG): $ten"; hong=1
