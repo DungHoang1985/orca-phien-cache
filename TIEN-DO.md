@@ -696,3 +696,8 @@ Head PR trên GitHub vẫn 46a7209b (commit WIP này chỉ ở máy, chưa push)
 4. Giả định chưa đo bằng sự kiện thật: phiên chat không bao giờ báo sự kiện từ pane khác dạng `structured-agent-session-<uuid>:`.
    - Nếu sai thì an toàn: không gửi nhầm, chỉ bỏ lượt và ghi nhật ký một lần.
    - Nên ghi lại một sự kiện resume trong terminal thật làm bằng chứng.
+5. **Cập nhật ~02:00 20/12:** CI job `ca-sai` lộ thêm 3 lỗi, đã sửa:
+   - kiểm khô chỉ xét đoạn «có mặt», nay đòi đúng một chỗ, có tự kiểm;
+   - phép kiểm tệp sap-nguoi tính cả dòng trả lại biến cũ;
+   - đoạn đặt biến bị trùng hai chỗ.
+6. **Ca cố ý sai Key API (`thu-ca-sai-key-api.py`, của PR #12) trên CI:** quá 60 phút, có ca HỞ «v1-10: lỗi xác thực lan sang cả dự án», ca LỖI CÔNG CỤ «protection: bỏ nhánh status» và «py v1-15: máy giả không dọn tệp» (IndentationError khi đột biến `test_goi_cong.py`). Chưa đưa vào job `ca-sai`, đã báo Thủy Còi để giao người làm Key API.
