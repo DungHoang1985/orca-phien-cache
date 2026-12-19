@@ -109,7 +109,7 @@ test('trả lời chi tiết về muộn của phiên cũ không ghi đè phiên
 // ---------- công tắc làm ấm trên trang tổng (anh Dũng 16/12/2026) ----------
 const congTac = {
   's-sap': { bat: false, khoaLyDo: null, tatLyDo: null, lanToi: null, lyDoKhong: null },
-  's-am': { bat: false, khoaLyDo: 'Dự án chưa có dòng quy tắc [phien-cache] trong CLAUDE.md.', tatLyDo: null, lanToi: null, lyDoKhong: null },
+  's-am': { bat: false, khoaLyDo: 'Đang kiểm lịch sử phiên (có phải phiên điều phối không): thử lại sau ít phút.', tatLyDo: null, lanToi: null, lyDoKhong: null },
   c1: { bat: true, khoaLyDo: null, tatLyDo: null, lanToi: now + 20 * 60_000, lyDoKhong: null }
 }
 
@@ -121,7 +121,7 @@ test('trang tổng: mỗi phiên làm ấm được có công tắc ngay trên d
   assert.ok(mo && khoa && panel.find({ testId: 'la-c1' }))
   assert.notEqual((mo as any).props.disabled, true)
   assert.equal((khoa as any).props.disabled, true)
-  assert.ok(panel.find({ text: 'Khóa: Dự án chưa có dòng quy tắc [phien-cache] trong CLAUDE.md.' }))
+  assert.ok(panel.find({ text: 'Khóa: Đang kiểm lịch sử phiên (có phải phiên điều phối không): thử lại sau ít phút.' }))
   // Phiên không đọc được (không có trong lamAm.ds) thì không có công tắc.
   assert.equal(panel.find({ testId: 'la-x' }), null)
 })

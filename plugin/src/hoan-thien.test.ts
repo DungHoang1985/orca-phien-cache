@@ -200,7 +200,6 @@ function lamAmGia(dl: Partial<DuLieuPhien>) {
       doiLuc: T0,
       workspaceId: 'w',
       tenWs: 'ws',
-      duongWs: 'D:/x',
       buoc: v({}).buoc,
       cacheKind: 'low',
       ttl: '1h',
@@ -211,7 +210,6 @@ function lamAmGia(dl: Partial<DuLieuPhien>) {
       gui.push(id)
       return { ok: true }
     },
-    coQuyTac: async () => true,
     hen: () => {},
     log: () => {}
   }
@@ -239,11 +237,13 @@ test('worker: dừng giữa việc thì không gửi; hết dừng thì gửi', 
   const a = lamAmGia({ dungGiua: true })
   a.kho.set('lamAm.phien', { s1: { bat: true, daGui: [] } })
   a.kho.set('lamAm.idOrca', { s1: 'orca-1' })
+  a.kho.set('lamAm.phienCuaId', { 'orca-1': 's1' })
   await a.la.xet()
   assert.deepEqual(a.gui, [])
   const b = lamAmGia({ dungGiua: false })
   b.kho.set('lamAm.phien', { s1: { bat: true, daGui: [] } })
   b.kho.set('lamAm.idOrca', { s1: 'orca-1' })
+  b.kho.set('lamAm.phienCuaId', { 'orca-1': 's1' }) // id chat vẫn chứa đúng phiên s1
   await b.la.xet()
   assert.deepEqual(b.gui, ['orca-1'])
 })

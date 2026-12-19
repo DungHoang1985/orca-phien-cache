@@ -1,17 +1,23 @@
-// Chạy làm ấm (nối luật `keHoach` vào worker), có ba lớp an toàn theo phản biện GĐ5a:
-//  1. chỉ bật được khi CLAUDE.md của workspace có dòng quy tắc `[phien-cache]`;
-//  2. hỏi lại trạng thái agent NGAY TRƯỚC khi gửi (không dựa vào số đã đọc từ trước);
+// Chạy làm ấm (nối luật `keHoach` vào worker), có các lớp an toàn theo phản biện GĐ5a:
+//  1. tin làm ấm TỰ MANG lời dặn (lam-am.ts TIN_LAM_AM), nên không cần dò xem phiên đã nạp dòng quy tắc
+//     `[phien-cache]` chưa (anh Dũng bỏ cách dò ngày 19/12/2026: dò qua tệp/nhật ký 3 hãng vá không kín);
+//  2. hỏi lại trạng thái agent NGAY TRƯỚC khi gửi (không dựa vào số đã đọc từ trước), và id chat định
+//     gửi phải vẫn đang chứa đúng phiên này (không gửi nhầm sang phiên khác dùng lại id chat);
 //  3. kiểm lại sau khi gửi: agent chuyển sang chờ anh / chờ duyệt thì tự tắt làm ấm phiên đó.
 // Lịch sử gửi và cờ bật/tắt lưu trong storage (worker khởi động lại không mất). Nhật ký chỉ ghi
 // giờ, tên workspace và mã; không ghi nội dung.
 // Khóa tổng: `mo` (= LAM_AM_MO) false thì KHÔNG BAO GIỜ gửi, chỉ ghi "đến lượt nhưng đang khóa".
-import { promises as fs } from 'node:fs'
-import * as path from 'node:path'
 import { keHoach, lich, LOAI_DUOC_MO, TIN_LAM_AM, type BuocLamAm, type TrangThai } from './lam-am'
 
 export const KHOA_LAM_AM = 'lamAm.phien'
 export const KHOA_ID_ORCA = 'lamAm.idOrca'
+/** Chiều ngược: id chat Orca → phiên (sessionId) GẦN NHẤT thấy trong id chat đó. */
+export const KHOA_PHIEN_CUA_ID = 'lamAm.phienCuaId'
 export const KIEM_SAU_GUI_MS = 30_000
+/** Số mục tối đa giữ trong mỗi bảng id (cắt mục cũ nhất). */
+export const SO_ID_TOI_DA = 300
+export const LY_DO_CHUYEN_PHIEN = 'chat này đã chuyển sang phiên khác'
+export const LY_DO_THIEU_ID = 'chưa biết id chat của phiên này (chờ phiên có hoạt động mới trong chat)'
 /** Câu sẽ gửi (hiện trên bảng cho anh thấy). */
 export const CAU_GUI = TIN_LAM_AM
 
@@ -31,7 +37,6 @@ export type DuLieuPhien = {
   doiLuc: number
   workspaceId: string
   tenWs: string
-  duongWs?: string
   buoc: BuocLamAm[]
   cacheKind?: string
   ttl?: '5m' | '1h'
@@ -51,30 +56,13 @@ export type PhuThuoc = {
   /** Trạng thái agent hỏi mới từ Orca ngay lúc này (agents.list). */
   trangThaiMoi: (workspaceId: string, sessionId: string) => Promise<TrangThai | null>
   gui: (idOrca: string) => Promise<{ ok: boolean; ma?: string }>
-  coQuyTac: (duongWs: string | undefined, agent: string) => Promise<boolean>
   hen: (fn: () => void, ms: number) => void
   log: (s: string) => void
 }
 
-/** Tệp quy tắc mà từng loại agent đọc (Claude: CLAUDE.md; Codex: AGENTS.md; Antigravity: AGENTS.md hoặc GEMINI.md). */
-export const TEP_QUY_TAC: Record<string, string[]> = { claude: ['CLAUDE.md'], codex: ['AGENTS.md'], antigravity: ['AGENTS.md', 'GEMINI.md'] }
-
-/** Tệp quy tắc ở gốc workspace có dòng nói về `[phien-cache]` … "." không. */
-export async function coQuyTacClaudeMd(duongWs: string | undefined, agent = 'claude'): Promise<boolean> {
-  if (!duongWs) return false
-  for (const ten of TEP_QUY_TAC[agent] ?? []) {
-    try {
-      const t = await fs.readFile(path.join(duongWs, ten), 'utf8')
-      if (t.split('\n').some((l) => l.includes('[phien-cache]') && l.includes('"."'))) return true
-    } catch {
-      /* không có tệp: xét tệp sau */
-    }
-  }
-  return false
-}
-
 export class LamAm {
   private daBaoKhoa = new Set<string>()
+  private daBaoThieuId = new Set<string>()
   private dangChay = false
 
   constructor(private p: PhuThuoc) {}
@@ -96,13 +84,69 @@ export class LamAm {
     return t[sid]
   }
 
+  /**
+   * Mọi lần đọc-sửa-ghi hai bảng id đi tuần tự: sự kiện đến chồng nhau mà ghi song song thì bản cũ
+   * ghi đè bản mới (phản biện 19/12/2026: mục «chat X → phiên cũ» sống lại, gửi nhầm phiên).
+   */
+  private hangId: Promise<unknown> = Promise.resolve()
+  private noiTiep<T>(f: () => Promise<T>): Promise<T> {
+    const p = this.hangId.then(f)
+    this.hangId = p.catch(() => {})
+    return p
+  }
+
+  private async bang(k: string): Promise<Record<string, string>> {
+    return ((await this.p.kho.get(k)) as Record<string, string> | null) ?? {}
+  }
+
+  /** Ghi `k: v` lên cuối bảng (phần cắt bớt 300 mục giữ mục mới thấy, không cắt mục đang dùng). */
+  private async ghiCuoi(bang: string, k: string, v: string): Promise<void> {
+    const m = await this.bang(bang)
+    const keys = Object.keys(m)
+    if (m[k] === v && keys[keys.length - 1] === k) return
+    delete m[k]
+    m[k] = v
+    await this.p.kho.set(bang, Object.fromEntries(Object.entries(m).slice(-SO_ID_TOI_DA)))
+  }
+
   /** Nhớ id Orca (để gửi bằng `orca agent send`) của một phiên, lấy từ paneKey của sự kiện. */
-  async nhoIdOrca(sessionId: string, idOrca: string): Promise<void> {
-    const m = ((await this.p.kho.get(KHOA_ID_ORCA)) as Record<string, string> | null) ?? {}
-    if (m[sessionId] === idOrca) return
-    m[sessionId] = idOrca
-    const cat = Object.fromEntries(Object.entries(m).slice(-300))
-    await this.p.kho.set(KHOA_ID_ORCA, cat)
+  nhoIdOrca(sessionId: string, idOrca: string): Promise<void> {
+    return this.noiTiep(async () => {
+      await this.ghiCuoi(KHOA_ID_ORCA, sessionId, idOrca)
+      // Chiều ngược: id chat này nay chứa phiên nào (một chat có thể chuyển sang phiên mới, vd. /clear).
+      await this.ghiCuoi(KHOA_PHIEN_CUA_ID, idOrca, sessionId)
+    })
+  }
+
+  /**
+   * Phiên báo sự kiện từ một pane KHÔNG phải chat (vd. resume trong terminal): quên id chat cũ,
+   * để không gửi vào chat cũ (nay có thể chứa phiên khác).
+   */
+  quenIdOrca(sessionId: string): Promise<void> {
+    return this.noiTiep(async () => {
+      const m = await this.bang(KHOA_ID_ORCA)
+      const cu = m[sessionId]
+      if (cu === undefined) return
+      delete m[sessionId]
+      await this.p.kho.set(KHOA_ID_ORCA, m)
+      const n = await this.bang(KHOA_PHIEN_CUA_ID)
+      if (n[cu] === sessionId) {
+        delete n[cu]
+        await this.p.kho.set(KHOA_PHIEN_CUA_ID, n)
+      }
+    })
+  }
+
+  /**
+   * Id chat gửi được cho phiên: có id chat VÀ id chat đó vẫn đang chứa đúng phiên này. Một nguồn
+   * cho lần gửi, bảng («lần gửi tới») và lối cho máy (không đưa id chat đã chuyển phiên ra ngoài).
+   */
+  async idGuiDuoc(sessionId: string): Promise<{ id: string | null; khac?: boolean }> {
+    const idOrca = (await this.bang(KHOA_ID_ORCA))[sessionId]
+    if (!idOrca) return { id: null }
+    const phien = (await this.bang(KHOA_PHIEN_CUA_ID))[idOrca]
+    if (phien === sessionId) return { id: idOrca }
+    return { id: null, khac: !!phien }
   }
 
   /**
@@ -114,11 +158,8 @@ export class LamAm {
     const dl = this.p.duLieu(sessionId)
     if (dl && !LOAI_DUOC_MO.includes(dl.agent)) return `Làm ấm ${dl.agent} chưa mở.`
     if (!dl) return 'Chưa đọc được số liệu của phiên này.'
-    if (!(dl.agent in TEP_QUY_TAC)) return 'Chỉ làm ấm được phiên Claude, Codex, Antigravity.'
     if (dl.dieuPhoi) return 'Đây là phiên điều phối (đã giao việc cho worker): không làm ấm.'
     if (dl.chuaRoDieuPhoi) return 'Đang kiểm lịch sử phiên (có phải phiên điều phối không): thử lại sau ít phút.'
-    if (!(await this.p.coQuyTac(dl.duongWs, dl.agent)))
-      return `Dự án chưa có dòng quy tắc [phien-cache] trong ${TEP_QUY_TAC[dl.agent].join(' hoặc ')}.`
     return null
   }
 
@@ -158,17 +199,19 @@ export class LamAm {
           this.daBaoKhoa.add(sid)
           continue
         }
-        // Lớp 1: quy tắc trong tệp dự án vẫn còn.
-        if (!(await this.p.coQuyTac(dl.duongWs, dl.agent))) {
-          await this.sua(sid, (x) => ({ ...x, bat: false, tatLyDo: 'tệp quy tắc của dự án thiếu dòng [phien-cache]', tatLuc: now }))
-          continue
-        }
-        // Lớp 2: hỏi lại trạng thái ngay trước khi gửi.
+        // Lớp 2: hỏi lại trạng thái ngay trước khi gửi (phiên đã đóng thì không còn trong danh bạ: không gửi).
         const moi = await this.p.trangThaiMoi(dl.workspaceId, sid)
         if (moi !== 'done') continue
-        const ids = ((await this.p.kho.get(KHOA_ID_ORCA)) as Record<string, string> | null) ?? {}
-        const idOrca = ids[sid]
-        if (!idOrca) continue
+        // Id chat phải vẫn đang chứa đúng phiên này: chat đã chuyển sang phiên khác thì gửi sẽ vào nhầm
+        // phiên, nên tự tắt làm ấm phiên cũ. Chưa biết id chat (dữ liệu cũ, phiên đang ở terminal) thì
+        // chờ sự kiện kế tiếp; ghi nhật ký một lần để không im lặng bỏ lỡ.
+        const { id: idOrca, khac } = await this.idGuiDuoc(sid)
+        if (!idOrca) {
+          if (khac) await this.sua(sid, (x) => ({ ...x, bat: false, tatLyDo: LY_DO_CHUYEN_PHIEN, tatLuc: now }))
+          else if (!this.daBaoThieuId.has(sid)) this.p.log(`[lamAm] đến lượt ${dl.tenWs} nhưng chưa biết id chat của phiên`)
+          this.daBaoThieuId.add(sid)
+          continue
+        }
         // Đọc lại công tắc ngay trước khi gửi: anh vừa tắt trong lúc đang xét thì không gửi.
         if (!(await this.trang())[sid]?.bat) continue
         // Ghi lần gửi TRƯỚC khi gửi: worker chết giữa chừng thì không gửi lặp.
@@ -201,6 +244,14 @@ export class LamAm {
     // Thử luật ở đúng giờ đó, giả như agent đã xong lượt và cache còn: lý do tĩnh thì báo trước.
     const k = keHoach({ bat: true, agent: dl.agent, trangThai: 'done', doiLuc: 0, now: luc, cacheKind: 'low', ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, chuaRoDieuPhoi: dl.chuaRoDieuPhoi, dungGiua: dl.dungGiua })
     return k.gui ? { luc } : { lyDoKhong: k.lyDo }
+  }
+
+  /** Như `lanToi`, thêm điều kiện id chat gửi được (bảng không hứa giờ gửi khi sẽ không gửi). */
+  async lanToiDu(sid: string, tt: TrangLamAm | undefined): Promise<{ luc?: number; lyDoKhong?: string }> {
+    const r = this.lanToi(sid, tt)
+    if (r.luc === undefined) return r
+    const { id, khac } = await this.idGuiDuoc(sid)
+    return id ? r : { lyDoKhong: khac ? LY_DO_CHUYEN_PHIEN : LY_DO_THIEU_ID }
   }
 
   async kiemSauGui(sid: string, workspaceId: string, tenWs: string): Promise<void> {

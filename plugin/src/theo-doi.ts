@@ -121,7 +121,9 @@ export class TheoDoi {
     private host: HostGoi,
     private goc: Goc,
     private now: () => number = Date.now,
-    private log: (s: string) => void = () => {}
+    private log: (s: string) => void = () => {},
+    /** Quét cả tệp tìm lệnh giao việc (tiêm được để thử ca quét lỗi). */
+    private quet: typeof quetDieuPhoi = quetDieuPhoi
   ) {}
 
   /**
@@ -234,12 +236,15 @@ export class TheoDoi {
         m.quetTep = undefined
       }
       m.viTri = r.viTri
-      if (!r.text) return
-      const kq = m.agent === 'claude' ? docClaude(r.text) : m.agent === 'codex' ? docCodex(r.text, m.nho) : docAntigravity(r.text)
-      m.buoc = gopBuoc(m.buoc, kq.buoc)
-      m.khongCoSo = m.buoc.length === 0 && (kq.khongCoSo || m.khongCoSo)
-      if (kq.dieuPhoi) m.dieuPhoi = true
-      if (kq.dungGiua !== undefined) m.dungGiua = kq.dungGiua
+      // Không có chữ mới vẫn đi tiếp xuống phần quét cả tệp: lần quét trước lỗi thì phải quét lại,
+      // không thì phiên im lặng mắc kẹt ở «đang kiểm lịch sử phiên» mãi.
+      if (r.text) {
+        const kq = m.agent === 'claude' ? docClaude(r.text) : m.agent === 'codex' ? docCodex(r.text, m.nho) : docAntigravity(r.text)
+        m.buoc = gopBuoc(m.buoc, kq.buoc)
+        m.khongCoSo = m.buoc.length === 0 && (kq.khongCoSo || m.khongCoSo)
+        if (kq.dieuPhoi) m.dieuPhoi = true
+        if (kq.dungGiua !== undefined) m.dungGiua = kq.dungGiua
+      }
       // Phần đuôi không thấy lệnh giao việc: quét cả tệp một lần (Codex review gd5). Lỗi thì để
       // lần sau quét lại; trong lúc chưa quét xong, luật làm ấm không gửi (chuaRoDieuPhoi).
       if (!m.dieuPhoi && m.quetTep !== m.file) {
@@ -247,7 +252,7 @@ export class TheoDoi {
         const loai = m.agent
         const co = (d: string) => !!(loai === 'claude' ? docClaude(d) : loai === 'codex' ? docCodex(d, {}) : docAntigravity(d)).dieuPhoi
         try {
-          if (await quetDieuPhoi(tep, co)) m.dieuPhoi = true
+          if (await this.quet(tep, co)) m.dieuPhoi = true
           m.quetTep = tep
         } catch {
           /* tệp đang bị khóa…: lần sau quét lại; chưa quét xong thì luật làm ấm không gửi */
@@ -287,7 +292,6 @@ export class TheoDoi {
       doiLuc: m.doiLuc,
       workspaceId: m.workspaceId,
       tenWs: m.tenWs,
-      duongWs: m.duongWs,
       buoc: m.buoc.map((b) => ({ at: b.at, lamAm: b.lamAm, moi: b.moi, doc: b.doc, ghi: b.ghi, model: b.model })),
       cacheKind: c.kind,
       ttl: v.cache?.ttl,

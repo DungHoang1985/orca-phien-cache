@@ -348,6 +348,25 @@ test('tệp bị ghi lại cùng đường dẫn, lệnh giao việc nằm ngoà
   assert.equal(td.duLieuLamAm('claude-gl')?.dieuPhoi, true)
 })
 
+test('quét cả tệp lỗi lần đầu, sau đó tệp không có chữ mới: lần sau vẫn quét lại, hết «chưa rõ điều phối»', async () => {
+  const goc = await taoGoc()
+  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
+  await fs.writeFile(path.join(cl, 'claude-ql.jsonl'), claude('r1', 5, 900, 100))
+  let lanQuet = 0
+  const quet = async () => {
+    if (lanQuet++ === 0) throw Object.assign(new Error('khoa'), { code: 'EBUSY' })
+    return false
+  }
+  let bay = NOW
+  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-ql')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => bay, () => {}, quet)
+  await td.lamMoi()
+  assert.equal(td.duLieuLamAm('claude-ql')?.chuaRoDieuPhoi, true)
+  bay += 20_000
+  await td.lamMoi() // tệp không đổi: không có chữ mới
+  assert.equal(lanQuet, 2)
+  assert.equal(td.duLieuLamAm('claude-ql')?.chuaRoDieuPhoi, false)
+})
+
 
 // Anh Dũng 16/12/2026: bảng, thanh trạng thái và lối cho máy không hiện phiên đã nguội quá 1 giờ
 // (tính từ lúc cache hết hạn); phiên có tin mới thì hiện lại như phiên mới.
