@@ -12,8 +12,9 @@ Kỹ năng nên gọi: orchestration (worker), ux-ui-audit (khi chụp ảnh).
 - Đã làm: 4 thẻ; câu tổng trên thanh thẻ; Nâng cao gồm 4 khung thu gọn (`MUC_NANG_CAO`); thẻ OpenCode có `kiemNhanh` + chép cấu hình/lệnh; Key miễn phí hiện bảng cả khi tắt tải tin, link sẽ bị từ chối thì khóa kèm lý do.
 - Chặn bằng máy: phép thử «chữ dẫn đường» (`thẻ «X»`/`mục «Y»` trong mã bảng, worker, goi_cong.py phải đang có); ca cố ý sai b2-1…17 (có tên mong đợi), xn-6 gắn tên (nợ 145 → 144).
 - Phản biện Opus chỉ đọc: 3 VỪA + 4 NHẸ, đã sửa hết. Muse soát chữ: sửa phần chữ mới; thuật ngữ token/cổng cũ để lại.
-- **Ảnh chưa chụp:** `orca plugin shot --scenario` cần cửa sổ Orca ẩn/thu nhỏ. Kịch bản: key, key-xanh, key-rong, key-loi-kho, opencode, opencode-chua-chay, nang-cao, nang-cao-mo, nang-cao-loi, km, km-tin, km-tat (`--width 360|720`).
-- **Bước tiếp:** chụp ảnh + ux-ui-audit → Thủy Còi giao kiểm mù → anh duyệt gộp → bước 3.
+- Ảnh thật (16 ảnh) ở `thiet-ke/key-api-ux/anh-that-buoc2/`, chụp lúc cửa sổ Orca thu nhỏ. Ảnh lần đầu cho thấy thanh thẻ tràn ở 360 px, thẻ «Nâng cao» bị cắt. Đã rút nhãn còn «Key», «Miễn phí» và chặn bằng phép thử `TRAN_NHAN_THE` (ca b2-18).
+- Qua nửa đêm 20/12, hai phép thử ở `panel-that.test.tsx` (401 và đồng hồ lùi) hỏng vì gắn ngày 19/12 cố định. Đã sửa: câu mong đợi tính giờ theo đồng hồ thật, như bảng.
+- **Bước tiếp:** Thủy Còi giao kiểm mù → anh duyệt gộp → bước 3.
 
 ## BÀN GIAO 19/12/2026 23:10 — PR #12 gộp main sau khi PR #9 vào main (task_2c25c9c08892)
 Viết 19/12/2026 23:10 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log -3 origin/key-api-ux-buoc1`, `gh pr checks 12`) trước khi làm tiếp.

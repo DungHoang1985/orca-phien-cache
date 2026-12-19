@@ -67,16 +67,19 @@ export const kqDong = atom<Record<string, { tone: Tone; chu: string }>>({})
 const xoaChoAtom = atom<string | null>(null)
 /** Khung «Xem chi tiết» của từng key đang mở (theo id). */
 export const chiTietMo = atom<Record<string, boolean>>({})
-/** Thẻ mở đầu: bảng KHÔNG ghi atom này (luôn mở ở «Key của tôi»); chỉ kịch bản chụp (panel.check.ts) đặt để chụp thẻ khác. */
+/** Thẻ mở đầu: bảng KHÔNG ghi atom này (luôn mở ở «Key»); chỉ kịch bản chụp (panel.check.ts) đặt để chụp thẻ khác. */
 const theMoDau = atom('keyApi.theMoDau', 'key', { persist: 'plugin' })
 /** Bốn thẻ (thiet-ke/key-api-ux/DE-XUAT.md §3, bước 2). Tên thẻ trong chữ dẫn đường của bảng (dạng: thẻ + tên trong ngoặc kép góc) phải là một nhãn ở đây
  *  (phép thử «chữ dẫn đường» quét mã nguồn). */
 export const CAC_THE = [
-  { value: 'key', label: 'Key của tôi' },
-  { value: 'km', label: 'Key miễn phí' },
+  { value: 'key', label: 'Key' },
+  { value: 'km', label: 'Miễn phí' },
   { value: 'opencode', label: 'OpenCode' },
   { value: 'nang-cao', label: 'Nâng cao' }
 ] as const
+/** Tổng số ký tự nhãn thẻ tối đa: ảnh thật 360 px bước 2 (nhãn «Key của tôi», «Key miễn phí») làm thanh thẻ tràn
+ *  ngang, thẻ «Nâng cao» bị cắt. Chừa chỗ cho số đếm trên thẻ «Miễn phí» (bước 4). */
+export const TRAN_NHAN_THE = 28
 /** Các mục thu gọn của thẻ «Nâng cao» (§4.4): tên mục trong chữ dẫn đường phải là một tên ở đây. */
 export const MUC_NANG_CAO = {
   cong: 'Đường nội bộ cho OpenCode',
@@ -86,7 +89,7 @@ export const MUC_NANG_CAO = {
 } as const
 /** Mục «Nâng cao» đang mở (lưu theo plugin để mở lại bảng vẫn giữ; kịch bản chụp đặt để chụp mục đang mở). */
 export const ncMo = atom<Record<string, boolean>>('keyApi.ncMo', {}, { persist: 'plugin' })
-/** Khung «Tin khuyến mại mới từ mạng» ở thẻ «Key miễn phí» (§5.6: thu gọn, cuối thẻ). */
+/** Khung «Tin khuyến mại mới từ mạng» ở thẻ «Miễn phí» (§5.6: thu gọn, cuối thẻ). */
 export const tinMo = atom<boolean>('keyApi.tinMo', false, { persist: 'plugin' })
 const kqChep = atom<{ muc: MucChep; ma?: string } | null>(null)
 const modelNhap = atom('')
@@ -371,14 +374,14 @@ export function cauTong(
   if (!k) return null
   if (k.khoa || c?.khoa) return { tone: 'danger', cau: 'Kho key đang bị khóa: chưa dùng được key nào.', phu: chu(k.khoa ?? c?.khoa) }
   const ds = k.keys.filter((d) => !d.choXoa)
-  if (ds.length === 0) return { tone: 'danger', cau: 'Bạn chưa có key nào dùng được.', phu: 'Thêm key đầu tiên ở thẻ «Key của tôi» (làm theo «Cách dùng»).' }
+  if (ds.length === 0) return { tone: 'danger', cau: 'Bạn chưa có key nào dùng được.', phu: 'Thêm key đầu tiên ở thẻ «Key» (làm theo «Cách dùng»).' }
   const m = ds.map((d) => ({ d, m: mauKey(d) }))
   const dung = m.filter((x) => dungNgay(x.d, x.m)).length
   const tuHoi = m.filter((x) => x.m.nhom === 'vang' && x.d.nghiDen)
   const canXuLy = m.filter((x) => x.m.nhom === 'do').length
   const thuLai = ds.filter(dangThuLai).length
   const n = ds.length
-  const xuLy = canXuLy ? ` ${canXuLy} key cần bạn xử lý (key có nhãn đỏ ở thẻ «Key của tôi»).` : ''
+  const xuLy = canXuLy ? ` ${canXuLy} key cần bạn xử lý (key có nhãn đỏ ở thẻ «Key»).` : ''
   // Cổng nghe mà chưa có token: nhắc cả khi mọi key đang nghỉ, không chỉ hứa «bạn không cần làm gì» (phản biện PR #12).
   const thieuToken = c && c.dangNghe && !c.coToken ? ` Chưa có token nội bộ cho OpenCode: ${DOI_TOKEN}.` : ''
   // Câu tổng hiện ở MỌI thẻ (bước 2): lỗi cổng phải nói ở đây cả khi mọi key đang nghỉ, không chỉ hứa «bạn không cần
@@ -390,7 +393,7 @@ export function cauTong(
     return {
       tone: 'danger',
       cau: `Bạn có ${n} key nhưng chưa key nào dùng được.`,
-      phu: canXuLy ? 'Xem các key có nhãn đỏ ở thẻ «Key của tôi»: mỗi key nói cách xử lý.' : 'Các key đang tạm tắt: bấm «Bật lại» ở khung của key (thẻ «Key của tôi»).'
+      phu: canXuLy ? 'Xem các key có nhãn đỏ ở thẻ «Key»: mỗi key nói cách xử lý.' : 'Các key đang tạm tắt: bấm «Bật lại» ở khung của key (thẻ «Key»).'
     }
   if (dung === 0) {
     const som = Math.min(...tuHoi.map((x) => x.d.nghiDen as number))
@@ -513,7 +516,7 @@ function KhoiChep({ muc, nhan, nut, ma, ngonNgu, tat }: { muc: MucChep; nhan: st
   )
 }
 
-/** Hướng dẫn ở thẻ «Key của tôi»: lấy key ở đâu, dán ở đâu; phần dùng với OpenCode nay là thẻ riêng. */
+/** Hướng dẫn ở thẻ «Key»: lấy key ở đâu, dán ở đâu; phần dùng với OpenCode nay là thẻ riêng. */
 function HuongDan() {
   const c = read(congAtom)
   return (
@@ -545,7 +548,7 @@ export function kiemNhanh(k: { khoa: string | null; keys: DongKey[] } | null, c:
       ? { ok: false, nang: true, chu: `Kho key đang bị khóa: ${chu(k.khoa)}` }
       : dung
         ? { ok: true, chu: `Có ${dung} key dùng được.` }
-        : { ok: false, chu: ds.length ? 'Chưa key nào dùng được ngay: câu ở đầu bảng nói lý do.' : 'Chưa có key: thêm key ở thẻ «Key của tôi».' }
+        : { ok: false, chu: ds.length ? 'Chưa key nào dùng được ngay: câu ở đầu bảng nói lý do.' : 'Chưa có key: thêm key ở thẻ «Key».' }
   const dongCong: DongKiem = !c
     ? { ok: null, chu: 'Chưa đọc được trạng thái đường nội bộ.' }
     : c.khoa
@@ -557,7 +560,7 @@ export function kiemNhanh(k: { khoa: string | null; keys: DongKey[] } | null, c:
               ? `Đường nội bộ cho OpenCode chưa chạy: ${chu(c.loi)}`
               : ds.length
                 ? 'Đường nội bộ cho OpenCode chưa chạy: xem lý do ở thẻ «Nâng cao», mục «Đường nội bộ cho OpenCode».'
-                : 'Đường nội bộ cho OpenCode chưa chạy vì chưa có key: thêm key ở thẻ «Key của tôi».'
+                : 'Đường nội bộ cho OpenCode chưa chạy vì chưa có key: thêm key ở thẻ «Key».'
           }
         : !c.coToken
           ? { ok: false, chu: `Đường nội bộ cho OpenCode đang chạy nhưng thiếu token nội bộ (mã để OpenCode nối vào): ${DOI_TOKEN}.` }
@@ -1082,7 +1085,7 @@ function MucTin() {
   )
 }
 
-/** Thẻ «Key miễn phí» (bước 2): bảng dữ liệu khuyến mại đang có (đóng gói trong mã, không gọi mạng) và tin từ mạng
+/** Thẻ «Miễn phí» (bước 2): bảng dữ liệu khuyến mại đang có (đóng gói trong mã, không gọi mạng) và tin từ mạng
  *  trong khung thu gọn cuối thẻ. Bảng hiện cả khi công tắc tải tin tắt: công tắc chỉ quyết việc TẢI tin. */
 function TabKhuyenMai() {
   const km = read(kmAtom)

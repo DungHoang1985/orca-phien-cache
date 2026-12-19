@@ -378,11 +378,13 @@ test('«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; ki�
   await p.press({ type: 'Button', text: 'Lưu key' })
   await p.settled()
   const tt = () => p.findAll({ type: 'Badge' })[0].text
+  // Bảng xét «cùng ngày» theo giờ máy thật (Date.now()), không theo đồng hồ giả của worker: câu mong đợi phải tính
+  // cùng cách, không thì phép thử hỏng từ 20/12/2026 (gặp lúc qua nửa đêm, bước 2).
   assert.equal(tt(), 'Dùng được')
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
   assert.equal(tt(), 'Key không dùng được')
-  assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`))
+  assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000)}.`))
   tra = 200
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
@@ -403,7 +405,7 @@ test('worker với đồng hồ giả lùi 2 giờ sau «Thử key» bị 401: k
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
   assert.equal(p.findAll({ type: 'Badge' })[0].text, 'Key không dùng được')
-  assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`), 'nghỉ phải còn đủ 5 phút')
+  assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000)}.`), 'nghỉ phải còn đủ 5 phút')
 })
 
 test('bước 2: worker mới cài, mở «Nâng cao» → mọi chuỗi gợi ý đều TẮT «Cho sang nhà khác khi lỗi»', async () => {

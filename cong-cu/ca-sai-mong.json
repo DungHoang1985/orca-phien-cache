@@ -790,5 +790,9 @@
  ],
  "b2-17: kho khóa ở kiểm tra nhanh chỉ vàng": [
   "kiemNhanh: key, đường nội bộ, dự án — mỗi trạng thái một câu đúng"
+ ],
+ "b2-18: nhãn thẻ dài làm tràn 360 px": [
+  "nhãn thẻ đủ ngắn để thanh thẻ vừa 360 px (ảnh thật bước 2: thẻ cuối bị cắt)",
+  "bước 2: bốn thẻ đúng thứ tự, mở đầu ở «Key của tôi»; câu tổng nằm trên thanh thẻ"
  ]
 }

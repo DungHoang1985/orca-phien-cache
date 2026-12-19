@@ -15,7 +15,7 @@ async function moNangCao(p: TestPanel, muc: keyof typeof panelModule.MUC_NANG_CA
   await p.select({ type: 'Tabs' }, 'nang-cao')
   await p.toggle({ type: 'Collapsible', label: panelModule.MUC_NANG_CAO[muc] })
 }
-/** Mở khung «Tin khuyến mại mới từ mạng» ở thẻ «Key miễn phí». */
+/** Mở khung «Tin khuyến mại mới từ mạng» ở thẻ «Miễn phí». */
 async function moTin(p: TestPanel) {
   await p.select({ type: 'Tabs' }, 'km')
   await p.toggle({ type: 'Collapsible', label: 'Tin khuyến mại mới từ mạng' })
@@ -641,12 +641,12 @@ function nhanThe(p: TestPanel): string[] {
 
 test('bước 2: bốn thẻ đúng thứ tự, mở đầu ở «Key của tôi»; câu tổng nằm trên thanh thẻ', async () => {
   panel = await mount(panelModule, { host: host() })
-  assert.deepEqual(nhanThe(panel), ['Key của tôi', 'Key miễn phí', 'OpenCode', 'Nâng cao'])
+  assert.deepEqual(nhanThe(panel), ['Key', 'Miễn phí', 'OpenCode', 'Nâng cao'])
   assert.ok(panel.find({ type: 'Button', text: 'Lưu key' }), 'mở bảng không thấy ngay ô lưu key')
   const s = JSON.stringify(panel.tree())
   const iTong = s.indexOf('Bạn có 1 key')
   assert.ok(iTong >= 0 && iTong < s.indexOf('"Tabs"'), 'câu tổng không ở trên thanh thẻ')
-  // Thẻ khác vẫn thấy câu tổng (ở trên thanh thẻ, không nằm trong thẻ «Key của tôi»).
+  // Thẻ khác vẫn thấy câu tổng (ở trên thanh thẻ, không nằm trong thẻ «Key»).
   await panel.select({ type: 'Tabs' }, 'nang-cao')
   assert.ok(panel.find({ type: 'Callout', text: /^Bạn có 1 key/ }), 'sang thẻ khác mất câu tổng')
 })
@@ -714,7 +714,7 @@ test('kiemNhanh: key, đường nội bộ, dự án — mỗi trạng thái m�
   assert.ok(tot[0].chu.startsWith('Có 1 key dùng được') && tot[1].chu.includes('đang chạy'))
   assert.ok(tot[2].chu.includes('Bước 1'), 'dòng dự án không nói việc cần làm')
   assert.equal(kn([])[0].ok, false)
-  assert.ok(kn([])[0].chu.includes('«Key của tôi»'))
+  assert.ok(kn([])[0].chu.includes('«Key»'))
   assert.equal(kn([k('n', { nghiDen: den })])[0].ok, false, 'key đang nghỉ bị tính là dùng được ngay')
   assert.equal(kn([k('a')], cong, 'kho_khoa')[0].ok, false)
   assert.equal(kn([k('a')], cong, 'kho_khoa')[0].nang, true, 'kho bị khóa phải đỏ như câu tổng')
@@ -770,7 +770,7 @@ test('câu tổng (bước 2): mọi ca không nói «bên dưới»; chỉ đư
       const t = panelModule.cauTong({ khoa: null, keys }, c, NOW)
       assert.equal(/bên dưới/.test(`${t?.cau} ${t?.phu ?? ''}`), false, `câu tổng nói «bên dưới»: ${t?.cau} ${t?.phu}`)
     }
-  assert.ok(panelModule.cauTong({ khoa: null, keys: [] }, cong, NOW)?.phu?.includes('thẻ «Key của tôi»'))
+  assert.ok(panelModule.cauTong({ khoa: null, keys: [] }, cong, NOW)?.phu?.includes('thẻ «Key»'))
 })
 
 test('câu tổng (bước 2): mọi key đang nghỉ mà đường cho OpenCode chưa chạy → nói lỗi, không hứa «không cần làm gì»', () => {
@@ -799,4 +799,11 @@ test('Key miễn phí (bước 2): chưa có danh sách trang xấu thì nói tr
   await panel.select({ type: 'Tabs' }, 'km')
   assert.equal(panel.find({ type: 'Callout', text: /Một số link chưa mở được/ }), null)
   assert.ok(panel.findAll({ type: 'Button', text: 'Nguồn' }).every((b) => b.props.disabled !== true), 'đã có danh sách mà nút vẫn khóa')
+})
+
+test('nhãn thẻ đủ ngắn để thanh thẻ vừa 360 px (ảnh thật bước 2: thẻ cuối bị cắt)', () => {
+  const tong = panelModule.CAC_THE.reduce((n, t) => n + [...t.label].length, 0)
+  assert.ok(tong <= panelModule.TRAN_NHAN_THE, `nhãn thẻ dài ${tong} ký tự (trần ${panelModule.TRAN_NHAN_THE})`)
+  // Trần không được nới quá mức đã đo: 4 nhãn «Key của tôi», «Key miễn phí», «OpenCode», «Nâng cao» (39 ký tự) tràn.
+  assert.ok(panelModule.TRAN_NHAN_THE < 39)
 })

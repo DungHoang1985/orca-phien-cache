@@ -475,11 +475,12 @@ CA: list[tuple] = [
     ('b2-11: kiểm tra nhanh chỉ 2 dòng', 'plugin', K + 'panel.tsx', '{kiemNhanh(read(keysAtom), c).map(', '{kiemNhanh(read(keysAtom), c).slice(0, 2).map('),
     ('b2-12: Đổi token còn ở thẻ OpenCode', 'plugin', K + 'panel.tsx', '      <KhoiChep muc="json" nhan="Nội dung opencode.json"', '      <TabCong />\n      <KhoiChep muc="json" nhan="Nội dung opencode.json"'),
     # Phản biện Opus bước 2 (3 VỪA + NHẸ kho khóa)
-    ('b2-13: câu tổng chỉ «bên dưới»', 'plugin', K + 'panel.tsx', "phu: 'Thêm key đầu tiên ở thẻ «Key của tôi» (làm theo «Cách dùng»).' }", "phu: 'Làm theo «Cách dùng» bên dưới để thêm key đầu tiên.' }"),
+    ('b2-13: câu tổng chỉ «bên dưới»', 'plugin', K + 'panel.tsx', "phu: 'Thêm key đầu tiên ở thẻ «Key» (làm theo «Cách dùng»).' }", "phu: 'Làm theo «Cách dùng» bên dưới để thêm key đầu tiên.' }"),
     ('b2-14: câu tổng không nói cổng hỏng khi mọi key nghỉ', 'plugin', K + 'panel.tsx', '  const congHong = c && !c.dangNghe ?', '  const congHong = false ?'),
     ('b2-15: nút Nguồn không khóa khi sẽ bị từ chối', 'plugin', K + 'panel.tsx', ' disabled={!nguon.moDuoc}', ''),
     ('b2-16: không báo trước link chưa mở được', 'plugin', K + 'panel.tsx', '      {chuaXacMinh ? (', '      {false ? ('),
     ('b2-17: kho khóa ở kiểm tra nhanh chỉ vàng', 'plugin', K + 'panel.tsx', '      ? { ok: false, nang: true, chu: `Kho key', '      ? { ok: false, chu: `Kho key'),
+    ('b2-18: nhãn thẻ dài làm tràn 360 px', 'plugin', K + 'panel.tsx', "{ value: 'km', label: 'Miễn phí' }", "{ value: 'km', label: 'Key miễn phí' }"),
     ('p16-1: hạn tự hết nào cũng báo nha_429', 'plugin', K + 'cong.ts', 'lyDoNghi ?? this.maTuHet(u, den)', "lyDoNghi ?? 'nha_429'"),
     ('p16-2: chỉ trừ giờ hệ thống khi nạp', 'plugin', K + 'cong.ts', 't = Math.max(0, kdNay - kd0)\n', 't = Math.max(0, gNay - g0)\n'),
     ('p16-3: máy đã khởi động lại vẫn coi cùng phiên', 'plugin', K + 'cong.ts',
