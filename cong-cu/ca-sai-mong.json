@@ -775,5 +775,20 @@
  ],
  "b2-12: Đổi token còn ở thẻ OpenCode": [
   "bước 2: Cổng, Chuỗi, Nhà khác, tải tin và gỡ chặn chỉ ở «Nâng cao», trong khung thu gọn"
+ ],
+ "b2-13: câu tổng chỉ «bên dưới»": [
+  "câu tổng (bước 2): mọi ca không nói «bên dưới»; chỉ đường bằng tên thẻ"
+ ],
+ "b2-14: câu tổng không nói cổng hỏng khi mọi key nghỉ": [
+  "câu tổng (bước 2): mọi key đang nghỉ mà đường cho OpenCode chưa chạy → nói lỗi, không hứa «không cần làm gì»"
+ ],
+ "b2-15: nút Nguồn không khóa khi sẽ bị từ chối": [
+  "Key miễn phí (bước 2): chưa có danh sách trang xấu thì nói trước và khóa nút link sẽ bị từ chối; có danh sách thì mở được"
+ ],
+ "b2-16: không báo trước link chưa mở được": [
+  "Key miễn phí (bước 2): chưa có danh sách trang xấu thì nói trước và khóa nút link sẽ bị từ chối; có danh sách thì mở được"
+ ],
+ "b2-17: kho khóa ở kiểm tra nhanh chỉ vàng": [
+  "kiemNhanh: key, đường nội bộ, dự án — mỗi trạng thái một câu đúng"
  ]
 }

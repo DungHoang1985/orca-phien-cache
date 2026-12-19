@@ -256,7 +256,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
 
   /** Bản trạng thái cổng cũ trong bộ nhớ (NẶNG 5). */
   let trangThaiNho: unknown = null
-  /** Cổng trong Cài đặt của plugin (mặc định 3101); bảng hiện số này ở Bước 3 khi cổng chưa chạy. */
+  /** Cổng trong Cài đặt của plugin (mặc định 3101); bảng dùng số này cho lệnh chép ở thẻ «OpenCode» khi cổng chưa chạy. */
   const congCaiDat = async (): Promise<number> => {
     const n = tc.cong ?? Number((await orca.settings.get('congKeyApi').catch(() => 3101)) ?? 3101)
     return Number.isInteger(n) && n >= 0 && n <= 65535 ? n : 3101

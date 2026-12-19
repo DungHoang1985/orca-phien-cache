@@ -717,6 +717,9 @@ test('kiemNhanh: key, đường nội bộ, dự án — mỗi trạng thái m�
   assert.ok(kn([])[0].chu.includes('«Key của tôi»'))
   assert.equal(kn([k('n', { nghiDen: den })])[0].ok, false, 'key đang nghỉ bị tính là dùng được ngay')
   assert.equal(kn([k('a')], cong, 'kho_khoa')[0].ok, false)
+  assert.equal(kn([k('a')], cong, 'kho_khoa')[0].nang, true, 'kho bị khóa phải đỏ như câu tổng')
+  assert.equal(kn([k('a')], { ...cong, khoa: 'kho_khoa', dangNghe: false })[1].nang, true)
+  assert.equal(kn([])[0].nang, undefined)
   assert.equal(kn(null)[0].ok, null)
   assert.equal(kn([k('a')], null)[1].ok, null)
   const chuaChay = kn([k('a')], { ...cong, dangNghe: false, diaChi: null })[1]
@@ -753,4 +756,47 @@ test('chữ dẫn đường: «thẻ «…»» và «mục «…»» chỉ tới
   }
   assert.deepEqual(sai, [])
   assert.ok(dem >= 10, `quét được quá ít chỗ (${dem}): mẫu dò hỏng?`)
+})
+
+/** Phản biện bước 2 (VỪA): câu tổng nay hiện ở MỌI thẻ, nên không được chỉ «bên dưới» (bên dưới có thể là thẻ khác). */
+test('câu tổng (bước 2): mọi ca không nói «bên dưới»; chỉ đường bằng tên thẻ', () => {
+  const den = NOW + 5 * 60_000
+  const k = (id: string, them: Record<string, unknown> = {}) =>
+    ({ id, nha: 'groq', nhan: id, che: '…wxyz', bat: true, them: NOW, matKhoa: false, phanTram: null, so429: 0, luot: 1, maLoi: null, nghiDen: null, cham90: false, nghiVi: null, nghiModel: null, thuDuoc: true, ...them }) as any
+  const cong = { khoa: null, dangNghe: true, diaChi: '127.0.0.1:3101', loi: null, coToken: true, congCaiDat: 3101, luotHomNay: 0, nganSach: { key: 1, nha: 1, tong: 1 }, conTong: 1 } as any
+  const ca = [[], [k('t', { maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: den })], [k('o', { bat: false })], [k('x'), k('t', { maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: den })], [k('n', { nghiDen: den }), k('t', { maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: den })], [k('r', { maLoi: 'key_hong' }), k('t', { maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: den })]]
+  for (const keys of ca)
+    for (const c of [cong, { ...cong, dangNghe: false }, { ...cong, coToken: false }]) {
+      const t = panelModule.cauTong({ khoa: null, keys }, c, NOW)
+      assert.equal(/bên dưới/.test(`${t?.cau} ${t?.phu ?? ''}`), false, `câu tổng nói «bên dưới»: ${t?.cau} ${t?.phu}`)
+    }
+  assert.ok(panelModule.cauTong({ khoa: null, keys: [] }, cong, NOW)?.phu?.includes('thẻ «Key của tôi»'))
+})
+
+test('câu tổng (bước 2): mọi key đang nghỉ mà đường cho OpenCode chưa chạy → nói lỗi, không hứa «không cần làm gì»', () => {
+  const den = NOW + 5 * 60_000
+  const k = (id: string, them: Record<string, unknown> = {}) =>
+    ({ id, nha: 'groq', nhan: id, che: '…wxyz', bat: true, them: NOW, matKhoa: false, phanTram: null, so429: 0, luot: 1, maLoi: null, nghiDen: null, cham90: false, nghiVi: null, nghiModel: null, thuDuoc: true, ...them }) as any
+  const hong = { khoa: null, dangNghe: false, diaChi: null, loi: 'cong_dang_ban', coToken: true, congCaiDat: 3101, luotHomNay: 0, nganSach: { key: 1, nha: 1, tong: 1 }, conTong: 1 } as any
+  const nghi = panelModule.cauTong({ khoa: null, keys: [k('n', { nghiDen: den })] }, hong, NOW)
+  assert.ok(nghi?.phu?.includes('chương trình khác đang nghe'), `không nói lỗi cổng: ${nghi?.phu}`)
+  assert.equal(nghi?.phu?.includes('không cần làm gì'), false)
+  const thuLai = panelModule.cauTong({ khoa: null, keys: [k('r', { maLoi: 'key_hong' })] }, hong, NOW)
+  assert.ok(thuLai?.phu?.includes('chương trình khác đang nghe'), `chờ thử lại: không nói lỗi cổng: ${thuLai?.phu}`)
+  // Cổng chạy bình thường: vẫn hứa như cũ.
+  assert.ok(panelModule.cauTong({ khoa: null, keys: [k('n', { nghiDen: den })] }, { ...hong, dangNghe: true, loi: null }, NOW)?.phu?.includes('không cần làm gì'))
+})
+
+test('Key miễn phí (bước 2): chưa có danh sách trang xấu thì nói trước và khóa nút link sẽ bị từ chối; có danh sách thì mở được', async () => {
+  panel = await mount(panelModule, { host: host({ 'km.ds': { bat: false, tin: [], loc: trangThaiLocRong() } }, { 'keyApi.km.loc': trangThaiLocRong() }) })
+  await panel.select({ type: 'Tabs' }, 'km')
+  assert.ok(panel.find({ type: 'Callout', text: /bật công tắc «Tải tin khuyến mại»/ }), 'không nói trước vì sao link chưa mở được')
+  const nguon = panel.findAll({ type: 'Button', text: 'Nguồn' })
+  assert.ok(nguon.some((b) => b.props.disabled === true), 'nút «Nguồn» sẽ bị từ chối mà vẫn bấm được')
+  assert.ok(panel.find({ type: 'Text', text: /^Chưa mở được «Nguồn»: danh sách theo dõi chưa xác minh/ }))
+  panel.unmount()
+  panel = await mount(panelModule, { host: host() })
+  await panel.select({ type: 'Tabs' }, 'km')
+  assert.equal(panel.find({ type: 'Callout', text: /Một số link chưa mở được/ }), null)
+  assert.ok(panel.findAll({ type: 'Button', text: 'Nguồn' }).every((b) => b.props.disabled !== true), 'đã có danh sách mà nút vẫn khóa')
 })

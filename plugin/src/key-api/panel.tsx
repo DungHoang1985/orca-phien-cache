@@ -371,27 +371,30 @@ export function cauTong(
   if (!k) return null
   if (k.khoa || c?.khoa) return { tone: 'danger', cau: 'Kho key đang bị khóa: chưa dùng được key nào.', phu: chu(k.khoa ?? c?.khoa) }
   const ds = k.keys.filter((d) => !d.choXoa)
-  if (ds.length === 0) return { tone: 'danger', cau: 'Bạn chưa có key nào dùng được.', phu: 'Làm theo «Cách dùng» bên dưới để thêm key đầu tiên.' }
+  if (ds.length === 0) return { tone: 'danger', cau: 'Bạn chưa có key nào dùng được.', phu: 'Thêm key đầu tiên ở thẻ «Key của tôi» (làm theo «Cách dùng»).' }
   const m = ds.map((d) => ({ d, m: mauKey(d) }))
   const dung = m.filter((x) => dungNgay(x.d, x.m)).length
   const tuHoi = m.filter((x) => x.m.nhom === 'vang' && x.d.nghiDen)
   const canXuLy = m.filter((x) => x.m.nhom === 'do').length
   const thuLai = ds.filter(dangThuLai).length
   const n = ds.length
-  const xuLy = canXuLy ? ` ${canXuLy} key cần bạn xử lý (key có nhãn đỏ bên dưới).` : ''
+  const xuLy = canXuLy ? ` ${canXuLy} key cần bạn xử lý (key có nhãn đỏ ở thẻ «Key của tôi»).` : ''
   // Cổng nghe mà chưa có token: nhắc cả khi mọi key đang nghỉ, không chỉ hứa «bạn không cần làm gì» (phản biện PR #12).
   const thieuToken = c && c.dangNghe && !c.coToken ? ` Chưa có token nội bộ cho OpenCode: ${DOI_TOKEN}.` : ''
+  // Câu tổng hiện ở MỌI thẻ (bước 2): lỗi cổng phải nói ở đây cả khi mọi key đang nghỉ, không chỉ hứa «bạn không cần
+  // làm gì» (phản biện bước 2: dòng «Cổng chưa chạy» ở thẻ Key cũ đã bỏ).
+  const congHong = c && !c.dangNghe ? ` Đường cho OpenCode chưa chạy: ${c.loi ? chu(c.loi) : 'mở thẻ «Nâng cao», mục «Đường nội bộ cho OpenCode» để xem lý do.'}` : ''
   if (dung === 0 && tuHoi.length === 0 && thuLai > 0)
-    return { tone: 'warning', cau: `Bạn có ${n} key, chưa chắc key nào dùng được.`, phu: `${thuLai} key vừa hết giờ nghỉ sau khi bị từ chối: lượt gọi kế tiếp sẽ thử lại.${xuLy}${thieuToken}` }
+    return { tone: 'warning', cau: `Bạn có ${n} key, chưa chắc key nào dùng được.`, phu: `${thuLai} key vừa hết giờ nghỉ sau khi bị từ chối: lượt gọi kế tiếp sẽ thử lại.${xuLy}${thieuToken}${congHong}` }
   if (dung === 0 && tuHoi.length === 0)
     return {
       tone: 'danger',
       cau: `Bạn có ${n} key nhưng chưa key nào dùng được.`,
-      phu: canXuLy ? 'Xem các key có nhãn đỏ bên dưới: mỗi key nói cách xử lý.' : 'Các key đang tạm tắt: bấm «Bật lại» ở khung của key.'
+      phu: canXuLy ? 'Xem các key có nhãn đỏ ở thẻ «Key của tôi»: mỗi key nói cách xử lý.' : 'Các key đang tạm tắt: bấm «Bật lại» ở khung của key (thẻ «Key của tôi»).'
     }
   if (dung === 0) {
     const som = Math.min(...tuHoi.map((x) => x.d.nghiDen as number))
-    return { tone: 'warning', cau: `Bạn có ${n} key, tạm thời chưa key nào dùng được.`, phu: `Key sớm nhất tự dùng lại lúc ${gioDungLai(som, now)}, bạn không cần làm gì.${xuLy}${thieuToken}` }
+    return { tone: 'warning', cau: `Bạn có ${n} key, tạm thời chưa key nào dùng được.`, phu: `Key sớm nhất tự dùng lại lúc ${gioDungLai(som, now)}${congHong ? '.' : ', bạn không cần làm gì.'}${xuLy}${thieuToken}${congHong}` }
   }
   const dau = `Bạn có ${n} key, ${dung} key đang dùng được.`
   if (c && !c.dangNghe)
@@ -529,7 +532,7 @@ function HuongDan() {
 }
 
 /** Một dòng «kiểm tra nhanh» ở thẻ OpenCode: `ok` true ✓, false ! (cần làm), null ? (chưa biết). */
-export type DongKiem = { ok: boolean | null; chu: string }
+export type DongKiem = { ok: boolean | null; chu: string; /** đỏ (kho bị khóa, cùng màu câu tổng); không có: vàng */ nang?: boolean }
 
 /** Kiểm tra nhanh 3 dòng (DE-XUAT.md §4.3): có key dùng được · đường nội bộ đang chạy · đã cài vào dự án chưa.
  *  Dòng 3 chưa kiểm được tự động (cài tự động là bước 6), nên luôn là «chưa biết» kèm việc cần làm. */
@@ -539,14 +542,14 @@ export function kiemNhanh(k: { khoa: string | null; keys: DongKey[] } | null, c:
   const dongKey: DongKiem = !k
     ? { ok: null, chu: 'Chưa đọc được danh sách key.' }
     : k.khoa
-      ? { ok: false, chu: `Kho key đang bị khóa: ${chu(k.khoa)}` }
+      ? { ok: false, nang: true, chu: `Kho key đang bị khóa: ${chu(k.khoa)}` }
       : dung
         ? { ok: true, chu: `Có ${dung} key dùng được.` }
-        : { ok: false, chu: ds.length ? 'Chưa key nào dùng được ngay: câu ở đầu bảng nói lý do và giờ dùng lại.' : 'Chưa có key: thêm key ở thẻ «Key của tôi».' }
+        : { ok: false, chu: ds.length ? 'Chưa key nào dùng được ngay: câu ở đầu bảng nói lý do.' : 'Chưa có key: thêm key ở thẻ «Key của tôi».' }
   const dongCong: DongKiem = !c
     ? { ok: null, chu: 'Chưa đọc được trạng thái đường nội bộ.' }
     : c.khoa
-      ? { ok: false, chu: 'Đường nội bộ cho OpenCode chưa chạy vì kho key đang bị khóa.' }
+      ? { ok: false, nang: true, chu: 'Đường nội bộ cho OpenCode chưa chạy vì kho key đang bị khóa.' }
       : !c.dangNghe
         ? {
             ok: false,
@@ -574,7 +577,7 @@ function TabOpenCode() {
       <Card title="Kiểm tra nhanh">
         <Stack gap="xs">
           {kiemNhanh(read(keysAtom), c).map((d, i) => (
-            <Text key={i} size="sm" tone={d.ok === true ? 'success' : d.ok === false ? 'warning' : undefined}>
+            <Text key={i} size="sm" tone={d.ok === true ? 'success' : d.ok === false ? (d.nang ? 'danger' : 'warning') : undefined}>
               {`${d.ok === true ? '✓' : d.ok === false ? '!' : '?'} ${d.chu}`}
             </Text>
           ))}
@@ -994,17 +997,28 @@ function tenMay(url: string): string {
 const MAU_TONE: Record<string, Tone> = { do: 'danger', vang: 'warning', xanh: 'success' }
 
 /** Bảng «API miễn phí / khuyến mại» (Muse nghiên cứu, có ngày kiểm và link nguồn). Dữ liệu cũ quá 14 ngày: «cần cập nhật». */
-function BangApiMienPhi({ now }: { now: number }) {
+function BangApiMienPhi({ now, loc, bat }: { now: number; loc: TrangThaiLoc; bat: boolean }) {
   const cu = KM_DU_LIEU.filter((m) => canCapNhat(m.checked_at, now)).length
+  // Bảng hiện cả khi tắt tải tin (bước 2), mà link ngoài trang chính chủ chỉ mở được khi danh sách theo dõi đã xác minh:
+  // nói trước trên bảng và khóa nút sẽ bị từ chối (phản biện bước 2, VỪA). Lúc bấm, moLink vẫn xét lại.
+  const chuaXacMinh = !!loc.watchLoi || !loc.watch
   return (
     <Stack gap="xs">
       <Text size="sm" muted>
         {`Nhà cho dùng AI miễn phí hoặc tặng tín dụng (${KM_DU_LIEU.length} nhà), tra trên web, ngày kiểm ghi ở từng nhà. Số liệu có thể đã đổi: bấm «Nguồn» xem lại trước khi đăng ký.`}
       </Text>
+      {chuaXacMinh ? (
+        <Callout tone="neutral" title="Một số link chưa mở được">
+          {`Link không phải trang chính chủ (phần lớn nút «Nguồn», vài nút «Đăng ký») chỉ mở được sau khi plugin tải danh sách trang xấu: ${bat ? 'bấm «Kiểm ngay» ở thẻ «Nâng cao», mục «Tin khuyến mại và chặn tên miền».' : 'bật công tắc «Tải tin khuyến mại» trong Cài đặt của plugin.'}`}
+        </Callout>
+      ) : null}
       {cu ? <Callout tone="warning" title="Cần cập nhật">{`${cu}/${KM_DU_LIEU.length} mục kiểm đã quá ${KM_CU_SAU_NGAY} ngày: số liệu có thể đã đổi.`}</Callout> : null}
       {KM_DU_LIEU.map((m) => {
         const tuoi = tuoiNgay(m.checked_at, now)
         const canCN = canCapNhat(m.checked_at, now)
+        const nguon = xepMau(m.source_url, loc, now)
+        const dangKy = xepMau(m.signup_url, loc, now)
+        const khoa = [!nguon.moDuoc ? `«Nguồn»: ${chu(nguon.lyDo)}` : '', !dangKy.moDuoc ? `«Đăng ký»: ${chu(dangKy.lyDo)}` : ''].filter(Boolean)
         return (
           <Card key={m.provider} title={m.provider} description={`${LOAI_KM_CHU[loaiHienThi(m, now)] ?? m.kind} · kiểm ${m.checked_at}${canCN ? ' · cần cập nhật' : tuoi !== null ? ` (${tuoi} ngày trước)` : ''}`}>
             <Stack gap="xs">
@@ -1014,14 +1028,15 @@ function BangApiMienPhi({ now }: { now: number }) {
               {m.expires ? <Text size="sm" muted>{`Hạn: ${m.expires}`}</Text> : null}
               {canCN ? <Badge tone="warning">cần cập nhật</Badge> : null}
               <Row gap="xs">
-                <Button size="sm" icon="open-external" variant="outline" onPress={() => moLink(m.source_url)}>
+                <Button size="sm" icon="open-external" variant="outline" disabled={!nguon.moDuoc} onPress={() => moLink(m.source_url)}>
                   Nguồn
                 </Button>
-                <Button size="sm" icon="open-external" variant="ghost" onPress={() => moLink(m.signup_url)}>
+                <Button size="sm" icon="open-external" variant="ghost" disabled={!dangKy.moDuoc} onPress={() => moLink(m.signup_url)}>
                   Đăng ký
                 </Button>
               </Row>
               <Text size="sm" muted>{`Nguồn ở: ${tenMay(m.source_url)}`}</Text>
+              {khoa.length ? <Text size="sm" muted>{`Chưa mở được ${khoa.join('; ')}.`}</Text> : null}
             </Stack>
           </Card>
         )
@@ -1075,7 +1090,7 @@ function TabKhuyenMai() {
   const now = Date.now()
   return (
     <Stack gap="sm">
-      <BangApiMienPhi now={now} />
+      <BangApiMienPhi now={now} loc={loc} bat={!!km?.bat} />
       <Collapsible title="Tin khuyến mại mới từ mạng" description="Chưa kiểm, chỉ để tham khảo" open={read(tinMo)} onChange={(v) => set(tinMo, v)}>
         <Stack gap="xs">
           {!km ? <Text muted>Đang tải…</Text> : null}
