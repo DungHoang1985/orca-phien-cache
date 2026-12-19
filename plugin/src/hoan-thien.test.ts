@@ -204,6 +204,7 @@ test('luật: lượt cuối bị dừng giữa việc thì không gửi (không
 })
 
 function lamAmGia(dl: Partial<DuLieuPhien>) {
+  let hoi = 0
   const kho = new Map<string, unknown>()
   const gui: string[] = []
   const p: PhuThuoc = {
@@ -221,7 +222,7 @@ function lamAmGia(dl: Partial<DuLieuPhien>) {
       ttl: '1h',
       ...dl
     }),
-    danhBa: async () => [{ sessionId: 's1', terminalId: null, state: 'done' }],
+    danhBa: async () => (hoi++, [{ sessionId: 's1', terminalId: null, state: 'done' }]),
     xemChat: async () => ({ kind: 'chat', places: [{ state: 'done' }] }),
     gui: async (id) => {
       gui.push(id)
@@ -230,7 +231,7 @@ function lamAmGia(dl: Partial<DuLieuPhien>) {
     hen: () => {},
     log: () => {}
   }
-  return { la: new LamAm(p), kho, gui }
+  return { la: new LamAm(p), kho, gui, hoi: () => hoi }
 }
 
 test('bảng: không cho bật làm ấm phiên điều phối', async () => {
@@ -258,6 +259,7 @@ test('worker: dừng giữa việc thì không gửi; hết dừng thì gửi', 
   await a.la.nhoIdOrca('s1', 'orca-1') // cặp đã xác minh: chỉ cờ dừng giữa việc còn chặn
   await a.la.xet()
   assert.deepEqual(a.gui, [])
+  assert.equal(a.hoi(), 0) // luật chặn ngay ở bước xét, không đi tới cổng hỏi Orca
   const b = lamAmGia({ dungGiua: false })
   b.kho.set('lamAm.phien', { s1: { bat: true, daGui: [] } })
   b.kho.set('lamAm.idOrca', { s1: 'orca-1' })

@@ -84,11 +84,14 @@ function dung(o: TuyChon = {}) {
 
 const bat = (du: Record<string, unknown>, sid = 's1') => (du[KHOA_LAM_AM] as any)[sid]?.bat
 
-test('khóa tổng đóng: không bao giờ gửi, chỉ ghi "đang khóa"; không bật được từ bảng', async () => {
-  const { la, daGui, nhatKy } = dung({ mo: false })
+test('khóa tổng đóng: không bao giờ gửi, chỉ ghi "đang khóa"; không hỏi Orca; không bật được từ bảng', async () => {
+  let hoi = 0
+  const { la, daGui, nhatKy } = dung({ mo: false, danhBa: async () => (hoi++, [{ sessionId: 's1', terminalId: null, state: 'done' }]) })
   await la.xet()
   assert.equal(daGui.length, 0)
-  assert.ok(nhatKy.some((x) => x.includes('đang khóa')))
+  // Chặn ngay ở bước xét (lớp đầu), không đi tới cổng: không hỏi Orca, nhật ký đúng câu «đang khóa».
+  assert.equal(hoi, 0)
+  assert.ok(nhatKy.includes('[lamAm] đến lượt du-an nhưng đang khóa'))
   assert.equal((await la.dat('s1', true)).ok, false)
 })
 
