@@ -175,7 +175,8 @@ test('mọi tệp kiểm có dựng worker đều chỉ tệp sap-nguoi.json và
   for (const f of await fs.readdir(src)) {
     if (!/\.test\.tsx?$/.test(f)) continue
     const s = await fs.readFile(path.join(src, f), 'utf8')
-    if (/\bmountWorker\b/.test(s) && /['"]\.\/worker['"]/.test(s) && !/process\.env\.PHIEN_CACHE_SAP_NGUOI\s*=/.test(s)) sai.push(f)
+    // Dòng trả lại biến cũ (`= cu`) không tính: phải có dòng trỏ biến vào chỗ tạm (ca cố ý sai lọt trên CI 20/12/2026).
+    if (/\bmountWorker\b/.test(s) && /['"]\.\/worker['"]/.test(s) && !/process\.env\.PHIEN_CACHE_SAP_NGUOI\s*=\s*(?!cu\b)\S/.test(s)) sai.push(f)
   }
   assert.deepEqual(sai, [])
 })
