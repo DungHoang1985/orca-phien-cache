@@ -1,6 +1,6 @@
 import { test, type TestContext } from 'node:test'
 // Phép kiểm GĐ0 trên dữ liệu giả (không dùng nhật ký thật).
-import { promises as fs } from 'node:fs'
+import { mkdtempSync, realpathSync, promises as fs } from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { assert, mockHost, mountWorker } from 'orca/testing'
@@ -10,8 +10,9 @@ import * as main from './worker'
 const BI_MAT = 'NOI-DUNG-BI-MAT-KHONG-DUOC-LO'
 
 async function taoGoc(ctx: TestContext): Promise<Roots> {
-  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'gd0-'))
-  ctx.after(() => fs.rm(base, { recursive: true, force: true, maxRetries: 3 }))
+  // Đồng bộ: không có khoảng await giữa tạo thư mục và đăng ký dọn (kiểm mù Duet PR #15).
+  const base = mkdtempSync(path.join(realpathSync(os.tmpdir()), 'gd0-'))
+  ctx.after(() => fs.rm(base, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }))
   const home = path.join(base, 'home')
   const appData = path.join(base, 'appdata')
   const claudeDir = path.join(home, '.claude', 'projects', 'D--du-an')

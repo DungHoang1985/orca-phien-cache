@@ -63,7 +63,7 @@ def chay(cmd, env=None, mong=0):
     log = p.stdout + p.stderr
     tom = [s for s in log.splitlines() if re.search(r'(tests |pass |fail |cancelled |skipped |duration_ms |Ran \d+ tests|^OK)', s)]
     print(Path(cmd[0]).name, 'exit=' + str(p.returncode), ' | '.join(tom[-7:]), flush=True)
-    if p.returncode != mong:
+    if mong is not None and p.returncode != mong:
         raise AssertionError(log[-8000:])
     return log
 
@@ -141,6 +141,24 @@ def hoi_quy(orca, luot, bash=None):
                        dict(env, FAIL_FIXTURE='1'), mong=1)
             assert re.search(r'fail 2\b', log) and re.search(r'cancelled 0\b', log), log[-3000:]
             kiem_trong()
+        # Ca cố ý sai: helper đăng ký dọn TRỄ (sau khi setup đã chạy) thì lượt lỗi setup phải để sót
+        # và kiem_trong phải bắt được; không bắt được là phép kiểm hở (kiểm mù Duet PR #15).
+        goc = (REPO / 'plugin/src/thu-muc-tam.ts').read_text(encoding='utf-8')
+        assert goc.count('t.after(don)') == 1, 'thu-muc-tam.ts đổi dạng: sửa ca cố ý sai'
+        tre = base / 'thu-muc-tam-tre.ts'
+        tre.write_text(goc.replace('t.after(don)', 'setTimeout(() => { try { t.after(don) } catch {} }, 300)'),
+                       encoding='utf-8')
+        fixture_tre = base / 'cleanup-tre.test.mts'
+        fixture_tre.write_text(FIXTURE.replace('HELPER', json.dumps(tre.as_uri())), encoding='utf-8')
+        chay([shutil.which('node'), '--test', '--test-reporter=spec', str(fixture_tre)],
+             dict(env, FAIL_FIXTURE='1'), mong=None)
+        sot = list(roots.iterdir())
+        if not sot:
+            raise AssertionError('Ca cố ý sai «đăng ký dọn trễ» KHÔNG bị bắt: phép kiểm hở')
+        print(f'Ca cố ý sai (đăng ký dọn trễ): bị bắt, sót {len(sot)} thư mục', flush=True)
+        for p in sot:  # chỉ trong roots do trình đo này sở hữu
+            shutil.rmtree(p)
+        kiem_trong()
         if bash:
             # Lỗi sao chép setup và lỗi đối chứng: EXIT phải dọn cả hai.
             fake_bin = base / 'bin'
