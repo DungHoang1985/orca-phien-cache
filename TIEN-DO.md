@@ -5,8 +5,8 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
-## BÀN GIAO 19/12/2026 17:40 — PR #9 vòng 3: sửa theo xác nhận hẹp 2 (Codex) + soát bảo mật (Duet) (task_11f8d01fe3cd)
-Viết 19/12/2026 17:40 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+## BÀN GIAO 19/12/2026 17:30 — PR #9 vòng 3: sửa theo xác nhận hẹp 2 (Codex) + soát bảo mật (Duet) (task_11f8d01fe3cd)
+Viết 19/12/2026 17:30 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
 Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
 - Mọi ứng viên nghỉ: mã, nhà, giờ thử lại lấy từ MỘT ứng viên (tự hết nghỉ trước, rồi hạn sớm nhất); đã gọi thì mọi trường lấy từ ứng viên gọi cuối.
 - `vua_duoc`: bảng và cổng dùng chung `phanLoaiTuChoi`; cổng trả 503 `vua_duoc`. Chuyển dạng bản thử 06635c7 suy lý do từ `nghi`.
