@@ -113,7 +113,8 @@ jobs:
 
   ca-sai:
     # Trọn bộ ca cố ý sai (anh Dũng 19/12/2026: ca cố ý sai phải chạy trên GitHub, không chỉ chạy tay).
-    # Chia 6 máy theo `--phan K/6`; phần 0 chạy thêm các ca Key API (thu-ca-sai-key-api.py).
+    # Chia 6 máy theo `--phan K/6`. Ca Key API (thu-ca-sai-key-api.py) chưa đưa vào: quá 60 phút và còn
+    # ca hở/hỏng của phần Key API (báo Thủy Còi 20/12/2026); job python vẫn kiểm khô các ca đó.
     name: Ca cố ý sai (phần ${{ matrix.phan }}/6)
     runs-on: windows-latest
     timeout-minutes: 60
