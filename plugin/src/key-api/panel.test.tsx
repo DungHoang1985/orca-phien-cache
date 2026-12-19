@@ -158,6 +158,32 @@ test('điểm 13: thêm model nhà B vào chuỗi rồi bật dự phòng: chuoi
   assert.deepEqual(nhan.at(-1), { ten: 'chuoi.dat', input: { ten: 'mac-dinh', dich: ['openrouter/m:free', 'groq/llama'], nhomDuPhong: null } })
 })
 
+test('chọn model thứ hai trong ba, thêm vào chuỗi, bấm thêm lần nữa không chọn lại: không gửi trùng model vừa thêm', async () => {
+  const chuoi = { dich: ['openrouter/m:free'], nhomDuPhong: null as string[] | null }
+  const nhan: string[][] = []
+  const h = host({
+    'chuoi.ds': () => ({
+      models: ['openrouter/m:free', 'groq/a', 'groq/b', 'groq/c'].map((dich) => ({ dich, bat: true })),
+      chuoi: { 'mac-dinh': { ...chuoi, dich: [...chuoi.dich] } },
+      nha: [{ id: 'groq', ten: 'Groq', trungGian: false, linkKey: 'https://console.groq.com/keys' }]
+    }),
+    'chuoi.dat': (input: { dich: string[] }) => {
+      nhan.push(input.dich)
+      chuoi.dich = input.dich
+      return { ok: true }
+    }
+  })
+  panel = await mount(panelModule, { host: h })
+  await panel.select({ type: 'Tabs' }, 'chuoi')
+  await panel.select({ label: 'Thêm model vào chuoi:mac-dinh' }, 'groq/b')
+  await panel.press({ type: 'Button', text: 'Thêm vào chuỗi' })
+  assert.deepEqual(nhan.at(-1), ['openrouter/m:free', 'groq/b'])
+  await panel.press({ type: 'Button', text: 'Thêm vào chuỗi' })
+  assert.deepEqual(nhan.at(-1), ['openrouter/m:free', 'groq/b', 'groq/a'], 'lần hai phải lấy model đầu còn lại, không gửi lại groq/b')
+  assert.equal(panelModule.chonHopLe('x', [{ value: 'a' }]), 'a')
+  assert.equal(panelModule.chonHopLe('a', [{ value: 'b' }, { value: 'a' }]), 'a')
+})
+
 test('điểm 13: bật dự phòng gửi nhóm nhận gồm mọi nhà trong chuỗi; bỏ một nhà khỏi nhóm', async () => {
   const { h, nhan } = hostGhi({
     'chuoi.ds': {

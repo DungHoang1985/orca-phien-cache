@@ -114,6 +114,7 @@ export const MA_CHU: Record<string, string> = {
   chep_loi: 'Chưa chép được vào clipboard: bôi đen chữ trong khung rồi bấm Ctrl+C.',
   key_hong: 'Key bị từ chối (401/403): chép lại key ở trang của nhà cung cấp; key sai thì xóa rồi lưu key mới.',
   nha_429: 'Nhà cung cấp báo hết hạn mức (429).',
+  vua_duoc: 'Key đang nghỉ nốt sau một lượt bị từ chối, nhưng lượt khác vừa gọi được: tự dùng lại khi hết nghỉ, không cần làm gì.',
   nha_402: 'Nhà cung cấp báo cần thanh toán (402).',
   nha_5xx: 'Nhà cung cấp lỗi.',
   chuyen_huong: 'Nhà cung cấp chuyển hướng: đã chặn, không đi theo.',
@@ -314,6 +315,12 @@ function mauKey(d: DongKey): { tone: Tone; chu: string; them?: string } {
   if (d.nghiModel) return { tone: 'warning', chu: 'dùng được', them: `${d.nghiModel.so} model bị cấm với key này, thử lại lúc ${gioDungLai(d.nghiModel.den)}; model khác vẫn chạy.` }
   if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { tone: 'warning', chu: 'chờ thử lại', them: 'Đã hết thời gian nghỉ: lượt gọi kế tiếp sẽ thử lại key này.' }
   return { tone: 'success', chu: 'dùng được' }
+}
+
+/** Lựa chọn của ô «Thêm model vào chuỗi»: giá trị đã chọn nếu còn trong danh sách, không thì mục đầu. Ô chọn và nút
+ *  dùng CHUNG, nên model vừa thêm (đã rời danh sách) không bị gửi lại. */
+export function chonHopLe(daChon: string | undefined, ds: readonly { value: string }[]): string {
+  return daChon !== undefined && ds.some((x) => x.value === daChon) ? daChon : ds[0].value
 }
 
 /** Giờ dùng lại theo giờ máy: «14:05», khác ngày thì «14:05 ngày 20/12». */
@@ -765,8 +772,8 @@ function TabChuoi() {
               ))}
               {conLai.length ? (
                 <Row gap="xs">
-                  <Select label={`Thêm model vào chuoi:${ten}`} value={read(themDichNhap)[ten] ?? conLai[0].value} options={conLai} onChange={(v) => set(themDichNhap, { ...read(themDichNhap), [ten]: v })} />
-                  <Button size="sm" onPress={() => datChuoi(ten, [...c.dich, read(themDichNhap)[ten] ?? conLai[0].value], c.nhomDuPhong, 'Đã thêm vào chuỗi.')}>
+                  <Select label={`Thêm model vào chuoi:${ten}`} value={chonHopLe(read(themDichNhap)[ten], conLai)} options={conLai} onChange={(v) => set(themDichNhap, { ...read(themDichNhap), [ten]: v })} />
+                  <Button size="sm" onPress={() => datChuoi(ten, [...c.dich, chonHopLe(read(themDichNhap)[ten], conLai)], c.nhomDuPhong, 'Đã thêm vào chuỗi.')}>
                     Thêm vào chuỗi
                   </Button>
                 </Row>
