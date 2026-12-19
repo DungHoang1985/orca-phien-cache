@@ -13,20 +13,24 @@ def git(d, *a):
 
 
 class KieuDong(unittest.TestCase):
-    def chay(self, ghi, autocrlf='false'):
+    # Thư mục con KHÔNG đặt tên «con»: CON là tên thiết bị dành riêng của Windows.
+    def chay(self, ghi, autocrlf='false', doi_ten=None, cwd_con=False):
         with tempfile.TemporaryDirectory() as d:
             git(d, 'init', '-q')
             git(d, 'config', 'core.autocrlf', 'false')
-            for ten, b in (('crlf.ts', b'a\r\nb\r\n'), ('lf.ts', b'a\nb\n')):
+            os.mkdir(os.path.join(d, 'thu'))
+            for ten, b in (('crlf.ts', b'a\r\nb\r\n'), ('lf.ts', b'a\nb\n'), ('thu/dai.ts', b'mot\r\nhai\r\nba\r\nbon\r\nnam\r\n')):
                 with open(os.path.join(d, ten), 'wb') as f:
                     f.write(b)
             git(d, 'add', '.')
             git(d, 'commit', '-qm', 'goc')
             git(d, 'config', 'core.autocrlf', autocrlf)
+            if doi_ten:
+                git(d, 'mv', *doi_ten)
             for ten, b in ghi.items():
                 with open(os.path.join(d, ten), 'wb') as f:
                     f.write(b)
-            r = subprocess.run([sys.executable, '-I', KIEM, 'HEAD'], cwd=d, capture_output=True, text=True, encoding='utf-8')
+            r = subprocess.run([sys.executable, '-I', KIEM, 'HEAD'], cwd=os.path.join(d, 'thu') if cwd_con else d, capture_output=True, text=True, encoding='utf-8')
             return r.returncode, r.stdout
 
     def test_sua_giu_kieu_thi_dat(self):
@@ -41,6 +45,20 @@ class KieuDong(unittest.TestCase):
     def test_tep_autocrlf_lay_ra_crlf_khong_phai_lat(self):  # tệp gốc kho: git tự đổi khi lưu
         ma, ra = self.chay({'lf.ts': b'a\r\nc\r\n'}, autocrlf='true')
         self.assertEqual(ma, 0, ra)
+
+    def test_crlf_da_luu_autocrlf_true_giu_crlf_thi_dat(self):  # báo sai cũ (phản biện 19/12/2026)
+        ma, ra = self.chay({'crlf.ts': b'a\r\nc\r\n'}, autocrlf='true')
+        self.assertEqual(ma, 0, ra)
+
+    def test_doi_ten_kem_lat_thi_truot(self):
+        ma, ra = self.chay({'thu/moi.ts': b'mot\nhai\nba\nbon\nsau\n'}, doi_ten=('thu/dai.ts', 'thu/moi.ts'))
+        self.assertEqual(ma, 1, ra)
+        self.assertIn('thu/moi.ts: crlf -> lf', ra)
+
+    def test_chay_tu_thu_muc_con(self):
+        ma, ra = self.chay({'crlf.ts': b'a\nc\n'}, cwd_con=True)
+        self.assertEqual(ma, 1, ra)
+        self.assertIn('crlf.ts: crlf -> lf', ra)
 
     def test_lf_thanh_tron_thi_truot(self):
         ma, ra = self.chay({'lf.ts': b'a\r\nc\n'})

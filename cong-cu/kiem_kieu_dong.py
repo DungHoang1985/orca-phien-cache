@@ -1,14 +1,22 @@
 """Chặn đổi kiểu xuống dòng (CRLF <-> LF) của tệp đã có trong kho.
 
-Kho dùng `* -text` (không tự đổi), nhiều tệp nguồn là CRLF. Sửa bằng `sed -i` hay Python chế độ văn
-bản trên Windows từng lật cả tệp sang LF (gặp hai lần ngày 19/12/2026), làm diff phình cả tệp và
-ca cố ý sai khớp sai. Phép kiểm này so bản git sẽ lưu của từng tệp đã đổi với bản ở mốc so sánh.
+Kho dùng `* -text` (không tự đổi) ở plugin/, nhiều tệp nguồn là CRLF. Sửa bằng `sed -i` hay Python
+chế độ văn bản trên Windows từng lật cả tệp sang LF (gặp ba lần ngày 19/12/2026), làm diff phình
+cả tệp và ca cố ý sai khớp sai.
+
+Phép kiểm so bản git SẼ LƯU của từng tệp đã đổi (hoặc đổi tên) với bản ở mốc so sánh. Bản sẽ lưu
+dựng bằng `git add` vào một index TẠM (sao từ index thật): đúng mọi luật của git (autocrlf,
+.gitattributes, giữ CRLF khi bản trong index đã là CRLF), không đụng index thật. `git add` ghi
+object rời vào kho; `git gc` dọn sau.
 
 Dùng: python -I cong-cu/kiem_kieu_dong.py [mốc]   (mặc định: merge-base với origin/main)
-Thoát 0 khi không tệp nào bị lật kiểu, 1 khi có (in tên tệp).
+Chạy được từ thư mục con. Thoát 0 khi không tệp nào bị lật kiểu, 1 khi có (in tên tệp).
 """
+import os
+import shutil
 import subprocess
 import sys
+import tempfile
 
 
 def kieu(b: bytes) -> str:
@@ -19,30 +27,46 @@ def kieu(b: bytes) -> str:
     return 'crlf' if crlf else 'lf' if lf else 'rong'
 
 
-def git(*a: str) -> bytes:
-    return subprocess.run(['git', *a], capture_output=True, check=True).stdout
+def git(*a: str, env=None) -> bytes:
+    return subprocess.run(['git', *a], capture_output=True, check=True, env=env).stdout
 
 
 def main() -> int:
     sys.stdout.reconfigure(encoding='utf-8')
-    if len(sys.argv) > 1:
-        moc = sys.argv[1]
-    else:
-        moc = git('merge-base', 'HEAD', 'origin/main').decode().strip()
-    ten = [t for t in git('diff', '--name-only', '--diff-filter=M', '-z', moc).decode('utf-8').split('\0') if t]
+    os.chdir(git('rev-parse', '--show-toplevel').decode().strip())
+    moc = sys.argv[1] if len(sys.argv) > 1 else git('merge-base', 'HEAD', 'origin/main').decode().strip()
+    # -z --name-status -M: "M\0tên\0" hoặc "R<điểm>\0tên cũ\0tên mới\0".
+    tach = git('diff', '--name-status', '-M', '--diff-filter=MR', '-z', moc).decode('utf-8').split('\0')
+    cap = []  # (tên ở mốc, tên hiện tại)
+    i = 0
+    while i < len(tach) and tach[i]:
+        if tach[i].startswith('R'):
+            cap.append((tach[i + 1], tach[i + 2]))
+            i += 3
+        else:
+            cap.append((tach[i + 1], tach[i + 1]))
+            i += 2
     lat = []
-    for t in ten:
-        cu = kieu(git('show', f'{moc}:{t}'))
-        if cu not in ('crlf', 'lf'):
-            continue
-        # So bản git SẼ lưu (qua bộ lọc autocrlf/.gitattributes), không so tệp thô: tệp ở gốc kho được
-        # git tự đổi CRLF khi lấy ra, nên tệp thô CRLF chưa chắc là lật.
-        moi = kieu(git('cat-file', 'blob', git('hash-object', '-w', '--', t).decode().strip()))
-        if moi not in (cu, 'rong'):
-            lat.append(f'{t}: {cu} -> {moi}')
+    if cap:
+        tam = tempfile.mkdtemp()
+        try:
+            idx = os.path.join(tam, 'index')
+            shutil.copyfile(git('rev-parse', '--git-path', 'index').decode().strip(), idx)
+            env = {**os.environ, 'GIT_INDEX_FILE': idx}
+            git('add', '--', *[moi for _, moi in cap], env=env)
+            for cu_ten, moi in cap:
+                cu = kieu(git('show', f'{moc}:{cu_ten}'))
+                if cu not in ('crlf', 'lf'):
+                    continue
+                dong = git('ls-files', '-s', '--', moi, env=env).decode().split()
+                moi_kieu = kieu(git('cat-file', 'blob', dong[1]))
+                if moi_kieu not in (cu, 'rong'):
+                    lat.append(f'{moi}: {cu} -> {moi_kieu}')
+        finally:
+            shutil.rmtree(tam, ignore_errors=True)
     for x in lat:
         print('LẬT KIỂU XUỐNG DÒNG:', x)
-    print(f'kiểu xuống dòng: {len(ten)} tệp đã đổi, {len(lat)} tệp bị lật')
+    print(f'kiểu xuống dòng: {len(cap)} tệp đã đổi, {len(lat)} tệp bị lật')
     return 1 if lat else 0
 
 

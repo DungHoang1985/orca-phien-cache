@@ -8,6 +8,7 @@
 // giờ, tên workspace và mã; không ghi nội dung.
 // Khóa tổng: `mo` (= LAM_AM_MO) false thì KHÔNG BAO GIỜ gửi, chỉ ghi "đến lượt nhưng đang khóa".
 import { keHoach, lich, LOAI_DUOC_MO, TIN_LAM_AM, type BuocLamAm, type TrangThai } from './lam-am'
+import type { CongTac } from './protocol'
 
 export const KHOA_LAM_AM = 'lamAm.phien'
 export const KHOA_ID_ORCA = 'lamAm.idOrca'
@@ -252,6 +253,18 @@ export class LamAm {
     if (r.luc === undefined) return r
     const { id, khac } = await this.idGuiDuoc(sid)
     return id ? r : { lyDoKhong: khac ? LY_DO_CHUYEN_PHIEN : LY_DO_THIEU_ID }
+  }
+
+  /** Công tắc của một phiên cho bảng tổng và lối cho máy (một nguồn, có điều kiện id chat). */
+  async congTac(sid: string, tt: TrangLamAm | undefined): Promise<CongTac> {
+    const lt = await this.lanToiDu(sid, tt)
+    return {
+      bat: !!tt?.bat,
+      khoaLyDo: await this.lyDoKhoa(sid),
+      tatLyDo: tt?.bat ? null : (tt?.tatLyDo ?? null),
+      lanToi: lt.luc ?? null,
+      lyDoKhong: lt.lyDoKhong ?? null
+    }
   }
 
   async kiemSauGui(sid: string, workspaceId: string, tenWs: string): Promise<void> {

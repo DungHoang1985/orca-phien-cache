@@ -32,8 +32,6 @@ type Muc = {
   sessionId: string | null
   workspaceId: string
   tenWs: string
-  /** Đường thư mục của workspace (để kiểm CLAUDE.md có dòng quy tắc làm ấm). */
-  duongWs?: string
   /** Tên dự án (project của workspace; không có thì tên workspace): dùng để đặt tên phiên. */
   duAn?: string
   /** Workspace ở máy khác hay trong WSL: không đọc được nhật ký. */
@@ -54,6 +52,8 @@ type Muc = {
   dieuPhoi?: boolean
   /** Tệp đã quét cả tệp tìm lệnh giao việc (quetDieuPhoi); khác tệp hiện tại là chưa quét. */
   quetTep?: string
+  /** Số lần quét cả tệp lỗi liên tiếp và giờ lần lỗi cuối (giãn cách quét lại). */
+  quetLoi?: { n: number; luc: number }
   /** Lượt cuối bị dừng giữa việc (xem KetQuaDoc.dungGiua). */
   dungGiua?: boolean
   loiDoc?: string
@@ -65,6 +65,9 @@ type Muc = {
 
 /** Chưa thấy tệp thì bấy lâu mới quét thư mục lại. */
 export const TIM_LAI_MS = 2 * 60_000
+/** Quét cả tệp lỗi: chờ 20 giây × 2^(lần lỗi − 1) rồi mới quét lại, tối đa 10 phút. */
+export const QUET_LOI_CHO_MS = 20_000
+export const QUET_LOI_TOI_DA_MS = 10 * 60_000
 /** Phiên mới thấy trong khoảng này thì tìm tệp ở mọi chu kỳ. */
 export const MOI_THAY_MS = 3 * 60_000
 const LOI_TAM = new Set(['EBUSY', 'EPERM', 'EACCES', 'EAGAIN', 'EMFILE'])
@@ -172,7 +175,6 @@ export class TheoDoi {
         const cu = this.muc.get(khoa)
         if (cu) {
           cu.duAn = w.project || w.name
-          cu.duongWs = w.path
           cu.trangThai = a.state
           cu.doiLuc = a.stateStartedAt
           cu.tenWs = w.name
@@ -184,7 +186,6 @@ export class TheoDoi {
             workspaceId: w.id,
             tenWs: w.name,
             duAn: w.project || w.name,
-            duongWs: w.path,
             xa,
             trangThai: a.state,
             doiLuc: a.stateStartedAt,
@@ -234,6 +235,7 @@ export class TheoDoi {
         m.nho = {}
         // Tệp bị ghi lại (cùng đường dẫn): phải quét cả tệp lại tìm lệnh giao việc (Codex review gd5 lần 2).
         m.quetTep = undefined
+        m.quetLoi = undefined
       }
       m.viTri = r.viTri
       // Không có chữ mới vẫn đi tiếp xuống phần quét cả tệp: lần quét trước lỗi thì phải quét lại,
@@ -247,15 +249,18 @@ export class TheoDoi {
       }
       // Phần đuôi không thấy lệnh giao việc: quét cả tệp một lần (Codex review gd5). Lỗi thì để
       // lần sau quét lại; trong lúc chưa quét xong, luật làm ấm không gửi (chuaRoDieuPhoi).
-      if (!m.dieuPhoi && m.quetTep !== m.file) {
+      const cho = m.quetLoi ? Math.min(QUET_LOI_CHO_MS * 2 ** (m.quetLoi.n - 1), QUET_LOI_TOI_DA_MS) : 0
+      if (!m.dieuPhoi && m.quetTep !== m.file && (!m.quetLoi || this.now() - m.quetLoi.luc >= cho)) {
         const tep = m.file!
         const loai = m.agent
         const co = (d: string) => !!(loai === 'claude' ? docClaude(d) : loai === 'codex' ? docCodex(d, {}) : docAntigravity(d)).dieuPhoi
         try {
           if (await this.quet(tep, co)) m.dieuPhoi = true
           m.quetTep = tep
+          m.quetLoi = undefined
         } catch {
-          /* tệp đang bị khóa…: lần sau quét lại; chưa quét xong thì luật làm ấm không gửi */
+          /* tệp đang bị khóa…: lần sau quét lại (giãn cách); chưa quét xong thì luật làm ấm không gửi */
+          m.quetLoi = { n: (m.quetLoi?.n ?? 0) + 1, luc: this.now() }
         }
       }
       m.loiDoc = undefined
@@ -269,6 +274,7 @@ export class TheoDoi {
       m.viTri = undefined
       m.buoc = []
       m.nho = {}
+      m.quetLoi = undefined // tệp tìm lại là tệp mới: quét ngay, không mang giãn cách của tệp cũ
     }
   }
 

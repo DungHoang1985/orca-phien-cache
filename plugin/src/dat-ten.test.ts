@@ -97,6 +97,31 @@ test('worker: phiên chat mới mà tệp nhật ký có sau sự kiện vẫn �
   }
 })
 
+test('worker: phiên chuyển sang pane terminal (resume) thì quên id chat cũ, máy ngoài không nhận id đó', async () => {
+  const { mountWorker, mockHost } = await import('orca/testing')
+  const main = await import('./worker')
+  const host = mockHost({
+    results: {
+      'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'du-an', path: 'p', branch: null, hostId: 'local' }], truncated: false },
+      'agents.list': { agents: [] }
+    }
+  })
+  const w = await mountWorker(main, { host })
+  try {
+    const sk = (paneKey: string) => ({ workspaceId: 'w1', paneKey, state: 'done' as const, receivedAt: Date.now(), sessionId: 's-resume' })
+    await w.emit('agent.status.changed', sk(`structured-agent-session-${ID1}:x`))
+    let kho = (await w.host.data().storage) as Record<string, any>
+    assert.equal(kho['lamAm.idOrca']['s-resume'], ID1)
+    assert.equal(kho['lamAm.phienCuaId'][ID1], 's-resume')
+    await w.emit('agent.status.changed', sk('terminal-pane-1'))
+    kho = (await w.host.data().storage) as Record<string, any>
+    assert.equal(kho['lamAm.idOrca']['s-resume'], undefined)
+    assert.equal(kho['lamAm.phienCuaId'][ID1], undefined)
+  } finally {
+    await w.deactivate()
+  }
+})
+
 test('hai phiên mới cùng lúc không lấy trùng số thứ tự', async () => {
   const kho = khoGia({ [KHOA_BAT_LUC]: GIO - 1 })
   const dt = new DatTen(kho, async () => (await new Promise((r) => setTimeout(r, 5)), true), () => GIO)

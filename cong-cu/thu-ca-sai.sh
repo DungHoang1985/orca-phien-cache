@@ -81,7 +81,6 @@ ca "Không quét lại khi không có chữ mới" src/theo-doi.ts "      if (r.
 " "      if (!r.text) return
       if (r.text) {
 "
-ca "Worker tự cho là phiên đã nạp" src/worker.ts "duLieu: (sid) => td.duLieuLamAm(sid)," "duLieu: (sid) => { const d = td.duLieuLamAm(sid); return d && { ...d, napQuyTac: 'co' as const } },"
 ca "Claude không khử trùng requestId" src/adapters/claude.ts "theoReq.set(o.requestId, b)" "theoReq.set(o.requestId + Math.random(), b)"
 ca "Claude tính cả agent con" src/adapters/claude.ts "o.isSidechain === true" "false"
 ca "Nhận dòng ghi dở" src/model.ts "const end = text.lastIndexOf('\n')" "const end = text.length"
@@ -149,6 +148,9 @@ ca "Đổi tên một phiên nhiều lần" src/dat-ten.ts "      if (da.include
 ca "Không đếm lại khi sang ngày" src/dat-ten.ts "const theo = dem.ngay === hom ? { ...dem.theo } : {}" "const theo = { ...dem.theo }"
 ca "Đổi tên lỗi mà vẫn tính số" src/dat-ten.ts "      if (!(await this.doiTen(idOrca, ten))) {" "      if (!(await this.doiTen(idOrca, ten)) && false) {"
 ca "Đổi tên cả pane terminal" src/dat-ten.ts "const PANE = /^structured-agent-session-([0-9a-f-]{36}):/i" "const PANE = /([0-9a-f-]{36})/i"
+ca "Claude nhiều tệp khớp vẫn chọn một" src/tim-tep.ts "    return hits.length === 1 ? hits[0] : null // nhiều thư mục" "    return hits.length >= 1 ? hits[0] : null // nhiều thư mục"
+ca "Antigravity nhiều chỗ khớp vẫn chọn một" src/tim-tep.ts "  return hits.length === 1 ? hits[0] : null // nhiều chỗ" "  return hits[0] ?? null // nhiều chỗ"
+ca "Quét cả tệp lỗi không giãn cách" src/theo-doi.ts "(!m.quetLoi || this.now() - m.quetLoi.luc >= cho)" "true"
 ca "Lời nhắc thanh trạng thái vượt 256 ký tự" src/theo-doi.ts "tooltip: chon.join('\\n').slice(0, TOOLTIP_TOI_DA)" "tooltip: dong.join('\\n')"
 ca "Phiên mới phải chờ 2 phút mới tìm tệp" src/theo-doi.ts "const moi = m.thayLuc !== undefined && bay - m.thayLuc < MOI_THAY_MS" "const moi = false"
 ca "Danh sách chờ đặt tên không lưu storage" src/worker.ts "      choDatTen.set(p.sessionId, id)
@@ -185,11 +187,22 @@ ca "Antigravity không nhận tin làm ấm bọc trong thẻ" src/adapters/anti
 ca "Lịch Codex sai (làm ấm muộn ở phút 55)" src/lam-am.ts "codex: 30 * PHUT," "codex: 57 * PHUT,"
 # Sửa theo review trước mở khóa
 ca "Không có trần cứng mỗi lần bật" src/lam-am.ts "  if (v.batLuc !== undefined && v.daGui.filter((g) => g >= v.batLuc!).length >= TRAN_MOI_LAN_BAT)" "  if (false)"
-ca "Gửi dù chat đã chuyển sang phiên khác" src/lam-am-chay.ts "        if (phienCuaId[idOrca] !== sid) {" "        if (false) {"
-ca "Chat chuyển phiên mà không tự tắt phiên cũ" src/lam-am-chay.ts "          if (phienCuaId[idOrca]) await this.sua(" "          if (false) await this.sua("
-ca "Thiếu chiều ngược coi như đúng phiên" src/lam-am-chay.ts "        if (phienCuaId[idOrca] !== sid) {" "        if (phienCuaId[idOrca] && phienCuaId[idOrca] !== sid) {"
-ca "nhoIdOrca không ghi chiều ngược" src/lam-am-chay.ts "    n[idOrca] = sessionId
+ca "Gửi dù chat đã chuyển sang phiên khác" src/lam-am-chay.ts "    if (phien === sessionId) return { id: idOrca }" "    return { id: idOrca }"
+ca "Thiếu chiều ngược coi như đúng phiên" src/lam-am-chay.ts "    if (phien === sessionId) return { id: idOrca }" "    if (!phien || phien === sessionId) return { id: idOrca }"
+ca "Chat chuyển phiên mà không tự tắt phiên cũ" src/lam-am-chay.ts "          if (khac) await this.sua(" "          if (false) await this.sua("
+ca "nhoIdOrca không ghi chiều ngược" src/lam-am-chay.ts "      await this.ghiCuoi(KHOA_PHIEN_CUA_ID, idOrca, sessionId)
 " ""
+ca "Bảng id ghi không tuần tự (chạy chồng ghi đè)" src/lam-am-chay.ts "    const p = this.hangId.then(f)" "    const p = f()"
+ca "Bảng id không đưa mục vừa thấy lên cuối" src/lam-am-chay.ts "    if (m[k] === v && keys[keys.length - 1] === k) return
+    delete m[k]
+" "    if (m[k] === v) return
+"
+ca "Thiếu id chat mà không ghi nhật ký" src/lam-am-chay.ts "          else if (!this.daBaoThieuId.has(sid)) this.p.log(" "          else if (false) this.p.log("
+ca "quenIdOrca xóa chiều ngược của phiên khác" src/lam-am-chay.ts "      if (n[cu] === sessionId) {" "      if (n[cu] !== undefined) {"
+ca "Worker không quên id chat khi phiên sang terminal" src/worker.ts "    else if (p.sessionId && p.paneKey) await lamAm.quenIdOrca(p.sessionId).catch(() => {})
+" ""
+ca "Bảng hứa giờ gửi dù thiếu id chat" src/lam-am-chay.ts "    return id ? r : { lyDoKhong: khac ? LY_DO_CHUYEN_PHIEN : LY_DO_THIEU_ID }" "    return r"
+ca "Bảng tổng dùng lanToi bỏ qua id chat" src/lam-am-chay.ts "    const lt = await this.lanToiDu(sid, tt)" "    const lt = this.lanToi(sid, tt)"
 ca "Không đọc lại công tắc trước khi gửi" src/lam-am-chay.ts "        if (!(await this.trang())[sid]?.bat) continue" ""
 ca "Claude trượt cache mà không tắt ngay" src/lam-am.ts "{ claude: 1, codex: 3, antigravity: 3 }" "{ claude: 3, codex: 3, antigravity: 3 }"
 ca "Ghi storage có trường undefined (Orca từ chối)" src/lam-am-chay.ts "    await this.p.kho.set(KHOA_LAM_AM, JSON.parse(JSON.stringify(t)))" "    await this.p.kho.set(KHOA_LAM_AM, t)"
@@ -257,7 +270,7 @@ ca "Không ẩn phiên nguội quá 1 giờ" src/theo-doi.ts "  return now - d.c
 ca "Phiên working (có thể kẹt) không bị ẩn" src/theo-doi.ts "  return now - d.cache.hetLuc <= AN_SAU_NGUOI_MS" "  return d.trangThai === 'working' || now - d.cache.hetLuc <= AN_SAU_NGUOI_MS"
 ca "Ẩn hẳn (thôi theo dõi) thay vì chỉ ẩn" src/theo-doi.ts "      if ((wsDaHoi.has(m.workspaceId) && !thay.has(khoa)) || quaLau) this.muc.delete(khoa)" "      if ((wsDaHoi.has(m.workspaceId) && !thay.has(khoa)) || quaLau || this.tom().some((d) => d.sessionId === m.sessionId && !conHien(d, bay))) this.muc.delete(khoa)"
 ca "Bảng (phien.ds) trả cả phiên ẩn" src/worker.ts "    return JSON.parse(JSON.stringify(td.tomHien()))" "    return JSON.parse(JSON.stringify(td.tom()))"
-ca "Lối cho máy (phien.may) trả cả phiên ẩn" src/worker.ts $'    return td\n      .tomHien()\n' $'    return td\n      .tom()\n'
+ca "Lối cho máy (phien.may) trả cả phiên ẩn" src/worker.ts "    const ds = td.tomHien().filter((d): d is DongTom" "    const ds = td.tom().filter((d): d is DongTom"
 ca "sap-nguoi: capNhat không xếp hàng" src/may.ts '    const p = this.hang.then(() => this.capNhatMot(ds, now))' '    const p = this.capNhatMot(ds, now)'
 ca "sap-nguoi: một lần ghi lỗi làm kẹt hàng" src/may.ts '    this.hang = p.catch(() => {})' '    this.hang = p'
 if [ "$KIEM_DOAN" = 1 ]; then

@@ -1,7 +1,7 @@
 // Phép kiểm phần chạy làm ấm: khóa tổng, ba lớp an toàn, lưu storage. Mọi thứ là giả: không gửi tin thật.
 import { assert, test } from 'orca/testing'
 import { PHUT } from './lam-am'
-import { KHOA_ID_ORCA, KHOA_LAM_AM, KHOA_PHIEN_CUA_ID, LamAm, type DuLieuPhien, type PhuThuoc, type TrangLamAm } from './lam-am-chay'
+import { KHOA_ID_ORCA, KHOA_LAM_AM, KHOA_PHIEN_CUA_ID, LamAm, LY_DO_CHUYEN_PHIEN, LY_DO_THIEU_ID, SO_ID_TOI_DA, type DuLieuPhien, type PhuThuoc, type TrangLamAm } from './lam-am-chay'
 
 const T0 = Date.parse('2026-12-15T07:00:00Z')
 const hasUndef = (v: unknown): boolean =>
@@ -23,7 +23,8 @@ function dung(o: Partial<PhuThuoc> & { trangThaiTruocGui?: string; trangThaiSauG
     mo: true,
     now: () => T0 + 56 * PHUT,
     kho: {
-      get: async (k) => du[k] ?? null,
+      // Như Orca: mỗi lần đọc trả bản sao (sửa bản đọc được không đổi storage).
+      get: async (k) => (du[k] === undefined ? null : JSON.parse(JSON.stringify(du[k]))),
       // Như Orca: giá trị phải là JSON thuần; có `undefined` thì từ chối.
       set: async (k, v) => {
         if (JSON.stringify(v) !== JSON.stringify(JSON.parse(JSON.stringify(v))) || /undefined/.test(String(Object.values(v as object))) || hasUndef(v)) throw Object.assign(new Error('invalid_params'), { code: 'invalid_params' })
@@ -92,8 +93,10 @@ test('chưa biết chiều ngược (dữ liệu cũ): không gửi, không tắ
   assert.equal((du[KHOA_LAM_AM] as any).s1.bat, true)
 })
 
-test('phiên đã đóng (không còn trong danh bạ agent): không gửi', async () => {
-  const { la, daGui } = dung({ trangThaiMoi: async () => null })
+test('phiên đã đóng (không còn trong danh bạ agent): không gửi dù hai bảng id vẫn khớp', async () => {
+  // worker.ts trangThaiMoi trả null khi agents.list không còn phiên; id chat và chiều ngược vẫn còn.
+  const { la, du, daGui } = dung({ trangThaiMoi: async () => null })
+  assert.equal((du[KHOA_PHIEN_CUA_ID] as any)[(du[KHOA_ID_ORCA] as any).s1], 's1')
   await la.xet()
   assert.equal(daGui.length, 0)
 })
@@ -173,4 +176,63 @@ test('bảng: phiên ngữ cảnh nhỏ thì báo lý do sẽ không gửi, khô
   assert.ok(/ngữ cảnh nhỏ/.test(r.lyDoKhong ?? ''))
   const { la: la2, du: du2 } = dung()
   assert.ok(la2.lanToi('s1', (du2[KHOA_LAM_AM] as any).s1).luc)
+})
+
+const C = '11111111-1111-1111-1111-111111111111'
+
+test('nhoIdOrca gọi chồng nhau (sự kiện đến cùng lúc): không ghi đè mất mục mới', async () => {
+  const { la, du } = dung({ kho0: { [KHOA_ID_ORCA]: {}, [KHOA_PHIEN_CUA_ID]: {} } })
+  // Không chờ từng lệnh: chat X chứa s1, chat Y chứa s2, rồi chat X chuyển sang s3 (/clear).
+  await Promise.all([la.nhoIdOrca('s1', 'X'), la.nhoIdOrca('s2', 'Y'), la.nhoIdOrca('s3', 'X')])
+  assert.deepEqual(du[KHOA_PHIEN_CUA_ID], { Y: 's2', X: 's3' })
+  assert.deepEqual(du[KHOA_ID_ORCA], { s1: 'X', s2: 'Y', s3: 'X' })
+})
+
+test('cắt bớt bảng id: mục vừa thấy lại được đưa lên cuối, không bị cắt', async () => {
+  const xuoi: Record<string, string> = {}
+  const nguoc: Record<string, string> = {}
+  for (let i = 0; i < SO_ID_TOI_DA; i++) (xuoi[`s${i}`] = `c${i}`), (nguoc[`c${i}`] = `s${i}`)
+  const { la, du } = dung({ kho0: { [KHOA_ID_ORCA]: xuoi, [KHOA_PHIEN_CUA_ID]: nguoc } })
+  await la.nhoIdOrca('s0', 'c0') // mục cũ nhất vừa có sự kiện mới
+  await la.nhoIdOrca('s-moi', 'c-moi') // thêm một mục: phải cắt mục cũ nhất KHÁC c0/s0
+  assert.equal((du[KHOA_PHIEN_CUA_ID] as any).c0, 's0')
+  assert.equal((du[KHOA_ID_ORCA] as any).s0, 'c0')
+  assert.equal((du[KHOA_PHIEN_CUA_ID] as any).c1, undefined)
+  assert.equal(Object.keys(du[KHOA_PHIEN_CUA_ID] as object).length, SO_ID_TOI_DA)
+})
+
+test('quenIdOrca (phiên sang pane terminal): bỏ id chat và chiều ngược, không gửi, không tự tắt', async () => {
+  const { la, du, daGui, nhatKy } = dung()
+  await la.quenIdOrca('s1')
+  assert.equal((du[KHOA_ID_ORCA] as any).s1, undefined)
+  assert.equal((du[KHOA_PHIEN_CUA_ID] as any)[C], undefined)
+  await la.xet()
+  await la.xet()
+  assert.equal(daGui.length, 0)
+  assert.equal((du[KHOA_LAM_AM] as any).s1.bat, true)
+  assert.equal(nhatKy.filter((x) => x.includes('chưa biết id chat')).length, 1) // báo đúng một lần
+})
+
+test('quenIdOrca không xóa chiều ngược khi chat đã chứa phiên khác', async () => {
+  const { la, du } = dung({ kho0: { [KHOA_PHIEN_CUA_ID]: { [C]: 's2' } } })
+  await la.quenIdOrca('s1')
+  assert.equal((du[KHOA_PHIEN_CUA_ID] as any)[C], 's2')
+})
+
+test('bảng (lanToiDu): thiếu id chat hoặc chat đã chuyển phiên thì không hứa giờ gửi', async () => {
+  const ok = dung()
+  assert.ok((await ok.la.lanToiDu('s1', (ok.du[KHOA_LAM_AM] as any).s1)).luc)
+  const thieu = dung({ kho0: { [KHOA_ID_ORCA]: {} } })
+  const r1 = await thieu.la.lanToiDu('s1', (thieu.du[KHOA_LAM_AM] as any).s1)
+  assert.equal(r1.luc, undefined)
+  assert.equal(r1.lyDoKhong, LY_DO_THIEU_ID)
+  const khac = dung({ kho0: { [KHOA_PHIEN_CUA_ID]: { [C]: 's2' } } })
+  const r2 = await khac.la.lanToiDu('s1', (khac.du[KHOA_LAM_AM] as any).s1)
+  assert.equal(r2.luc, undefined)
+  assert.equal(r2.lyDoKhong, LY_DO_CHUYEN_PHIEN)
+  // Công tắc trên bảng tổng dùng cùng điều kiện.
+  const ct = await thieu.la.congTac('s1', (thieu.du[KHOA_LAM_AM] as any).s1)
+  assert.equal(ct.lanToi, null)
+  assert.equal(ct.lyDoKhong, LY_DO_THIEU_ID)
+  assert.equal((await ok.la.congTac('s1', (ok.du[KHOA_LAM_AM] as any).s1)).lyDoKhong, null)
 })

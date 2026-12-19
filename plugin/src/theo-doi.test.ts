@@ -367,6 +367,27 @@ test('quét cả tệp lỗi lần đầu, sau đó tệp không có chữ mới
   assert.equal(td.duLieuLamAm('claude-ql')?.chuaRoDieuPhoi, false)
 })
 
+test('quét cả tệp lỗi liên tục: giãn cách quét lại (20 giây, 40 giây, 80 giây…), không quét mỗi chu kỳ', async () => {
+  const goc = await taoGoc()
+  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
+  await fs.writeFile(path.join(cl, 'claude-gc.jsonl'), claude('r1', 5, 900, 100))
+  let lanQuet = 0
+  const quet = async (): Promise<boolean> => {
+    lanQuet++
+    throw Object.assign(new Error('khoa'), { code: 'EBUSY' })
+  }
+  let bay = NOW
+  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-gc')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => bay, () => {}, quet)
+  await td.lamMoi() // lỗi lần 1 lúc 0 giây
+  for (let i = 0; i < 7; i++) {
+    bay += 20_000 // chu kỳ 20 giây, tới 140 giây
+    await td.lamMoi()
+  }
+  // Quét ở 0, 20 (chờ 20), 60 (chờ 40), 140 (chờ 80): 4 lần thay vì 8.
+  assert.equal(lanQuet, 4)
+  assert.equal(td.duLieuLamAm('claude-gc')?.chuaRoDieuPhoi, true)
+})
+
 
 // Anh Dũng 16/12/2026: bảng, thanh trạng thái và lối cho máy không hiện phiên đã nguội quá 1 giờ
 // (tính từ lúc cache hết hạn); phiên có tin mới thì hiện lại như phiên mới.

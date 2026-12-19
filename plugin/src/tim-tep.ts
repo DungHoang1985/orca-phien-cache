@@ -1,5 +1,6 @@
 // Tìm tệp nhật ký theo id gốc (sessionId mà agents.list trả trong plugin; đo GĐ0, GĐ1).
-// Không chắc thì không đoán: id lạ, hoặc nhiều tệp cùng khớp (Codex) thì trả null.
+// Không chắc thì không đoán: id lạ, hoặc nhiều tệp cùng khớp thì trả null (cả 3 hãng). Tệp sai thì
+// sai cả cờ điều phối/dừng giữa việc mà luật làm ấm dựa vào (phản biện 19/12/2026), không chỉ số liệu.
 import { promises as fs } from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
@@ -26,17 +27,12 @@ export async function timTep(agent: LoaiAgent, id: string, g: Goc): Promise<stri
     } catch {
       return null
     }
-    let best: { p: string; m: number } | null = null
+    const hits: string[] = []
     for (const d of dirs) {
       const p = path.join(root, d, id + '.jsonl')
-      try {
-        const st = await fs.stat(p)
-        if (!best || st.mtimeMs > best.m) best = { p, m: st.mtimeMs }
-      } catch {
-        /* tiếp */
-      }
+      if (await coTep(p)) hits.push(p)
     }
-    return best?.p ?? null
+    return hits.length === 1 ? hits[0] : null // nhiều thư mục dự án cùng có: nhập nhằng
   }
   if (agent === 'codex') {
     for (const [root, sau] of [
@@ -51,9 +47,10 @@ export async function timTep(agent: LoaiAgent, id: string, g: Goc): Promise<stri
     return null
   }
   const duoi = path.join(id, '.system_generated', 'logs', 'transcript.jsonl')
+  const hits: string[] = []
   for (const ten of ['antigravity', 'antigravity-cli', 'antigravity-ide']) {
     const p = path.join(g.home, '.gemini', ten, 'brain', duoi)
-    if (await coTep(p)) return p
+    if (await coTep(p)) hits.push(p)
   }
   const agy = path.join(g.appData, 'orca', 'agy-sessions')
   let o: string[] = []
@@ -64,9 +61,9 @@ export async function timTep(agent: LoaiAgent, id: string, g: Goc): Promise<stri
   }
   for (const c of o) {
     const p = path.join(agy, c, 'brain', duoi)
-    if (await coTep(p)) return p
+    if (await coTep(p)) hits.push(p)
   }
-  return null
+  return hits.length === 1 ? hits[0] : null // nhiều chỗ cùng có: nhập nhằng
 }
 
 async function coTep(p: string): Promise<boolean> {
