@@ -1,6 +1,6 @@
 # Cách dùng tab Key API
 
-Viết 18/12/2026 cho bản PR #7. Tab Key API giữ key của các nhà cung cấp AI (OpenRouter, Google, Groq…) và mở một
+Viết 18/12/2026 cho bản PR #7; cập nhật 20/12/2026 theo bố cục 4 thẻ (PR #16): **Key**, **Miễn phí**, **OpenCode**, **Nâng cao**. Tab Key API giữ key của các nhà cung cấp AI (OpenRouter, Google, Groq…) và mở một
 cổng trên máy (`127.0.0.1`) để OpenCode hay script dùng các key đó, kiểu OpenAI.
 
 Key chỉ nằm trong kho bí mật của Orca (được kho khóa của hệ điều hành bảo vệ); token nội bộ của cổng nằm trong Windows Credential Manager. Bảng chỉ hiện 4 ký tự cuối. Plugin không ghi key vào tệp hay vào nhật ký.
@@ -29,15 +29,16 @@ Key chỉ nằm trong kho bí mật của Orca (được kho khóa của hệ đ
 
 ## Bước 3: Dùng
 
-1. Mở thẻ **Cổng**:
-   - Dòng **Cổng** phải ghi «đang nghe 127.0.0.1:<số cổng>» (mặc định 3101; đổi trong Cài đặt của plugin, mục «congKeyApi»).
-   - Dòng **Token nội bộ** phải ghi «có». Nếu chưa có, bấm **Đổi token**.
-2. Trong OpenCode hay script, đặt:
-   - địa chỉ (base URL): `http://127.0.0.1:<số cổng>/v1` (số cổng ở thẻ **Cổng**);
-   - khóa (API key): token nội bộ. Script Python đọc token bằng `cong-cu/key-api/goi_cong.py`, không cần chép tay. Cổng khác 3101 thì thêm `--cong <số cổng>` ngay sau tên script, ví dụ `python goi_cong.py --cong 4567 opencode -- opencode` (Bước 3 trên bảng đã ghi sẵn đúng số).
-3. Chọn model theo một trong hai cách:
-   - `chuoi:mac-dinh`: tự xoay các model đã xếp trong thẻ **Chuỗi**;
+1. Mở thẻ **OpenCode**, xem khung «Kiểm tra nhanh»:
+   - «✓ Có N key dùng được» và «✓ Đường nội bộ cho OpenCode đang chạy» là đủ để dùng.
+   - Dòng «!» nói việc cần làm (ví dụ thiếu token nội bộ: mở thẻ **Nâng cao**, mục «Đường nội bộ cho OpenCode», bấm **Đổi token**).
+2. Làm một lần cho mỗi dự án: chép nội dung `opencode.json` ở Bước 1 của thẻ **OpenCode** vào thư mục dự án.
+3. Mỗi lần dùng: chép lệnh ở Bước 2 của thẻ **OpenCode**, dán vào PowerShell tại thư mục dự án. Lệnh dùng `cong-cu/key-api/goi_cong.py` tự lấy token nội bộ, không cần chép tay; cổng khác 3101 (Cài đặt của plugin, `congKeyApi`) thì lệnh đã ghi sẵn `--cong <số cổng>`.
+4. Chọn model theo một trong hai cách:
+   - `chuoi:mac-dinh`: tự xoay các model đã xếp ở thẻ **Nâng cao**, mục «Thứ tự đổi model (chuỗi)»;
    - `nhà/model`, ví dụ `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`.
+
+Địa chỉ cổng, token nội bộ và ngân sách lượt/ngày nằm ở thẻ **Nâng cao**, mục «Đường nội bộ cho OpenCode».
 
 ## Khi có lỗi
 

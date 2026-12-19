@@ -1,4 +1,4 @@
-// Mục «Khuyến mại» phía worker (THIET-KE.md §8). Chạy bằng mã, không dùng AI.
+// Phần khuyến mại phía worker (thẻ «Miễn phí») (THIET-KE.md §8). Chạy bằng mã, không dùng AI.
 // - Công tắc «Tải tin khuyến mại» mặc định TẮT; tắt thì không có lệnh gọi mạng nào cho mục này.
 // - Nguồn là URL cố định, đi qua `goiRa` (chặn chuyển hướng), mỗi lần ≤ 2 MB, quá 15 giây thì bỏ.
 // - RSS và hai danh mục chỉ là ĐẦU MỐI, chưa kiểm ưu đãi có thật.
