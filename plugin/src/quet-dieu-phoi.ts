@@ -7,10 +7,25 @@ import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 
 export async function quetDieuPhoi(file: string, coDieuPhoi: (dong: string) => boolean): Promise<boolean> {
+  return (await quetCaTep(file, [{ tu: 'orchestration', co: (d) => coDieuPhoi(d + '\n') }]))[0]
+}
+
+/**
+ * Quét cả tệp một lần cho nhiều tiêu chí: mỗi tiêu chí chỉ xét dòng có chữ `tu` (rẻ), dừng sớm khi mọi
+ * tiêu chí đã thấy. Dùng cho lệnh giao việc và bản ghi nạp dòng quy tắc `[phien-cache]` (nằm ở đầu tệp,
+ * ngoài phần đuôi bộ đọc tăng dần đọc lần đầu).
+ */
+export async function quetCaTep(file: string, tieuChi: { tu: string; co: (dong: string) => boolean }[]): Promise<boolean[]> {
+  const ra = tieuChi.map(() => false)
   const rl = createInterface({ input: createReadStream(file, { encoding: 'utf8' }), crlfDelay: Infinity })
   try {
-    for await (const dong of rl) if (dong.includes('orchestration') && coDieuPhoi(dong + '\n')) return true
-    return false
+    for await (const dong of rl) {
+      tieuChi.forEach((t, i) => {
+        if (!ra[i] && dong.includes(t.tu) && t.co(dong)) ra[i] = true
+      })
+      if (ra.every(Boolean)) break
+    }
+    return ra
   } finally {
     rl.close()
   }

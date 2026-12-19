@@ -9,7 +9,7 @@ import { DatTen, doiTenThat, idChat } from './dat-ten'
 import { guiLamAm } from './gui-lam-am'
 import { LAM_AM_MO, LOAI_DUOC_MO } from './lam-am'
 import type { CongTac } from './protocol'
-import { CAU_GUI, coQuyTac, KHOA_ID_ORCA, LamAm } from './lam-am-chay'
+import { CAU_GUI, KHOA_ID_ORCA, kiemQuyTacDia, LamAm } from './lam-am-chay'
 import { dongMay, duongSapNguoi, TepSapNguoi, type DongMay } from './may'
 import { kichHoatKeyApi, tatKeyApi } from './key-api/worker-key'
 
@@ -44,7 +44,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       }
     },
     gui: guiLamAm,
-    coQuyTac: (ws, agent) => coQuyTac(ws, agent),
+    kiemQuyTac: (ws, agent) => kiemQuyTacDia(ws, agent),
     hen: (fn, ms) => {
       const h = setTimeout(fn, ms)
       ;(h as { unref?: () => void }).unref?.()

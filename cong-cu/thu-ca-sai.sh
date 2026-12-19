@@ -41,21 +41,52 @@ PY
   rm -f -- "$T.ra"
   case "$T" in /tmp/*|*/Temp/*|*/tmp.*) rm -r -- "$T" ;; esac
 }
-# 19/12/2026: hướng dẫn chung của từng hãng
-ca "Bỏ nhánh hướng dẫn chung" src/lam-am-chay.ts "(await coQuyTacClaudeMd(duongWs, agent)) || (await coQuyTacChung(agent, env, home))" "(await coQuyTacClaudeMd(duongWs, agent))"
-ca "Hướng dẫn chung nhận dòng thiếu dấu chấm" src/lam-am-chay.ts "    return coDong(t) // tệp đầu tiên" "    return t.includes('[phien-cache]') // tệp đầu tiên"
-ca "Antigravity nhận cả ~/.gemini/AGENTS.md" src/lam-am-chay.ts "  if (agent === 'antigravity') return [path.join(home, '.gemini', 'GEMINI.md')]" "  if (agent === 'antigravity') return [path.join(home, '.gemini', 'GEMINI.md'), path.join(home, '.gemini', 'AGENTS.md')]"
-ca "Bỏ qua CODEX_HOME" src/lam-am-chay.ts "const goc = env.CODEX_HOME || path.join(home, '.codex')" "const goc = path.join(home, '.codex')"
-ca "Codex không ưu tiên AGENTS.override.md" src/lam-am-chay.ts "return [path.join(goc, 'AGENTS.override.md'), path.join(goc, 'AGENTS.md')]" "return [path.join(goc, 'AGENTS.md')]"
-ca "Worker chỉ xét tệp dự án" src/worker.ts "coQuyTac: (ws, agent) => coQuyTac(ws, agent)," "coQuyTac: async (ws, agent) => (await import('./lam-am-chay')).coQuyTacClaudeMd(ws, agent),"
-ca "Lý do khóa không nêu hướng dẫn chung" src/lam-am-chay.ts "ở cả dự án (\${duAn}) lẫn hướng dẫn chung (\${dung.map((p) => hienDuong(p, goc)).join(' hoặc ')})." "trong \${duAn}."
-ca "Codex không bỏ qua override rỗng" src/lam-am-chay.ts "    if (!t.trim()) continue // tệp rỗng" "    // tệp rỗng"
-ca "Lý do khóa lộ đường tuyệt đối" src/lam-am-chay.ts "return nhan + p.slice(G.length).replace(/\\\\/g, '/')" "return p"
-ca "Gốc đường khớp nửa thành phần" src/lam-am-chay.ts "P.startsWith(G + (win ? '\\\\' : '/'))" "P.startsWith(G)"
-ca "Bỏ qua CLAUDE_CONFIG_DIR" src/lam-am-chay.ts "path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'CLAUDE.md')" "path.join(path.join(home, '.claude'), 'CLAUDE.md')"
-ca "Hướng dẫn chung mở cả phiên không rõ workspace" src/lam-am-chay.ts "  if (!duongWs) return false
-  return (await coQuyTacClaudeMd" "  return (await coQuyTacClaudeMd"
-ca "Lý do khóa Codex nêu AGENTS.md dù có override" src/lam-am-chay.ts "(await coNoiDung(tep[0])) ? [tep[0]] : [tep[1]]" "[tep[1]]"
+# 19/12/2026: hướng dẫn chung của từng hãng, fail-closed sau kiểm mù Codex PR #10
+ca "Bỏ nhánh hướng dẫn chung" src/lam-am-chay.ts "if (kq.some((k) => k.kq === 'co')) return null" "if (kq[0].kq === 'co') return null"
+ca "Nhận dòng thiếu dấu chấm" src/quy-tac.ts "const re = /chỉ trả lời[^\"\\n]{0,40}\"\\.\"/giu" "const re = /chỉ trả lời/giu"
+ca "Antigravity được mở (luật)" src/lam-am-chay.ts "    if (dl.agent === 'antigravity') return LY_DO_ANTIGRAVITY
+" ""
+ca "Bỏ qua CODEX_HOME" src/lam-am-chay.ts "const ch = env.CODEX_HOME" "const ch = undefined as string | undefined"
+ca "Codex không ưu tiên AGENTS.override.md" src/lam-am-chay.ts "const tep = ['AGENTS.override.md', 'AGENTS.md']" "const tep = ['AGENTS.md']"
+ca "Worker bỏ bằng chứng nạp của phiên (theo-doi)" src/theo-doi.ts "napQuyTac: m.napQuyTac === true ? 'co' : !m.file || m.quetNapTep !== m.file ? 'chua-ro' : 'khong'," "napQuyTac: 'co' as const,"
+ca "Lý do khóa không nêu hướng dẫn chung" src/lam-am-chay.ts "ở cả dự án (\${ten(kq[0], 0)}) lẫn hướng dẫn chung (\${ten(kq[1], 1)})." "trong dự án."
+ca "Codex không bỏ qua override rỗng" src/lam-am-chay.ts "    if (rong(r.chu)) continue
+" ""
+ca "Lý do khóa lộ đường tuyệt đối" src/lam-am-chay.ts "nhan: nhanGoc ? \`\${nhanGoc}/\${t}\` : t" "nhan: path.join(goc, t)"
+ca "Nhãn biến sai hãng (gốc lồng nhau)" src/lam-am-chay.ts "ch ? '\$CODEX_HOME' : '~/.codex'" "env.CLAUDE_CONFIG_DIR ? '\$CLAUDE_CONFIG_DIR' : ch ? '\$CODEX_HOME' : '~/.codex'"
+ca "Bỏ qua CLAUDE_CONFIG_DIR" src/lam-am-chay.ts "const cfg = env.CLAUDE_CONFIG_DIR" "const cfg = undefined as string | undefined"
+ca "Không rõ workspace vẫn xét đĩa" src/lam-am-chay.ts "  if (!duongWs) return 'Chưa biết thư mục workspace" "  if (!duongWs) duongWs = '.'
+  if (false) return 'Chưa biết thư mục workspace"
+ca "Lý do khóa Codex nêu AGENTS.md dù có override" src/lam-am-chay.ts "return { kq: coQuyTacVanBan(r.chu) ? 'co' : 'khong', tep: u.nhan }" "return { kq: coQuyTacVanBan(r.chu) ? 'co' : 'khong', tep: t.ungVien[t.ungVien.length - 1].nhan }"
+ca "Antigravity được mở (đĩa)" src/lam-am-chay.ts "  if (agent === 'antigravity') return LY_DO_ANTIGRAVITY
+" ""
+ca "Nhận dòng trong chú thích HTML" src/quy-tac.ts ".replace(/<!--[\\s\\S]*?(?:-->|\$)/g, '')" ""
+ca "Nhận dòng trong khối mã rào" src/quy-tac.ts "const m = /^ {0,3}(\`{3,}|~{3,})/.exec(l)" "const m = null as RegExpExecArray | null"
+ca "Nhận dòng trong khối mã thụt lề" src/quy-tac.ts "    if (/^( {4}|\\t)/.test(l)) continue
+" ""
+ca "Nhận dòng trong trích dẫn" src/quy-tac.ts "    if (/^ {0,3}>/.test(l)) continue
+" ""
+ca "Nhận câu phủ định" src/quy-tac.ts "    if (/(không|chẳng|đừng|chớ|cấm|never|not|don't)[\\s*_]*\$/iu.test(truoc)) continue
+" ""
+ca "Nhận tin trích trong mã nội dòng" src/quy-tac.ts "const ngoaiMa = l.replace(/\`[^\`]*\`/g, ' ')" "const ngoaiMa = l"
+ca "Bộ nhớ tự động là bằng chứng nạp" src/quy-tac.ts "new Set(['User', 'Project', 'Local', 'Managed'])" "new Set(['User', 'Project', 'Local', 'Managed', 'AutoMem'])"
+ca "Codex: tin thường là bằng chứng nạp" src/quy-tac.ts "TIN_CODEX.exec(c.text)" "([c.text, c.text] as any)"
+ca "Codex: vai khác là bằng chứng nạp" src/quy-tac.ts "p.role !== 'user' || " ""
+ca "Override chỉ BOM coi là rỗng" src/lam-am-chay.ts "const rong = (s: string) => /^\\p{White_Space}*\$/u.test(s)" "const rong = (s: string) => !s.trim()"
+ca "Lỗi đọc override thì xét tiếp" src/lam-am-chay.ts "if (r.loai === 'loi') return { kq: 'loi', tep: u.nhan, ma: r.ma }" "if (r.loai === 'loi') continue"
+ca "Mã hóa lạ coi như đọc được" src/lam-am-chay.ts "{ fatal: true, ignoreBOM: true }" "{ fatal: false, ignoreBOM: true }"
+ca "Không cần bằng chứng nạp (đọc đĩa thay phiên)" src/lam-am-chay.ts "if (dl.napQuyTac !== 'co') {" "if (false) {"
+ca "Chưa rõ nhật ký vẫn coi là đạt" src/lam-am-chay.ts "    if (dl.napQuyTac === 'chua-ro') return 'Đang kiểm" "    if (false) return 'Đang kiểm"
+ca "Lớp 1 không xét lại quy tắc" src/lam-am-chay.ts "const lyDoQt = await this.lyDoQuyTac(dl)" "const lyDoQt = null as string | null"
+ca "Quét cả tệp bỏ bản ghi nạp ở đầu tệp" src/theo-doi.ts "{ tu: '[phien-cache]', co: (d) => canNap && laBanGhiNap(loai, d) }" "{ tu: '[phien-cache]', co: () => false }"
+ca "Tệp ghi lại vẫn giữ bằng chứng cũ" src/theo-doi.ts "        // Bằng chứng nạp quy tắc cũng phải tìm lại trên nội dung mới (không giữ bằng chứng của tệp cũ).
+        m.napQuyTac = undefined
+" ""
+ca "Phần đuôi bỏ bản ghi nạp mới" src/theo-doi.ts "      if (coBanGhiNap(m.agent, r.text)) m.napQuyTac = true
+" ""
+ca "Worker tự cho là phiên đã nạp" src/worker.ts "duLieu: (sid) => td.duLieuLamAm(sid)," "duLieu: (sid) => { const d = td.duLieuLamAm(sid); return d && { ...d, napQuyTac: 'co' as const } },"
+ca "Phép thử không dọn thư mục tạm" src/lam-am-chay.test.ts "    await fs.rm(goc, { recursive: true, force: true })
+" ""
 ca "Claude không khử trùng requestId" src/adapters/claude.ts "theoReq.set(o.requestId, b)" "theoReq.set(o.requestId + Math.random(), b)"
 ca "Claude tính cả agent con" src/adapters/claude.ts "o.isSidechain === true" "false"
 ca "Nhận dòng ghi dở" src/model.ts "const end = text.lastIndexOf('\n')" "const end = text.length"

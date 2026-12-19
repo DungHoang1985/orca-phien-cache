@@ -6,7 +6,8 @@
 import { docAntigravity } from './adapters/antigravity'
 import { docClaude } from './adapters/claude'
 import { docCodex, type NhoCodex } from './adapters/codex'
-import { quetDieuPhoi } from './quet-dieu-phoi'
+import { quetCaTep } from './quet-dieu-phoi'
+import { coBanGhiNap, laBanGhiNap } from './quy-tac'
 import { k } from './core/dinh-dang'
 import { cacheNow, ctxLevel, hitNow, insights, type Insight } from './core/insights'
 import { tuPhien } from './core/tu-phien'
@@ -54,6 +55,13 @@ type Muc = {
   dieuPhoi?: boolean
   /** Tệp đã quét cả tệp tìm lệnh giao việc (quetDieuPhoi); khác tệp hiện tại là chưa quét. */
   quetTep?: string
+  /**
+   * Nhật ký của CHÍNH phiên này có bản ghi nạp hướng dẫn chứa dòng quy tắc `[phien-cache]` (xem
+   * quy-tac.ts laBanGhiNap). Là bằng chứng phiên đã nạp dòng, đúng môi trường/home của phiên.
+   */
+  napQuyTac?: boolean
+  /** Tệp đã quét cả tệp tìm bản ghi nạp; khác tệp hiện tại là chưa quét (chưa rõ). */
+  quetNapTep?: string
   /** Lượt cuối bị dừng giữa việc (xem KetQuaDoc.dungGiua). */
   dungGiua?: boolean
   loiDoc?: string
@@ -232,6 +240,9 @@ export class TheoDoi {
         m.nho = {}
         // Tệp bị ghi lại (cùng đường dẫn): phải quét cả tệp lại tìm lệnh giao việc (Codex review gd5 lần 2).
         m.quetTep = undefined
+        // Bằng chứng nạp quy tắc cũng phải tìm lại trên nội dung mới (không giữ bằng chứng của tệp cũ).
+        m.napQuyTac = undefined
+        m.quetNapTep = undefined
       }
       m.viTri = r.viTri
       if (!r.text) return
@@ -240,15 +251,24 @@ export class TheoDoi {
       m.khongCoSo = m.buoc.length === 0 && (kq.khongCoSo || m.khongCoSo)
       if (kq.dieuPhoi) m.dieuPhoi = true
       if (kq.dungGiua !== undefined) m.dungGiua = kq.dungGiua
-      // Phần đuôi không thấy lệnh giao việc: quét cả tệp một lần (Codex review gd5). Lỗi thì để
-      // lần sau quét lại; trong lúc chưa quét xong, luật làm ấm không gửi (chuaRoDieuPhoi).
-      if (!m.dieuPhoi && m.quetTep !== m.file) {
+      if (coBanGhiNap(m.agent, r.text)) m.napQuyTac = true
+      // Phần đuôi không thấy lệnh giao việc / bản ghi nạp quy tắc: quét cả tệp một lần (Codex review
+      // gd5). Lỗi thì để lần sau quét lại; trong lúc chưa quét xong, luật làm ấm không gửi.
+      const canDieuPhoi = !m.dieuPhoi && m.quetTep !== m.file
+      const canNap = !m.napQuyTac && m.quetNapTep !== m.file
+      if (canDieuPhoi || canNap) {
         const tep = m.file!
         const loai = m.agent
-        const co = (d: string) => !!(loai === 'claude' ? docClaude(d) : loai === 'codex' ? docCodex(d, {}) : docAntigravity(d)).dieuPhoi
+        const co = (d: string) => !!(loai === 'claude' ? docClaude(d + '\n') : loai === 'codex' ? docCodex(d + '\n', {}) : docAntigravity(d + '\n')).dieuPhoi
         try {
-          if (await quetDieuPhoi(tep, co)) m.dieuPhoi = true
+          const [dp, nap] = await quetCaTep(tep, [
+            { tu: 'orchestration', co: (d) => canDieuPhoi && co(d) },
+            { tu: '[phien-cache]', co: (d) => canNap && laBanGhiNap(loai, d) }
+          ])
+          if (dp) m.dieuPhoi = true
+          if (nap) m.napQuyTac = true
           m.quetTep = tep
+          m.quetNapTep = tep
         } catch {
           /* tệp đang bị khóa…: lần sau quét lại; chưa quét xong thì luật làm ấm không gửi */
         }
@@ -263,6 +283,8 @@ export class TheoDoi {
       m.file = undefined
       m.viTri = undefined
       m.buoc = []
+      m.napQuyTac = undefined
+      m.quetNapTep = undefined
       m.nho = {}
     }
   }
@@ -293,6 +315,7 @@ export class TheoDoi {
       ttl: v.cache?.ttl,
       dieuPhoi: m.dieuPhoi === true,
       chuaRoDieuPhoi: m.dieuPhoi !== true && (!m.file || m.quetTep !== m.file),
+      napQuyTac: m.napQuyTac === true ? 'co' : !m.file || m.quetNapTep !== m.file ? 'chua-ro' : 'khong',
       dungGiua: m.dungGiua === true
     }
   }

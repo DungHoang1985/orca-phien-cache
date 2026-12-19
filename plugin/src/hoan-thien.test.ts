@@ -204,6 +204,7 @@ function lamAmGia(dl: Partial<DuLieuPhien>) {
       buoc: v({}).buoc,
       cacheKind: 'low',
       ttl: '1h',
+      napQuyTac: 'co',
       ...dl
     }),
     trangThaiMoi: async () => 'done',
@@ -211,7 +212,7 @@ function lamAmGia(dl: Partial<DuLieuPhien>) {
       gui.push(id)
       return { ok: true }
     },
-    coQuyTac: async () => true,
+    kiemQuyTac: async () => null,
     hen: () => {},
     log: () => {}
   }
