@@ -23,9 +23,30 @@ export type DongKey = {
   maLoi: string | null
   nghiDen: number | null
   cham90: boolean
+  /** Vì sao key KHÔNG được gửi đi (ghim trong kho bí mật lệch cấu hình); null: không bị khóa vì ghim. */
+  khoaGui: 'chua_ghim' | 'ghim_hong' | 'ghim_lech_nha' | 'nha_chua_xac_nhan' | 'url_doi' | null
 }
 /** `maToken`: chỉ ở `key.them` khi key đã lưu mà chưa tạo được token nội bộ cho cổng. */
 export type KetQua = { ok: boolean; ma?: string; maToken?: string }
+/** Một nhà cung cấp trên bảng (có sẵn hay anh tự nhập). */
+export type NhaBang = {
+  id: IdNha
+  ten: string
+  trungGian: boolean
+  linkKey: string
+  ghiChu: string | null
+  tuNhap: boolean
+  /** Nhà tự nhập: anh đã xác nhận tên máy nhận key. Chưa thì không key nào được gửi tới đó. */
+  daXacNhan: boolean
+  /** Tên máy sẽ nhận key. */
+  host: string
+  /** Nhà tự nhập: URL đầy đủ sẽ nhận key (bảng gửi lại đúng chuỗi này khi xác nhận). Nhà có sẵn: null. */
+  baseUrl: string | null
+  /** Nhà tự nhập: URL anh đã xác nhận (kho bí mật); khác `baseUrl` = cấu hình đã đổi sau khi xác nhận. */
+  urlDaXacNhan: string | null
+  /** Mỗi key cần mã tài khoản (Cloudflare). */
+  canTaiKhoan: boolean
+}
 export type ChuoiBang = { dich: string[]; nhomDuPhong: IdNha[] | null }
 export type TrangThaiCong = {
   /** null: kho đạt bảo vệ; khác: lý do khóa ghi key và không khởi động cổng. */
@@ -44,12 +65,15 @@ export type TrangThaiCong = {
 declare module 'orca' {
   interface PluginRequests {
     'key.ds': { output: { khoa: string | null; keys: DongKey[] } }
-    'key.them': { input: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number }; output: KetQua }
+    'key.them': { input: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number; taiKhoan?: string }; output: KetQua }
     'key.xoa': { input: { id: string }; output: KetQua }
     'key.gioiHan': { input: { id: string; gioiHanNgay: number | null }; output: KetQua }
     'key.bat': { input: { id: string; bat: boolean }; output: KetQua }
     'key.thu': { input: { id: string }; output: KetQua }
-    'chuoi.ds': { output: { models: { dich: string; bat: boolean }[]; chuoi: Record<string, ChuoiBang>; nha: { id: IdNha; ten: string; trungGian: boolean; linkKey: string }[] } }
+    'chuoi.ds': { output: { models: { dich: string; bat: boolean }[]; chuoi: Record<string, ChuoiBang>; nha: NhaBang[]; loiNhaKhac: boolean } }
+    'nha.them': { input: { ten: string; baseUrl: string; linkKey?: string }; output: KetQua }
+    'nha.xacNhan': { input: { id: string; url: string }; output: KetQua }
+    'nha.xoa': { input: { id: string }; output: KetQua }
     'chuoi.dat': { input: { ten: string; dich: string[]; nhomDuPhong: string[] | null }; output: KetQua }
     'model.dat': { input: { dich: string; bat: boolean }; output: KetQua }
     'cong.trangThai': { output: TrangThaiCong }

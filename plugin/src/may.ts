@@ -95,7 +95,8 @@ export function duongSapNguoi(env: Record<string, string | undefined> = process.
   return path.join(goc, 'phien-cache', 'sap-nguoi.json')
 }
 
-/** Ghi trọn tệp: ghi tệp tạm rồi đổi tên, người đọc không bao giờ thấy tệp ghi dở. */
+/** Ghi trọn tệp: ghi tệp tạm rồi đổi tên, người đọc không bao giờ thấy tệp ghi dở. KHÔNG gọi chồng cho cùng một
+ *  tệp (tệp tạm dùng chung; Windows còn báo EPERM khi hai lần đổi tên vào cùng đích): đi qua TepSapNguoi (xếp hàng). */
 export async function ghiNguyenTu(duong: string, noiDung: unknown): Promise<void> {
   await fs.mkdir(path.dirname(duong), { recursive: true })
   const tam = `${duong}.${process.pid}.tam`
@@ -113,7 +114,16 @@ export class TepSapNguoi {
     private moiMs = 60_000
   ) {}
 
-  async capNhat(ds: DongMay[], now: number): Promise<boolean> {
+  private hang: Promise<unknown> = Promise.resolve()
+  /** Xếp hàng: `capNhat` của worker có thể chạy chồng (hẹn giờ + sự kiện). Hai lần ghi chồng dùng chung tệp tạm:
+   *  lần sau đổi tên tệp đã bị lần đầu đổi đi → `[loi] sapNguoi.json ENOENT` thưa thớt trong log (18/12/2026). */
+  capNhat(ds: DongMay[], now: number): Promise<boolean> {
+    const p = this.hang.then(() => this.capNhatMot(ds, now))
+    this.hang = p.catch(() => {})
+    return p
+  }
+
+  private async capNhatMot(ds: DongMay[], now: number): Promise<boolean> {
     const nd = noiDungSapNguoi(ds, now)
     const dau = JSON.stringify(nd.sapNguoi.map((x) => [x.sessionId, x.phutCon, x.trangThai, x.lamAm]))
     if (dau === this.dauCu && now - this.lanCuoi < this.moiMs) return false

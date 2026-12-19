@@ -11,10 +11,11 @@ const TRUONG = [
   'banTot', 'luc', 'domains', 'tungChan', 'roi', 'goChan', 'watch', 'muc', 'checkedOn', 'lanTai', 'ok', 'lyDo',
   'watchLoi', 'nguon', 'tieuDe', 'link', 'tenMien', 'daXem', 'claw', 'free', 'web', 'ngay', 'theoNha', 'keys',
   'nghi', 'hanMucNhom', 'luot', 'so429', 'maLoi', 'nghiDen', 'hanMuc', 'ten', 'limit', 'remaining', 'datLaiLuc',
-  'den', 'ma',
+  'den', 'ma', 'taiKhoan', 'baseUrl', 'linkKey', 'daXacNhan',
   // phản hồi bảng
   'khoa', 'che', 'phanTram', 'cham90', 'dangNghe', 'diaChi', 'loi', 'coToken', 'luotHomNay', 'nganSach', 'conTong',
   'models', 'chuoi', 'tin', 'loc', 'soTinMoi', 'trungGian', 'linkKey', 'matKhoa',
+  'ghiChu', 'tuNhap', 'host', 'canTaiKhoan',
   // phản hồi HTTP
   'object', 'created', 'model', 'choices', 'index', 'message', 'delta', 'role', 'content', 'tool_calls', 'type',
   'function', 'name', 'arguments', 'finish_reason', 'usage', 'prompt_tokens', 'completion_tokens', 'total_tokens',
@@ -26,7 +27,7 @@ const MA = [
   // cong.ts MA_HTTP và mã lỗi lưu trong trạng thái
   'model_khong_ro', 'yeu_cau_sai', 'het_ngan_sach', 'cong_ban', 'nha_429', 'nha_402', 'key_hong', 'nha_5xx', 'het_gio',
   'khong_ro_ket_qua', 'chuyen_huong', 'nha_tra_sai_dinh_dang', 'khach_ngat', 'loi_noi_bo', 'chua_xac_thuc',
-  'nguon_cam', 'header_sai', 'qua_lon', 'khong_co',
+  'nguon_cam', 'header_sai', 'qua_lon', 'khong_co', 'ip_noi_bo',
   // cửa sổ hạn mức (loi.ts docHanMuc)
   'requests-day', 'tokens-day', 'requests-minute', 'tokens-minute', 'chung',
   // khuyến mại: lyDo, nguồn
@@ -36,7 +37,10 @@ const MA = [
   'kho_khoa', 'nha_sai', 'gioi_han_sai', 'xoa_loi', 'model_sai', 'model_giong_key', 'ten_sai', 'dich_sai',
   'giong_key', 'nhom_sai', 'so_sai', 'ten_mien_sai', 'da_tat', 'cred_loi', 'da_thu_hoi', 'thu_hoi_chua_het',
   'khong_ket_noi', 'key_trung_du_lieu', 'quet_loi', 'nap_thieu', 'mat_khoa', 'thieu_api', 'loi_goi', 'khong_bao_ve',
-  'not_permitted', 'os-keyring', 'da-che', 'mac-dinh', 'chuoi:', 'ten_da_che', 'key_khac_nha'
+  'not_permitted', 'os-keyring', 'da-che', 'mac-dinh', 'chuoi:', 'ten_da_che', 'key_khac_nha',
+  'tai_khoan_sai', 'tai_khoan_giong_key', 'nha_chua_xac_nhan', 'ten_nha_sai', 'url_sai', 'url_khong_https',
+  'url_ten_mien_sai', 'url_khong_v1', 'link_sai', 'nha_trung', 'qua_nhieu_nha', 'nha_con_key', 'thu_khong_ho_tro',
+  'ghim_hong', 'cho_xac_minh', 'cau_hinh_doc_loi', 'pb'
 ]
 
 /** Tiền tố công khai, giống nhau ở mọi key của một nhà. */

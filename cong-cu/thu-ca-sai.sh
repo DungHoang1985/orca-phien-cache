@@ -28,11 +28,17 @@ PY
     echo "CA HỎNG: $ten (không thấy đoạn cần đổi)"; hong=1
     rm -r -- "$T"; return
   fi
-  if orca plugin test "$T" --json >/dev/null 2>&1; then
+  # Chỉ tính «bắt đúng» khi bộ thử chạy xong và có phép thử trượt; lỗi nạp tệp / không có tổng kết là LỖI CÔNG CỤ
+  # (kiểm mù PR #8: trước đây mọi mã thoát khác 0 đều được coi là phép kiểm bắt được lỗi).
+  if orca plugin test "$T" --json >"$T.ra" 2>&1; then
     echo "HỞ  : $ten (phép kiểm vẫn đạt)"; hong=1
+  # Mục trượt mang tên TỆP thử (`✖ x.test.ts (…)`): tệp hỏng lúc dựng bộ thử (TypeError khi nạp), không phải khẳng định sai.
+  elif grep -qE 'ERR_MODULE_NOT_FOUND|ERR_INVALID_TYPESCRIPT_SYNTAX|SyntaxError:|cannot import' "$T.ra" || ! grep -qE '^ℹ fail [1-9]' "$T.ra" || grep -qE '^✖ [^ ]+\.test\.tsx? \(' "$T.ra"; then
+    echo "LỖI CÔNG CỤ (không đo được, ca HỎNG): $ten"; hong=1
   else
     echo "TRƯỢT đúng: $ten"
   fi
+  rm -f -- "$T.ra"
   case "$T" in /tmp/*|*/Temp/*|*/tmp.*) rm -r -- "$T" ;; esac
 }
 ca "Claude không khử trùng requestId" src/adapters/claude.ts "theoReq.set(o.requestId, b)" "theoReq.set(o.requestId + Math.random(), b)"
@@ -212,6 +218,8 @@ ca "Phiên working (có thể kẹt) không bị ẩn" src/theo-doi.ts "  return
 ca "Ẩn hẳn (thôi theo dõi) thay vì chỉ ẩn" src/theo-doi.ts "      if ((wsDaHoi.has(m.workspaceId) && !thay.has(khoa)) || quaLau) this.muc.delete(khoa)" "      if ((wsDaHoi.has(m.workspaceId) && !thay.has(khoa)) || quaLau || this.tom().some((d) => d.sessionId === m.sessionId && !conHien(d, bay))) this.muc.delete(khoa)"
 ca "Bảng (phien.ds) trả cả phiên ẩn" src/worker.ts "    return JSON.parse(JSON.stringify(td.tomHien()))" "    return JSON.parse(JSON.stringify(td.tom()))"
 ca "Lối cho máy (phien.may) trả cả phiên ẩn" src/worker.ts $'    return td\n      .tomHien()\n' $'    return td\n      .tom()\n'
+ca "sap-nguoi: capNhat không xếp hàng" src/may.ts '    const p = this.hang.then(() => this.capNhatMot(ds, now))' '    const p = this.capNhatMot(ds, now)'
+ca "sap-nguoi: một lần ghi lỗi làm kẹt hàng" src/may.ts '    this.hang = p.catch(() => {})' '    this.hang = p'
 # Key API (Đợt 1) và điểm 6 (script Python, OpenCode): các ca nằm trong thu-ca-sai-key-api.py.
 python -I "$(dirname "$0")/thu-ca-sai-key-api.py" || hong=1
 exit $hong

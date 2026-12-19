@@ -36,6 +36,7 @@ import http.client
 import http.server
 import json
 import os
+import re
 import secrets
 import socket
 import struct
@@ -507,14 +508,30 @@ def chay_opencode(lenh: list[str], *, cong: int = CONG_MAC_DINH, target: str = T
             _k32.CloseHandle(job)  # KILL_ON_JOB_CLOSE: tiến trình cháu còn sót cũng bị dừng
 
 
+def tach_cong(argv: list[str]) -> tuple[int, list[str]] | None:
+    """`--cong N` (đứng trước lệnh con) = cổng plugin đang nghe, theo Cài đặt «congKeyApi» (kiểm mù PR #8: bảng hiện
+    đúng cổng nhưng lệnh luôn gọi 3101). Không có thì 3101. Sai dạng → None."""
+    if argv[:1] != ['--cong']:
+        return CONG_MAC_DINH, argv
+    # 1–5 chữ số ASCII rồi mới đổi kiểu (`isdigit` nhận '²' hay chuỗi 4.500 chữ số: int() ném ValueError — xác nhận hẹp PR #8).
+    if len(argv) < 2 or not re.fullmatch(r'[0-9]{1,5}', argv[1], re.ASCII) or not 1 <= int(argv[1]) <= 65535:
+        return None
+    return int(argv[1]), argv[2:]
+
+
 def main(argv: list[str]) -> int:
+    t = tach_cong(argv)
+    if t is None:
+        print('Số cổng sau --cong phải là số từ 1 đến 65535 (xem thẻ «Cổng» trên bảng Key API).', file=sys.stderr)
+        return 2
+    cong, argv = t
     if len(argv) >= 2 and argv[0] == 'opencode' and '--' in argv:
-        return chay_opencode(argv[argv.index('--') + 1:])
+        return chay_opencode(argv[argv.index('--') + 1:], cong=cong)
     if len(argv) >= 3 and argv[0] == 'hoi':
-        kq = goi_model(argv[1], [{'role': 'user', 'content': argv[2]}])
+        kq = goi_model(argv[1], [{'role': 'user', 'content': argv[2]}], cong=cong)
         print(json.dumps(kq, ensure_ascii=False))
         return 0 if kq['status'] == 200 else 1
-    print('Dùng: goi_cong.py hoi <nhà/model|chuoi:tên> "<câu hỏi>"  |  goi_cong.py opencode -- <lệnh opencode ...>')
+    print('Dùng: goi_cong.py [--cong <số>] hoi <nhà/model|chuoi:tên> "<câu hỏi>"  |  goi_cong.py [--cong <số>] opencode -- <lệnh opencode ...>')
     return 2
 
 

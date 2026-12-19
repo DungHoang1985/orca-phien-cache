@@ -183,7 +183,7 @@ export function viPhamGhiSach(tep: Record<string, string>): string[] {
     }
     if (ten === 'kho-key.ts') {
       const them = s.slice(s.indexOf('private async themThat('), s.indexOf('async xoa('))
-      if (!s.includes('return this.luuTru.doc((w) => this.themThat(o, w))')) sai.push(`${ten}: them không trong khóa ghi`)
+      if (!s.includes('return this.luuTru.doc((w) => this.themThat(o, w, urlNha))')) sai.push(`${ten}: them không trong khóa ghi`)
       const iQuet = them.indexOf('w.coManhTrongKho(')
       const iSet = them.indexOf('this.secrets.set(')
       if (iQuet < 0 || iSet < 0 || iQuet > iSet) sai.push(`${ten}: them không quét trước khi nhận key`)
@@ -231,7 +231,7 @@ test('mọi đường ghi storage của worker Key API qua MỘT KhoGhi; nhận 
   assert.deepEqual(doi(w, 'new KhoKey(orca, luuTru,', 'new KhoKey(orca, khac as any,'), ['worker-key.ts: KhoKey không ghi qua luuTru'])
   assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + "\norca.panels.handle('x', async () => 1)\n" }), ['worker-key.ts: hơn một chỗ đăng ký lệnh bảng'])
   assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + '\nconst f = (x: unknown) => locRa(x)\n' }), ['worker-key.ts: còn đường lọc sửa dữ liệu đã lưu'])
-  assert.deepEqual(doi(kk, 'return this.luuTru.doc((w) => this.themThat(o, w))', 'return this.themThat(o, null as any)'), ['kho-key.ts: them không trong khóa ghi'])
+  assert.deepEqual(doi(kk, 'return this.luuTru.doc((w) => this.themThat(o, w, urlNha))', 'return this.themThat(o, null as any, urlNha)'), ['kho-key.ts: them không trong khóa ghi'])
   assert.deepEqual(doi(kk, 'if (await w.coManhTrongKho((s) => coManhTrong(s, manh))) return', 'if (manh.size < 0) return'), ['kho-key.ts: them không quét trước khi nhận key'])
   assert.deepEqual(doi(kk, 'if (!(await w.coManhTrongKho((s) => coManhTrong(s, manh)))) t = thu', 't = thu'), ['kho-key.ts: doiToken không quét trong khóa ghi'])
   assert.deepEqual(doi(kk, 'if (daXoa.size) await this.luuTrong(w,', 'if (daXoa.size) await this.luuTru.doc((w) => this.luuTrong(w,'), ['kho-key.ts: gọi lại khóa ghi bên trong khóa'])
@@ -242,4 +242,73 @@ test('mọi đường ghi storage của worker Key API qua MỘT KhoGhi; nhận 
   assert.deepEqual(doi(km, '  async goChan(d: string): Promise<void> {', '  async goChan(d: string): Promise<void> {\n    await this.kho.set(KHOA_LOC, await this.loc())'), ['khuyen-mai.ts: ghi KHOA_LOC ngoài capNhatLoc'])
   assert.deepEqual(doi(km, '    await this.capNhatChup(chupMoi)', '    await this.kho.set(KHOA_CHUP, chupMoi)'), ['khuyen-mai.ts: ghi KHOA_CHUP ngoài capNhatChup'])
   assert.deepEqual(viPhamGhiSach({ [path.join(KEY, 'cong.ts')]: "orca.panels.post('x', 1)" }), ['cong.ts: trả bảng ngoài worker-key'])
+})
+
+// ---------- Duet nợ 1 (18/12/2026): mọi mã worker trả bảng có câu giải thích tiếng Việt ----------
+
+/** Mã lỗi/lý do trong mã nguồn worker mà bảng có thể hiện: `ma: '…'`, `LoiGhi('…')`, `LoiLuot('…'`, `lyDo: '…'`,
+ *  mã nghe cổng, và các mã của bảng MA_HTTP. */
+export function maTrongNguon(tep: Record<string, string>): Set<string> {
+  const ra = new Set<string>()
+  for (const s0 of Object.values(tep)) {
+    const s = boChuThich(s0)
+    for (const m of s.matchAll(/\b(?:ma|lyDo): '([a-z0-9_]+)'|\b(?:LoiGhi|LoiLuot)\('([a-z0-9_]+)'|loiNghe = [^\n]*/g)) {
+      if (m[1] ?? m[2]) ra.add((m[1] ?? m[2])!)
+      else for (const x of m[0].matchAll(/'([a-z_]+)'/g)) if (x[1] !== 'EADDRINUSE') ra.add(x[1])
+    }
+    for (const m of s.matchAll(/lyDo: [^,\n]*\? '([a-z_]+)' : '([a-z_]+)'/g)) ra.add(m[1]).add(m[2])
+    const http = /const MA_HTTP[^{]*\{([\s\S]*?)\n\}/.exec(s)
+    if (http) for (const m of http[1].matchAll(/^\s*([a-z_0-9]+):/gm)) ra.add(m[1])
+  }
+  ra.delete('ok')
+  return ra
+}
+export function maThieuCau(tep: Record<string, string>, maChu: Record<string, string>): string[] {
+  return [...maTrongNguon(tep)].filter((m) => !Object.prototype.hasOwnProperty.call(maChu, m)).sort()
+}
+
+test('mọi mã worker trả bảng có câu giải thích (MA_CHU); máy dò bắt ca cố ý sai', async () => {
+  const { MA_CHU } = await import('./panel')
+  const tep: Record<string, string> = {}
+  for (const p of tepNguon(KEY)) if (!p.endsWith('.tsx') && !p.endsWith('khuyen-mai-du-lieu.ts')) tep[p] = docTep(p)
+  assert.ok(maTrongNguon(tep).size > 60, 'máy dò không thấy mã nào: mẫu dò hỏng')
+  assert.deepEqual(maThieuCau(tep, MA_CHU), [])
+  // Ca cố ý sai: mã mới trong worker mà quên câu; bỏ câu của xoa_loi (đúng lỗi Duet nêu).
+  assert.deepEqual(maThieuCau({ ...tep, x: "return { ok: false, ma: 'ma_moi_quen_cau' }" }, MA_CHU), ['ma_moi_quen_cau'])
+  const { xoa_loi: _, ...thieu } = MA_CHU
+  assert.deepEqual(maThieuCau(tep, thieu), ['xoa_loi'])
+})
+
+// ---------- 5b: key chỉ đi tới nhà được phép ----------
+// Phép kiểm TĨNH này chỉ dò hai dạng đọc trực tiếp (`NHA.x.baseUrl`, `nhaCua(..).baseUrl`) và việc dùng `baseCua` ở hai
+// tệp gửi key; đọc qua biến trung gian thì không thấy (kiểm mù PR #8, NHẸ). Hành vi thật ở nơi gửi được kiểm bằng đích
+// giả và cấu hình nạp lại: vong2.test.ts, các phép thử «NẶNG PR #8».
+
+test('tĩnh (chỉ dò dạng trực tiếp): không đọc NHA.x.baseUrl / nhaCua(..).baseUrl ngoài nha-cung-cap.ts; cong.ts và worker-key.ts không gọi baseCua (gửi key chỉ qua gocGuiKey); máy dò bắt ca cố ý sai', () => {
+  const tep: Record<string, string> = {}
+  for (const p of tepNguon(KEY)) tep[p] = docTep(p)
+  const vp = (t: Record<string, string>) =>
+    Object.entries(t)
+      .filter(([p, s]) => {
+        const s2 = boChuThich(s)
+        if (p.endsWith('nha-cung-cap.ts')) return false
+        if (/\bNHA(?:\.\w+|\[[^\]]+\])\.baseUrl|\bnhaCua\([^)]*\)!?\??\.baseUrl/.test(s2)) return true
+        return /(?:^|[\\/])(cong|worker-key)\.ts$/.test(p) && /\bbaseCua\(/.test(s2)
+      })
+      .map(([p]) => path.basename(p))
+  assert.deepEqual(vp(tep), [])
+  const w = path.join(KEY, 'worker-key.ts')
+  assert.deepEqual(vp({ [w]: tep[w] + '\nconst x = NHA.groq.baseUrl\n' }), ['worker-key.ts'])
+  const c = path.join(KEY, 'cong.ts')
+  assert.deepEqual(vp({ [c]: tep[c].replace('const goc = gocGuiKey(key)', 'const goc = baseCua(key.nha, key.taiKhoan)') }), ['cong.ts'])
+  assert.ok(tep[c].includes('const goc = gocGuiKey(key)'), 'mốc ca cố ý sai không còn trong cong.ts')
+})
+
+test('xác nhận hẹp PR #8 (phản biện): worker áp xác nhận vào danh sách nhà ở ĐÚNG MỘT chỗ (apXacNhan, có đặt cờ đọc lại)', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const w = readFileSync(fileURLToPath(new URL('./worker-key.ts', import.meta.url)), 'utf8')
+  assert.equal((w.match(/\bdatNhaKhac\(/g) ?? []).length, 1)
+  const ham = /const apXacNhan = async[\s\S]*?\n  \}\n/.exec(w)?.[0] ?? ''
+  assert.ok(ham.includes('nhaKhacLoi = loi') && ham.includes('datNhaKhac('), 'apXacNhan phải đặt nhaKhacLoi và là nơi gọi datNhaKhac')
 })

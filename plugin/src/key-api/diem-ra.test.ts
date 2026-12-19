@@ -362,7 +362,8 @@ test('key đọc lỗi mãi + secrets.delete lỗi: xóa trả xoa_loi, key KHÔ
   assert.equal(con.length, 1, 'key phải còn trong danh sách')
   assert.equal(con[0].bat, false)
   assert.equal(host.data().secrets[`key.${ID}`], K, 'key còn trong kho bí mật')
-  assert.deepEqual(await b.rq('model.dat', { dich: 'groq/m2', bat: true }), { ok: false, ma: 'nap_thieu' })
+  // Duet nợ 2 (18/12/2026): key đã chờ xóa không còn treo việc nhận chữ mới (trước đây: nap_thieu tới khi kho chạy lại).
+  assert.deepEqual(await b.rq('model.dat', { dich: 'groq/m2', bat: true }), { ok: true })
   hong = false
   assert.deepEqual(await b.rq('key.xoa', { id: ID }), { ok: true })
   assert.equal(host.data().secrets[`key.${ID}`], undefined)
@@ -375,7 +376,8 @@ test('nạp thiếu (một key mất), key khác vẫn chạy: trạng thái c�
   const A = await mayGia((_q, r) => traJson(r, 200, choiceOk('ok')))
   const host = hostMoi({
     storage: { 'keyApi.keys': [{ id: ID, nha: 'groq', nhan: 'a', duoi: 'UVwx', bat: true, them: 1 }, { id: ID2, nha: 'groq', nhan: 'b', duoi: 'Gh12', bat: true, them: 2 }], 'keyApi.models': { 'groq/m1': true } },
-    secrets: { [`key.${ID2}`]: K2, 'cong.token': 'tokenGiaDaiHon16kyTu' }
+    // Key không tiền tố: ghim có sẵn (bản PR #8; key cũ không ghim, không tiền tố bị khóa gửi — xác nhận hẹp PR #8, B1).
+    secrets: { [`key.${ID2}`]: K2, [`ghim.${ID2}`]: JSON.stringify({ nha: 'groq' }), 'cong.token': 'tokenGiaDaiHon16kyTu' }
   })
   const tc = { cfg: { baseUrl: { groq: A.url } }, dichThem: [A.url] }
   try {

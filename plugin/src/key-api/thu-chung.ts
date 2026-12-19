@@ -169,7 +169,8 @@ export const maLoiCua = (t: TraVe) => {
   }
 }
 
-export const keyCua = (nha: IdNha, id: string, them: Partial<KeyCong> = {}): KeyCong => ({ id, nha, khoa: keyGia(), bat: true, ...them })
+/** Key như kho cấp cho cổng: có ghim nhà trong kho bí mật (thiếu ghim thì cổng không gửi: kiểm mù PR #8, NẶNG). */
+export const keyCua = (nha: IdNha, id: string, them: Partial<KeyCong> = {}): KeyCong => ({ id, nha, khoa: keyGia(), bat: true, ghim: { nha }, ...them })
 
 /** KhoKey cho phép thử đơn vị: dựng kho ghi (KhoGhi) quanh storage giả như worker làm. */
 export function khoKeyThu(

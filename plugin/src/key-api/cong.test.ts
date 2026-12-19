@@ -95,27 +95,33 @@ test('thân chia đoạn (chunked, không Content-Length) vượt 4 MB: 413 (10 
   const b = await dungCong({ baseUrl: { groq: may.url }, keys: [keyCua('groq', 'k1')], models: [M] })
   try {
    for (let lan = 0; lan < 10; lan++) {
+    let maLoi = ''
+    let daGuiXong = false
     const status = await new Promise<number>((ok) => {
       const req = http.request(
         { host: '127.0.0.1', port: b.port, method: 'POST', path: '/v1/chat/completions', headers: { Host: `127.0.0.1:${b.port}`, Authorization: `Bearer ${b.token.gia}`, 'Transfer-Encoding': 'chunked' }, agent: false },
         (res) => {
           res.resume()
-          ok(res.statusCode ?? 0)
+          ok(daGuiXong ? (res.statusCode ?? 0) : -2)
         }
       )
-      req.on('error', () => ok(-1))
+      // Ghi MÃ lỗi phía khách vào thông báo trượt (đã giúp tìm gốc: ECONNRESET SAU KHI gửi đủ 20 mảnh, 19/12/2026).
+      req.on('error', (e: Error & { code?: string }) => ((maLoi = `${e.code ?? e.message} sau ${n} mảnh`), ok(-1)))
+      req.on('finish', () => (daGuiXong = true))
       const manh = Buffer.alloc(256 * 1024, 'a')
       let n = 0
+      // Gửi CHẬM (nghỉ giữa các mảnh): cổng phải chờ khách gửi xong mới trả 413 — trả sớm khi khách còn gửi là đường dẫn tới
+      // RST làm mất câu 413 dưới tải (gốc lỗi chập chờn, xem cong.ts docThanKhach). Trả sớm → status -2.
       const viet = () => {
-        while (n < 20) {
-          n++
-          if (!req.write(manh)) return req.once('drain', viet)
-        }
-        req.end()
+        if (n >= 20) return void req.end()
+        n++
+        const tiep = () => setTimeout(viet, 2)
+        if (!req.write(manh)) req.once('drain', tiep)
+        else tiep()
       }
       viet()
     })
-    assert.equal(status, 413, `lần ${lan}`)
+    assert.equal(status, 413, `lần ${lan} ${status === -2 ? 'cổng trả lời TRƯỚC khi khách gửi xong' : maLoi}`)
    }
     assert.equal(may.nhan.length, 0)
   } finally {

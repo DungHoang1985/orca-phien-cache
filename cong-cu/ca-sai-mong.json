@@ -1,0 +1,358 @@
+{
+ "bật dò cổng khi bận": [
+  "cổng bận: báo lỗi, không tự nghe cổng khác"
+ ],
+ "bỏ kiểm Host": [
+  "Host sai, token sai, token đã thu hồi, Host/Authorization lặp: đều từ chối, máy chủ giả nhận 0"
+ ],
+ "bỏ kiểm Origin": [
+  "Origin null, Origin lạ, OPTIONS: 403, không có header CORS"
+ ],
+ "bỏ lọc contributionId": [
+  "panel phien-cache gọi key.ds, key.them, cong.doiToken: bị từ chối"
+ ],
+ "bỏ lớp che mảnh (trả nguyên chuỗi)": [
+  "Codex lần 4 ca 3: nhà trả K viết thường, mảnh MNopQRst, K tách qua hai sự kiện SSE, K sau ký tự İ: khách không nhận mảnh nào"
+ ],
+ "chuyển byte SSE nguyên văn": [
+  "SSE: sự kiện lỗi chia ba đoạn chứa key, và trường lạ trong sự kiện thường: không lọt",
+  "key trong content chia qua hai sự kiện SSE: khách nhận chuỗi đã thay; chuỗi giống sk-… không phải key thì giữ"
+ ],
+ "chép header của nhà": [
+  "phản hồi thành công (không stream): key trong id, model, fingerprint, usage lồng, trường lạ, tool id, header: không lọt"
+ ],
+ "chép id của nhà": [
+  "phản hồi thành công (SSE): key trong id, model, fingerprint, usage lồng, trường lạ, tool id, header: không lọt",
+  "phản hồi thành công (không stream): key trong id, model, fingerprint, usage lồng, trường lạ, tool id, header: không lọt"
+ ],
+ "chép model của nhà": [
+  "phản hồi thành công (SSE): key trong id, model, fingerprint, usage lồng, trường lạ, tool id, header: không lọt",
+  "phản hồi thành công (không stream): key trong id, model, fingerprint, usage lồng, trường lạ, tool id, header: không lọt"
+ ],
+ "chép nguyên usage": [
+  "phản hồi thành công (không stream): key trong id, model, fingerprint, usage lồng, trường lạ, tool id, header: không lọt",
+  "usage.total_tokens là chuỗi hoặc số âm: bị bỏ, không chép"
+ ],
+ "chỉ đọc Content-Length": [
+  "thân chia đoạn (chunked, không Content-Length) vượt 4 MB: 413 (10 lần liền, không bị RST), máy chủ giả nhận 0"
+ ],
+ "handler trả e.message": [
+  "handler ném lỗi có token trong thông điệp: panel chỉ nhận mã"
+ ],
+ "không lọc theo nhóm dự phòng": [
+  "dự phòng bật với nhóm {A, B}: C không bao giờ nhận"
+ ],
+ "lb-9: chuỗi mặc định vẫn trỏ model đã bị gỡ": [
+  "mac-dinh còn đúng bản mặc định cũ (một model nemotron) → nâng lên danh sách đề xuất",
+  "model mặc định cũ (llama-3.3-70b:free) đã bị OpenRouter gỡ: chuỗi mac-dinh còn nguyên bản cũ thì chuyển sang mặc định mới"
+ ],
+ "maskKey lộ 4 ký tự đầu (bản gốc)": [
+  "maskKey: key 40 ký tự chỉ lộ 4 ký tự cuối; key 12 ký tự ra ****"
+ ],
+ "md-1: chuỗi gợi ý ghi đè chuỗi anh đã sửa": [
+  "anh đã sửa chuỗi mac-dinh / tắt một model đề xuất: giữ nguyên lựa chọn của anh; chuỗi gợi ý còn thiếu thì thêm"
+ ],
+ "md-2: bật lại model anh đã tắt": [
+  "VỪA PR #8: đã có cấu hình model → giữ lựa chọn cũ; model đề xuất mới có thể tính phí KHÔNG tự bật",
+  "anh đã sửa chuỗi mac-dinh / tắt một model đề xuất: giữ nguyên lựa chọn của anh; chuỗi gợi ý còn thiếu thì thêm"
+ ],
+ "md-3: chuỗi gợi ý tự bật gửi sang nhà khác": [
+  "chuỗi mặc định: một nhà duy nhất (OpenRouter), dự phòng tắt",
+  "mới cài: chuoi:mac-dinh và chuỗi theo việc là danh sách đề xuất, model đề xuất đã bật, nhóm dự phòng TẮT"
+ ],
+ "md-4: tên model sai (Muse) lọt vào đề xuất": [
+  "không có tên model sai đã biết (Muse 18/12, model OpenRouter đã gỡ) trong đề xuất, model mồi, chuỗi gợi ý"
+ ],
+ "md-5: model đề xuất thiếu nhãn việc": [
+  "mọi model đề xuất: dạng nhà/model hợp lệ, nhà có sẵn, có ít nhất một nhãn việc, không trùng"
+ ],
+ "md-6: chuỗi theo việc không lọc theo nhãn": [
+  "mỗi việc có chuỗi gợi ý ≥ 1 đích, ≤ 12 đích, đúng thứ tự xoay của danh sách"
+ ],
+ "md-7: mới cài không bật model đề xuất": [
+  "mới cài: chuoi:mac-dinh và chuỗi theo việc là danh sách đề xuất, model đề xuất đã bật, nhóm dự phòng TẮT"
+ ],
+ "md-8: chuỗi mặc định trộn nhiều nhà": [
+  "chuỗi mặc định: một nhà duy nhất (OpenRouter), dự phòng tắt",
+  "mỗi việc có chuỗi gợi ý ≥ 1 đích, ≤ 12 đích, đúng thứ tự xoay của danh sách"
+ ],
+ "miễn token cho /v1/models": [
+  "mọi route (kể cả GET /v1/models và đường dẫn lạ) thiếu token: 401, máy chủ giả nhận 0"
+ ],
+ "model lạ lùi về chuỗi mặc định": [
+  "model không có trong bảng: 400 model_khong_ro, mọi máy chủ giả nhận 0 (không lùi về chuỗi mặc định)"
+ ],
+ "mặc định bật dự phòng": [
+  "hai nhà cùng tên model, dự phòng tắt: A lỗi 500 hoặc quá giờ thì B nhận 0"
+ ],
+ "nghe 0.0.0.0": [
+  "cổng chỉ nghe 127.0.0.1; nối tới IP LAN của máy bị từ chối"
+ ],
+ "p10-1: bỏ qua dấu phiên bản rời lượt 1": [
+  "lượt 3 (A2): dữ liệu định dạng lượt 1 (dấu rời keyApi.phienBanChuoi = 2, chưa có pb) → GIỮ chuỗi anh đã cắt; lưu chuỗi khác chuyển dấu vào pb cùng lần ghi; mở lại vẫn giữ"
+ ],
+ "p10-9: đường dẫn link tách đoạn trước khi giải mã": [
+  "B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận",
+  "B4 (xác nhận hẹp PR #8): thêm nhà với link đường dẫn mang bí mật → không lưu; link cũ như vậy trong storage → bảng không hiện"
+ ],
+ "p10-10: đường dẫn link chỉ giải mã một lần": [
+  "B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận"
+ ],
+ "p10-11: đường dẫn link giữ ký tự thừa quanh tên đoạn": [
+  "B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận"
+ ],
+ "p10-12: /key/create lại bị từ chối": [
+  "B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận"
+ ],
+ "p10-13: ngoại lệ tên trang sau «key» không đòi là đoạn cuối": [
+  "B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận"
+ ],
+ "p10-14: thêm/xóa nhà cũng báo «chờ xác minh»": [
+  "lượt 3: thêm/xóa nhà đã xong mà đọc lại xác nhận lỗi → báo ok trơn (không phải «đã ghi xác nhận»), bảng vẫn được báo đọc lỗi"
+ ],
+ "p10-2: đọc dấu phiên bản lỗi coi như chưa có": [
+  "lượt 3 (A2): đọc dấu rời lượt 1 LỖI → không nâng (giữ lựa chọn), chuoi.dat từ chối thay vì đoán"
+ ],
+ "p10-3: đường dẫn link bỏ «key» số ít": [
+  "B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận",
+  "B4 (xác nhận hẹp PR #8): thêm nhà với link đường dẫn mang bí mật → không lưu; link cũ như vậy trong storage → bảng không hiện"
+ ],
+ "p10-4: bảng chỉ xét ok, bỏ mã đi kèm": [
+  "lượt 3 (audit-confirm-readback): worker trả {ok, cho_xac_minh} → bảng báo CHỜ xác minh, không báo «Đã xác nhận»",
+  "lượt 3: thongBaoKq — ok kèm mã là cảnh báo theo mã, ok trơn mới là thành công"
+ ],
+ "p10-5: bảng báo đã xác nhận không đọc lại URL": [
+  "lượt 3 (audit-confirm-readback): worker trả ok trơn mà bảng đọc lại CHƯA thấy đúng URL → vẫn báo chờ; đọc lại đúng URL → «Đã xác nhận»"
+ ],
+ "p10-6: khoảng ngày khuyến mại lấy ngày đầu": [
+  "A7 (xác nhận hẹp PR #8): chỉ hạn TUYỆT ĐỐI làm hết hạn; ngày bắt đầu kèm thời lượng không phải hạn"
+ ],
+ "p10-7: ngày bắt đầu kèm thời lượng coi là hạn": [
+  "A7 (xác nhận hẹp PR #8): chỉ hạn TUYỆT ĐỐI làm hết hạn; ngày bắt đầu kèm thời lượng không phải hạn"
+ ],
+ "p10-8: xóa nhà khi kho key chưa nạp đủ": [
+  "Duet VỪA 1 (lượt 3): kho bí mật chưa đạt bảo vệ / danh mục key chưa nạp → nha.xoa từ chối nap_thieu, nhà và key còn nguyên"
+ ],
+ "p8-11: xác nhận không so URL bảng gửi": [
+  "5b: nhà khác CHƯA xác nhận: cổng và «Thử» không gửi key (máy giả nhận 0), không có trong đích gọi ra; xác nhận rồi mới gửi"
+ ],
+ "p8-12: mã nhà không buộc theo tên máy": [
+  "NẶNG PR #8: mục nhà có mã không sinh từ tên máy (sửa tay) bị bỏ, dù kho bí mật có xác nhận đúng URL đó"
+ ],
+ "p8-13: đổi nhà không đọc lại storage trong khóa": [
+  "VỪA PR #8: đọc keyApi.nhaKhac lỗi mãi → lệnh đổi nhà trả nha_khac_doc_loi, không ghi gì; bảng có cờ lỗi"
+ ],
+ "p8-14: 127.0.0.0/8 coi là công cộng": [
+  "VỪA PR #8: laIpCongKhai — loopback, riêng, link-local, CGNAT, ULA, IPv4 nhúng IPv6 đều KHÔNG công cộng"
+ ],
+ "p8-15: lookup chỉ xét địa chỉ đầu": [
+  "VỪA PR #8: lookup lúc kết nối — một địa chỉ nội bộ trong kết quả là bỏ cả tên máy; toàn công cộng thì trả đúng địa chỉ đã kiểm"
+ ],
+ "p8-16: worker không bật kiểm IP": [
+  "VỪA PR #8: worker — nhà tự nhập đã xác nhận nhưng DNS trỏ về máy nội bộ → cổng không gửi (bộ phân giải được hỏi đúng tên máy)"
+ ],
+ "p8-17: link lấy key nhận tham số bí mật": [
+  "VỪA PR #8: link lấy key có tham số bí mật hay chuỗi giống token → từ chối; truy vấn/fragment khác bị bỏ trước khi lưu",
+  "phản biện: nhà đã lưu từ bản trước có link lấy key mang ?token= → GIỮ nhà, bỏ link (không làm mất nhà và key)"
+ ],
+ "p8-18: link lấy key giữ truy vấn/fragment": [
+  "VỪA PR #8: link lấy key có tham số bí mật hay chuỗi giống token → từ chối; truy vấn/fragment khác bị bỏ trước khi lưu"
+ ],
+ "p8-19: URL gốc bỏ kiểm chuỗi gốc": [
+  "NHẸ PR #8: URL gốc kiểm chuỗi gốc trước khi chuẩn hóa (:443, ? rỗng, # rỗng, tab giữa tên máy bị chặn)"
+ ],
+ "p8-1: lệnh OpenCode bỏ số cổng": [
+  "Duet 4: cổng chưa chạy → Bước 3 lấy số cổng trong Cài đặt, không ghi cứng 3101"
+ ],
+ "p8-20: chuỗi lại đòi nhà còn có (bỏ cả chuỗi)": [
+  "VỪA PR #8: chuỗi trỏ nhà tự nhập chưa nạp được → chuỗi GIỮ nguyên (không bị thay bằng gợi ý OpenRouter)"
+ ],
+ "p8-21: nâng mac-dinh ở mọi lần mở": [
+  "A2 (xác nhận hẹp PR #8): đọc chuỗi LỖI lúc nạp → không thay bằng gợi ý, không nâng, không ghi; lệnh sau đọc lại đúng chuỗi anh đã cắt",
+  "VỪA PR #8: anh cắt mac-dinh còn đúng một đích trùng bản cũ rồi mở lại → GIỮ (nâng chỉ một lần theo số phiên bản)"
+ ],
+ "p8-23: model có thể tính phí tự bật": [
+  "VỪA PR #8: đã có cấu hình model → giữ lựa chọn cũ; model đề xuất mới có thể tính phí KHÔNG tự bật",
+  "mới cài: chuoi:mac-dinh và chuỗi theo việc là danh sách đề xuất, model đề xuất đã bật, nhóm dự phòng TẮT"
+ ],
+ "p8-24: xóa nhà không xét chuỗi/model": [
+  "VỪA PR #8: xóa nhà tự nhập còn nằm trong chuỗi hay model đang bật → nha_con_dung; bỏ khỏi chuỗi và tắt model rồi mới xóa được"
+ ],
+ "p8-25: nhãn nhà tự nhập lấy mã nhà dài": [
+  "NHẸ PR #8: nhãn tự đặt cho nhà tự nhập có tên máy dài → «khac 1», «khac 2» (không bị bộ lọc từ chối, không trùng)"
+ ],
+ "p8-26: bảng không hiện điều kiện model": [
+  "VỪA PR #8: bảng hiện điều kiện và ngày kiểm cạnh model có tín dụng có hạn; model không điều kiện thì không thêm chữ"
+ ],
+ "p8-27: ngày kiểm tương lai coi là mới": [
+  "NHẸ PR #8: ngày kiểm ở tương lai hay không có thật (2026-02-30) → cần cập nhật, không coi là mới"
+ ],
+ "p8-28: khuyến mại hết hạn vẫn hiện còn hạn": [
+  "A7 (xác nhận hẹp PR #8): chỉ hạn TUYỆT ĐỐI làm hết hạn; ngày bắt đầu kèm thời lượng không phải hạn"
+ ],
+ "p8-29: xóa key không xóa ghim": [
+  "NẶNG PR #8: xóa key xóa luôn ghim; xóa nhà xóa xác nhận ở kho bí mật",
+  "điểm 6: secrets.delete lỗi: xóa trả mã lỗi, key bị tắt và chờ xóa, thử lại được"
+ ],
+ "p8-2: goi_cong bỏ qua --cong": [
+  "test_khong_co_cong_dung_3101",
+  "test_opencode_nhan_cong_khac_mac_dinh"
+ ],
+ "p8-30: xóa nhà không xóa xác nhận": [
+  "NẶNG PR #8: xóa key xóa luôn ghim; xóa nhà xóa xác nhận ở kho bí mật"
+ ],
+ "p8-31: nhaKhac đọc lỗi không đặt cờ lỗi": [
+  "VỪA PR #8: đọc keyApi.nhaKhac lỗi mãi → lệnh đổi nhà trả nha_khac_doc_loi, không ghi gì; bảng có cờ lỗi"
+ ],
+ "p8-32: đọc xác nhận lỗi không đặt cờ nạp lại": [
+  "audit-confirm-readback (xác nhận hẹp PR #8): ghi xác nhận được mà đọc lại lỗi → ok kèm cho_xac_minh, bảng báo lỗi, nhà chưa gửi được; lệnh sau đọc lại thì đã xác nhận",
+  "phản biện: đọc xác nhận ở kho bí mật lỗi thoáng qua lúc mở → lệnh bảng sau nạp lại, key đã xác nhận dùng lại được"
+ ],
+ "p8-33: Response 205 kèm thân": [
+  "phản biện: dựng Response với 205/204/304/1xx/600 không ném; thân bị bỏ"
+ ],
+ "p8-34: IPv6 không chuẩn hóa trước khi so": [
+  "B2 (xác nhận hẹp PR #8): IPv6 theo danh sách CHO PHÉP 2000::/3 — dải đặc biệt IANA không định tuyến toàn cầu bị chặn",
+  "VỪA PR #8: laIpCongKhai — loopback, riêng, link-local, CGNAT, ULA, IPv4 nhúng IPv6 đều KHÔNG công cộng"
+ ],
+ "p8-35: 6to4/Teredo coi là công cộng": [
+  "phản biện: laIpCongKhai chuẩn hóa IPv6 viết đủ; chặn 6to4 và Teredo",
+  "B2 (xác nhận hẹp PR #8): IPv6 theo danh sách CHO PHÉP 2000::/3 — dải đặc biệt IANA không định tuyến toàn cầu bị chặn"
+ ],
+ "p8-36: nạp bỏ cả nhà vì link cũ": [
+  "B4 (xác nhận hẹp PR #8): thêm nhà với link đường dẫn mang bí mật → không lưu; link cũ như vậy trong storage → bảng không hiện",
+  "phản biện: nhà đã lưu từ bản trước có link lấy key mang ?token= → GIỮ nhà, bỏ link (không làm mất nhà và key)"
+ ],
+ "p8-3: goi_cong nhận cổng 0": [
+  "test_cong_sai_dang_bao_loi"
+ ],
+ "p8-4: gocGuiKey bỏ so URL ghim / URL đã xác nhận": [
+  "NẶNG PR #8: anh xác nhận URL mới nhưng key ghim URL cũ → key vẫn không đi tới URL mới (phải lưu lại key)"
+ ],
+ "p8-5: gocGuiKey bỏ so nhà trong ghim": [
+  "B1 (xác nhận hẹp PR #8): khôi phục LỆCH hai kho giữa hai nhà có sẵn (ghim nvidia, metadata groq) → 0 yêu cầu",
+  "NẶNG PR #8: storage đổi nhà của key (khac → groq) → ghim lệch nhà, key không đi tới groq"
+ ],
+ "p8-6: xác nhận tin cờ daXacNhan trong storage": [
+  "NẶNG PR #8: storage có cờ daXacNhan true nhưng kho bí mật KHÔNG có xác nhận → coi như chưa xác nhận, không gửi"
+ ],
+ "p8-7: cổng gửi theo URL cấu hình, bỏ ghim": [
+  "NẶNG PR #8: storage đổi nhà của key (khac → groq) → ghim lệch nhà, key không đi tới groq",
+  "tĩnh (chỉ dò dạng trực tiếp): không đọc NHA.x.baseUrl / nhaCua(..).baseUrl ngoài nha-cung-cap.ts; cong.ts và worker-key.ts không gọi baseCua (gửi key chỉ qua gocGuiKey); máy dò bắt ca cố ý sai"
+ ],
+ "p8-8: «Thử key» bỏ ghim": [
+  "5b: nhà khác CHƯA xác nhận: cổng và «Thử» không gửi key (máy giả nhận 0), không có trong đích gọi ra; xác nhận rồi mới gửi",
+  "NẶNG PR #8: storage đổi nhà của key (khac → groq) → ghim lệch nhà, key không đi tới groq"
+ ],
+ "p8-9: thêm key nhà tự nhập chưa xác nhận": [
+  "5b: nhà khác CHƯA xác nhận: cổng và «Thử» không gửi key (máy giả nhận 0), không có trong đích gọi ra; xác nhận rồi mới gửi"
+ ],
+ "p9-10: apXacNhan không đặt cờ đọc lại": [
+  "audit-confirm-readback (xác nhận hẹp PR #8): ghi xác nhận được mà đọc lại lỗi → ok kèm cho_xac_minh, bảng báo lỗi, nhà chưa gửi được; lệnh sau đọc lại thì đã xác nhận",
+  "xác nhận hẹp PR #8 (phản biện): worker áp xác nhận vào danh sách nhà ở ĐÚNG MỘT chỗ (apXacNhan, có đặt cờ đọc lại)"
+ ],
+ "p9-11: đọc lại xác nhận lỗi vẫn báo ok trơn": [
+  "audit-confirm-readback (xác nhận hẹp PR #8): ghi xác nhận được mà đọc lại lỗi → ok kèm cho_xac_minh, bảng báo lỗi, nhà chưa gửi được; lệnh sau đọc lại thì đã xác nhận"
+ ],
+ "p9-12: xóa nhà khi cấu hình đọc lỗi": [
+  "A2 (xác nhận hẹp PR #8): cấu hình đọc lỗi → không xóa nhà tự nhập (bản trong bộ nhớ có thể thiếu chuỗi đang trỏ tới nhà đó)"
+ ],
+ "p9-13: IPv6 bỏ danh sách cho phép 2000::/3": [
+  "B2 (xác nhận hẹp PR #8): IPv6 theo danh sách CHO PHÉP 2000::/3 — dải đặc biệt IANA không định tuyến toàn cầu bị chặn",
+  "B2 (xác nhận hẹp PR #8): DNS giả trả dải đặc biệt IPv6 lẫn địa chỉ công cộng → EIPNOIBO"
+ ],
+ "p9-14: IPv6 nhận 2001::/23": [
+  "B2 (xác nhận hẹp PR #8): IPv6 theo danh sách CHO PHÉP 2000::/3 — dải đặc biệt IANA không định tuyến toàn cầu bị chặn",
+  "B2 (xác nhận hẹp PR #8): DNS giả trả dải đặc biệt IPv6 lẫn địa chỉ công cộng → EIPNOIBO"
+ ],
+ "p9-15: IPv4 nhận 192.88.99.0/24": [
+  "B2 (xác nhận hẹp PR #8): IPv6 theo danh sách CHO PHÉP 2000::/3 — dải đặc biệt IANA không định tuyến toàn cầu bị chặn"
+ ],
+ "p9-16: hạn khuyến mại lấy ngày bất kỳ trong mô tả": [
+  "A7 (xác nhận hẹp PR #8): chỉ hạn TUYỆT ĐỐI làm hết hạn; ngày bắt đầu kèm thời lượng không phải hạn"
+ ],
+ "p9-17: link lấy key bỏ lọc đường dẫn": [
+  "B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận",
+  "B4 (xác nhận hẹp PR #8): thêm nhà với link đường dẫn mang bí mật → không lưu; link cũ như vậy trong storage → bảng không hiện"
+ ],
+ "p9-18: ip_noi_bo gộp vào khong_ro_ket_qua": [
+  "VỪA PR #8: worker — nhà tự nhập đã xác nhận nhưng DNS trỏ về máy nội bộ → cổng không gửi (bộ phân giải được hỏi đúng tên máy)"
+ ],
+ "p9-19: datNhaKhac gọi thêm ngoài apXacNhan": [
+  "xác nhận hẹp PR #8 (phản biện): worker áp xác nhận vào danh sách nhà ở ĐÚNG MỘT chỗ (apXacNhan, có đặt cờ đọc lại)"
+ ],
+ "p9-1: ghim HỎNG coi như vắng rồi chuyển đổi": [
+  "B1 (xác nhận hẹp PR #8, audit-restored-pin): ghim HỎNG (còn URL, thiếu nha) + metadata Groq → KHÔNG tự ghim, không ghi đè, 0 yêu cầu",
+  "B1 (xác nhận hẹp PR #8): mọi dạng ghim hỏng đều khóa gửi"
+ ],
+ "p9-21: trả 413 ngay khi khách còn gửi (RST mất câu trả lời)": [
+  "thân chia đoạn (chunked, không Content-Length) vượt 4 MB: 413 (10 lần liền, không bị RST), máy chủ giả nhận 0"
+ ],
+ "p9-22: ghi ghim chuyển đổi lỗi không thử lại trong phiên": [
+  "B1 (xác nhận hẹp PR #8): chuyển đổi mà GHI ghim lỗi → không đặt ghim trong bộ nhớ, 0 yêu cầu"
+ ],
+ "p9-2: tự ghim theo nhà trong metadata (không căn cứ)": [
+  "B1 (xác nhận hẹp PR #8): key cũ không ghim mà KHÔNG có tiền tố làm căn cứ → không tự ghim theo metadata; cổng và Thử key đều 0 yêu cầu"
+ ],
+ "p9-3: ghi ghim lỗi vẫn đặt ghim": [
+  "B1 (xác nhận hẹp PR #8): chuyển đổi mà GHI ghim lỗi → không đặt ghim trong bộ nhớ, 0 yêu cầu"
+ ],
+ "p9-4: docGhim nhận nhà lạ": [
+  "B1 (xác nhận hẹp PR #8): mọi dạng ghim hỏng đều khóa gửi"
+ ],
+ "p9-5: đọc cấu hình lỗi coi như chưa có": [
+  "A2 (xác nhận hẹp PR #8): đọc chuỗi LỖI lúc nạp → không thay bằng gợi ý, không nâng, không ghi; lệnh sau đọc lại đúng chuỗi anh đã cắt",
+  "A2 (xác nhận hẹp PR #8): chuỗi đọc lỗi MÃI lúc nạp → không dựng chuỗi gợi ý thay thế (không tự chuyển hội thoại sang nhà mặc định)"
+ ],
+ "p9-6: chuoi.dat đọc lại lỗi vẫn ghi": [
+  "A2 (xác nhận hẹp PR #8): chuoi.dat / model.dat đọc lại storage trong khóa ghi; đọc lỗi → cau_hinh_doc_loi, KHÔNG ghi đè"
+ ],
+ "p9-7: chuoi.dat không đóng phiên bản vào chuỗi": [
+  "A2 (xác nhận hẹp PR #8): bản cũ chưa có số phiên bản → nâng TRONG BỘ NHỚ, lúc nạp không ghi gì; lưu chuỗi bất kỳ thì chuỗi + phiên bản ghi cùng một lần",
+  "VỪA PR #8: anh cắt mac-dinh còn đúng một đích trùng bản cũ rồi mở lại → GIỮ (nâng chỉ một lần theo số phiên bản)"
+ ],
+ "p9-8: model đã lưu lọc theo nhà đã nạp": [
+  "audit-retry-model (xác nhận hẹp PR #8): đọc danh sách nhà lỗi một lần → model của nhà tự nhập KHÔNG bị lọc; đổi model khác vẫn giữ mục cũ trong storage"
+ ],
+ "p9-9: model.dat đọc lại lỗi vẫn ghi": [
+  "A2 (xác nhận hẹp PR #8): chuoi.dat / model.dat đọc lại storage trong khóa ghi; đọc lỗi → cau_hinh_doc_loi, KHÔNG ghi đè"
+ ],
+ "panel giữ giá trị ô key khi lỗi": [
+  "VỪA 2: lưu lỗi → câu lỗi nói ô key đã xóa, dán lại; nút tắt có dòng giải thích",
+  "thêm key thất bại: ô key bị xóa, thông báo chỉ là chữ theo mã, không chứa key"
+ ],
+ "panel gọi secrets.get": [
+  "toàn plugin: chỉ key-api/kho-key.ts được nhắc tới secrets (ngoài secrets.protection trong chú thích)",
+  "đồ thị nhập của mọi panel không chạm kho bí mật (secrets) dưới bất kỳ dạng nào"
+ ],
+ "panel nhập node:fs": [
+  "MỌI panel trong manifest không kéo theo mô-đun node: nào (khung bảng chặn node:)",
+  "manifest có hai panel; đồ thị nhập của MỌI panel không kéo mô-đun node:"
+ ],
+ "protection: bỏ nhánh status": [
+  "protection: thiếu phương thức, ném lỗi, hay khác os-keyring: key.them từ chối, không ghi kho",
+  "worker: protection = unavailable thì cổng KHÔNG listen và bảng thấy lý do khóa"
+ ],
+ "protection: bỏ nhánh thiếu phương thức": [
+  "protection: thiếu phương thức, ném lỗi, hay khác os-keyring: key.them từ chối, không ghi kho"
+ ],
+ "py-p9-20: --cong dùng isdigit đơn thuần": [
+  "test_cong_chu_so_la_hay_qua_dai_bao_loi_khong_nem"
+ ],
+ "thêm lại route xac-thuc miễn token": [
+  "bảng route: mọi route chạy sau kiemCua (Bearer, không ngoại lệ), không còn route xac-thuc"
+ ],
+ "vt-8: Thử key gửi key tới nhà chưa xác nhận": [
+  "NẶNG PR #8: anh xác nhận URL mới nhưng key ghim URL cũ → key vẫn không đi tới URL mới (phải lưu lại key)",
+  "NẶNG PR #8: storage đổi ĐƯỜNG DẪN (cùng host, cùng id, cờ daXacNhan true) → không gửi; bảng báo nhà chưa xác nhận"
+ ],
+ "xh-9o: lệnh bảng không thử nạp lại khi thiếu": [
+  "Codex lần 4 ca 4a: cong.token đọc lỗi một lần lúc khởi động: không sửa storage (ID giữ), cong.trangThai có nganSach, lệnh sau nạp lại đủ",
+  "Codex lần 4 ca 4c: key trong danh mục đọc ra null: hiện mất key, chặn chữ mới; xóa key đó thì dùng tiếp",
+  "Duet nợ 2: key đọc lỗi rồi xóa lỗi kéo dài → key chờ xóa, plugin vẫn nhận chữ mới; kho chạy lại thì tự xóa nốt",
+  "key đọc lỗi mãi + secrets.delete lỗi: xóa trả xoa_loi, key KHÔNG bị quên (còn trong danh sách, chờ xóa, vẫn trong bộ che); delete chạy lại được thì xóa xong"
+ ],
+ "đổi token không bỏ token cũ": [
+  "đổi token: ghi cả Credential Manager (qua hàm cred) và kho; token cũ 401 ngay; thu hồi: 401 mọi yêu cầu"
+ ]
+}

@@ -6,6 +6,7 @@ import { afterEach, assert, mockHost, mount, mountWorker, test, type TestPanel, 
 import * as panelModule from './panel'
 import { choiceOk, donDep, keyGia, mayGia, traJson } from './thu-chung'
 import { kichHoatKeyApi, tatKeyApi, type TuyChonKeyApi } from './worker-key'
+import { dichMacDinh } from './model-de-xuat'
 
 let panel: TestPanel | undefined
 afterEach(async () => {
@@ -17,7 +18,7 @@ afterEach(async () => {
 
 const TEN_LENH = [
   'key.ds', 'key.them', 'key.xoa', 'key.gioiHan', 'key.bat', 'key.thu', 'chuoi.ds', 'chuoi.dat', 'model.dat', 'cong.trangThai', 'cong.doiToken',
-  'cong.thuHoi', 'cong.nganSach', 'km.ds', 'km.kiem', 'km.daXem', 'km.goChan'
+  'cong.thuHoi', 'cong.nganSach', 'km.ds', 'km.kiem', 'km.daXem', 'km.goChan', 'nha.them', 'nha.xacNhan', 'nha.xoa'
 ]
 
 /** Log không chứa mảnh 8 ký tự nào của key (Thủy Còi 18/12: log chỉ ghi mã). */
@@ -134,7 +135,8 @@ test('model mặc định cũ (llama-3.3-70b:free) đã bị OpenRouter gỡ: ch
   const w = await mountWorker({ default: (orca: any) => void (cho = kichHoatKeyApi(orca, { cong: 0, ghiCred: async () => true })), deactivate: tatKeyApi } as any, { host: hw })
   await cho
   const ds = (await (w.request as any)('chuoi.ds', undefined, { panel: 'key-api' })) as any
-  assert.deepEqual(ds.chuoi['mac-dinh'].dich, ['openrouter/nvidia/nemotron-3-ultra-550b-a55b:free'])
+  assert.deepEqual(ds.chuoi['mac-dinh'].dich, dichMacDinh())
+  assert.equal(ds.chuoi['mac-dinh'].dich[0], 'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free')
   assert.ok(ds.models.some((m: any) => m.dich === 'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' && m.bat))
 })
 
@@ -204,7 +206,7 @@ test('VỪA 3: chặn key Cerebras (csk-) dưới OpenRouter, dạng TÊN_BIẾN
     ['sk-proj-' + keyGia(), 'không hỗ trợ'],
     ['ghp_' + keyGia(), 'không hỗ trợ'],
     // Duet vòng 1 + Sonnet xác nhận hẹp
-    ['sk-' + keyGia(), 'Chọn đúng nhà cung cấp'],
+    ['sk-' + keyGia(), 'dạng key của OpenAI, DeepSeek hay Alibaba'],
     ['$env:GROQ_API_KEY=gsk_' + keyGia(), 'tên biến'],
     ['apikey=' + keyGia(), 'tên biến'],
     ['api-key: ' + keyGia(), 'tên biến'],
@@ -240,7 +242,7 @@ test('VỪA 1: lưu key đầu tiên tự tạo token nội bộ (không phải 
   const sau = (await (w.request as any)('cong.trangThai', undefined, { panel: 'key-api' })) as any
   assert.equal(sau.coToken, true, 'lưu key mà chưa có token nội bộ')
   const s = chuCua(p)
-  assert.ok(s.includes('goi_cong.py opencode'), 'Bước 3 không chỉ lệnh chạy OpenCode')
+  assert.ok(s.includes('opencode -- opencode'), 'Bước 3 không chỉ lệnh chạy OpenCode')
   assert.ok(s.includes('Đã lưu key'))
 })
 

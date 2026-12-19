@@ -1,13 +1,24 @@
-// Bảng nhà cung cấp viết cứng (THIET-KE.md §6.5). Không có ô nhập URL tùy ý.
-// Link lấy key chép từ FreeLLMAPI (MIT, © 2026 Tashfeen Ahmed), client/src/components/keys/shared.tsx@294c23f
-// (chỉ 6 dòng dữ liệu của nhà chính chủ).
+// Bảng nhà cung cấp (THIET-KE.md §6.5): nhà viết cứng trong mã + «nhà khác» anh tự nhập trên bảng.
+// Link lấy key của 6 nhà đầu chép từ FreeLLMAPI (MIT, © 2026 Tashfeen Ahmed), client/src/components/keys/shared.tsx@294c23f
+// (chỉ 6 dòng dữ liệu của nhà chính chủ). Các nhà thêm 18/12/2026 kiểm trên tài liệu chính thức (nguồn ở `nguon`).
+//
+// «Nhà khác» (tuNhap): key đi tới URL anh nhập, nên (1) chỉ nhận https, tên miền (không IP, không localhost), không
+// cổng, không chuỗi truy vấn, đường dẫn kết thúc bằng `/v1`; (2) KHÔNG gửi key nào tới nhà chưa được anh xác nhận
+// URL trên bảng: cổng bỏ ứng viên, `key.thu` từ chối, danh sách đích của `goiRa` không có URL đó.
+// Cấu hình nhà (không có key) ở storage `keyApi.nhaKhac` — tệp thường, có thể bị khôi phục hay sửa tay. Vì vậy NGUỒN SỰ
+// THẬT của «được gửi key tới URL nào» nằm ở KHO BÍ MẬT (kiểm mù PR #8, NẶNG): `xacnhan.<idNha>` = URL anh đã xác nhận,
+// `ghim.<idKey>` = {nhà, URL} lúc lưu key. `gocGuiKey` so cả hai với cấu hình ngay trước mỗi lần gửi; lệch → không gửi.
 
-export type IdNha = 'google' | 'groq' | 'nvidia' | 'openrouter' | 'cerebras' | 'mistral'
+import { MODEL_DE_XUAT } from './model-de-xuat'
+
+export type IdNhaCo = 'google' | 'groq' | 'nvidia' | 'openrouter' | 'cerebras' | 'mistral' | 'zai' | 'cloudflare' | 'sambanova' | 'cohere' | 'alibaba' | 'nebius'
+/** Mã nhà: nhà có sẵn (IdNhaCo) hoặc nhà anh tự nhập (`khac-…`). */
+export type IdNha = string
 
 export type Nha = {
   id: IdNha
   ten: string
-  /** Gốc điểm cuối kiểu OpenAI, không có dấu `/` cuối. */
+  /** Gốc điểm cuối kiểu OpenAI, không có dấu `/` cuối. Có `{taiKhoan}` thì mỗi key kèm mã tài khoản riêng. */
   baseUrl: string
   /** Trang lấy key của nhà chính chủ. */
   linkKey: string
@@ -22,9 +33,24 @@ export type Nha = {
   diemThu: string | null
   /** Nhà trả 400 (không phải 401) khi key sai: Google («API key not valid», đo 18/12/2026). */
   ma400LaKeyHong?: boolean
+  /** Ghi chú hiện trên bảng (vd. không còn gói miễn phí). */
+  ghiChu?: string
+  /** Nhà anh tự nhập (không viết cứng trong mã). */
+  tuNhap?: boolean
+  /** Nhà tự nhập: URL trong cấu hình đúng bằng URL anh đã xác nhận (ghi ở kho bí mật). Nhà viết cứng luôn coi như đã xác nhận. */
+  daXacNhan?: boolean
+  /** Nhà tự nhập: URL anh đã xác nhận (kho bí mật); khác `baseUrl` nghĩa là cấu hình đã đổi sau khi xác nhận. */
+  urlDaXacNhan?: string | null
 }
 
-export const NHA: Record<IdNha, Nha> = {
+/** Ghim của một key trong kho bí mật: nhà và (nhà tự nhập) URL chuẩn lúc lưu key. */
+export type GhimKey = { nha: string; url?: string }
+
+/** Mẫu mã tài khoản của Cloudflare (32 chữ số hex), thay vào `{taiKhoan}`. */
+export const MAU_TAI_KHOAN = /^[0-9a-f]{32}$/
+export const CHO_TAI_KHOAN = '{taiKhoan}'
+
+export const NHA: Record<IdNhaCo, Nha> = {
   google: {
     id: 'google',
     ten: 'Google AI Studio (Gemini)',
@@ -47,32 +73,261 @@ export const NHA: Record<IdNha, Nha> = {
   },
   openrouter: { id: 'openrouter', ten: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', linkKey: 'https://openrouter.ai/keys', trungGian: true, diemThu: '/key' },
   cerebras: { id: 'cerebras', ten: 'Cerebras', baseUrl: 'https://api.cerebras.ai/v1', linkKey: 'https://cloud.cerebras.ai', trungGian: false, diemThu: '/models' },
-  mistral: { id: 'mistral', ten: 'Mistral', baseUrl: 'https://api.mistral.ai/v1', linkKey: 'https://console.mistral.ai/api-keys/', trungGian: false, diemThu: '/models' }
+  mistral: {
+    id: 'mistral',
+    ten: 'Mistral',
+    baseUrl: 'https://api.mistral.ai/v1',
+    linkKey: 'https://console.mistral.ai/api-keys/',
+    trungGian: false,
+    diemThu: '/models',
+    // docs.mistral.ai/admin/billing-usage/usage-limits (kiểm 18/12/2026): «Free mode … but no API usage», gọi model trả 402.
+    ghiChu: 'Không còn miễn phí: gói Free không gồm API (gọi model trả 402), cần nạp tiền trước.'
+  },
+  // docs.z.ai/guides/develop/openai/python; GLM-4.5-Flash ghi «Free» ở docs.z.ai/guides/llm/glm-4.5.
+  zai: { id: 'zai', ten: 'Z.ai (GLM)', baseUrl: 'https://api.z.ai/api/paas/v4', linkKey: 'https://z.ai/manage-apikey/apikey-list', trungGian: false, diemThu: '/models', ghiChu: 'glm-4.5-flash miễn phí.' },
+  // developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility: …/accounts/{ACCOUNT_ID}/ai/v1.
+  cloudflare: {
+    id: 'cloudflare',
+    ten: 'Cloudflare Workers AI',
+    baseUrl: `https://api.cloudflare.com/client/v4/accounts/${CHO_TAI_KHOAN}/ai/v1`,
+    linkKey: 'https://dash.cloudflare.com/?to=/:account/ai/workers-ai',
+    trungGian: false,
+    // GET /models trả 405 (đo 18/12/2026): không có điểm kiểm key trên đường kiểu OpenAI.
+    diemThu: null,
+    ghiChu: '10.000 Neurons/ngày miễn phí. Mỗi key kèm Account ID (32 ký tự hex, cùng trang tạo token).'
+  },
+  // docs.sambanova.ai/docs/en/get-started/api-keys-urls
+  sambanova: { id: 'sambanova', ten: 'SambaNova Cloud', baseUrl: 'https://api.sambanova.ai/v1', linkKey: 'https://cloud.sambanova.ai/apis', trungGian: false, diemThu: null /* /models trả 200 cả khi không key (đo 18/12/2026) */, ghiChu: 'Free Tier khi chưa gắn thẻ, hạn mức thấp.' },
+  // docs.cohere.com/docs/compatibility-api
+  cohere: {
+    id: 'cohere',
+    ten: 'Cohere (cổng tương thích)',
+    baseUrl: 'https://api.cohere.ai/compatibility/v1',
+    linkKey: 'https://dashboard.cohere.com/api-keys',
+    trungGian: false,
+    diemThu: '/models',
+    ghiChu: 'Key dùng thử miễn phí: 1.000 lượt/tháng.'
+  },
+  // alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope: tên miền mới cần WorkspaceId; trang ghi
+  // «The existing domains remain usable» cho dashscope-intl.aliyuncs.com nên dùng tên miền đó (không cần mã workspace).
+  alibaba: {
+    id: 'alibaba',
+    ten: 'Alibaba Model Studio (quốc tế)',
+    baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+    linkKey: 'https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/api-key',
+    trungGian: false,
+    diemThu: '/models',
+    ghiChu: 'Người mới: ~1 triệu token/model trong 90 ngày (vùng Singapore; key phải tạo ở vùng Singapore).'
+  },
+  // docs.tokenfactory.nebius.com/api-reference/introduction (có GET /v1/models).
+  nebius: {
+    id: 'nebius',
+    ten: 'Nebius Token Factory',
+    baseUrl: 'https://api.tokenfactory.nebius.com/v1',
+    linkKey: 'https://tokenfactory.nebius.com/',
+    trungGian: false,
+    diemThu: '/models',
+    ghiChu: 'Tín dụng tặng qua Builder Program (hết hạn 90 ngày).'
+  }
 }
 
-export const DS_NHA = Object.keys(NHA) as IdNha[]
-export const laNha = (x: unknown): x is IdNha => typeof x === 'string' && Object.prototype.hasOwnProperty.call(NHA, x)
+/** Nhà viết cứng trong mã. */
+export const DS_NHA = Object.keys(NHA) as IdNhaCo[]
+const laNhaCo = (x: unknown): x is IdNhaCo => typeof x === 'string' && Object.prototype.hasOwnProperty.call(NHA, x)
+
+/** Nhà anh tự nhập đang có (worker nạp từ storage; bảng không dùng). */
+let NHA_KHAC: Record<string, Nha> = {}
+
+export const laNha = (x: unknown): x is IdNha => laNhaCo(x) || (typeof x === 'string' && Object.prototype.hasOwnProperty.call(NHA_KHAC, x))
+/** Thông tin một nhà (có sẵn hay tự nhập); null nếu không có. */
+export const nhaCua = (id: unknown): Nha | null => (laNhaCo(id) ? NHA[id] : typeof id === 'string' && Object.prototype.hasOwnProperty.call(NHA_KHAC, id) ? NHA_KHAC[id] : null)
+/** Mọi nhà: có sẵn trước, tự nhập sau. */
+export const dsNhaDayDu = (): Nha[] => [...DS_NHA.map((n) => NHA[n]), ...Object.values(NHA_KHAC)]
+/** Thay danh sách nhà tự nhập (worker gọi sau mỗi lần nạp/ghi `keyApi.nhaKhac` hay xác nhận). `xacNhan`: URL anh đã
+ *  xác nhận cho từng nhà, ĐỌC TỪ KHO BÍ MẬT. Cờ `daXacNhan` trong storage không được dùng (giả được). */
+export function datNhaKhac(ds: readonly NhaKhacLuu[], xacNhan: Readonly<Record<string, string>> = {}): void {
+  NHA_KHAC = Object.fromEntries(
+    ds.map((n) => {
+      const xn = Object.prototype.hasOwnProperty.call(xacNhan, n.id) ? xacNhan[n.id] : null
+      return [n.id, { id: n.id, ten: n.ten, baseUrl: n.baseUrl, linkKey: n.linkKey, trungGian: false, tuNhap: true, daXacNhan: xn === n.baseUrl, urlDaXacNhan: xn, diemThu: null }]
+    })
+  )
+}
+
+/**
+ * Gốc URL theo CẤU HÌNH NHÀ; null khi nhà không có, nhà tự nhập chưa xác nhận (theo kho bí mật), nhà cần mã tài khoản
+ * mà thiếu hay sai mẫu. KHÔNG dùng hàm này để gửi key: gửi key chỉ qua `gocGuiKey` (có so ghim của key).
+ */
+export function baseCua(id: IdNha, taiKhoan?: string): string | null {
+  const n = nhaCua(id)
+  if (!n || (n.tuNhap && !n.daXacNhan)) return null
+  if (!n.baseUrl.includes(CHO_TAI_KHOAN)) return n.baseUrl
+  return typeof taiKhoan === 'string' && MAU_TAI_KHOAN.test(taiKhoan) ? n.baseUrl.replace(CHO_TAI_KHOAN, taiKhoan) : null
+}
+
+/**
+ * CỔNG DUY NHẤT trước khi gửi một key (cổng nội bộ và «Thử key»). Gốc URL, hay null (không gửi) khi:
+ * - key không có ghim trong kho bí mật, hoặc ghim ghi nhà khác với `nha` của key (storage bị sửa: key nhà A đổi sang B);
+ * - nhà tự nhập: URL cấu hình khác URL anh đã xác nhận, hoặc khác URL ghim lúc lưu key (đổi host hay đường dẫn đều lệch);
+ * - các luật của `baseCua`.
+ */
+export function gocGuiKey(key: { nha: IdNha; taiKhoan?: string; ghim?: GhimKey | null }): string | null {
+  const g = key.ghim
+  if (!g || g.nha !== key.nha) return null
+  const goc = baseCua(key.nha, key.taiKhoan)
+  if (goc === null) return null
+  const n = nhaCua(key.nha)!
+  if (n.tuNhap && (typeof g.url !== 'string' || g.url !== n.baseUrl || n.urlDaXacNhan !== n.baseUrl)) return null
+  return goc
+}
+/** Vì sao key không được gửi (bảng hiện tại dòng key); null: gửi được hoặc lý do khác (thiếu mã tài khoản…). */
+export function lyDoKhoaGui(key: { nha: IdNha; ghim?: GhimKey | null }): 'chua_ghim' | 'ghim_lech_nha' | 'nha_chua_xac_nhan' | 'url_doi' | null {
+  const g = key.ghim
+  if (!g) return 'chua_ghim'
+  if (g.nha !== key.nha) return 'ghim_lech_nha'
+  const n = nhaCua(key.nha)
+  if (!n?.tuNhap) return null
+  if (!n.daXacNhan) return 'nha_chua_xac_nhan'
+  return g.url === n.baseUrl ? null : 'url_doi'
+}
+export const canTaiKhoan = (id: IdNha) => !!nhaCua(id)?.baseUrl.includes(CHO_TAI_KHOAN)
+
+/** URL thuộc tên máy của một nhà tự nhập: goiRa phải kiểm IP lúc kết nối (DNS có thể trỏ về máy nội bộ). */
+export const canKiemIp = (u: URL): boolean => Object.values(NHA_KHAC).some((n) => new URL(n.baseUrl).hostname === u.hostname.toLowerCase())
+
+/** Danh sách đích cho `goiRa`: gốc URL của mọi nhà ĐƯỢC gửi key (nhà cần mã tài khoản: phần trước mã). */
+export function dichNha(): string[] {
+  return dsNhaDayDu()
+    .filter((n) => !n.tuNhap || n.daXacNhan)
+    .map((n) => {
+      const i = n.baseUrl.indexOf(CHO_TAI_KHOAN)
+      return i < 0 ? n.baseUrl : n.baseUrl.slice(0, i).replace(/\/+$/, '')
+    })
+}
+
+// ---------- nhà anh tự nhập ----------
+
+export type NhaKhacLuu = { id: string; ten: string; baseUrl: string; linkKey: string; daXacNhan: boolean }
+export const MAU_ID_KHAC = /^khac-[a-z0-9-]{1,40}$/
+export const MAU_TEN_NHA = /^[\p{L}\p{N} _.()-]{1,40}$/u
+export const TOI_DA_NHA_KHAC = 20
+const MAU_TEN_MAY = /^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/
+const DUOI_NOI_BO = /(?:^|\.)(?:localhost|local|internal|intranet|lan|home|corp|arpa|test|invalid|example)$/
+
+/** Kiểm URL gốc anh nhập cho nhà khác. Trả URL chuẩn (không `/` cuối) hoặc mã lỗi. */
+export function kiemBaseKhac(s: unknown): { ok: true; url: string; host: string } | { ok: false; ma: string } {
+  if (typeof s !== 'string' || s.length > 200) return { ok: false, ma: 'url_sai' }
+  let u: URL
+  try {
+    u = new URL(s.trim())
+  } catch {
+    return { ok: false, ma: 'url_sai' }
+  }
+  if (u.protocol !== 'https:') return { ok: false, ma: 'url_khong_https' }
+  if (u.username || u.password || u.search || u.hash || u.port) return { ok: false, ma: 'url_sai' }
+  const host = u.hostname.toLowerCase()
+  // Chỉ tên miền công khai: không IP (v4/v6), không localhost hay đuôi nội bộ.
+  if (!MAU_TEN_MAY.test(host) || DUOI_NOI_BO.test(host)) return { ok: false, ma: 'url_ten_mien_sai' }
+  const p = u.pathname.replace(/\/+$/, '')
+  if (!/^(?:\/[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,63}){0,6}\/v1$/.test(p) || p.split('/').some((x) => x === '.' || x === '..')) return { ok: false, ma: 'url_khong_v1' }
+  // Kiểm cả CHUỖI GỐC (kiểm mù PR #8, NHẸ: `new URL` chuẩn hóa nên `:443`, `?`/`#` rỗng, tab giữa tên máy từng lọt):
+  // chỉ `https://` + tên máy + đường dẫn, không cổng, không ký tự lạ.
+  if (!/^https:\/\/[A-Za-z0-9.-]+(?:\/[A-Za-z0-9._~-]+)*\/?$/i.test(s.trim())) return { ok: false, ma: 'url_sai' }
+  return { ok: true, url: `https://${host}${p}`, host }
+}
+
+/** Giải mã `%XX` từng byte, lặp đến khi không đổi (`%252F` → `/`). Không bao giờ bỏ cuộc: một mã `%` hỏng ở cuối không
+ *  che được phần còn lại (`decodeURIComponent` thì ném lỗi cho cả chuỗi). Chỉ để SOI, không để dựng lại URL. */
+const giaiMaDeSoi = (x: string): string => {
+  const y = x.replace(/%([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+  return y === x ? y : giaiMaDeSoi(y)
+}
+/** Tên tham số hay mang bí mật (link dán nhầm từ trang đã đăng nhập: `?token=…`, `#access_token=…`). */
+const THAM_SO_BI_MAT = /(?:^|[_-])(?:key|apikey|api_key|token|secret|sig|signature|auth|password|pass|pwd|code|session|sid|jwt|bearer|credential)s?$/i
+/** Tên đoạn đường dẫn mà đoạn SAU nó là giá trị bí mật (`/token/<giá trị>`, `/key/<giá trị>` — số ít, xác nhận hẹp PR #8
+ *  lượt 2). Không gồm `keys`/`api-keys`: tên trang quản lý key thường gặp (`/settings/api-keys`, `/api-keys/create`). */
+const TEN_DOAN_BI_MAT = /^(?:access[_-]?token|refresh[_-]?token|auth[_-]?token|token|secret|client[_-]?secret|password|pass|pwd|sig|signature|jwt|bearer|apikey|api[_-]key|key)$/i
+/** Ngoại lệ riêng cho `key` số ít (phản biện lượt 3: trang thật kiểu `/key/create` từng bị từ chối): đoạn sau là tên trang
+ *  quản lý VÀ là đoạn cuối. Các tên bí mật khác không có ngoại lệ. */
+const TRANG_SAU_KEY = /^(?:create|new|list|manage|settings)$/i
+/** Tiền tố công khai của key (các nhà trong danh mục và dịch vụ không hỗ trợ): đoạn đường dẫn mở đầu bằng nó là key dán nhầm. */
+const TIEN_TO_KEY = /^(?:sk-|gsk_|nvapi-|AIza|csk-|ghp_|gho_|github_pat_|hf_|xai-)/
+/** Đường dẫn của link lấy key có mang bí mật (xác nhận hẹp PR #8, B4: `/token/demo-only-value` từng được lưu nguyên):
+ *  giải mã HẾT rồi mới tách đoạn (`/key%2F<giá trị>` từng lọt — phản biện lượt 3), tách ở `/ \\ ; ? # &`, bỏ ký tự
+ *  không phải chữ/số ở hai đầu đoạn (`key.`, `%20key`); trên các đoạn đó, (1) đoạn tên bí mật có đoạn khác theo sau; (2) đoạn `tên=giá trị` / `tên:giá trị` với tên bí mật;
+ *  (3) đoạn mở đầu bằng tiền tố key đã biết; (4) đoạn ≥ 16 ký tự có một cụm chữ-số liền ≥ 8 ký tự trộn cả chữ lẫn số (token có dấu phân cách; tên
+ *  dự án kiểu `my-project-2024-production` không bị chặn). Trang thật như `/apis/credentials/wizard` không bị chặn. */
+export function duongDanCoBiMat(pathname: string): boolean {
+  const doan = giaiMaDeSoi(pathname)
+    .split(/[/\\;?#&]/)
+    .map((x) => x.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, ''))
+    .filter((x) => x !== '')
+  return doan.some((d, i) => {
+    const trangKey = i === doan.length - 2 && /^key$/i.test(d) && TRANG_SAU_KEY.test(doan[i + 1])
+    if (TEN_DOAN_BI_MAT.test(d) && i < doan.length - 1 && !trangKey) return true
+    const m = /^([^=:]+)[=:](.+)$/.exec(d)
+    if (m && (THAM_SO_BI_MAT.test(m[1]) || TEN_DOAN_BI_MAT.test(m[1]))) return true
+    if (TIEN_TO_KEY.test(d)) return true
+    return d.length >= 16 && (d.match(/[A-Za-z0-9]{8,}/g) ?? []).some((x) => /[A-Za-z]/.test(x) && /\d/.test(x))
+  })
+}
+/** Kiểm link trang lấy key anh nhập: https, không thông tin đăng nhập. Chỉ để mở trang, nên BỎ chuỗi truy vấn và
+ *  fragment trước khi lưu (`boBot`: có bỏ, bảng báo cho anh); tham số mang tên bí mật hay đoạn giống token → từ chối
+ *  `link_co_bi_mat` (kiểm mù PR #8, VỪA: link dán nhầm có token từng được lưu và hiện nguyên văn). */
+export function kiemLinkKhac(s: unknown): { ok: true; url: string; boBot?: boolean } | { ok: false; ma: string } {
+  if (typeof s !== 'string' || !s.trim()) return { ok: true, url: '' }
+  if (s.length > 300) return { ok: false, ma: 'link_sai' }
+  let u: URL
+  try {
+    u = new URL(s.trim())
+  } catch {
+    return { ok: false, ma: 'link_sai' }
+  }
+  if (u.protocol !== 'https:' || u.username || u.password) return { ok: false, ma: 'link_sai' }
+  const thamSo = [...u.searchParams.keys(), ...new URLSearchParams(u.hash.replace(/^#\/?/, '').replace(/^[^?=&]*\?/, '')).keys()]
+  if (thamSo.some((k) => THAM_SO_BI_MAT.test(k))) return { ok: false, ma: 'link_co_bi_mat' }
+  // Đoạn chữ/số liền dài (≥ 24) ở bất cứ đâu trong link: giống token, không lưu.
+  if (/[A-Za-z0-9]{24,}/.test(giaiMaDeSoi(u.pathname + u.search + u.hash))) return { ok: false, ma: 'link_co_bi_mat' }
+  if (duongDanCoBiMat(u.pathname)) return { ok: false, ma: 'link_co_bi_mat' }
+  const boBot = !!(u.search || u.hash)
+  return { ok: true, url: `${u.origin}${u.pathname}`, ...(boBot ? { boBot } : {}) }
+}
+
+/** Mã nhà khác lấy từ tên máy: `khac-api-example-com`. */
+export const idTuHost = (host: string) => `khac-${host.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '')}`
 
 /** Nhà mặc định của `chuoi:mac-dinh` (anh Dũng chốt 17/12/2026). */
-export const NHA_MAC_DINH: IdNha = 'openrouter'
+export const NHA_MAC_DINH: IdNhaCo = 'openrouter'
 
-/** Model mồi cho bảng (anh thêm/bớt trên bảng). Tên model của nhà, không có tiền tố nhà. */
-export const MODEL_MOI: Record<IdNha, string[]> = {
-  // Kiểm openrouter.ai/models?max_price=0 ngày 18/12/2026: llama-3.3-70b-instruct:free đã bị gỡ; hai model dưới còn.
-  openrouter: ['nvidia/nemotron-3-ultra-550b-a55b:free', 'google/gemma-4-31b-it:free'],
-  google: ['gemini-2.5-flash'],
-  groq: ['llama-3.3-70b-versatile'],
+/** Model mồi cho bảng (anh thêm/bớt trên bảng). Tên model của nhà, không có tiền tố nhà.
+ *  Nhà có trong MODEL_DE_XUAT (tên đã đối chiếu 18/12/2026) lấy đúng các model đó; nhà khác giữ model mồi cũ. */
+const MOI_CU: Record<IdNhaCo, string[]> = {
+  openrouter: [],
+  google: [],
+  groq: [],
   nvidia: ['meta/llama-3.3-70b-instruct'],
-  cerebras: ['llama-3.3-70b'],
-  mistral: ['mistral-small-latest']
+  cerebras: [],
+  mistral: ['mistral-small-latest'],
+  zai: ['glm-4.5-flash'],
+  cloudflare: ['@cf/qwen/qwen3-30b-a3b-fp8'],
+  sambanova: [],
+  cohere: [],
+  alibaba: ['qwen-flash'],
+  nebius: ['Qwen/Qwen3-30B-A3B-Instruct-2507']
 }
+export const MODEL_MOI: Record<IdNhaCo, string[]> = Object.fromEntries(
+  (Object.keys(MOI_CU) as IdNhaCo[]).map((n) => {
+    const dx = MODEL_DE_XUAT.filter((m) => m.dich.startsWith(`${n}/`)).map((m) => m.dich.slice(n.length + 1))
+    return [n, dx.length ? dx : MOI_CU[n]]
+  })
+) as Record<IdNhaCo, string[]>
 
 /** Model mặc định cũ đã bị nhà gỡ: chuỗi `mac-dinh` còn đúng nguyên bản cũ (anh chưa sửa) thì dùng mặc định mới
  *  (chỉ trong bộ nhớ, không sửa storage; lần anh sửa chuỗi sau sẽ ghi bản mới). */
 export const MAC_DINH_DA_GO: readonly string[] = ['openrouter/meta-llama/llama-3.3-70b-instruct:free']
 
-/** Tên model hợp lệ (không chứa khoảng trắng, không có `..`). */
-export const MAU_MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/
+/** Tên model hợp lệ (không chứa khoảng trắng, không có `..`). `@` đầu cho model Cloudflare (`@cf/…`). */
+export const MAU_MODEL = /^@?[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/
 export const modelHopLe = (m: unknown): m is string => typeof m === 'string' && MAU_MODEL.test(m) && !m.includes('..')
 
 /** Tách `nhà/model`; null nếu sai. */
