@@ -22,8 +22,9 @@ from urllib.parse import urlsplit
 
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DICH = os.path.join(GOC, 'plugin', 'src', 'key-api', 'khuyen-mai-du-lieu.ts')
-MUSE = 'C:/Users/Admin/AppData/Local/thuy-coi/muse/muse_giao.py'
-VIEC = 'C:/Users/Admin/AppData/Local/thuy-coi/muse/viec/key-api-khuyen-mai'
+_THUY_COI = os.path.join(os.environ.get('LOCALAPPDATA', os.path.expanduser('~')), 'thuy-coi')
+MUSE = os.path.join(_THUY_COI, 'muse', 'muse_giao.py')
+VIEC = os.path.join(_THUY_COI, 'muse', 'viec', 'key-api-khuyen-mai')
 
 KHOA = ['provider', 'kind', 'limits', 'signup_requirements', 'best_models', 'expires', 'signup_url', 'source_url', 'checked_at']
 LOAI = {'free_ongoing', 'one_time_credit', 'limited_promotion', 'expired_promotion', 'no_free_tier'}

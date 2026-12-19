@@ -151,7 +151,7 @@ Nếu được, mở thêm một phiên Codex thử để đo Codex khi đang ch
 
 ## (d) Mã phien-cache dùng lại được phần nào
 
-Chỉ đọc `C:\Users\Admin\.claude\mods\phien-cache\`, không sửa.
+Chỉ đọc `%USERPROFILE%\.claude\mods\phien-cache\`, không sửa.
 
 | Tệp | Dùng lại | Ghi chú |
 |---|---|---|
