@@ -37,6 +37,7 @@ test('bảng vẽ không lỗi; trạng thái cổng và key (che) hiện đúng
   assert.deepEqual(panel.errors, [])
   assert.deepEqual(panel.warnings, [])
   await panel.select({ type: 'Tabs' }, 'key')
+  await panel.toggle({ type: 'Collapsible', label: 'Xem chi tiết — Groq 1' })
   const s = JSON.stringify(panel.tree())
   assert.ok(s.includes('…wxyz'))
   assert.ok(s.includes('95%'))
@@ -210,6 +211,7 @@ test('điểm 13: lưu ngân sách, đặt giới hạn ngày cho key, gỡ ch�
   await panel.press({ type: 'Button', text: 'Lưu ngân sách' })
   assert.deepEqual(nhan.at(-1), { ten: 'cong.nganSach', input: { key: 500, nha: 1000, tong: 7 } })
   await panel.select({ type: 'Tabs' }, 'key')
+  await panel.toggle({ type: 'Collapsible', label: 'Xem chi tiết — Groq 1' })
   await panel.type({ label: 'Giới hạn lượt/ngày Groq 1' }, '40')
   await panel.press({ type: 'Button', text: 'Đặt giới hạn' })
   assert.deepEqual(nhan.at(-1), { ten: 'key.gioiHan', input: { id: 'a', gioiHanNgay: 40 } })
@@ -237,8 +239,9 @@ test('NHẸ 7: một lệnh lỗi (key.ds) không làm trống các thẻ khác 
 
 test('NHẸ 7: dòng «Lỗi gần nhất» hiện câu tiếng Việt, không hiện mã', async () => {
   panel = await mount(panelModule, { host: host() })
+  await panel.toggle({ type: 'Collapsible', label: 'Xem chi tiết — Groq 1' })
   const s = JSON.stringify(panel.tree())
-  assert.ok(s.includes('Nhà cung cấp báo hết hạn mức (429).'))
+  assert.ok(s.includes('Nhà cung cấp báo hết lượt tạm thời (mã 429).'))
   assert.equal(s.includes('nha_429'), false, 'hiện mã thô')
 })
 
@@ -350,7 +353,8 @@ test('bảng key: key đang nghỉ vì bị từ chối / cần nạp tiền nó
     })
   })
   const gio = panelModule.gioDungLai(den)
-  assert.deepEqual(panel.findAll({ type: 'Badge' }).map((b) => b.text), ['bị từ chối', 'cần nạp tiền', 'dùng được', 'chờ thử lại'])
+  assert.deepEqual(panel.findAll({ type: 'Badge' }).map((b) => b.text), ['Key không dùng được', 'Cần nạp tiền', 'Dùng được', 'Đang thử lại'])
+  for (const id of ['a', 'b', 'c', 'd']) await panel.toggle({ type: 'Collapsible', label: `Xem chi tiết — ${id}` })
   const s = JSON.stringify(panel.tree())
   assert.equal(s.split(`Tạm nghỉ, thử lại lúc ${gio}.`).length - 1, 2, 'mỗi key đang nghỉ phải nói giờ dùng lại')
   assert.ok(s.includes('chép lại key ở trang nhà cung cấp') && s.includes('nạp tiền ở trang của họ'), 'phải nói người dùng làm gì: chờ không tự khỏi')
@@ -433,4 +437,47 @@ test('thẻ Khuyến mại: lý do chặn link ở dòng chữ riêng, không nh
   await panel.select({ type: 'Tabs' }, 'km')
   assert.ok(panel.findAll({ type: 'Text' }).some((t) => t.text.startsWith('www.youtube.com · ')), 'phải hiện lý do')
   assert.equal(panel.findAll({ type: 'Badge' }).some((b) => b.text.includes('www.youtube.com')), false)
+})
+
+/** Câu tổng đầu thẻ Key (thiet-ke/key-api-ux/DE-XUAT.md §3): mọi ca trộn rơi vào đúng một màu, Đỏ → Vàng → Xanh. */
+test('câu tổng: chưa key, khóa kho, toàn đỏ, toàn đang nghỉ, trộn xanh+đỏ, cổng chưa chạy, toàn xanh', () => {
+  const den = NOW + 5 * 60_000
+  const k = (id: string, them: Record<string, unknown> = {}) =>
+    ({ id, nha: 'groq', nhan: id, che: '…wxyz', bat: true, them: NOW, matKhoa: false, phanTram: null, so429: 0, luot: 1, maLoi: null, nghiDen: null, cham90: false, nghiVi: null, nghiModel: null, thuDuoc: true, ...them }) as any
+  const cong = { khoa: null, dangNghe: true, diaChi: '127.0.0.1:3101', loi: null, coToken: true, congCaiDat: 3101, luotHomNay: 0, nganSach: { key: 1, nha: 1, tong: 1 }, conTong: 1 } as any
+  const xanh = k('x')
+  const nghi = k('n', { nghiDen: den })
+  const tuChoi = k('t', { maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: den })
+  const tat = k('o', { bat: false })
+  const tong = (keys: any[], c: any = cong, khoa: string | null = null) => panelModule.cauTong({ khoa, keys }, c, NOW)
+  assert.equal(panelModule.cauTong(null, cong), null)
+  assert.equal(tong([])?.tone, 'danger')
+  assert.equal(tong([xanh], cong, 'kho_khoa')?.tone, 'danger')
+  // Toàn đỏ hay toàn tạm tắt: không key nào dùng được và không key nào tự hồi.
+  assert.equal(tong([tuChoi])?.tone, 'danger')
+  assert.equal(tong([tat])?.tone, 'danger')
+  // Toàn đang nghỉ: vàng, nói giờ sớm nhất; nếu kèm key đỏ thì nói thêm.
+  const v = tong([nghi, tuChoi])
+  assert.equal(v?.tone, 'warning')
+  assert.ok(v?.phu?.includes(panelModule.gioDungLai(den, NOW)) && v.phu.includes('1 key cần bạn xử lý'))
+  // Trộn xanh + đỏ: vàng (không được báo xanh khi còn key đỏ).
+  const tron = tong([xanh, tuChoi])
+  assert.equal(tron?.tone, 'warning')
+  assert.ok(tron?.cau.includes('2 key, 1 key đang dùng được') && tron.phu?.includes('1 key cần bạn xử lý'))
+  // Cổng chưa chạy: vàng.
+  assert.equal(tong([xanh], { ...cong, dangNghe: false })?.tone, 'warning')
+  // Toàn xanh (kèm một key đang nghỉ tự hồi): xanh, nhắc key nghỉ; key chờ xóa không được đếm.
+  const ok = tong([xanh, nghi, k('z', { choXoa: true, bat: false })])
+  assert.equal(ok?.tone, 'success')
+  assert.ok(ok?.cau.startsWith('Bạn có 2 key, 1 key đang dùng được') && ok.phu?.includes('1 key đang nghỉ'))
+})
+
+test('thẻ Key: câu tổng hiện ở đầu; chi tiết kỹ thuật (mã 429, %) chỉ hiện khi mở «Xem chi tiết»', async () => {
+  panel = await mount(panelModule, { host: host() })
+  // Finders chỉ thấy cái Orca vẽ (không thấy nội dung khung thu gọn đang đóng); tree() thì thấy cả.
+  assert.ok(panel.find({ type: 'Callout', text: /^Bạn có 1 key, tạm thời chưa key nào dùng được\./ }), 'thiếu câu tổng')
+  assert.equal(panel.find({ type: 'Text', text: /mã 429/ }), null, 'mã 429 hiện ở mặt chính')
+  assert.equal(panel.find({ type: 'Text', text: /95%/ }), null, 'phần trăm hạn mức hiện ở mặt chính')
+  await panel.toggle({ type: 'Collapsible', label: 'Xem chi tiết — Groq 1' })
+  assert.ok(panel.find({ type: 'Text', text: /mã 429/ }) && panel.find({ type: 'Text', text: /95%/ }))
 })

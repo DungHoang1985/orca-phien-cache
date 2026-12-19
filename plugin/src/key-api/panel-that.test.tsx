@@ -286,6 +286,7 @@ test('VỪA 4: lỗi «Đặt giới hạn» hiện ngay ở dòng key, không �
   await p.type({ label: 'Key' }, 'sk-or-v1-' + keyGia())
   await p.press({ type: 'Button', text: 'Lưu key' })
   await p.settled()
+  await p.toggle({ type: 'Collapsible', label: /^Xem chi tiết/ })
   await p.type({ label: /^Giới hạn lượt\/ngày/ }, 'abc')
   await p.press({ type: 'Button', text: 'Đặt giới hạn' })
   await p.settled()
@@ -299,6 +300,7 @@ test('VỪA 4: «Tạm tắt» báo kết quả ngay ở dòng key', async () =>
   await p.type({ label: 'Key' }, 'sk-or-v1-' + keyGia())
   await p.press({ type: 'Button', text: 'Lưu key' })
   await p.settled()
+  await p.toggle({ type: 'Collapsible', label: /^Xem chi tiết/ })
   await p.press({ type: 'Button', text: 'Tạm tắt' })
   await p.settled()
   assert.ok(p.find({ type: 'Card', text: /Đặt giới hạn/ })?.text.includes('Đã tạm tắt'))
@@ -309,6 +311,7 @@ test('NHẸ 4: xóa key → câu «Đã lưu key (dòng mới…)» không còn 
   await p.type({ label: 'Key' }, 'sk-or-v1-' + keyGia())
   await p.press({ type: 'Button', text: 'Lưu key' })
   await p.settled()
+  await p.toggle({ type: 'Collapsible', label: /^Xem chi tiết/ })
   await p.press({ type: 'Button', text: 'Xóa' })
   await p.press({ type: 'Button', text: 'Xác nhận xóa' })
   await p.settled()
@@ -374,15 +377,15 @@ test('«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; ki�
   await p.press({ type: 'Button', text: 'Lưu key' })
   await p.settled()
   const tt = () => p.findAll({ type: 'Badge' })[0].text
-  assert.equal(tt(), 'dùng được')
+  assert.equal(tt(), 'Dùng được')
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
-  assert.equal(tt(), 'bị từ chối')
+  assert.equal(tt(), 'Key không dùng được')
   assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`))
   tra = 200
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
-  assert.equal(tt(), 'dùng được')
+  assert.equal(tt(), 'Dùng được')
 })
 
 test('worker với đồng hồ giả lùi 2 giờ sau «Thử key» bị 401: key vẫn nghỉ đủ 5 phút (đồng hồ khởi động đi cùng đồng hồ giả)', async () => {
@@ -398,6 +401,6 @@ test('worker với đồng hồ giả lùi 2 giờ sau «Thử key» bị 401: k
   // Thử lại khi còn nghỉ: không mở đợt mới, giờ dùng lại vẫn là 5 phút (đồng hồ hỏng thì nghỉ đã hết và đợt mới 10 phút).
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
-  assert.equal(p.findAll({ type: 'Badge' })[0].text, 'bị từ chối')
+  assert.equal(p.findAll({ type: 'Badge' })[0].text, 'Key không dùng được')
   assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`), 'nghỉ phải còn đủ 5 phút')
 })
