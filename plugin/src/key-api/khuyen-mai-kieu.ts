@@ -47,10 +47,18 @@ export function canCapNhat(checkedAt: string, now: number): boolean {
   return n === null || n > KM_CU_SAU_NGAY || n < -1
 }
 
-/** Loại hiện trên bảng: khuyến mại có hạn mà trong `expires` có ngày (YYYY-MM-DD) đã qua → «khuyến mại đã hết», kể cả khi
- *  ngày kiểm còn mới (hết hạn được ưu tiên). `expires` chỉ là lời mô tả thì giữ loại gốc. */
+/** Hạn TUYỆT ĐỐI rõ nghĩa trong `expires`: chuỗi BẮT ĐẦU bằng ngày (`2026-12-15 23:59 giờ Pacific`), hay «đến / hết hạn /
+ *  until / expires» + ngày. Ngày nằm giữa lời mô tả (`30 days from 2026-12-10`: ngày BẮT ĐẦU kèm thời lượng) không phải
+ *  hạn: null (xác nhận hẹp PR #8, A7 — lấy ngày lớn nhất bất kỳ từng báo hết hạn khi còn hạn). */
+export function hanTuyetDoi(expires: string): number | null {
+  const m = /^\s*(?:(?:đến|hết hạn|until|expires?)\s*:?\s*)?(\d{4}-\d{2}-\d{2})\b/iu.exec(expires)
+  return m ? ngayThat(m[1]) : null
+}
+
+/** Loại hiện trên bảng: khuyến mại có hạn mà hạn tuyệt đối (`hanTuyetDoi`) đã qua → «khuyến mại đã hết», kể cả khi ngày
+ *  kiểm còn mới (hết hạn được ưu tiên). `expires` chỉ là lời mô tả (thời lượng, mốc bắt đầu) thì giữ loại gốc. */
 export function loaiHienThi(m: Pick<MucKm, 'kind' | 'expires'>, now: number): LoaiKm {
   if (m.kind !== 'limited_promotion' || !m.expires) return m.kind
-  const ngay = (m.expires.match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? []).map(ngayThat).filter((t): t is number => t !== null)
-  return ngay.length && Math.max(...ngay) + 86_400_000 <= now ? 'expired_promotion' : m.kind
+  const han = hanTuyetDoi(m.expires)
+  return han !== null && han + 86_400_000 <= now ? 'expired_promotion' : m.kind
 }

@@ -4,6 +4,7 @@ import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { baseCua, canKiemIp, datNhaKhac, dichNha, kiemBaseKhac, kiemLinkKhac, NHA } from './nha-cung-cap'
 import { dungResponse, laIpCongKhai, LoiGoiRa, lookupCongKhai, taoGoiRa } from './goi-ra'
 import { choiceOk, donDep, goiCong, keyGia, mayGia, traJson } from './thu-chung'
+import { docGhim } from './kho-key'
 import { congHienTai, KHOA_NHA_KHAC, kichHoatKeyApi, tatKeyApi, type TuyChonKeyApi } from './worker-key'
 
 afterEach(async () => {
@@ -15,7 +16,7 @@ afterEach(async () => {
 const KEY_PANEL = { panel: 'key-api' }
 const keyThuong = () => keyGia().slice(0, 32)
 
-type Boc = { secretsGetLoi?: (k: string) => boolean; secretsDeleteLoi?: (k: string) => boolean }
+type Boc = { secretsGetLoi?: (k: string) => boolean; secretsDeleteLoi?: (k: string) => boolean; secretsSetLoi?: (k: string) => boolean }
 
 async function dungWorker(host: ReturnType<typeof mockHost>, tc: TuyChonKeyApi = {}, boc: Boc = {}) {
   let p: Promise<void> = Promise.resolve()
@@ -27,7 +28,10 @@ async function dungWorker(host: ReturnType<typeof mockHost>, tc: TuyChonKeyApi =
             if (boc.secretsGetLoi?.(k)) throw new Error('doc_loi')
             return orca.secrets.get(k)
           },
-          set: (k: string, v: string) => orca.secrets.set(k, v),
+          set: async (k: string, v: string) => {
+            if (boc.secretsSetLoi?.(k)) throw new Error('ghi_loi')
+            return orca.secrets.set(k, v)
+          },
           delete: async (k: string) => {
             if (boc.secretsDeleteLoi?.(k)) throw new Error('xoa_loi')
             return orca.secrets.delete(k)
@@ -225,11 +229,12 @@ test('5a: baseCua chỉ nhận Account ID đúng mẫu 32 hex (sai mẫu → kh�
 const ID_TOT = 'khac-api-tot-com'
 const URL_TOT = 'https://api.tot.com/v1'
 const KID = 'b1b1b1b1b1b1'
-function hostGhim(o: { nhaKhac?: unknown[]; xacNhan?: string | null; ghim?: unknown; nhaKey?: string } = {}) {
-  const K = keyThuong()
+function hostGhim(o: { nhaKhac?: unknown[]; xacNhan?: string | null; ghim?: unknown; nhaKey?: string; khoa?: string; ghimTho?: string } = {}) {
+  const K = o.khoa ?? keyThuong()
   const secrets: Record<string, string> = { [`key.${KID}`]: K }
   if (o.xacNhan !== null) secrets[`xacnhan.${ID_TOT}`] = o.xacNhan ?? URL_TOT
-  if (o.ghim !== null) secrets[`ghim.${KID}`] = JSON.stringify(o.ghim ?? { nha: ID_TOT, url: URL_TOT })
+  if (o.ghimTho !== undefined) secrets[`ghim.${KID}`] = o.ghimTho
+  else if (o.ghim !== null) secrets[`ghim.${KID}`] = JSON.stringify(o.ghim ?? { nha: ID_TOT, url: URL_TOT })
   const host = hostMoi(
     {
       [KHOA_NHA_KHAC]: o.nhaKhac ?? [{ id: ID_TOT, ten: 'Tot', baseUrl: URL_TOT, linkKey: '', daXacNhan: true }],
@@ -240,17 +245,17 @@ function hostGhim(o: { nhaKhac?: unknown[]; xacNhan?: string | null; ghim?: unkn
   )
   return { host, K }
 }
-async function thuGui(o: Parameters<typeof hostGhim>[0]) {
+async function thuGui(o: Parameters<typeof hostGhim>[0], boc: Boc = {}) {
   const A = await mayGia((_q, r) => traJson(r, 200, choiceOk()))
   const { host, K } = hostGhim(o)
   const nha = o?.nhaKey ?? ID_TOT
-  const w = await dungWorker(host, { cfg: { baseUrl: { [nha]: A.url } }, dichThem: [A.url] })
+  const w = await dungWorker(host, { cfg: { baseUrl: { [nha]: A.url } }, dichThem: [A.url] }, boc)
   await w.request('cong.doiToken', undefined, KEY_PANEL)
   const token = { gia: host.data().secrets['cong.token'] as string }
   const r = await goiCong({ port: congHienTai()!.diaChi!.port, token }, { body: { model: `${nha}/m`, messages: [{ role: 'user', content: 'x' }] } })
   const dong = ((await w.request('key.ds', undefined, KEY_PANEL)) as any).keys[0]
   const thu = await w.request('key.thu', { id: KID }, KEY_PANEL)
-  return { status: r.status, nhan: A.nhan.length, khoaGui: dong.khoaGui, thu, K, A, host }
+  return { status: r.status, nhan: A.nhan.length, khoaGui: dong.khoaGui, thu, K, A, host, w }
 }
 
 test('NẶNG PR #8: đối chứng — URL khớp xác nhận và ghim → gửi được, key tới đúng máy', async () => {
@@ -303,10 +308,91 @@ test('NẶNG PR #8: storage đổi nhà của key (khac → groq) → ghim lệc
   assert.equal(kq.khoaGui, 'ghim_lech_nha')
 })
 
-test('NẶNG PR #8: key nhà có sẵn lưu từ bản trước (chưa có ghim) → ghim một lần theo nhà, vẫn dùng được', async () => {
-  const kq = await thuGui({ nhaKey: 'groq', ghim: null, nhaKhac: [] })
+const keyGroq = () => 'gsk_' + keyThuong().slice(0, 40)
+
+test('B1 (xác nhận hẹp PR #8): key nhà có sẵn lưu từ bản trước, KHÔNG có ghim, tiền tố key chỉ đúng nhà → chuyển đổi có căn cứ, dùng được', async () => {
+  const kq = await thuGui({ nhaKey: 'groq', ghim: null, nhaKhac: [], khoa: keyGroq() })
   assert.equal(kq.status, 200)
   assert.deepEqual(JSON.parse(kq.host.data().secrets[`ghim.${KID}`] as string), { nha: 'groq' })
+})
+
+test('B1 (xác nhận hẹp PR #8): key cũ không ghim mà KHÔNG có tiền tố làm căn cứ → không tự ghim theo metadata; cổng và Thử key đều 0 yêu cầu', async () => {
+  const kq = await thuGui({ nhaKey: 'groq', ghim: null, nhaKhac: [] })
+  assert.equal(kq.nhan, 0)
+  assert.notEqual(kq.status, 200)
+  assert.equal(kq.khoaGui, 'chua_ghim')
+  assert.deepEqual(kq.thu, { ok: false, ma: 'chua_ghim' })
+  assert.equal(kq.host.data().secrets[`ghim.${KID}`], undefined)
+})
+
+test('B1 (xác nhận hẹp PR #8, audit-restored-pin): ghim HỎNG (còn URL, thiếu nha) + metadata Groq → KHÔNG tự ghim, không ghi đè, 0 yêu cầu', async () => {
+  const tho = JSON.stringify({ url: 'https://api.tot.com/v1' })
+  // Kể cả key mang tiền tố đúng nhà: ghim hỏng là dấu hiệu bị sửa/khôi phục lệch, không chuyển đổi.
+  const kq = await thuGui({ nhaKey: 'groq', ghimTho: tho, nhaKhac: [], khoa: keyGroq() })
+  assert.equal(kq.nhan, 0)
+  assert.equal(kq.khoaGui, 'ghim_hong')
+  assert.deepEqual(kq.thu, { ok: false, ma: 'ghim_hong' })
+  assert.equal(kq.host.data().secrets[`ghim.${KID}`], tho)
+})
+
+test('B1 (xác nhận hẹp PR #8): mọi dạng ghim hỏng đều khóa gửi', async () => {
+  for (const tho of ['khong-phai-json', '[]', 'null', '{"nha":"groq","url":"https://api.groq.com"}', '{"nha":"groq","them":1}', '{"nha":"nha-la"}', '{"nha":5}']) {
+    const kq = await thuGui({ nhaKey: 'groq', ghimTho: tho, nhaKhac: [], khoa: keyGroq() })
+    assert.equal(kq.nhan, 0, tho)
+    assert.equal(kq.khoaGui, 'ghim_hong', tho)
+    await tatKeyApi()
+    await donDep()
+  }
+  const kq = await thuGui({ ghimTho: JSON.stringify({ nha: ID_TOT }) }) // nhà tự nhập thiếu url
+  assert.equal(kq.nhan, 0)
+  assert.equal(kq.khoaGui, 'ghim_hong')
+})
+
+test('B1 (xác nhận hẹp PR #8): khôi phục LỆCH hai kho giữa hai nhà có sẵn (ghim nvidia, metadata groq) → 0 yêu cầu', async () => {
+  const kq = await thuGui({ nhaKey: 'groq', ghim: { nha: 'nvidia' }, nhaKhac: [], khoa: keyGroq() })
+  assert.equal(kq.nhan, 0)
+  assert.equal(kq.khoaGui, 'ghim_lech_nha')
+  assert.deepEqual(JSON.parse(kq.host.data().secrets[`ghim.${KID}`] as string), { nha: 'nvidia' })
+})
+
+test('B1 (xác nhận hẹp PR #8): chuyển đổi mà GHI ghim lỗi → không đặt ghim trong bộ nhớ, 0 yêu cầu', async () => {
+  let hong = true
+  const kq = await thuGui({ nhaKey: 'groq', ghim: null, nhaKhac: [], khoa: keyGroq() }, { secretsSetLoi: (k) => hong && k.startsWith('ghim.') })
+  assert.equal(kq.nhan, 0)
+  assert.equal(kq.khoaGui, 'chua_ghim')
+  // Kho bí mật hết lỗi: lệnh bảng sau thử chuyển đổi lại trong cùng phiên (không bắt anh xóa key) — phản biện diff, VỪA 1.
+  hong = false
+  assert.deepEqual(await kq.w.request('key.thu', { id: KID }, KEY_PANEL), { ok: true })
+  assert.deepEqual(JSON.parse(kq.host.data().secrets[`ghim.${KID}`] as string), { nha: 'groq' })
+})
+
+test('B1 (xác nhận hẹp PR #8): docGhim xét theo CÚ PHÁP — ghim nhà tự nhập chưa nạp vẫn đúng dạng; vắng khác hỏng', () => {
+  assert.deepEqual(docGhim(JSON.stringify({ nha: 'khac-api-chua-nap-com', url: 'https://api.chua-nap.com/v1' })), { loai: 'co', g: { nha: 'khac-api-chua-nap-com', url: 'https://api.chua-nap.com/v1' } })
+  assert.deepEqual(docGhim(JSON.stringify({ nha: 'groq' })), { loai: 'co', g: { nha: 'groq' } })
+  assert.deepEqual(docGhim(null), { loai: 'vang' })
+  assert.deepEqual(docGhim(undefined), { loai: 'vang' })
+  assert.deepEqual(docGhim(''), { loai: 'hong' })
+  assert.deepEqual(docGhim(JSON.stringify({ url: 'https://api.tot.com/v1' })), { loai: 'hong' })
+})
+
+test('audit-confirm-readback (xác nhận hẹp PR #8): ghi xác nhận được mà đọc lại lỗi → ok kèm cho_xac_minh, bảng báo lỗi, nhà chưa gửi được; lệnh sau đọc lại thì đã xác nhận', async () => {
+  const host = hostMoi()
+  let hong = false
+  const w = await dungWorker(host, {}, { secretsGetLoi: (k) => hong && k.startsWith('xacnhan.') })
+  const u = 'https://api.moi.com/v1'
+  assert.deepEqual(await w.request('nha.them', { ten: 'Moi', baseUrl: u }, KEY_PANEL), { ok: true })
+  const id = 'khac-api-moi-com'
+  hong = true
+  assert.deepEqual(await w.request('nha.xacNhan', { id, url: u }, KEY_PANEL), { ok: true, ma: 'cho_xac_minh' })
+  assert.equal(host.data().secrets[`xacnhan.${id}`], u)
+  assert.equal(baseCua(id), null)
+  const d1 = (await w.request('chuoi.ds', undefined, KEY_PANEL)) as any
+  assert.equal(d1.loiNhaKhac, true)
+  assert.equal(d1.nha.find((n: any) => n.id === id).daXacNhan, false)
+  hong = false
+  const d2 = (await w.request('chuoi.ds', undefined, KEY_PANEL)) as any
+  assert.equal(d2.loiNhaKhac, false)
+  assert.equal(d2.nha.find((n: any) => n.id === id).daXacNhan, true)
 })
 
 test('NẶNG PR #8: xóa key xóa luôn ghim; xóa nhà xóa xác nhận ở kho bí mật', async () => {
@@ -406,6 +492,33 @@ test('VỪA PR #8: link lấy key có tham số bí mật hay chuỗi giống to
   assert.deepEqual(kiemLinkKhac('https://nha.com/settings/api-keys'), { ok: true, url: 'https://nha.com/settings/api-keys' })
 })
 
+test('B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận', () => {
+  for (const l of [
+    'https://nha.com/token/demo-only-value',
+    'https://nha.com/u/access_token/abc',
+    'https://nha.com/x/token=demo-only',
+    'https://nha.com/x/api_key:abc',
+    'https://nha.com/%74oken/demo-only-value',
+    'https://nha.com/k/gsk_abc',
+    'https://nha.com/k/sk-or-v1-abc',
+    'https://nha.com/k/a1b2c3d4-e5f6-a7b8-c9d0'
+  ])
+    assert.deepEqual(kiemLinkKhac(l), { ok: false, ma: 'link_co_bi_mat' }, l)
+  for (const l of ['https://nha.com/settings/api-keys', 'https://nha.com/api-keys/create', 'https://nha.com/keys', 'https://console.nha.com/dashboard/keys/new', 'https://nha.com/tokens', 'https://console.cloud.google.com/apis/credentials/wizard', 'https://nha.com/projects/my-project-2024-production', 'https://nha.com/session/login', 'https://nha.com/docs/code/quickstart'])
+    assert.equal(kiemLinkKhac(l).ok, true, l)
+})
+
+test('B4 (xác nhận hẹp PR #8): thêm nhà với link đường dẫn mang bí mật → không lưu; link cũ như vậy trong storage → bảng không hiện', async () => {
+  const bad = 'https://nha.com/token/demo-only-value'
+  const host = hostMoi({ [KHOA_NHA_KHAC]: [{ id: ID_TOT, ten: 'Tot', baseUrl: URL_TOT, linkKey: bad, daXacNhan: false }] })
+  const w = await dungWorker(host)
+  assert.deepEqual(await w.request('nha.them', { ten: 'Moi', baseUrl: 'https://api.moi.com/v1', linkKey: bad }, KEY_PANEL), { ok: false, ma: 'link_co_bi_mat' })
+  assert.equal(JSON.stringify(host.data().storage).includes('api.moi.com'), false)
+  const d = (await w.request('chuoi.ds', undefined, KEY_PANEL)) as any
+  assert.equal(d.nha.find((n: any) => n.id === ID_TOT).linkKey, '')
+  assert.equal(JSON.stringify(d).includes('demo-only-value'), false)
+})
+
 test('NHẸ PR #8: URL gốc kiểm chuỗi gốc trước khi chuẩn hóa (:443, ? rỗng, # rỗng, tab giữa tên máy bị chặn)', () => {
   for (const u of ['https://api.vidu.com:443/v1', 'https://api.vidu.com/v1?', 'https://api.vidu.com/v1#', 'https://api.vi\tdu.com/v1', 'https://api.vidu.com/v 1'])
     assert.equal(kiemBaseKhac(u).ok, false, JSON.stringify(u))
@@ -449,6 +562,8 @@ test('VỪA PR #8: worker — nhà tự nhập đã xác nhận nhưng DNS trỏ
   const token = { gia: host.data().secrets['cong.token'] as string }
   const r = await goiCong({ port: congHienTai()!.diaChi!.port, token }, { body: { model: `${ID_TOT}/m`, messages: [{ role: 'user', content: 'x' }] } })
   assert.notEqual(r.status, 200)
+  // Mã riêng «ip_noi_bo» (chưa gửi), không gộp vào «khong_ro_ket_qua» (nhà đã nhận): xác nhận hẹp PR #8, NHẸ.
+  assert.equal(JSON.parse(r.body).error?.code, 'ip_noi_bo')
   assert.deepEqual(hoi, ['api.tot.com'])
 })
 
@@ -481,6 +596,21 @@ test('NẶNG PR #8: mục nhà có mã không sinh từ tên máy (sửa tay) b�
 test('phản biện: laIpCongKhai chuẩn hóa IPv6 viết đủ; chặn 6to4 và Teredo', () => {
   for (const ip of ['0:0:0:0:0:0:0:1', '0000:0000:0000:0000:0000:ffff:7f00:0001', '2002:7f00:1::', '2001:0:4136:e378::1', 'FE80::1']) assert.equal(laIpCongKhai(ip), false, ip)
   assert.equal(laIpCongKhai('2606:4700:4700:0:0:0:0:1111'), true)
+})
+
+test('B2 (xác nhận hẹp PR #8): IPv6 theo danh sách CHO PHÉP 2000::/3 — dải đặc biệt IANA không định tuyến toàn cầu bị chặn', () => {
+  for (const ip of ['100::1', '100:0:0:1::1', '2001:2::1', '2001:1::1', '2001:10::1', '2001:1ff::1', '3fff::1', '3fff:fff::1', '5f00::1', '64:ff9b:1::1', '4000::1', '1::1', '::2', '192.88.99.1', '192.0.0.9'])
+    assert.equal(laIpCongKhai(ip), false, ip)
+  for (const ip of ['2001:200::1', '2001:4860:4860::8888', '2620:4f:8000::1', '3fff:1000::1', '2a00:1450:4001::200e', '64:ff9b::808:808', '::ffff:1.1.1.1'])
+    assert.equal(laIpCongKhai(ip), true, ip)
+})
+
+test('B2 (xác nhận hẹp PR #8): DNS giả trả dải đặc biệt IPv6 lẫn địa chỉ công cộng → EIPNOIBO', async () => {
+  for (const dac of ['100::1', '2001:2::1', '3fff::1']) {
+    const f = lookupCongKhai((_h, cb) => cb(null, [{ address: '2606:4700:4700::1111', family: 6 }, { address: dac, family: 6 }]))
+    const [e] = await new Promise<any[]>((ok) => f('api.vidu.com', { all: true }, (...a: any[]) => ok(a)))
+    assert.equal(e?.code, 'EIPNOIBO', dac)
+  }
 })
 
 test('phản biện: dựng Response với 205/204/304/1xx/600 không ném; thân bị bỏ', () => {

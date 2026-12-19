@@ -27,7 +27,7 @@ const MA = [
   // cong.ts MA_HTTP và mã lỗi lưu trong trạng thái
   'model_khong_ro', 'yeu_cau_sai', 'het_ngan_sach', 'cong_ban', 'nha_429', 'nha_402', 'key_hong', 'nha_5xx', 'het_gio',
   'khong_ro_ket_qua', 'chuyen_huong', 'nha_tra_sai_dinh_dang', 'khach_ngat', 'loi_noi_bo', 'chua_xac_thuc',
-  'nguon_cam', 'header_sai', 'qua_lon', 'khong_co',
+  'nguon_cam', 'header_sai', 'qua_lon', 'khong_co', 'ip_noi_bo',
   // cửa sổ hạn mức (loi.ts docHanMuc)
   'requests-day', 'tokens-day', 'requests-minute', 'tokens-minute', 'chung',
   // khuyến mại: lyDo, nguồn
@@ -39,7 +39,8 @@ const MA = [
   'khong_ket_noi', 'key_trung_du_lieu', 'quet_loi', 'nap_thieu', 'mat_khoa', 'thieu_api', 'loi_goi', 'khong_bao_ve',
   'not_permitted', 'os-keyring', 'da-che', 'mac-dinh', 'chuoi:', 'ten_da_che', 'key_khac_nha',
   'tai_khoan_sai', 'tai_khoan_giong_key', 'nha_chua_xac_nhan', 'ten_nha_sai', 'url_sai', 'url_khong_https',
-  'url_ten_mien_sai', 'url_khong_v1', 'link_sai', 'nha_trung', 'qua_nhieu_nha', 'nha_con_key', 'thu_khong_ho_tro'
+  'url_ten_mien_sai', 'url_khong_v1', 'link_sai', 'nha_trung', 'qua_nhieu_nha', 'nha_con_key', 'thu_khong_ho_tro',
+  'ghim_hong', 'cho_xac_minh', 'cau_hinh_doc_loi', 'pb'
 ]
 
 /** Tiền tố công khai, giống nhau ở mọi key của một nhà. */

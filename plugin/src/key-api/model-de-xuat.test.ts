@@ -2,7 +2,7 @@
 // sửa không bị ghi đè; nhóm dự phòng TẮT (không tự gửi hội thoại sang nhà khác).
 import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { chuoiViec, dichMacDinh, DS_VIEC, MODEL_DE_XUAT, TEN_CHUOI_VIEC, TEN_SAI_DA_BIET, tuBat } from './model-de-xuat'
-import { modelHopLe, MODEL_MOI, NHA, NHA_MAC_DINH, tachDich } from './nha-cung-cap'
+import { datNhaKhac, modelHopLe, MODEL_MOI, NHA, NHA_MAC_DINH, tachDich } from './nha-cung-cap'
 import { NHA_CHUOI_MAC_DINH } from './model-de-xuat'
 import { donDep } from './thu-chung'
 import { kichHoatKeyApi, tatKeyApi } from './worker-key'
@@ -10,6 +10,9 @@ import { kichHoatKeyApi, tatKeyApi } from './worker-key'
 afterEach(async () => {
   await tatKeyApi()
   await donDep()
+  // Danh sách nhà tự nhập là biến toàn cục của mô-đun: không để phép thử trước làm «nhà đã nạp» cho phép thử sau (ca p9-8
+  // từng lọt vì nhà còn sót từ phép thử trước).
+  datNhaKhac([])
 })
 
 const P = { panel: 'key-api' }
@@ -108,12 +111,108 @@ test('VỪA PR #8: anh cắt mac-dinh còn đúng một đích trùng bản cũ 
   assert.deepEqual((await b.ds()).chuoi['mac-dinh'].dich, [NEMO])
 })
 
-test('VỪA PR #8: bản cũ chưa có số phiên bản → nâng một lần VÀ ghi lại; lần mở sau không nâng nữa', async () => {
+test('A2 (xác nhận hẹp PR #8): bản cũ chưa có số phiên bản → nâng TRONG BỘ NHỚ, lúc nạp không ghi gì; lưu chuỗi bất kỳ thì chuỗi + phiên bản ghi cùng một lần', async () => {
   const a = await dung({ 'keyApi.chuoi': { 'mac-dinh': { dich: [NEMO], nhomDuPhong: null } } })
   assert.deepEqual((await a.ds()).chuoi['mac-dinh'].dich, dichMacDinh())
   const luu = a.host.data().storage as any
-  assert.equal(luu['keyApi.phienBanChuoi'], 2)
-  assert.deepEqual(luu['keyApi.chuoi']['mac-dinh'].dich, dichMacDinh())
+  assert.deepEqual(luu['keyApi.chuoi']['mac-dinh'].dich, [NEMO]) // nạp không ghi (không đè được chuỗi anh vừa lưu)
+  assert.equal(luu['keyApi.phienBanChuoi'], undefined)
+  assert.deepEqual(await (a.w.request as any)('chuoi.dat', { ten: 'viet-ma', dich: ['groq/openai/gpt-oss-120b'], nhomDuPhong: null }, P), { ok: true })
+  const sau = a.host.data().storage as any
+  assert.deepEqual(sau['keyApi.chuoi']['mac-dinh'], { dich: dichMacDinh(), nhomDuPhong: null, pb: 2 })
+  // Mở lại: đã có phiên bản → không bao giờ nâng nữa.
+  await tatKeyApi()
+  const b = await dung(JSON.parse(JSON.stringify(sau)))
+  assert.deepEqual((await b.ds()).chuoi['mac-dinh'].dich, dichMacDinh())
+})
+
+/** Dựng worker mà `storage.get` của các khóa chọn ném lỗi ở những lần đọc chọn (đếm theo khóa, từ 1). */
+async function dungLoi(storage: Record<string, unknown>, loi: (k: string, lan: number) => boolean) {
+  const host = mockHost({
+    capabilities: ['storage:own', 'settings:own', 'secrets:own'],
+    results: { 'secrets.protection': { status: 'os-keyring' } },
+    settings: { taiTinKhuyenMai: false },
+    storage: storage as any
+  })
+  const dem: Record<string, number> = {}
+  let cho: Promise<void> = Promise.resolve()
+  const w = await mountWorker(
+    {
+      default: (orca: any) => {
+        const st = orca.storage
+        // Đối tượng thường (Proxy vi phạm bất biến khi storage của mockHost bị đóng băng).
+        const storage2 = {
+          get: async (key: string) => {
+            dem[key] = (dem[key] ?? 0) + 1
+            if (loi(key, dem[key])) throw new Error('doc_loi')
+            return st.get(key)
+          },
+          set: (k: string, v: unknown) => st.set(k, v),
+          delete: (k: string) => st.delete(k),
+          keys: () => st.keys()
+        }
+        const o = { host: orca.host, settings: orca.settings, panels: orca.panels, log: (x: string) => orca.log(x), storage: storage2, secrets: orca.secrets }
+        cho = kichHoatKeyApi(o as any, { cong: 0, ghiCred: async () => true })
+      },
+      deactivate: tatKeyApi
+    } as any,
+    { host }
+  )
+  await cho
+  return { w, host, dem, ds: async () => (await (w.request as any)('chuoi.ds', undefined, P)) as any }
+}
+
+test('A2 (xác nhận hẹp PR #8): đọc chuỗi LỖI lúc nạp → không thay bằng gợi ý, không nâng, không ghi; lệnh sau đọc lại đúng chuỗi anh đã cắt', async () => {
+  const luu = { 'keyApi.chuoi': { 'mac-dinh': { dich: [NEMO], nhomDuPhong: null, pb: 2 } } }
+  const a = await dungLoi(JSON.parse(JSON.stringify(luu)), (k, lan) => k === 'keyApi.chuoi' && lan === 1)
+  const d = await a.ds()
+  assert.ok(d.chuoi, JSON.stringify(d))
+  assert.deepEqual(d.chuoi['mac-dinh'].dich, [NEMO])
+  assert.deepEqual((a.host.data().storage as any)['keyApi.chuoi'], luu['keyApi.chuoi'])
+})
+
+test('A2 (xác nhận hẹp PR #8): chuỗi đọc lỗi MÃI lúc nạp → không dựng chuỗi gợi ý thay thế (không tự chuyển hội thoại sang nhà mặc định)', async () => {
+  const a = await dungLoi({ 'keyApi.chuoi': { 'mac-dinh': { dich: ['groq/llama-3.3-70b-versatile'], nhomDuPhong: null, pb: 2 } } }, (k) => k === 'keyApi.chuoi')
+  const d = await a.ds()
+  assert.equal(d.chuoi['mac-dinh'], undefined)
+  assert.ok(!JSON.stringify(d.chuoi).includes(dichMacDinh()[0]))
+})
+
+test('A2 (xác nhận hẹp PR #8): chuoi.dat / model.dat đọc lại storage trong khóa ghi; đọc lỗi → cau_hinh_doc_loi, KHÔNG ghi đè', async () => {
+  const luu = { 'keyApi.chuoi': { 'mac-dinh': { dich: [NEMO], nhomDuPhong: null, pb: 2 }, 'cua-anh': { dich: ['groq/openai/gpt-oss-120b'], nhomDuPhong: null } }, 'keyApi.models': { [NEMO]: true, 'groq/x-cua-anh': false } }
+  let hong = false
+  const a = await dungLoi(JSON.parse(JSON.stringify(luu)), (k) => hong && (k === 'keyApi.chuoi' || k === 'keyApi.models'))
+  hong = true
+  assert.deepEqual(await (a.w.request as any)('chuoi.dat', { ten: 'viet-ma', dich: ['groq/openai/gpt-oss-120b'], nhomDuPhong: null }, P), { ok: false, ma: 'cau_hinh_doc_loi' })
+  assert.deepEqual(await (a.w.request as any)('model.dat', { dich: 'groq/openai/gpt-oss-120b', bat: true }, P), { ok: false, ma: 'cau_hinh_doc_loi' })
+  assert.deepEqual((a.host.data().storage as any)['keyApi.chuoi'], luu['keyApi.chuoi'])
+  assert.deepEqual((a.host.data().storage as any)['keyApi.models'], luu['keyApi.models'])
+})
+
+test('A2 (xác nhận hẹp PR #8): cấu hình đọc lỗi → không xóa nhà tự nhập (bản trong bộ nhớ có thể thiếu chuỗi đang trỏ tới nhà đó)', async () => {
+  const ID = 'khac-api-vidu-com'
+  const luu = {
+    'keyApi.nhaKhac': [{ id: ID, ten: 'Vidu', baseUrl: 'https://api.vidu.com/v1', linkKey: '', daXacNhan: false }],
+    'keyApi.chuoi': { 'mac-dinh': { dich: [`${ID}/m`], nhomDuPhong: null, pb: 2 } }
+  }
+  const a = await dungLoi(JSON.parse(JSON.stringify(luu)), (k) => k === 'keyApi.chuoi')
+  assert.deepEqual(await (a.w.request as any)('nha.xoa', { id: ID }, P), { ok: false, ma: 'cau_hinh_doc_loi' })
+  assert.equal((a.host.data().storage as any)['keyApi.nhaKhac'].length, 1)
+})
+
+test('audit-retry-model (xác nhận hẹp PR #8): đọc danh sách nhà lỗi một lần → model của nhà tự nhập KHÔNG bị lọc; đổi model khác vẫn giữ mục cũ trong storage', async () => {
+  const ID = 'khac-api-vidu-com'
+  const luu = {
+    'keyApi.nhaKhac': [{ id: ID, ten: 'Vidu', baseUrl: 'https://api.vidu.com/v1', linkKey: '', daXacNhan: false }],
+    'keyApi.models': { [`${ID}/m`]: true, [NEMO]: true }
+  }
+  datNhaKhac([])
+  const a = await dungLoi(JSON.parse(JSON.stringify(luu)), (k, lan) => k === 'keyApi.nhaKhac' && lan === 1)
+  assert.equal((await a.ds()).models.find((m: any) => m.dich === `${ID}/m`)?.bat, true)
+  assert.deepEqual(await (a.w.request as any)('model.dat', { dich: NEMO, bat: false }, P), { ok: true })
+  const m = (a.host.data().storage as any)['keyApi.models']
+  assert.equal(m[`${ID}/m`], true)
+  assert.equal(m[NEMO], false)
 })
 
 test('VỪA PR #8: đã có cấu hình model → giữ lựa chọn cũ; model đề xuất mới có thể tính phí KHÔNG tự bật', async () => {
@@ -126,7 +225,7 @@ test('VỪA PR #8: đã có cấu hình model → giữ lựa chọn cũ; model 
 })
 
 test('VỪA PR #8: chuỗi trỏ nhà tự nhập chưa nạp được → chuỗi GIỮ nguyên (không bị thay bằng gợi ý OpenRouter)', async () => {
-  const { ds } = await dung({ 'keyApi.chuoi': { 'mac-dinh': { dich: ['groq/llama-3.3-70b-versatile', 'khac-api-mat-com/m'], nhomDuPhong: null } }, 'keyApi.phienBanChuoi': 2 })
+  const { ds } = await dung({ 'keyApi.chuoi': { 'mac-dinh': { dich: ['groq/llama-3.3-70b-versatile', 'khac-api-mat-com/m'], nhomDuPhong: null, pb: 2 } } })
   assert.deepEqual((await ds()).chuoi['mac-dinh'].dich, ['groq/llama-3.3-70b-versatile', 'khac-api-mat-com/m'])
 })
 

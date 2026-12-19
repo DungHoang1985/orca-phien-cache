@@ -4,7 +4,7 @@
 // Không handler nào trả key đầy đủ: `ds()` trả bản che; phần không bí mật để trong storage.
 import { BoChe, coManhTrong, manhCua, maskKey } from './che'
 import type { KeyCong } from './cong'
-import { canTaiKhoan, laNha, MAU_TAI_KHOAN, type GhimKey, type IdNha } from './nha-cung-cap'
+import { canTaiKhoan, DS_NHA, laNha, MAU_ID_KHAC, MAU_TAI_KHOAN, type GhimKey, type IdNha } from './nha-cung-cap'
 import { donCu, LoiGhi, type KhoGhi, type Viet } from './json-thuan'
 
 export type HostKho = { has(method: string): boolean; call(method: string, params?: unknown): Promise<unknown> }
@@ -37,17 +37,30 @@ const BM_GHIM = (id: string) => `ghim.${id}`
 /** URL anh đã xác nhận cho một nhà tự nhập. */
 const BM_XN = (idNha: string) => `xacnhan.${idNha}`
 const laNhaTuNhap = (nha: string) => nha.startsWith('khac-')
-/** Đọc ghim đã lưu; sai dạng → null (coi như không có ghim: key không được gửi). */
-export function docGhim(v: unknown): GhimKey | null {
-  if (typeof v !== 'string') return null
+/** Kết quả đọc ghim (xác nhận hẹp PR #8, B1: ghim HỎNG từng bị gộp với ghim VẮNG rồi tự ghim theo metadata storage):
+ *  - `vang`: kho bí mật không có ghim (key lưu từ bản PR #7) — chỉ chuyển đổi khi có căn cứ trong kho bí mật (tiền tố key);
+ *  - `hong`: có giá trị nhưng sai dạng (thiếu/sai `nha`, nhà `khac-*` thiếu `url`, nhà có sẵn mà có `url`, trường lạ) —
+ *    KHÔNG bao giờ tự chuyển đổi hay ghi đè, key bị khóa gửi tới khi anh lưu lại;
+ *  - `co`: ghim đúng dạng (vẫn phải qua `gocGuiKey`: khớp nhà của key, URL đã xác nhận).
+ *  Xét theo CÚ PHÁP (`DS_NHA` ∨ `MAU_ID_KHAC`), không theo danh sách nhà tự nhập đã nạp (nạp lỗi không biến ghim tốt thành hỏng). */
+export type KqDocGhim = { loai: 'vang' } | { loai: 'hong' } | { loai: 'co'; g: GhimKey }
+export function docGhim(v: unknown): KqDocGhim {
+  if (v === null || v === undefined) return { loai: 'vang' }
+  const hong = { loai: 'hong' } as const
+  if (typeof v !== 'string') return hong
+  let o: unknown
   try {
-    const o = JSON.parse(v) as { nha?: unknown; url?: unknown }
-    if (!o || typeof o.nha !== 'string') return null
-    if (o.url !== undefined && typeof o.url !== 'string') return null
-    return o.url === undefined ? { nha: o.nha } : { nha: o.nha, url: o.url }
+    o = JSON.parse(v)
   } catch {
-    return null
+    return hong
   }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return hong
+  const r = o as Record<string, unknown>
+  if (Object.keys(r).some((k) => k !== 'nha' && k !== 'url') || typeof r.nha !== 'string') return hong
+  const tuNhap = MAU_ID_KHAC.test(r.nha)
+  if (!tuNhap && !(DS_NHA as string[]).includes(r.nha)) return hong
+  if (tuNhap ? typeof r.url !== 'string' || !r.url : r.url !== undefined) return hong
+  return { loai: 'co', g: tuNhap ? { nha: r.nha, url: r.url as string } : { nha: r.nha } }
 }
 
 export const MAU_NHAN = /^[\p{L}\p{N} _.-]{1,32}$/u
@@ -136,8 +149,10 @@ export class KhoKey {
   private tokenLoi = false
   /** Key trong danh mục mà kho bí mật ném lỗi khi đọc. */
   private loiDoc = new Set<string>()
-  /** Ghim của từng key, đọc từ kho bí mật (không có: key không được gửi). */
+  /** Ghim của từng key, đọc từ kho bí mật: CHỈ ghim đúng dạng (`co`) hay vừa chuyển đổi và GHI ĐƯỢC. Không có: không gửi. */
   private ghim = new Map<string, GhimKey>()
+  /** Key có ghim HỎNG (bảng báo «lưu lại key», khác với «chưa có ghim»). */
+  private ghimHong = new Set<string>()
   baoVe: BaoVe = { ok: false, lyDo: 'thieu_api' }
 
   private host: HostKho
@@ -170,6 +185,9 @@ export class KhoKey {
   /** Danh sách bí mật trong bộ che đã ĐỦ chưa: mọi key trong danh mục (không chờ xóa) đọc ra giá trị, và đọc
    *  token không lỗi. Chưa đủ thì KhoGhi không nhận chữ mới (NGUYEN-NHAN-GOC.md §3 mục 5); không lọc gì. */
   napDu = false
+  /** Lần nạp gần nhất có key cũ chuyển đổi ghim mà GHI lỗi: lệnh bảng sau nạp lại để thử tiếp (phản biện diff, VỪA 1 —
+   *  không bắt anh xóa key chỉ vì kho bí mật lỗi thoáng qua). */
+  chuyenDoiLoi = false
 
   /** Nạp danh sách và key vào bộ nhớ worker, dưới khóa ghi. Gọi lại được (worker thử lại khi chưa đủ). */
   nap(): Promise<void> {
@@ -192,6 +210,8 @@ export class KhoKey {
     const loiDoc = new Set<string>()
     const daXoa = new Set<string>()
     const ghim = new Map<string, GhimKey>()
+    const ghimHong = new Set<string>()
+    let chuyenDoiLoi = false
     for (const m of meta) {
       try {
         const k = MAU_ID.test(m.id) ? await hanGio(this.secrets.get(BM_KEY(m.id))) : null
@@ -200,14 +220,24 @@ export class KhoKey {
           this.che.them(k)
           if (!m.choXoa) {
             // Ghim: đọc lỗi → như đọc key lỗi (nạp thiếu, lệnh bảng sau nạp lại), không báo nhầm «địa chỉ đã đổi».
-            let g = docGhim(await hanGio(this.secrets.get(BM_GHIM(m.id))))
-            // Key lưu trước khi có ghim (bản PR #7, chỉ nhà viết cứng): ghim một lần theo nhà trong danh mục (tin lần
-            // đầu). Key nhà tự nhập không có ghim thì KHÔNG tự ghim: bị khóa tới khi anh lưu lại key.
-            if (!g && !laNhaTuNhap(m.nha)) {
-              g = { nha: m.nha }
-              await hanGio(this.secrets.set(BM_GHIM(m.id), JSON.stringify(g))).catch(() => {})
+            const d = docGhim(await hanGio(this.secrets.get(BM_GHIM(m.id))))
+            if (d.loai === 'co') ghim.set(m.id, d.g)
+            else if (d.loai === 'hong') ghimHong.add(m.id)
+            else {
+              // VẮNG (key lưu từ bản PR #7): chuyển đổi CHỈ khi có căn cứ nằm trong kho bí mật — tiền tố công khai của chính
+              // giá trị key chỉ ra nhà, và trùng nhà trong danh mục; ghim theo nhà của TIỀN TỐ (không theo storage). Không có
+              // tiền tố (mistral, zai…) hay nhà tự nhập: khóa gửi, anh lưu lại key. Ghi ghim lỗi: KHÔNG đặt ghim (lần nạp sau thử lại).
+              const nhaTT = nhaCuaTienTo(k)
+              if (nhaTT && nhaTT === m.nha && !laNhaTuNhap(nhaTT)) {
+                const g: GhimKey = { nha: nhaTT }
+                try {
+                  await hanGio(this.secrets.set(BM_GHIM(m.id), JSON.stringify(g)))
+                  ghim.set(m.id, g)
+                } catch {
+                  chuyenDoiLoi = true
+                }
+              }
             }
-            if (g) ghim.set(m.id, g)
           }
         } else if (m.choXoa) daXoa.add(m.id) // xóa khỏi kho bí mật đã xong ở lần trước: bỏ nốt metadata
         else {
@@ -243,6 +273,8 @@ export class KhoKey {
     }
     this.khoa = khoa
     this.ghim = ghim
+    this.ghimHong = ghimHong
+    this.chuyenDoiLoi = chuyenDoiLoi
     this.mat = new Set([...mat, ...loiDoc])
     this.loiDoc = loiDoc
     this.meta = meta
@@ -412,6 +444,7 @@ export class KhoKey {
     // Key đã xóa rồi mới xóa ghim (ngược lại, lỗi giữa chừng để key còn mà mất ghim). Ghim mồ côi vô hại.
     await hanGio(this.secrets.delete(BM_GHIM(id))).catch(() => {})
     this.ghim.delete(id)
+    this.ghimHong.delete(id)
     await this.sua((meta) => ({ kq: null, meta: meta.filter((x) => x.id !== id) }))
     this.khoa.delete(id)
     this.mat.delete(id)
@@ -461,6 +494,10 @@ export class KhoKey {
   /** Ghim của key (bảng hiện vì sao key bị khóa gửi). */
   ghimCua(id: string): GhimKey | null {
     return this.ghim.get(id) ?? null
+  }
+  /** Ghim của key có trong kho bí mật mà HỎNG (sai dạng): bảng báo riêng. */
+  ghimHongCua(id: string): boolean {
+    return this.ghimHong.has(id)
   }
 
   // ---- URL đã xác nhận của nhà tự nhập (kho bí mật). Gọi TRONG khóa ghi của worker (không tự lấy khóa). ----

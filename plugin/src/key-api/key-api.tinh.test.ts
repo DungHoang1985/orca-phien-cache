@@ -303,3 +303,12 @@ test('tĩnh (chỉ dò dạng trực tiếp): không đọc NHA.x.baseUrl / nhaC
   assert.deepEqual(vp({ [c]: tep[c].replace('const goc = gocGuiKey(key)', 'const goc = baseCua(key.nha, key.taiKhoan)') }), ['cong.ts'])
   assert.ok(tep[c].includes('const goc = gocGuiKey(key)'), 'mốc ca cố ý sai không còn trong cong.ts')
 })
+
+test('xác nhận hẹp PR #8 (phản biện): worker áp xác nhận vào danh sách nhà ở ĐÚNG MỘT chỗ (apXacNhan, có đặt cờ đọc lại)', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { fileURLToPath } = await import('node:url')
+  const w = readFileSync(fileURLToPath(new URL('./worker-key.ts', import.meta.url)), 'utf8')
+  assert.equal((w.match(/\bdatNhaKhac\(/g) ?? []).length, 1)
+  const ham = /const apXacNhan = async[\s\S]*?\n  \}\n/.exec(w)?.[0] ?? ''
+  assert.ok(ham.includes('nhaKhacLoi = loi') && ham.includes('datNhaKhac('), 'apXacNhan phải đặt nhaKhacLoi và là nơi gọi datNhaKhac')
+})

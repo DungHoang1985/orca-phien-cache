@@ -24,7 +24,7 @@ export type DongKey = {
   nghiDen: number | null
   cham90: boolean
   /** Vì sao key KHÔNG được gửi đi (ghim trong kho bí mật lệch cấu hình); null: không bị khóa vì ghim. */
-  khoaGui: 'chua_ghim' | 'ghim_lech_nha' | 'nha_chua_xac_nhan' | 'url_doi' | null
+  khoaGui: 'chua_ghim' | 'ghim_hong' | 'ghim_lech_nha' | 'nha_chua_xac_nhan' | 'url_doi' | null
 }
 /** `maToken`: chỉ ở `key.them` khi key đã lưu mà chưa tạo được token nội bộ cho cổng. */
 export type KetQua = { ok: boolean; ma?: string; maToken?: string }

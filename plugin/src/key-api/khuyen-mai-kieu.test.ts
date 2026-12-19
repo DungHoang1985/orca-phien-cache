@@ -33,3 +33,17 @@ test('NHẸ PR #8: khuyến mại có hạn đã qua ngày hết hạn → hiệ
   assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: '30 ngày sau cấp' }, now), 'limited_promotion')
   assert.equal(loaiHienThi({ kind: 'one_time_credit', expires: '2026-01-01' }, now), 'one_time_credit')
 })
+
+test('A7 (xác nhận hẹp PR #8): chỉ hạn TUYỆT ĐỐI làm hết hạn; ngày bắt đầu kèm thời lượng không phải hạn', () => {
+  const now = Date.parse('2026-12-19T12:00:00Z')
+  // Ngày giữa lời mô tả là MỐC BẮT ĐẦU: còn hạn tới 09/01/2027.
+  assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: '30 days from 2026-12-10' }, now), 'limited_promotion')
+  assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: '30 ngày kể từ 2026-12-10, rồi gia hạn tới 2026-12-12' }, now), 'limited_promotion')
+  // Hạn tuyệt đối: đầu chuỗi, hay sau «đến / until / hết hạn».
+  assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: '2026-12-15 23:59 giờ Pacific (đã hết)' }, now), 'expired_promotion')
+  assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: 'until 2026-12-01' }, now), 'expired_promotion')
+  assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: 'Hết hạn: 2026-12-18' }, now), 'expired_promotion')
+  assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: '2027-01-31' }, now), 'limited_promotion')
+  // Ngày không có thật: không phải hạn.
+  assert.equal(loaiHienThi({ kind: 'limited_promotion', expires: '2026-02-30' }, now), 'limited_promotion')
+})

@@ -376,7 +376,8 @@ test('nạp thiếu (một key mất), key khác vẫn chạy: trạng thái c�
   const A = await mayGia((_q, r) => traJson(r, 200, choiceOk('ok')))
   const host = hostMoi({
     storage: { 'keyApi.keys': [{ id: ID, nha: 'groq', nhan: 'a', duoi: 'UVwx', bat: true, them: 1 }, { id: ID2, nha: 'groq', nhan: 'b', duoi: 'Gh12', bat: true, them: 2 }], 'keyApi.models': { 'groq/m1': true } },
-    secrets: { [`key.${ID2}`]: K2, 'cong.token': 'tokenGiaDaiHon16kyTu' }
+    // Key không tiền tố: ghim có sẵn (bản PR #8; key cũ không ghim, không tiền tố bị khóa gửi — xác nhận hẹp PR #8, B1).
+    secrets: { [`key.${ID2}`]: K2, [`ghim.${ID2}`]: JSON.stringify({ nha: 'groq' }), 'cong.token': 'tokenGiaDaiHon16kyTu' }
   })
   const tc = { cfg: { baseUrl: { groq: A.url } }, dichThem: [A.url] }
   try {

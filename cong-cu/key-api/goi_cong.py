@@ -36,6 +36,7 @@ import http.client
 import http.server
 import json
 import os
+import re
 import secrets
 import socket
 import struct
@@ -512,7 +513,8 @@ def tach_cong(argv: list[str]) -> tuple[int, list[str]] | None:
     đúng cổng nhưng lệnh luôn gọi 3101). Không có thì 3101. Sai dạng → None."""
     if argv[:1] != ['--cong']:
         return CONG_MAC_DINH, argv
-    if len(argv) < 2 or not argv[1].isdigit() or not 1 <= int(argv[1]) <= 65535:
+    # 1–5 chữ số ASCII rồi mới đổi kiểu (`isdigit` nhận '²' hay chuỗi 4.500 chữ số: int() ném ValueError — xác nhận hẹp PR #8).
+    if len(argv) < 2 or not re.fullmatch(r'[0-9]{1,5}', argv[1], re.ASCII) or not 1 <= int(argv[1]) <= 65535:
         return None
     return int(argv[1]), argv[2:]
 

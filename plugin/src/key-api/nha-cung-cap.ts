@@ -245,6 +245,25 @@ const safeDecode = (x: string) => {
 }
 /** Tên tham số hay mang bí mật (link dán nhầm từ trang đã đăng nhập: `?token=…`, `#access_token=…`). */
 const THAM_SO_BI_MAT = /(?:^|[_-])(?:key|apikey|api_key|token|secret|sig|signature|auth|password|pass|pwd|code|session|sid|jwt|bearer|credential)s?$/i
+/** Tên đoạn đường dẫn mà đoạn SAU nó là giá trị bí mật (`/token/<giá trị>`). Không gồm `keys`/`api-keys`: tên trang
+ *  quản lý key thường gặp (`/settings/api-keys`). */
+const TEN_DOAN_BI_MAT = /^(?:access[_-]?token|refresh[_-]?token|auth[_-]?token|token|secret|client[_-]?secret|password|pass|pwd|sig|signature|jwt|bearer|apikey|api[_-]key)$/i
+/** Tiền tố công khai của key (các nhà trong danh mục và dịch vụ không hỗ trợ): đoạn đường dẫn mở đầu bằng nó là key dán nhầm. */
+const TIEN_TO_KEY = /^(?:sk-|gsk_|nvapi-|AIza|csk-|ghp_|gho_|github_pat_|hf_|xai-)/
+/** Đường dẫn của link lấy key có mang bí mật (xác nhận hẹp PR #8, B4: `/token/demo-only-value` từng được lưu nguyên):
+ *  sau giải mã, (1) đoạn tên bí mật có đoạn khác theo sau; (2) đoạn `tên=giá trị` / `tên:giá trị` với tên bí mật;
+ *  (3) đoạn mở đầu bằng tiền tố key đã biết; (4) đoạn ≥ 16 ký tự có một cụm chữ-số liền ≥ 8 ký tự trộn cả chữ lẫn số (token có dấu phân cách; tên
+ *  dự án kiểu `my-project-2024-production` không bị chặn). Trang thật như `/apis/credentials/wizard` không bị chặn. */
+export function duongDanCoBiMat(pathname: string): boolean {
+  const doan = pathname.split('/').map(safeDecode).filter((x) => x !== '')
+  return doan.some((d, i) => {
+    if (TEN_DOAN_BI_MAT.test(d) && i < doan.length - 1) return true
+    const m = /^([^=:]+)[=:](.+)$/.exec(d)
+    if (m && (THAM_SO_BI_MAT.test(m[1]) || TEN_DOAN_BI_MAT.test(m[1]))) return true
+    if (TIEN_TO_KEY.test(d)) return true
+    return d.length >= 16 && (d.match(/[A-Za-z0-9]{8,}/g) ?? []).some((x) => /[A-Za-z]/.test(x) && /\d/.test(x))
+  })
+}
 /** Kiểm link trang lấy key anh nhập: https, không thông tin đăng nhập. Chỉ để mở trang, nên BỎ chuỗi truy vấn và
  *  fragment trước khi lưu (`boBot`: có bỏ, bảng báo cho anh); tham số mang tên bí mật hay đoạn giống token → từ chối
  *  `link_co_bi_mat` (kiểm mù PR #8, VỪA: link dán nhầm có token từng được lưu và hiện nguyên văn). */
@@ -262,6 +281,7 @@ export function kiemLinkKhac(s: unknown): { ok: true; url: string; boBot?: boole
   if (thamSo.some((k) => THAM_SO_BI_MAT.test(k))) return { ok: false, ma: 'link_co_bi_mat' }
   // Đoạn chữ/số liền dài (≥ 24) ở bất cứ đâu trong link: giống token, không lưu.
   if (/[A-Za-z0-9]{24,}/.test(safeDecode(u.pathname + u.search + u.hash))) return { ok: false, ma: 'link_co_bi_mat' }
+  if (duongDanCoBiMat(u.pathname)) return { ok: false, ma: 'link_co_bi_mat' }
   const boBot = !!(u.search || u.hash)
   return { ok: true, url: `${u.origin}${u.pathname}`, ...(boBot ? { boBot } : {}) }
 }

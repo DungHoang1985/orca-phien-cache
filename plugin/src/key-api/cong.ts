@@ -17,7 +17,8 @@ import { gocGuiKey, nhaCua, tachDich, type GhimKey, type IdNha } from './nha-cun
 
 /** Key trong bộ nhớ worker (khóa đầy đủ chỉ ở đây, không bao giờ trả ra). */
 export type KeyCong = { id: string; nha: IdNha; khoa: string; bat: boolean; duAn?: string; gioiHanNgay?: number; taiKhoan?: string; ghim?: GhimKey | null }
-export type Chuoi = { dich: string[]; nhomDuPhong: IdNha[] | null }
+/** `pb`: (chỉ ở `mac-dinh`) số phiên bản chuỗi gợi ý đã áp; ghi CÙNG lần ghi chuỗi (worker-key.ts, nâng một lần). */
+export type Chuoi = { dich: string[]; nhomDuPhong: IdNha[] | null; pb?: number }
 
 export interface NguonCong {
   token(): string | null
@@ -63,6 +64,7 @@ const MA_HTTP: Record<string, number> = {
   het_gio: 504,
   khong_ro_ket_qua: 502,
   chuyen_huong: 502,
+  ip_noi_bo: 502,
   nha_tra_sai_dinh_dang: 502,
   khach_ngat: 499,
   loi_noi_bo: 500,
@@ -383,24 +385,27 @@ export class Cong {
         if (n > this.cfg.thanToiDa) {
           this.ghi('qua_lon')
           phan.length = 0
-          // Không gửi `Connection: close`: với header đó Node tự hủy socket ngay sau câu trả lời → RST khi khách còn gửi.
-          this.traLoi(res, 'qua_lon')
-          // Không hủy socket ngay: khách còn đang gửi mà hủy thì Windows gửi RST và khách không đọc được 413
-          // (phép thử chập chờn, 17/12/2026).
+          // Trả 413 SAU KHI khách gửi xong (xả bỏ phần thân còn lại), không trả ngay lúc vượt trần: trả ngay thì câu trả lời xong
+          // khi khách còn gửi, Node đóng kết nối, dữ liệu khách gửi tiếp tới socket đã đóng sinh RST — trên Windows RST xóa luôn
+          // câu 413 khách chưa kịp đọc (phép thử «413 chunked» chập chờn 4 lần dưới tải, mã ECONNRESET SAU KHI khách gửi đủ
+          // 20 mảnh, 19/12/2026). Khách gửi thêm quá 8 MB hay quá 5 giây: cắt (không trả lời).
           const cat = () => {
             if (!req.socket.destroyed) req.socket.destroy()
           }
-          // Xả tới khi khách gửi xong (đóng bình thường, không RST); khách gửi thêm quá 8 MB hay quá 5 giây thì cắt.
           let xa = 0
           req.on('data', (d: Buffer) => {
             xa += d.length
             if (xa > 8 * 1024 * 1024) cat()
           })
+          const hCat = this.henGio(cat, 5000)
           req.once('end', () => {
-            if (res.writableFinished) req.socket.end()
-            else res.once('finish', () => req.socket.end())
+            // Khách gửi xong: bỏ hẹn cắt (không cắt giữa lúc đang ghi 413), trả lời rồi đóng bình thường.
+            this.huyHen(hCat)
+            if (req.socket.destroyed) return
+            // Không gửi `Connection: close` (Node tự hủy socket ngay sau câu trả lời); đóng bình thường sau khi gửi xong.
+            res.once('finish', () => req.socket.end())
+            this.traLoi(res, 'qua_lon')
           })
-          this.henGio(cat, 5000)
           return ket(null)
         }
         phan.push(d)
@@ -603,6 +608,9 @@ export class Cong {
       tha()
       if (ctl.signal.aborted) throw new LoiLuot(lyDo() === 'khach_ngat' ? 'khach_ngat' : 'khong_ro_ket_qua', u.key.nha)
       if (e instanceof LoiGoiRa && e.ma === 'chuyen_huong') throw new LoiLuot('chuyen_huong', u.key.nha)
+      // Tên máy nhà tự nhập phân giải ra địa chỉ nội bộ: bị chặn TRƯỚC khi kết nối, chưa gửi gì (xác nhận hẹp PR #8, NHẸ:
+      // từng gộp vào «nhà đã nhận yêu cầu nhưng không rõ kết quả»).
+      if (e instanceof LoiGoiRa && e.ma === 'ip_noi_bo') throw new LoiLuot('ip_noi_bo', u.key.nha)
       // Đã gửi rồi mất kết nối, chưa có mã HTTP: không thử key/nhà khác (nhà trước có thể đã tính phí).
       throw new LoiLuot('khong_ro_ket_qua', u.key.nha)
     }

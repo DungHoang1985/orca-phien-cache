@@ -5,6 +5,16 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 (chiều) — PR #8 lượt 2 sau xác nhận hẹp Codex, mặc định chặn (task_37ba1b9e3780)
+Viết chiều 19/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log origin/DungHoang1985/key-api-vong-tiep-2`, `gh pr view 8`) trước khi làm tiếp.
+- Codex xác nhận hẹp c3f9407: CHƯA ĐẠT (B1 NẶNG sửa một phần; A2, A5, B2, B4 VỪA sửa một phần; 2 MỚI VỪA; NHẸ). Lượt này viết lại mô hình trạng thái (ghim, xác nhận, cấu hình) theo nguyên tắc MẶC ĐỊNH CHẶN, chỉ một trạng thái cho gửi key; mô hình và bảng từng điểm nằm trong mô tả PR #8.
+- Phản biện chỉ đọc (Opus, effort cao) hai lần: soi mô hình TRƯỚC khi viết mã (bắt đường mất chuỗi khi ghi lúc nạp; bỏ lệnh `key.ghim` vì chỉ là tin storage lần đầu); soát diff (không NẶNG; 2 VỪA đã sửa: ghi ghim chuyển đổi lỗi nay thử lại trong phiên, tên mong đợi ghi nhận quá rộng đã rút về 1–2 phép thử nhắm đúng).
+- Kiểm: `orca plugin test src/key-api` 243/243; tsc sạch; Python 19/19 + 6/6. Ca cố ý sai: p9-1…22 và py-p9-20 trượt đúng phép thử mong đợi; p8, md, lb-9, vt-8, xh-9o, «chỉ đọc Content-Length» đã chạy và ghi nhận tên.
+- **Lỗi lặp lại ĐÃ CHẶN**: phép thử «413 chunked» chập chờn (lần 4). Đo được mã `ECONNRESET` SAU KHI khách gửi đủ 20 mảnh, nên giả thuyết bộ hẹn 5 giây ở bàn giao sáng SAI. Gốc: cổng trả 413 khi khách còn gửi, kết nối đóng sinh RST làm mất 413. Sửa: trả 413 sau khi xả hết thân (cong.ts `docThanKhach`). Phép thử nay gửi chậm và đòi câu trả lời đến sau khi gửi xong; ca p9-21 (trả sớm) trượt đúng.
+- A5: ca cố ý sai cần tên phép thử mong đợi (`cong-cu/ca-sai-mong.json`, 68/246 ca có tên). **Việc còn lại**: chạy dần ~178 ca cũ bằng `python -I cong-cu/thu-ca-sai-key-api.py "<mẫu>|<mẫu>" --ghi-nhan` qua `cho_may.py --nhe`, nhóm nhỏ (chạy nền dài bị hệ thống dừng vì thiếu RAM). Soát tay tên ghi nhận: bỏ tên phép thử chập chờn hay không liên quan, rút về 1–2 tên.
+- Bài học: phép thử trong cùng tệp dùng chung biến toàn cục `NHA_KHAC` (ca p9-8 từng lọt vì nhà sót từ phép thử trước) → `afterEach` của model-de-xuat.test.ts nay `datNhaKhac([])`.
+- Kỹ năng nên gọi: orchestration, security-and-hardening, test-driven-development, doubt-driven-development, debugging-and-error-recovery.
+
 ## BÀN GIAO 19/12/2026 (sáng) — PR #8 sửa theo kiểm mù Codex (task_9a17ba14489d)
 Viết lúc gần trưa 19/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log origin/DungHoang1985/key-api-vong-tiep-2`, `gh pr view 8`) trước khi làm tiếp.
 - Codex kiểm mù 609c66d: CHƯA ĐẠT (1 NẶNG, 7 VỪA, 5 NHẸ). Đã sửa hết NẶNG và VỪA; NHẸ đã sửa, trừ phần còn để lại ghi trong mô tả PR #8 (bảng từng điểm).

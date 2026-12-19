@@ -373,6 +373,18 @@ class TestCongTuCaiDat(unittest.TestCase):
                 self.assertEqual(g.main(sai), 2)
         self.assertEqual(thay, {})
 
+    def test_cong_chu_so_la_hay_qua_dai_bao_loi_khong_nem(self):
+        # '²' qua được isdigit; 4.500 chữ số vượt giới hạn đổi chuỗi→số của Python: phải trả mã 2, không ném, không chạy gì.
+        thay = self._bat('chay_opencode')
+        for sai in ('²', '٣١٠١', '9' * 4500, ' 3101'):
+            with contextlib.redirect_stderr(io.StringIO()):
+                try:
+                    ma = g.main(['--cong', sai, 'opencode', '--', 'x'])
+                except ValueError as e:
+                    self.fail(f'--cong {sai[:8]!r} ném {e!r}')
+            self.assertEqual(ma, 2, sai[:8])
+        self.assertEqual(thay, {})
+
 
 if __name__ == '__main__':
     unittest.main()

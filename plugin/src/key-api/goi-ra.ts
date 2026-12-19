@@ -64,48 +64,54 @@ function v4(ip: string): number[] | null {
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip)
   return m ? m.slice(1).map(Number) : null
 }
-/** Địa chỉ IP công cộng (định tuyến được trên Internet). Loopback, riêng, link-local, CGNAT, multicast, dành riêng,
- *  tài liệu, IPv6 ULA/link-local, và IPv4 nhúng trong IPv6 (::ffff:, 64:ff9b::) xét theo IPv4 bên trong. */
+/** IPv6 (đã chuẩn hóa dạng nén, chữ thường, không có IPv4 dạng chấm) → 8 nhóm 16 bit; null nếu sai. */
+function v6(s: string): number[] | null {
+  const [trai, phai, thua] = s.split('::')
+  if (thua !== undefined) return null
+  const t = trai ? trai.split(':') : []
+  const p = phai === undefined ? [] : phai ? phai.split(':') : []
+  const giua = phai === undefined ? 0 : 8 - t.length - p.length
+  if (giua < 0 || (phai === undefined && t.length !== 8)) return null
+  const ds = [...t, ...Array(giua).fill('0'), ...p]
+  return ds.length === 8 && ds.every((x) => /^[0-9a-f]{1,4}$/.test(x)) ? ds.map((x) => parseInt(x, 16)) : null
+}
+/** Địa chỉ IP công cộng (định tuyến toàn cầu), theo bảng IANA Special-Purpose Address Registry (IPv4 và IPv6).
+ *  IPv6 theo DANH SÁCH CHO PHÉP: chỉ 2000::/3 (unicast toàn cầu), trừ các dải đặc biệt không định tuyến toàn cầu hay đường
+ *  hầm (2001::/23 gồm Teredo, 2001:db8::/32, 2002::/16 6to4, 3fff::/20); IPv4 nhúng (::ffff:0:0/96, 64:ff9b::/96) xét theo
+ *  IPv4 bên trong; mọi dải khác (100::/64, 64:ff9b:1::/48, 5f00::/16, ULA, link-local, multicast…) KHÔNG công cộng
+ *  (xác nhận hẹp PR #8, B2: danh sách chặn từng để lọt 100::1, 2001:2::1). */
 export function laIpCongKhai(ip: string): boolean {
   const a = v4(ip)
   if (a) {
-    const [x, y] = a
+    const [x, y, z] = a
     if (a.some((n) => n > 255)) return false
-    if (x === 0 || x === 10 || x === 127 || x >= 224) return false
-    if (x === 100 && y >= 64 && y <= 127) return false
+    if (x === 0 || x === 10 || x === 127 || x >= 224) return false // này, riêng, loopback, multicast, dành riêng, broadcast
+    if (x === 100 && y >= 64 && y <= 127) return false // CGNAT
     if (x === 169 && y === 254) return false
     if (x === 172 && y >= 16 && y <= 31) return false
-    if (x === 192 && (y === 168 || (y === 0 && (a[2] === 0 || a[2] === 2)))) return false
-    if (x === 198 && (y === 18 || y === 19 || (y === 51 && a[2] === 100))) return false
-    if (x === 203 && y === 0 && a[2] === 113) return false
+    if (x === 192 && (y === 168 || (y === 0 && (z === 0 || z === 2)) || (y === 88 && z === 99))) return false // riêng, IETF, TEST-NET-1, 6to4 relay
+    if (x === 198 && (y === 18 || y === 19 || (y === 51 && z === 100))) return false // đo kiểm, TEST-NET-2
+    if (x === 203 && y === 0 && z === 113) return false // TEST-NET-3
     return true
   }
   if (isIP(ip) !== 6) return false
-  // Chuẩn hóa về dạng nén (0:0:0:0:0:0:0:1 → ::1) trước khi so tiền tố.
+  // Chuẩn hóa (0:0:0:0:0:0:0:1 → ::1, ::ffff:1.2.3.4 → ::ffff:102:304) rồi tách đủ 8 nhóm.
   let s = ip.toLowerCase().replace(/%.*$/, '')
   try {
     s = new URL(`http://[${s}]/`).hostname.slice(1, -1)
   } catch {
     return false
   }
-  const nhung = /^(?:::ffff:|64:ff9b::|::ffff:0:)(\d+\.\d+\.\d+\.\d+)$/.exec(s)
-  if (nhung) return laIpCongKhai(nhung[1])
-  // Dạng ::ffff:7f00:1 (IPv4 ánh xạ viết hex).
-  const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(s)
-  if (hex) {
-    const h = parseInt(hex[1], 16)
-    const l = parseInt(hex[2], 16)
-    return laIpCongKhai(`${h >> 8}.${h & 255}.${l >> 8}.${l & 255}`)
-  }
-  if (s === '::' || s === '::1') return false
-  const dau = parseInt(s.split(':')[0] || '0', 16)
-  if ((dau & 0xfe00) === 0xfc00) return false // fc00::/7
-  if ((dau & 0xffc0) === 0xfe80) return false // fe80::/10
-  if ((dau & 0xff00) === 0xff00) return false // ff00::/8
-  if (s.startsWith('2001:db8:')) return false
-  // 6to4 (2002::/16) và Teredo (2001:0::/32): đường hầm có thể dẫn về IPv4 nội bộ.
-  if (dau === 0x2002 || /^2001:0?:/.test(s)) return false
-  if (s.startsWith('64:ff9b:') || s.startsWith('::')) return false // NAT64 dạng khác, ::/96 cũ: không nhận
+  const h = v6(s)
+  if (!h) return false
+  const v4Cuoi = () => laIpCongKhai(`${h[6] >> 8}.${h[6] & 255}.${h[7] >> 8}.${h[7] & 255}`)
+  if (h.slice(0, 5).every((x) => x === 0) && h[5] === 0xffff) return v4Cuoi() // ::ffff:0:0/96
+  if (h[0] === 0x64 && h[1] === 0xff9b && h.slice(2, 6).every((x) => x === 0)) return v4Cuoi() // 64:ff9b::/96 (NAT64)
+  if ((h[0] & 0xe000) !== 0x2000) return false // ngoài 2000::/3
+  if (h[0] === 0x2001 && h[1] < 0x200) return false // 2001::/23 (Teredo 2001::/32, ORCHID, đo kiểm…)
+  if (h[0] === 0x2001 && h[1] === 0xdb8) return false // tài liệu
+  if (h[0] === 0x2002) return false // 6to4: đường hầm có thể dẫn về IPv4 nội bộ
+  if (h[0] === 0x3fff && h[1] < 0x1000) return false // 3fff::/20 tài liệu
   return true
 }
 
