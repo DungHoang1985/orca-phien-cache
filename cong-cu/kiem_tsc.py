@@ -2,11 +2,9 @@
 
 1. Kiểm đầu vào TRƯỚC mọi bước cài: plugin/.orca/types/tsconfig.json (bộ kiểu Orca, không commit) phải có; thiếu thì
    báo cách tạo (`orca plugin types plugin`) và thoát 2.
-2. Mỗi bản @types/node có một thư mục cài dùng lại %TEMP%/tsc-key-api-<bản> (chỉ chứa node_modules, chỉ đọc khi kiểm).
-   Lần đầu cài vào thư mục tạm riêng rồi đổi tên một lần (hai lần chạy song song không cài chồng lên nhau); script không
-   bao giờ xóa hay đổi tên thư mục chung.
-3. Tệp cấu hình tsc viết RIÊNG cho từng lần chạy (thư mục tạm mới, xóa khi xong): hai worktree chạy cùng lúc không đọc
-   nhầm đường dẫn của nhau.
+2. Mỗi lần chạy dùng MỘT thư mục tạm riêng (tempfile.mkdtemp), xóa khi xong: cài typescript + @types/node từng bản vào
+   đó và viết tệp cấu hình tsc vào đó. Không dùng lại thư mục cố định nào (hai lần chạy song song không giẫm nhau; trên
+   máy dùng chung không ai đặt sẵn được tsc). Mỗi lần chạy tải lại gói npm (bộ nhớ đệm của npm giúp nhanh hơn).
 In một dòng cho mỗi bản; thoát 1 nếu bản nào có lỗi.
 Dùng: python -I %LOCALAPPDATA%/thuy-coi/cho_may.py --chay --nhe -- python -I cong-cu/kiem_tsc.py [22 24 26]
 """
@@ -29,39 +27,22 @@ class LoiCai(Exception):
     pass
 
 
-def cai(ban: str) -> str:
-    """Thư mục có typescript + @types/node@<bản>; cài lần đầu vào thư mục tạm riêng rồi đổi tên."""
-    dich = os.path.join(tempfile.gettempdir(), f'tsc-key-api-{ban}')
-    if os.path.isfile(os.path.join(dich, 'node_modules', 'typescript', 'bin', 'tsc')):
-        return dich
-    tam = tempfile.mkdtemp(prefix=f'tsc-key-api-{ban}-cai-')
+def cai(ban: str, viec: str) -> str:
+    """Cài typescript + @types/node@<bản> vào thư mục RIÊNG của lần chạy này (trong thư mục tạm `viec`, xóa khi xong):
+    không dùng lại thư mục cố định nào trong %TEMP% (máy dùng chung: người khác có thể đặt sẵn tsc giả ở đó)."""
+    dich = os.path.join(viec, f'node-{ban}')
+    os.makedirs(dich)
     npm = 'npm.cmd' if os.name == 'nt' else 'npm'
-    r = subprocess.run([npm, 'i', '--loglevel=error', '--no-audit', '--no-fund', f'typescript@{TS}', f'@types/node@{ban}'],
-                       cwd=tam, capture_output=True, encoding='utf-8', errors='replace')
+    r = subprocess.run([npm, 'i', '--loglevel=error', '--no-audit', '--no-fund', '--ignore-scripts', f'typescript@{TS}', f'@types/node@{ban}'],
+                       cwd=dich, capture_output=True, encoding='utf-8', errors='replace')
     if r.returncode:
-        shutil.rmtree(tam, ignore_errors=True)
         dong = [d for d in (r.stdout + r.stderr).splitlines() if 'npm error' in d and 'log of this run' not in d]
         raise LoiCai(f'npm không cài được typescript@{TS} + @types/node@{ban}: ' + ' | '.join(dong[:3]))
-    tsc = lambda d: os.path.isfile(os.path.join(d, 'node_modules', 'typescript', 'bin', 'tsc'))  # noqa: E731
-    if tsc(dich):  # lần chạy khác vừa cài xong trước: dùng bản đó, bỏ bản của mình
-        shutil.rmtree(tam, ignore_errors=True)
-        return dich
-    # Thư mục chung có mà dở dang (không có tsc): KHÔNG đụng vào (có thể lần chạy khác đang dùng hay đang đặt tên);
-    # dùng bản riêng của lần chạy này. Xóa tay %TEMP%/tsc-key-api-<bản> khi không có lần chạy nào.
-    if os.path.isdir(dich):
-        return tam
-    try:
-        os.rename(tam, dich)
-    except OSError:
-        if tsc(dich):  # lần chạy khác đổi tên xong trước
-            shutil.rmtree(tam, ignore_errors=True)
-            return dich
-        return tam  # không đặt được tên chung: dùng bản riêng của lần chạy này (để lại trong %TEMP%)
     return dich
 
 
 def kiem(ban: str, viec: str) -> tuple[str, list[str], int]:
-    cai_dat = cai(ban)
+    cai_dat = cai(ban, viec)
     with open(os.path.join(cai_dat, 'node_modules', '@types', 'node', 'package.json'), encoding='utf-8') as f:
         that = json.load(f)['version']
     cfg = {

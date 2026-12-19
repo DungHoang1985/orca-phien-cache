@@ -5,11 +5,12 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
-## BÀN GIAO 19/12/2026 — PR #9 sửa 2 NHẸ của Duet: DỞ, hết hạn mức (task_48fb2dd3c5b8)
-Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr checks 9`) trước khi làm tiếp. Đọc `%LOCALAPPDATA%/thuy-coi/giao-viec/kq-duet-xac-nhan-cuoi-key-api-pr9.md`.
+## BÀN GIAO 19/12/2026 22:40 — PR #9 sửa 2 NHẸ của Duet (soát cuối DUYỆT tại 16e67bf) ĐÃ LÀM (task_48fb2dd3c5b8 → task_5cb071e65e81)
+Viết 19/12/2026 22:40 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr checks 9`) trước khi làm tiếp.
 Kỹ năng nên gọi: orchestration.
-- ĐÃ LÀM: thay đường dẫn lộ tên tài khoản Windows trong mọi tệp theo dõi bằng `%USERPROFILE%` / `%LOCALAPPDATA%` / `%TEMP%`; `cong-cu/cap_nhat_khuyen_mai.py` lấy thư mục theo biến môi trường `LOCALAPPDATA`. Quét `git ls-files` không còn chuỗi ổ đĩa + Users + tên.
-- CÒN: (1) phép kiểm `cong-cu/key-api/test_khong_lo_duong_dan.py` (CI tự chạy `test_*.py` trong thư mục này): quét `git ls-files` tìm ổ đĩa + Users + tên (cả dạng `/c/Users/`), kèm ca cố ý sai (mẫu có đường dẫn phải bị bắt; `%USERPROFILE%` và `<tên>` không bị bắt) và thử thật một lần bằng cách tạm thêm đường dẫn vào tệp theo dõi. Lưu ý main cũng có `cap_nhat_khuyen_mai.py` cũ: bản gộp lấy bản của nhánh. (2) `kiem_tsc.py`: cài vào `tempfile.mkdtemp()` riêng mỗi lần chạy, dọn khi xong (bỏ thư mục chung `%TEMP%/tsc-key-api-<bản>`). (3) mô tả PR #9: thay đường dẫn máy nếu có. (4) đẩy, chờ CI xanh, báo Thủy Còi SHA; không gỡ nháp, không gộp. Ổ C còn dưới 1 GB: chạy qua cho_may.py, dọn thư mục tạm.
+- Repo công khai không còn đường dẫn máy lộ tên tài khoản: thay bằng `%USERPROFILE%` / `%LOCALAPPDATA%` / `%TEMP%` trong mọi tệp theo dõi; `cong-cu/cap_nhat_khuyen_mai.py` lấy thư mục theo `LOCALAPPDATA`. Chặn bằng máy: `cong-cu/key-api/test_khong_lo_duong_dan.py` (CI chạy mọi `test_*.py` ở đó) quét `git ls-files`; ca cố ý sai: mẫu trong phép thử, và thêm thật một đường dẫn vào tệp theo dõi → trượt. Mẫu trong phép thử ghép từ mảnh để chính tệp không tự khớp.
+- `cong-cu/kiem_tsc.py`: mỗi lần chạy cài typescript + @types/node vào thư mục tạm RIÊNG (`mkdtemp`) và xóa khi xong; bỏ thư mục cài cố định trong %TEMP% (máy dùng chung có thể bị đặt sẵn tsc giả). Thử: 22/24/26 sạch, lỗi kiểu cố ý và bản không tồn tại chạy song song đều trượt đúng, không sót thư mục tạm.
+- **Bước tiếp:** CI xanh → Thủy Còi gộp → nạp. PR vẫn nháp.
 
 ## BÀN GIAO 19/12/2026 21:45 — PR #9 vòng 6 (vòng sửa cuối) ĐÃ LÀM: bảng trạng thái thời gian (task_29113d505d54)
 Viết 19/12/2026 21:45 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
