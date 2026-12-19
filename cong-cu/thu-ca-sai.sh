@@ -41,6 +41,14 @@ PY
   rm -f -- "$T.ra"
   case "$T" in /tmp/*|*/Temp/*|*/tmp.*) rm -r -- "$T" ;; esac
 }
+# 19/12/2026: hướng dẫn chung của từng hãng
+ca "Bỏ nhánh hướng dẫn chung" src/lam-am-chay.ts "(await coQuyTacClaudeMd(duongWs, agent)) || (await coQuyTacChung(agent, env, home))" "(await coQuyTacClaudeMd(duongWs, agent))"
+ca "Hướng dẫn chung nhận dòng thiếu dấu chấm" src/lam-am-chay.ts "    return coDong(t) // tệp đầu tiên" "    return t.includes('[phien-cache]') // tệp đầu tiên"
+ca "Antigravity nhận cả ~/.gemini/AGENTS.md" src/lam-am-chay.ts "  if (agent === 'antigravity') return [path.join(home, '.gemini', 'GEMINI.md')]" "  if (agent === 'antigravity') return [path.join(home, '.gemini', 'GEMINI.md'), path.join(home, '.gemini', 'AGENTS.md')]"
+ca "Bỏ qua CODEX_HOME" src/lam-am-chay.ts "const goc = env.CODEX_HOME || path.join(home, '.codex')" "const goc = path.join(home, '.codex')"
+ca "Codex không ưu tiên AGENTS.override.md" src/lam-am-chay.ts "return [path.join(goc, 'AGENTS.override.md'), path.join(goc, 'AGENTS.md')]" "return [path.join(goc, 'AGENTS.md')]"
+ca "Worker chỉ xét tệp dự án" src/worker.ts "coQuyTac: (ws, agent) => coQuyTac(ws, agent)," "coQuyTac: async (ws, agent) => (await import('./lam-am-chay')).coQuyTacClaudeMd(ws, agent),"
+ca "Lý do khóa không nêu hướng dẫn chung" src/lam-am-chay.ts "ở cả dự án (\${duAn}) lẫn hướng dẫn chung (\${tenChung})." "trong \${duAn}."
 ca "Claude không khử trùng requestId" src/adapters/claude.ts "theoReq.set(o.requestId, b)" "theoReq.set(o.requestId + Math.random(), b)"
 ca "Claude tính cả agent con" src/adapters/claude.ts "o.isSidechain === true" "false"
 ca "Nhận dòng ghi dở" src/model.ts "const end = text.lastIndexOf('\n')" "const end = text.length"

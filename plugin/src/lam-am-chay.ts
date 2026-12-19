@@ -1,11 +1,13 @@
 // Chạy làm ấm (nối luật `keHoach` vào worker), có ba lớp an toàn theo phản biện GĐ5a:
-//  1. chỉ bật được khi CLAUDE.md của workspace có dòng quy tắc `[phien-cache]`;
+//  1. chỉ bật được khi tệp quy tắc của workspace HOẶC hướng dẫn chung của đúng hãng agent có dòng
+//     quy tắc `[phien-cache]` (một trong hai tầng là đủ);
 //  2. hỏi lại trạng thái agent NGAY TRƯỚC khi gửi (không dựa vào số đã đọc từ trước);
 //  3. kiểm lại sau khi gửi: agent chuyển sang chờ anh / chờ duyệt thì tự tắt làm ấm phiên đó.
 // Lịch sử gửi và cờ bật/tắt lưu trong storage (worker khởi động lại không mất). Nhật ký chỉ ghi
 // giờ, tên workspace và mã; không ghi nội dung.
 // Khóa tổng: `mo` (= LAM_AM_MO) false thì KHÔNG BAO GIỜ gửi, chỉ ghi "đến lượt nhưng đang khóa".
 import { promises as fs } from 'node:fs'
+import * as os from 'node:os'
 import * as path from 'node:path'
 import { keHoach, lich, LOAI_DUOC_MO, TIN_LAM_AM, type BuocLamAm, type TrangThai } from './lam-am'
 
@@ -59,18 +61,72 @@ export type PhuThuoc = {
 /** Tệp quy tắc mà từng loại agent đọc (Claude: CLAUDE.md; Codex: AGENTS.md; Antigravity: AGENTS.md hoặc GEMINI.md). */
 export const TEP_QUY_TAC: Record<string, string[]> = { claude: ['CLAUDE.md'], codex: ['AGENTS.md'], antigravity: ['AGENTS.md', 'GEMINI.md'] }
 
+const coDong = (t: string): boolean => t.split('\n').some((l) => l.includes('[phien-cache]') && l.includes('"."'))
+
 /** Tệp quy tắc ở gốc workspace có dòng nói về `[phien-cache]` … "." không. */
 export async function coQuyTacClaudeMd(duongWs: string | undefined, agent = 'claude'): Promise<boolean> {
   if (!duongWs) return false
   for (const ten of TEP_QUY_TAC[agent] ?? []) {
     try {
-      const t = await fs.readFile(path.join(duongWs, ten), 'utf8')
-      if (t.split('\n').some((l) => l.includes('[phien-cache]') && l.includes('"."'))) return true
+      if (coDong(await fs.readFile(path.join(duongWs, ten), 'utf8'))) return true
     } catch {
       /* không có tệp: xét tệp sau */
     }
   }
   return false
+}
+
+type MoiTruong = Record<string, string | undefined>
+
+/**
+ * Tệp hướng dẫn chung mà agent THẬT SỰ đọc, theo thứ tự ưu tiên (chỉ tệp đầu tiên có nội dung được dùng).
+ * - Claude Code: `CLAUDE.md` trong thư mục cấu hình (`CLAUDE_CONFIG_DIR`, mặc định `~/.claude`).
+ * - Codex: thư mục `CODEX_HOME` (mặc định `~/.codex`); có `AGENTS.override.md` khác rỗng thì Codex
+ *   dùng tệp đó THAY `AGENTS.md`, nên plugin cũng chỉ xét tệp đó.
+ * - Antigravity: `~/.gemini/GEMINI.md`. Thử thật 19/12/2026 (`agy -p`, không bật cửa sổ, thư mục
+ *   trống ngoài git): agent chép lại nguyên văn dòng `[phien-cache]` (dòng chỉ có trong
+ *   `~/.gemini/GEMINI.md`) và báo nó nằm trong khối quy tắc `user_global`.
+ * Đường home lấy từ biến môi trường / `os.homedir()`, không viết cứng.
+ */
+export function tepQuyTacChung(agent: string, env: MoiTruong = process.env, home: string = os.homedir()): string[] {
+  if (agent === 'claude') return [path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'CLAUDE.md')]
+  if (agent === 'codex') {
+    const goc = env.CODEX_HOME || path.join(home, '.codex')
+    return [path.join(goc, 'AGENTS.override.md'), path.join(goc, 'AGENTS.md')]
+  }
+  if (agent === 'antigravity') return [path.join(home, '.gemini', 'GEMINI.md')]
+  return []
+}
+
+/** Hướng dẫn chung của đúng hãng agent có dòng `[phien-cache]` … "." không. */
+export async function coQuyTacChung(agent: string, env: MoiTruong = process.env, home: string = os.homedir()): Promise<boolean> {
+  for (const tep of tepQuyTacChung(agent, env, home)) {
+    let t: string
+    try {
+      t = await fs.readFile(tep, 'utf8')
+    } catch {
+      continue // không có tệp: xét tệp sau
+    }
+    if (!t.trim()) continue // tệp rỗng: agent bỏ qua, xét tệp sau
+    return coDong(t) // tệp đầu tiên có nội dung là tệp agent dùng
+  }
+  return false
+}
+
+/** Một trong hai tầng (dự án hoặc hướng dẫn chung) có dòng quy tắc là đủ. */
+export async function coQuyTac(duongWs: string | undefined, agent = 'claude', env: MoiTruong = process.env, home: string = os.homedir()): Promise<boolean> {
+  return (await coQuyTacClaudeMd(duongWs, agent)) || (await coQuyTacChung(agent, env, home))
+}
+
+/** Lý do khóa khi thiếu dòng quy tắc ở cả hai tầng: chỉ đúng tệp cần thêm. */
+export function lyDoThieuQuyTac(agent: string, env: MoiTruong = process.env, home: string = os.homedir()): string {
+  const duAn = (TEP_QUY_TAC[agent] ?? []).join(' hoặc ')
+  const hien = (p: string) => (home && p.startsWith(home) ? '~' + p.slice(home.length).replace(/\\/g, '/') : p)
+  const chung = tepQuyTacChung(agent, env, home).map(hien)
+  const dong = 'dòng quy tắc [phien-cache] (có cả [phien-cache] và ".")'
+  if (!chung.length) return `Chưa có ${dong} trong ${duAn} của dự án; hướng dẫn chung của ${agent} chưa được công nhận.`
+  const tenChung = agent === 'codex' ? `${chung[1]}, hoặc ${chung[0]} nếu có tệp này` : chung.join(' hoặc ')
+  return `Chưa có ${dong} ở cả dự án (${duAn}) lẫn hướng dẫn chung (${tenChung}).`
 }
 
 export class LamAm {
@@ -118,7 +174,7 @@ export class LamAm {
     if (dl.dieuPhoi) return 'Đây là phiên điều phối (đã giao việc cho worker): không làm ấm.'
     if (dl.chuaRoDieuPhoi) return 'Đang kiểm lịch sử phiên (có phải phiên điều phối không): thử lại sau ít phút.'
     if (!(await this.p.coQuyTac(dl.duongWs, dl.agent)))
-      return `Dự án chưa có dòng quy tắc [phien-cache] trong ${TEP_QUY_TAC[dl.agent].join(' hoặc ')}.`
+      return lyDoThieuQuyTac(dl.agent)
     return null
   }
 
@@ -158,9 +214,9 @@ export class LamAm {
           this.daBaoKhoa.add(sid)
           continue
         }
-        // Lớp 1: quy tắc trong tệp dự án vẫn còn.
+        // Lớp 1: dòng quy tắc vẫn còn ở tệp dự án hoặc hướng dẫn chung (mất ở cả hai thì tự tắt).
         if (!(await this.p.coQuyTac(dl.duongWs, dl.agent))) {
-          await this.sua(sid, (x) => ({ ...x, bat: false, tatLyDo: 'tệp quy tắc của dự án thiếu dòng [phien-cache]', tatLuc: now }))
+          await this.sua(sid, (x) => ({ ...x, bat: false, tatLyDo: 'thiếu dòng [phien-cache] ở cả tệp quy tắc dự án lẫn hướng dẫn chung', tatLuc: now }))
           continue
         }
         // Lớp 2: hỏi lại trạng thái ngay trước khi gửi.

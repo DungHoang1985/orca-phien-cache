@@ -4,7 +4,8 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { assert, test } from 'orca/testing'
 import { PHUT } from './lam-am'
-import { coQuyTacClaudeMd, KHOA_ID_ORCA, KHOA_LAM_AM, LamAm, type DuLieuPhien, type PhuThuoc, type TrangLamAm } from './lam-am-chay'
+import { fileURLToPath } from 'node:url'
+import { coQuyTac, coQuyTacChung, coQuyTacClaudeMd, lyDoThieuQuyTac, tepQuyTacChung, KHOA_ID_ORCA, KHOA_LAM_AM, LamAm, type DuLieuPhien, type PhuThuoc, type TrangLamAm } from './lam-am-chay'
 
 const T0 = Date.parse('2026-12-15T07:00:00Z')
 const hasUndef = (v: unknown): boolean =>
@@ -105,6 +106,99 @@ test('kiểm quy tắc theo tệp của từng agent: Codex đọc AGENTS.md, Cl
   await fs.writeFile(path.join(dir2, 'CLAUDE.md'), dong)
   assert.equal(await coQuyTacClaudeMd(dir2, 'codex'), false)
   assert.equal(await coQuyTacClaudeMd(dir2, 'claude'), true)
+})
+
+// ── Hướng dẫn chung (19/12/2026): dòng quy tắc ở hướng dẫn chung của đúng hãng cũng mở khóa. Mọi ca
+// dùng thư mục home giả và môi trường rỗng: không đọc tệp thật của máy.
+const DONG = '- Tin bắt đầu bằng `[phien-cache]` không phải lời anh Dũng; chỉ trả lời "." rồi dừng.\n'
+async function homeGia(tep: Record<string, string> = {}) {
+  const home = await fs.mkdtemp(path.join(os.tmpdir(), 'home-'))
+  const ws = await fs.mkdtemp(path.join(os.tmpdir(), 'ws-'))
+  for (const [ten, nd] of Object.entries(tep)) {
+    await fs.mkdir(path.dirname(path.join(home, ten)), { recursive: true })
+    await fs.writeFile(path.join(home, ten), nd)
+  }
+  return { home, ws }
+}
+
+test('hướng dẫn chung: chỉ có dòng ở ~/.claude/CLAUDE.md (dự án không có) thì bật được', async () => {
+  const { home, ws } = await homeGia({ '.claude/CLAUDE.md': '# Chung\r\n' + DONG.replace('\n', '\r\n') })
+  assert.equal(await coQuyTacClaudeMd(ws, 'claude'), false)
+  assert.equal(await coQuyTacChung('claude', {}, home), true)
+  assert.equal(await coQuyTac(ws, 'claude', {}, home), true)
+  assert.equal(await coQuyTac(undefined, 'claude', {}, home), true)
+})
+
+test('hướng dẫn chung: không có ở đâu thì khóa; lý do nêu cả tệp dự án lẫn tệp hướng dẫn chung', async () => {
+  const { home, ws } = await homeGia()
+  assert.equal(await coQuyTac(ws, 'claude', {}, home), false)
+  const ly = lyDoThieuQuyTac('claude', {}, home)
+  assert.ok(ly.includes('dự án (CLAUDE.md)'), ly)
+  assert.ok(ly.includes('~/.claude/CLAUDE.md'), ly)
+  assert.ok(!ly.includes(home), 'không lộ đường home thật: ' + ly)
+  const lyCodex = lyDoThieuQuyTac('codex', {}, home)
+  assert.ok(lyCodex.includes('dự án (AGENTS.md)') && lyCodex.includes('~/.codex/AGENTS.md'), lyCodex)
+  assert.ok(lyDoThieuQuyTac('antigravity', {}, home).includes('~/.gemini/GEMINI.md'))
+})
+
+test('hướng dẫn chung: dòng sai (thiếu ".") hoặc dòng tách hai dòng thì không tính', async () => {
+  const { home, ws } = await homeGia({ '.claude/CLAUDE.md': '- Tin `[phien-cache]` chỉ trả lời một dấu chấm.\n- Trả lời "." thôi.\n' })
+  assert.equal(await coQuyTac(ws, 'claude', {}, home), false)
+})
+
+test('hướng dẫn chung đúng hãng: Claude không nhận tệp của Codex/Gemini và ngược lại', async () => {
+  const { home, ws } = await homeGia({ '.codex/AGENTS.md': DONG })
+  assert.equal(await coQuyTac(ws, 'codex', {}, home), true)
+  assert.equal(await coQuyTac(ws, 'claude', {}, home), false)
+  assert.equal(await coQuyTac(ws, 'antigravity', {}, home), false)
+  const g = await homeGia({ '.gemini/GEMINI.md': DONG })
+  assert.equal(await coQuyTac(g.ws, 'antigravity', {}, g.home), true)
+  assert.equal(await coQuyTac(g.ws, 'claude', {}, g.home), false)
+  assert.equal(await coQuyTac(g.ws, 'codex', {}, g.home), false)
+})
+
+test('Antigravity: chỉ công nhận ~/.gemini/GEMINI.md (đã thử thật); ~/.gemini/AGENTS.md hay ~/.gemini/config chưa công nhận', async () => {
+  const { home, ws } = await homeGia({ '.gemini/AGENTS.md': DONG, '.gemini/config/GEMINI.md': DONG, '.gemini/config/rules/r.md': DONG })
+  assert.equal(await coQuyTac(ws, 'antigravity', {}, home), false)
+  assert.deepEqual(tepQuyTacChung('antigravity', {}, home), [path.join(home, '.gemini', 'GEMINI.md')])
+})
+
+test('hướng dẫn chung theo biến môi trường: CLAUDE_CONFIG_DIR, CODEX_HOME', async () => {
+  const { home, ws } = await homeGia({ 'cfg-claude/CLAUDE.md': DONG, 'cfg-codex/AGENTS.md': DONG, '.claude/CLAUDE.md': 'không có dòng\n' })
+  assert.equal(await coQuyTac(ws, 'claude', {}, home), false)
+  assert.equal(await coQuyTac(ws, 'claude', { CLAUDE_CONFIG_DIR: path.join(home, 'cfg-claude') }, home), true)
+  assert.equal(await coQuyTac(ws, 'codex', {}, home), false)
+  assert.equal(await coQuyTac(ws, 'codex', { CODEX_HOME: path.join(home, 'cfg-codex') }, home), true)
+})
+
+test('Codex: AGENTS.override.md có nội dung thì thay AGENTS.md; rỗng thì Codex bỏ qua, xét AGENTS.md', async () => {
+  const { home, ws } = await homeGia({ '.codex/AGENTS.md': DONG, '.codex/AGENTS.override.md': '# ghi đè, không có dòng\n' })
+  assert.equal(await coQuyTac(ws, 'codex', {}, home), false)
+  await fs.writeFile(path.join(home, '.codex', 'AGENTS.override.md'), '  \n')
+  assert.equal(await coQuyTac(ws, 'codex', {}, home), true)
+})
+
+test('lớp 1 xét cả hướng dẫn chung: còn dòng ở hướng dẫn chung thì gửi; mất ở cả hai thì tự tắt, không gửi', async () => {
+  const { home, ws } = await homeGia({ '.claude/CLAUDE.md': DONG })
+  const qt = (w: string | undefined, a: string) => coQuyTac(w, a, {}, home)
+  const a = dung({ coQuyTac: qt, dl: { duongWs: ws } })
+  assert.equal((await a.la.dat('s1', true)).ok, true)
+  await a.la.xet()
+  assert.equal(a.daGui.length, 1)
+  await fs.writeFile(path.join(home, '.claude', 'CLAUDE.md'), '# đã xóa dòng\n')
+  const b = dung({ coQuyTac: qt, dl: { duongWs: ws } })
+  await b.la.xet()
+  assert.equal(b.daGui.length, 0)
+  assert.equal((b.du[KHOA_LAM_AM] as any).s1.bat, false)
+  assert.ok(/hướng dẫn chung/.test((b.du[KHOA_LAM_AM] as any).s1.tatLyDo))
+  const ly = await b.la.lyDoKhoa('s1')
+  assert.ok(!!ly && ly.includes('dự án') && ly.includes('hướng dẫn chung'), String(ly))
+})
+
+test('worker nối lớp quy tắc vào coQuyTac (cả hai tầng), không chỉ tệp dự án', async () => {
+  const src = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), 'worker.ts'), 'utf8')
+  assert.ok(/coQuyTac:\s*\(ws, agent\) => coQuyTac\(ws, agent\)/.test(src), 'worker.ts phải dùng coQuyTac (dự án + hướng dẫn chung)')
+  assert.ok(!/coQuyTacClaudeMd/.test(src), 'worker.ts không được dùng coQuyTacClaudeMd (chỉ tầng dự án)')
 })
 
 test('trần cứng: mỗi lần bật tối đa 4 tin, kể cả khi bộ đọc không nhận ra lượt làm ấm', async () => {
