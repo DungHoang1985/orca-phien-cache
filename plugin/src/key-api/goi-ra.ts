@@ -81,7 +81,13 @@ export function laIpCongKhai(ip: string): boolean {
     return true
   }
   if (isIP(ip) !== 6) return false
-  const s = ip.toLowerCase().replace(/%.*$/, '')
+  // Chuẩn hóa về dạng nén (0:0:0:0:0:0:0:1 → ::1) trước khi so tiền tố.
+  let s = ip.toLowerCase().replace(/%.*$/, '')
+  try {
+    s = new URL(`http://[${s}]/`).hostname.slice(1, -1)
+  } catch {
+    return false
+  }
   const nhung = /^(?:::ffff:|64:ff9b::|::ffff:0:)(\d+\.\d+\.\d+\.\d+)$/.exec(s)
   if (nhung) return laIpCongKhai(nhung[1])
   // Dạng ::ffff:7f00:1 (IPv4 ánh xạ viết hex).
@@ -96,7 +102,9 @@ export function laIpCongKhai(ip: string): boolean {
   if ((dau & 0xfe00) === 0xfc00) return false // fc00::/7
   if ((dau & 0xffc0) === 0xfe80) return false // fe80::/10
   if ((dau & 0xff00) === 0xff00) return false // ff00::/8
-  if (s.startsWith('2001:db8:') || s.startsWith('2001:0db8:')) return false
+  if (s.startsWith('2001:db8:')) return false
+  // 6to4 (2002::/16) và Teredo (2001:0::/32): đường hầm có thể dẫn về IPv4 nội bộ.
+  if (dau === 0x2002 || /^2001:0?:/.test(s)) return false
   if (s.startsWith('64:ff9b:') || s.startsWith('::')) return false // NAT64 dạng khác, ::/96 cũ: không nhận
   return true
 }
@@ -111,6 +119,7 @@ export function lookupCongKhai(phanGiai: BoPhanGiai = phanGiaiThat) {
     phanGiai(host, (e, ds) => {
       if (e) return cb(e)
       const loc = ds.filter((d) => !o.family || d.family === o.family)
+      if (!loc.length && !ds.some((d) => !laIpCongKhai(d.address))) return cb(Object.assign(new Error('khong_co_dia_chi'), { code: 'ENOTFOUND' }))
       if (!loc.length || ds.some((d) => !laIpCongKhai(d.address))) {
         const loi = Object.assign(new Error('ip_noi_bo'), { code: 'EIPNOIBO' })
         return cb(loi)
@@ -121,16 +130,26 @@ export function lookupCongKhai(phanGiai: BoPhanGiai = phanGiaiThat) {
   }
 }
 
+/** Dựng `Response` từ mã và thân của https: mã không được mang thân (204, 205, 304, 1xx) → thân rỗng và bỏ dòng dữ liệu;
+ *  mã ngoài 200–599 → 502. Không ném vì mã lạ (Response ném TypeError thì callback https văng ra ngoài: phản biện VỪA 2). */
+export function dungResponse(st: number, h: Headers, than: () => ReadableStream, boThan: () => void): Response {
+  const coThan = !(st === 204 || st === 205 || st === 304 || st < 200 || st > 599)
+  if (!coThan) boThan()
+  return new Response(coThan ? than() : null, { status: st < 200 || st > 599 ? 502 : st, headers: h })
+}
+
 /** Gọi qua `https.request` với lookup kiểm IP; trả `Response` như fetch (không theo chuyển hướng). */
 function goiKiemIp(url: string, init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal }, phanGiai?: BoPhanGiai): Promise<Response> {
   return new Promise((ok, loi) => {
     const req = https.request(url, { method: init.method, headers: init.headers, signal: init.signal, lookup: lookupCongKhai(phanGiai) as any, agent: false }, (res) => {
       const h = new Headers()
       for (const [k, v] of Object.entries(res.headers)) if (v !== undefined) h.set(k, Array.isArray(v) ? v.join(', ') : String(v))
-      const st = res.statusCode ?? 502
-      const coThan = !(st === 204 || st === 304 || st < 200)
-      if (!coThan) res.resume()
-      ok(new Response(coThan ? (Readable.toWeb(res) as unknown as ReadableStream) : null, { status: st < 200 ? 502 : st, headers: h }))
+      try {
+        ok(dungResponse(res.statusCode ?? 502, h, () => Readable.toWeb(res) as unknown as ReadableStream, () => res.resume()))
+      } catch {
+        res.destroy()
+        loi(new LoiGoiRa('mang'))
+      }
     })
     req.on('error', (e: Error & { code?: string }) => loi(e.code === 'EIPNOIBO' ? new LoiGoiRa('ip_noi_bo') : e))
     req.end(init.body)

@@ -2,7 +2,7 @@
 // (5b: key chỉ đi tới tên miền anh đã xác nhận), nhà có mã tài khoản (Cloudflare), «Thử» trên nhà không có /models.
 import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { baseCua, canKiemIp, datNhaKhac, dichNha, kiemBaseKhac, kiemLinkKhac, NHA } from './nha-cung-cap'
-import { laIpCongKhai, LoiGoiRa, lookupCongKhai, taoGoiRa } from './goi-ra'
+import { dungResponse, laIpCongKhai, LoiGoiRa, lookupCongKhai, taoGoiRa } from './goi-ra'
 import { choiceOk, donDep, goiCong, keyGia, mayGia, traJson } from './thu-chung'
 import { congHienTai, KHOA_NHA_KHAC, kichHoatKeyApi, tatKeyApi, type TuyChonKeyApi } from './worker-key'
 
@@ -474,4 +474,45 @@ test('NẶNG PR #8: mục nhà có mã không sinh từ tên máy (sửa tay) b�
   const ds = ((await w.request('chuoi.ds', undefined, KEY_PANEL)) as any).nha.filter((n: any) => n.tuNhap)
   assert.deepEqual(ds, [])
   assert.equal(baseCua('khac-api-gia-com'), null)
+})
+
+// ---------- phản biện chỉ đọc sau sửa (19/12) ----------
+
+test('phản biện: laIpCongKhai chuẩn hóa IPv6 viết đủ; chặn 6to4 và Teredo', () => {
+  for (const ip of ['0:0:0:0:0:0:0:1', '0000:0000:0000:0000:0000:ffff:7f00:0001', '2002:7f00:1::', '2001:0:4136:e378::1', 'FE80::1']) assert.equal(laIpCongKhai(ip), false, ip)
+  assert.equal(laIpCongKhai('2606:4700:4700:0:0:0:0:1111'), true)
+})
+
+test('phản biện: dựng Response với 205/204/304/1xx/600 không ném; thân bị bỏ', () => {
+  for (const [st, ra] of [[205, 205], [204, 204], [304, 304], [101, 502], [600, 502], [200, 200]] as const) {
+    let bo = 0
+    const r = dungResponse(st, new Headers(), () => new ReadableStream(), () => bo++)
+    assert.equal(r.status, ra)
+    assert.equal(bo, st === 200 ? 0 : 1, String(st))
+  }
+})
+
+test('phản biện: lookup lọc family không còn địa chỉ (toàn công cộng) → ENOTFOUND, không báo nhầm ip_noi_bo', async () => {
+  const f = lookupCongKhai((_h, cb) => cb(null, [{ address: '8.8.8.8', family: 4 }]))
+  const [e] = await new Promise<any[]>((ok) => f('x.com', { family: 6 }, (...a: any[]) => ok(a)))
+  assert.equal(e?.code, 'ENOTFOUND')
+})
+
+test('phản biện: đọc xác nhận ở kho bí mật lỗi thoáng qua lúc mở → lệnh bảng sau nạp lại, key đã xác nhận dùng lại được', async () => {
+  const { host } = hostGhim({})
+  let hong = true
+  const w = await dungWorker(host, {}, { secretsGetLoi: (k) => hong && k.startsWith('xacnhan.') })
+  assert.equal(baseCua(ID_TOT), null)
+  hong = false
+  const ds = ((await w.request('chuoi.ds', undefined, KEY_PANEL)) as any).nha.find((n: any) => n.id === ID_TOT)
+  assert.equal(ds.daXacNhan, true)
+  assert.equal(baseCua(ID_TOT), URL_TOT)
+})
+
+test('phản biện: nhà đã lưu từ bản trước có link lấy key mang ?token= → GIỮ nhà, bỏ link (không làm mất nhà và key)', async () => {
+  const host = hostMoi({ [KHOA_NHA_KHAC]: [{ id: ID_TOT, ten: 'Tot', baseUrl: URL_TOT, linkKey: 'https://tot.com/keys?token=abc', daXacNhan: true }] }, { [`xacnhan.${ID_TOT}`]: URL_TOT })
+  const w = await dungWorker(host)
+  const n = ((await w.request('chuoi.ds', undefined, KEY_PANEL)) as any).nha.find((x: any) => x.id === ID_TOT)
+  assert.equal(n.linkKey, '')
+  assert.equal(baseCua(ID_TOT), URL_TOT)
 })

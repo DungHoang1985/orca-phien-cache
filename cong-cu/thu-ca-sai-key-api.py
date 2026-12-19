@@ -272,6 +272,11 @@ CA: list[tuple] = [
     ('p8-29: xóa key không xóa ghim', 'plugin', K + 'kho-key.ts', '    await hanGio(this.secrets.delete(BM_GHIM(id))).catch(() => {})\n    this.ghim.delete(id)', '    this.ghim.delete(id)'),
     ('p8-30: xóa nhà không xóa xác nhận', 'plugin', K + 'worker-key.ts', '(await kho.xoaXacNhan(String(i.id)))', '(true)'),
     ('p8-31: nhaKhac đọc lỗi không đặt cờ lỗi', 'plugin', K + 'worker-key.ts', '    } catch (e) {\n      nhaKhacLoi = true\n      throw e', '    } catch (e) {\n      throw e'),
+    ('p8-32: đọc xác nhận lỗi không đặt cờ nạp lại', 'plugin', K + 'worker-key.ts', '    nhaKhacLoi = loi\n', '    nhaKhacLoi = false\n'),
+    ('p8-33: Response 205 kèm thân', 'plugin', K + 'goi-ra.ts', 'st === 204 || st === 205 || st === 304', 'st === 204 || st === 304'),
+    ('p8-34: IPv6 không chuẩn hóa trước khi so', 'plugin', K + 'goi-ra.ts', '    s = new URL(`http://[${s}]/`).hostname.slice(1, -1)\n', '    void URL\n'),
+    ('p8-35: 6to4/Teredo coi là công cộng', 'plugin', K + 'goi-ra.ts', '  if (dau === 0x2002 || /^2001:0?:/.test(s)) return false\n', ''),
+    ('p8-36: nạp bỏ cả nhà vì link cũ', 'plugin', K + 'worker-key.ts', ' && !daCo.has(n.id)\n', ' && !daCo.has(n.id) && kiemLinkKhac(n.linkKey).ok\n'),
     ('lb-20: Bước 3 không chỉ lệnh OpenCode', 'plugin', K + 'panel.tsx', 'goi_cong.py --cong ${soCong} opencode -- opencode', 'goi_cong.py'),
     ('lb-21: lưu lỗi không nói ô key đã bị xóa', 'plugin', K + 'panel.tsx', ' Ô «Key» đã được xóa để key không nằm lại trên màn hình: dán lại key rồi bấm «Lưu key».', ''),
     ('lb-22: nút tắt không nói vì sao', 'plugin', K + 'panel.tsx', ' : !read(khoaNhap) ? <Text size="sm" muted>Nút «Lưu key» bật khi ô «Key» có chữ: dán key vào ô trên.</Text> : null}', ' : null}'),
@@ -422,7 +427,8 @@ def phan_loai(loai: str, ma: int | None, ra: str) -> str:
         m = re.search(r'^ℹ fail (\d+)\s*$', ra, re.M)
         n = re.search(r'^ℹ tests (\d+)\s*$', ra, re.M)
         return BAT_DUNG if m and n and int(m.group(1)) >= 1 and int(n.group(1)) >= int(m.group(1)) else LOI_CONG_CU
-    return BAT_DUNG if re.search(r'^FAILED \((failures|errors)=\d+', ra, re.M) else LOI_CONG_CU
+    # Chỉ khẳng định sai (`failures=`); `errors=` có thể do hạ tầng (cổng bận, ConnectionRefused): không tính là bắt được.
+    return BAT_DUNG if re.search(r'^FAILED \(failures=\d+', ra, re.M) else LOI_CONG_CU
 
 
 # Ca cố ý sai CỦA CHÍNH bộ phân loại: mỗi dòng (loại, mã, đầu ra, kết quả đúng).
@@ -434,6 +440,7 @@ MAU_PHAN_LOAI = [
     ('plugin', 1, 'ℹ tests 1\nℹ fail 0\n', LOI_CONG_CU),
     ('plugin', 1, "Error [ERR_MODULE_NOT_FOUND]: Cannot find module\nℹ tests 1\nℹ fail 1\n", LOI_CONG_CU),
     ('py', 1, 'FAILED (failures=1)\n', BAT_DUNG),
+    ('py', 1, 'FAILED (errors=1)\n', LOI_CONG_CU),
     ('py', 1, 'Traceback\nModuleNotFoundError: No module named x\n', LOI_CONG_CU),
     ('py', 2, 'python: lỗi\n', LOI_CONG_CU),
 ]

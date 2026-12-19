@@ -135,12 +135,17 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
         if (!n || typeof n !== 'object') return false
         const b = kiemBaseKhac(n.baseUrl)
         const ok =
-          MAU_ID_KHAC.test(n.id) && typeof n.ten === 'string' && MAU_TEN_NHA.test(n.ten) && b.ok && b.url === n.baseUrl && idTuHost(b.host) === n.id && !daCo.has(n.id) && kiemLinkKhac(n.linkKey).ok
+          MAU_ID_KHAC.test(n.id) && typeof n.ten === 'string' && MAU_TEN_NHA.test(n.ten) && b.ok && b.url === n.baseUrl && idTuHost(b.host) === n.id && !daCo.has(n.id)
         if (ok) daCo.add(n.id)
         return ok
       })
       .slice(0, TOI_DA_NHA_KHAC)
-      .map((n) => ({ id: n.id, ten: n.ten, baseUrl: n.baseUrl, linkKey: n.linkKey, daXacNhan: n.daXacNhan === true }))
+      // Link lấy key đã lưu không qua luật mới (có ?token=… từ bản trước): bỏ link, GIỮ nhà (bỏ cả nhà thì key của nó
+      // mất liên kết và lần ghi sau xóa hẳn cấu hình: phản biện chỉ đọc, NHẸ 5).
+      .map((n) => {
+        const l = kiemLinkKhac(n.linkKey)
+        return { id: n.id, ten: n.ten, baseUrl: n.baseUrl, linkKey: l.ok ? l.url : '', daXacNhan: n.daXacNhan === true }
+      })
   }
   /** Nạp danh sách nhà và URL đã xác nhận (kho bí mật). Đọc storage lỗi: giữ bản trong bộ nhớ, đặt cờ lỗi, ném lại. */
   const napNhaKhacTu = async (get: (k: string) => Promise<unknown>) => {
@@ -155,7 +160,9 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     const { xn, loi } = await kho.docXacNhan(ds.map((n) => n.id))
     if (loi) log('[key] doc_xac_nhan_loi')
     nhaKhac = ds
-    nhaKhacLoi = false
+    // Đọc xác nhận lỗi (kho bí mật lỗi thoáng qua): nhà coi như chưa xác nhận (không gửi), giữ cờ để lệnh bảng sau nạp
+    // lại — không khóa key đã xác nhận tới lần khởi động sau (phản biện chỉ đọc, VỪA 1).
+    nhaKhacLoi = loi
     datNhaKhac(ds, xn)
   }
   const napNhaKhac = () => luuTru.doc((w) => napNhaKhacTu((k) => w.get(k)))
