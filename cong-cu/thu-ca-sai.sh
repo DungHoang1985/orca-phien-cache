@@ -2,16 +2,43 @@
 # Chạy các ca cố ý sai của GĐ1, mỗi ca trên một BẢN SAO TẠM của plugin (không sửa thư mục dùng
 # chung, bài học GĐ0). Mỗi ca phải làm `orca plugin test` trượt; ca nào vẫn đạt là phép kiểm hở.
 # Dùng: bash cong-cu/thu-ca-sai.sh plugin
+#       bash cong-cu/thu-ca-sai.sh plugin --kiem-doan   (chỉ kiểm đoạn cần đổi còn khớp; không cần Orca)
 set -u
 GOC="$1"
+KIEM_DOAN=0
+case "${2:-}" in
+  '') ;;
+  --kiem-doan) KIEM_DOAN=1 ;;
+  *) # Gõ nhầm cờ mà im lặng thì thành chạy trọn bộ (kiểm PR #13).
+     echo "Cờ lạ: $2. Dùng: bash cong-cu/thu-ca-sai.sh plugin [--kiem-doan]" >&2; exit 2 ;;
+esac
 hong=0
+so_ca=0
+khop=0
+if [ "$KIEM_DOAN" = 0 ]; then
 # Đối chứng: bản sao KHÔNG sửa gì phải đạt; trượt thì mọi «TRƯỢT đúng» bên dưới vô nghĩa (thêm 17/12/2026).
 DC=$(mktemp -d); cp -r "$GOC/." "$DC/"
 if ! orca plugin test "$DC" --json >/dev/null 2>&1; then echo "ĐỐI CHỨNG HỎNG: bản sao không sửa vẫn trượt"; rm -r -- "$DC"; exit 1; fi
 rm -r -- "$DC"; echo "đối chứng đạt"
+fi
+# khop_doan <tệp> <cũ>: đoạn cần đổi còn có trong tệp không (không ghi gì).
+khop_doan() {
+  python -I - "$1" "$2" <<'PY'
+import sys
+with open(sys.argv[1], encoding='utf-8', newline='') as f:
+    s = f.read()
+cu = sys.argv[2].replace('\n', '\r\n') if '\r\n' in s else sys.argv[2]
+sys.exit(0 if cu in s else 1)
+PY
+}
 ca() { # ca <tên> <tệp> <python-replace: cũ> <mới>
   local ten="$1" tep="$2" cu="$3" moi="$4"
   local T
+  so_ca=$((so_ca + 1))
+  if [ "$KIEM_DOAN" = 1 ]; then
+    if khop_doan "$GOC/$tep" "$cu"; then khop=$((khop + 1)); else echo "CA HỎNG: $ten (không thấy đoạn cần đổi)"; hong=1; fi
+    return
+  fi
   T=$(mktemp -d)
   cp -r "$GOC/." "$T/"
   if ! python -I - "$T/$tep" "$cu" "$moi" <<'PY'
@@ -220,6 +247,13 @@ ca "Bảng (phien.ds) trả cả phiên ẩn" src/worker.ts "    return JSON.par
 ca "Lối cho máy (phien.may) trả cả phiên ẩn" src/worker.ts $'    return td\n      .tomHien()\n' $'    return td\n      .tom()\n'
 ca "sap-nguoi: capNhat không xếp hàng" src/may.ts '    const p = this.hang.then(() => this.capNhatMot(ds, now))' '    const p = this.capNhatMot(ds, now)'
 ca "sap-nguoi: một lần ghi lỗi làm kẹt hàng" src/may.ts '    this.hang = p.catch(() => {})' '    this.hang = p'
+if [ "$KIEM_DOAN" = 1 ]; then
+  # Tự kiểm: đoạn không tồn tại phải bị bắt.
+  if khop_doan "$GOC/src/model.ts" "đoạn không tồn tại 7f3a"; then echo "TỰ KIỂM HỎNG: đoạn không tồn tại vẫn khớp"; exit 1; fi
+  echo "kiểm đoạn: $khop/$so_ca ca khớp (Key API: thu-ca-sai-key-api.py --kiem-doan)"
+  [ "$so_ca" -gt 0 ] || hong=1
+  exit $hong
+fi
 # Key API (Đợt 1) và điểm 6 (script Python, OpenCode): các ca nằm trong thu-ca-sai-key-api.py.
 python -I "$(dirname "$0")/thu-ca-sai-key-api.py" || hong=1
 exit $hong
