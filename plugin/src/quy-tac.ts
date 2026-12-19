@@ -16,12 +16,16 @@ const HTML_DONG_THE = /^ {0,3}<(script|pre|style|textarea)\b/i
  * trống, hay tới thẻ đóng với script/pre/style/textarea). Thiên về bỏ: dòng thật bị bỏ nhầm chỉ làm khóa.
  */
 export function dongHieuLuc(text: string): string[] {
-  const s = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?(?:-->|$)/g, '')
+  // Chú thích thay bằng dấu NUL: dòng còn dấu này (chú thích chung dòng với chữ khác, hay phần còn lại
+  // quanh chú thích nhiều dòng) bị bỏ cả dòng. Codex gửi AGENTS.md nguyên văn nên mô hình vẫn đọc chú
+  // thích (vd. «Chỉ trả lời "." <!-- KHÔNG còn áp dụng -->»): không biết chắc thì không tính.
+  const s = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?(?:-->|$)/g, '\u0000')
   const ra: string[] = []
   let rao: { kyTu: string; dai: number } | null = null
   let html: RegExp | null = null
   let trichDan = false
   for (const l of s.split('\n')) {
+    if (l.includes('\u0000')) continue
     if (rao) {
       const d = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(l)
       if (d && d[1][0] === rao.kyTu && d[1].length >= rao.dai) rao = null
@@ -65,7 +69,7 @@ export function dongHieuLuc(text: string): string[] {
  * [rồi dừng][, không gọi công cụ].». Mọi biến thể khác (phủ định trước, phủ định sau, gạch ngang,
  * thêm chữ) đều không tính: khóa, sửa lại dòng cho đúng mẫu.
  */
-const CAU_CHI_THI = /(?:^|[.;:!?]|\*\*)\s*chỉ trả lời (?:đúng )?(?:một )?(?:dấu )?"\."(?: rồi dừng)?(?:,? không gọi công cụ)?\s*[.!]?\s*$/iu
+const CAU_CHI_THI = /(?:^|[.;:!?])\s*(?:\*\*\s*)?chỉ trả lời (?:đúng )?(?:một )?(?:dấu )?"\."(?: rồi dừng)?(?:,? không gọi công cụ)?\s*[.!]?\s*$/iu
 
 /**
  * Một dòng là chỉ thị khẳng định theo mẫu đã thống nhất: có `[phien-cache]`, câu cuối dòng đúng
@@ -75,9 +79,15 @@ const CAU_CHI_THI = /(?:^|[.;:!?]|\*\*)\s*chỉ trả lời (?:đúng )?(?:một
  */
 export function laDongQuyTac(l: string): boolean {
   if (!l.includes('[phien-cache]')) return false
-  if (l.includes(TIN_LAM_AM.replace('[phien-cache] ', '')) || l.includes('không yêu cầu gì')) return false
-  return CAU_CHI_THI.test(l.replace(/\s+$/, ''))
+  if (l.includes(TIN_LAM_AM.replace('[phien-cache] ', ''))) return false
+  const m = CAU_CHI_THI.exec(l.replace(/\s+$/, ''))
+  if (!m) return false
+  // Phủ định / bãi bỏ ngay trước dấu mở câu («(đã bỏ): chỉ trả lời "."», «Không làm vậy nữa: …»). Giới
+  // hạn: regex không hiểu được mọi cách nói phủ định; mẫu câu chặt + kiểm mù là lớp chính.
+  return !PHU_DINH_TRUOC.test(l.slice(0, m.index))
 }
+
+const PHU_DINH_TRUOC = /(bỏ|bãi|cũ|không|chẳng|đừng|chớ|cấm|nữa|never|not|no longer|deprecated)[\s)\]*_]*$/iu
 
 /** Văn bản (một tệp hướng dẫn) có dòng quy tắc có hiệu lực không. */
 export function coQuyTacVanBan(text: string): boolean {
@@ -114,6 +124,9 @@ export function apDongNap(agent: string, tt: TrangNap, dong: string): void {
     }
     const a = o?.type === 'attachment' ? o.attachment : null
     if (a?.type !== 'instructions' || !Array.isArray(a.files)) return
+    // Bản ghi đầu phiên gặp bảng rỗng, bản ghi ngay sau compact gặp bảng vừa xóa: cả hai tự là bản đầy
+    // đủ. Bản ghi sau đó chỉ có tệp vừa đổi: thay theo từng tệp. Tệp thôi được nạp mà Claude không ghi
+    // lại (resume ở thư mục khác) thì lớp kiểm đĩa (lam-am-chay.ts kiemQuyTacDia, bắt buộc cùng lúc) bắt.
     for (const f of a.files) {
       if (typeof f?.path !== 'string') continue
       tt[f.path] = LOAI_TEP_CLAUDE.has(f?.type) && typeof f?.content === 'string' && coQuyTacVanBan(f.content)

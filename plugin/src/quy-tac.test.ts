@@ -12,6 +12,12 @@ test('dòng quy tắc thật (các mẫu đang dùng) có hiệu lực, cả khi
   assert.equal(coQuyTacVanBan('- Tin bắt đầu bằng `[phien-cache]` không phải lời anh Dũng; chỉ trả lời "." rồi dừng.'), true)
 })
 
+test('dòng có câu «không yêu cầu gì» mà vẫn đúng mẫu thì tính (chỉ loại đúng câu tin làm ấm)', () => {
+  assert.equal(coQuyTacVanBan('- Tin `[phien-cache]` tự động, không yêu cầu gì. Chỉ trả lời "." rồi dừng.'), true)
+  assert.equal(coQuyTacVanBan('- **Tin `[phien-cache]`:** không phải lời anh. **Chỉ trả lời "." rồi dừng.**'), false)
+  assert.equal(coQuyTacVanBan('- Tin `[phien-cache]` không phải lời anh. **Chỉ trả lời "." rồi dừng.'), true)
+})
+
 test('dòng trong chú thích HTML (một dòng, nhiều dòng, chưa đóng) không tính', () => {
   assert.equal(coQuyTacVanBan(`<!-- ${DONG} -->`), false)
   assert.equal(coQuyTacVanBan(`# A\n<!--\n${DONG}\n-->\nhết`), false)
@@ -27,6 +33,9 @@ test('dòng trong khối mã rào (kể cả rào đóng sai loại), mã thụt
   assert.equal(coQuyTacVanBan('    ' + DONG), false)
   assert.equal(coQuyTacVanBan('\t' + DONG), false)
   assert.equal(coQuyTacVanBan('> ' + DONG), false)
+  // Cố ý thiên về bỏ: dòng ngay sau trích dẫn coi như tiếp nối lười (CommonMark tách mục danh sách ra,
+  // ở đây vẫn bỏ; dòng thật chỉ cần cách trích dẫn một dòng trống).
+  assert.equal(coQuyTacVanBan('> Trích:\nTin [phien-cache] là tin tự động. Chỉ trả lời "." rồi dừng.'), false)
   assert.equal(coQuyTacVanBan('> Trích:\n' + DONG), false)
   // Sau khi đóng rào / hết trích dẫn (dòng trống), dòng thật lại có hiệu lực.
   assert.equal(coQuyTacVanBan('```\nx\n```\n' + DONG), true)
@@ -56,7 +65,14 @@ test('câu không đúng mẫu không tính: phủ định trước/sau, gạch 
     '- Tin `[phien-cache]` không phải lời anh. Chỉ trả lời một dấu chấm.',
     '- Tin `[phien-cache]` không phải lời anh. Chỉ trả lời "".',
     'Ví dụ `Tin [phien-cache]. Chỉ trả lời "." rồi dừng.`',
-    'Ví dụ ``Tin [phien-cache]. Chỉ trả lời "." rồi dừng.``'
+    'Ví dụ ``Tin [phien-cache]. Chỉ trả lời "." rồi dừng.``',
+    'Tin [phien-cache]: KHÔNG **chỉ trả lời "."',
+    'Tin [phien-cache]: cấm **chỉ trả lời "."',
+    'Tin [phien-cache] ví dụ **chỉ trả lời "."',
+    'Tin [phien-cache] (đã bỏ): chỉ trả lời "."',
+    'Tin [phien-cache] — không làm vậy nữa: chỉ trả lời "."',
+    DONG + ' <!-- KHÔNG còn áp dụng -->',
+    '<!-- ghi chú --> ' + DONG
   ])
     assert.equal(coQuyTacVanBan(l), false, l)
 })
@@ -92,6 +108,10 @@ test('Claude: bản ghi sau cùng đường dẫn bỏ dòng thì hết bằng c
   assert.equal(nap('claude', co, banGhiClaude([{ type: 'Project', content: '# khác', path: 'P' }])), true)
   assert.equal(nap('claude', co, compact), false)
   assert.equal(nap('claude', co, compact, co), true)
+  // Bản ghi đầy đủ (đầu phiên / sau compact) thay cả bảng: tệp không còn trong danh sách thì bỏ.
+  const chiP = banGhiClaude([{ type: 'Project', content: '# khác', path: 'P' }])
+  assert.equal(nap('claude', co, compact, chiP), false)
+  assert.equal(nap('claude', chiP, co), true)
 })
 
 test('Codex: chỉ tin hướng dẫn hai mục (kèm environment_context) là bằng chứng; tin sau thay tin trước', () => {

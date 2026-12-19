@@ -12,8 +12,8 @@ export async function quetDieuPhoi(file: string, coDieuPhoi: (dong: string) => b
 
 /**
  * Quét cả tệp một lần cho nhiều tiêu chí: mỗi tiêu chí chỉ xét dòng có chữ `tu` (rẻ), dừng sớm khi mọi
- * tiêu chí đã thấy. Dùng cho lệnh giao việc và bản ghi nạp dòng quy tắc `[phien-cache]` (nằm ở đầu tệp,
- * ngoài phần đuôi bộ đọc tăng dần đọc lần đầu).
+ * tiêu chí đã thấy. Tiêu chí chỉ để gom trạng thái theo thứ tự (luôn trả false, như dựng trạng thái nạp
+ * dòng quy tắc ở theo-doi.ts) thì không bao giờ "thấy": khi có nó, quét luôn hết tệp.
  */
 export async function quetCaTep(file: string, tieuChi: { tu: string; co: (dong: string) => boolean }[]): Promise<boolean[]> {
   const ra = tieuChi.map(() => false)

@@ -24,7 +24,8 @@ p, cu, moi = sys.argv[1], sys.argv[2], sys.argv[3]
 s = open(p, encoding='utf-8', newline='').read()  # giữ LF (chế độ văn bản sinh CRLF trên Windows)
 if '\r\n' in s:  # tệp CRLF có sẵn trong kho: đổi đoạn cần thay theo đúng kiểu dòng của tệp
     cu, moi = cu.replace('\n', '\r\n'), moi.replace('\n', '\r\n')
-assert cu in s, 'không thấy đoạn cần đổi: ' + cu[:60]
+# Đúng MỘT chỗ: đoạn trùng nhiều chỗ thì ca có thể đổi nhầm chỗ (phản biện 19/12/2026).
+assert s.count(cu) == 1, 'đoạn cần đổi không thấy, hoặc thấy %d chỗ: %s' % (s.count(cu), cu[:60])
 open(p, 'w', encoding='utf-8', newline='').write(s.replace(cu, moi, 1))
 PY
   then
@@ -62,9 +63,9 @@ ca "Không rõ workspace vẫn xét đĩa" src/lam-am-chay.ts "  if (!duongWs) r
 ca "Lý do khóa Codex nêu AGENTS.md dù có override" src/lam-am-chay.ts "return { kq: coQuyTacVanBan(r.chu) ? 'co' : 'khong', tep: u.nhan }" "return { kq: coQuyTacVanBan(r.chu) ? 'co' : 'khong', tep: t.ungVien[t.ungVien.length - 1].nhan }"
 ca "Nhận dòng thiếu dấu chấm" src/quy-tac.ts "(?:dấu )?\"\\.\"" "(?:dấu )?[^\\n]*"
 ca "Worker bỏ bằng chứng nạp của phiên (theo-doi)" src/theo-doi.ts "napQuyTac: !m.file || m.quetNapTep !== m.file ? 'chua-ro' : coNap(m.nap) ? 'co' : 'khong'," "napQuyTac: 'co' as const,"
-ca "Câu chỉ thị không cần mở đầu câu (phủ định trước)" src/quy-tac.ts "/(?:^|[.;:!?]|\\*\\*)\\s*chỉ trả lời" "/chỉ trả lời"
+ca "Câu chỉ thị không cần mở đầu câu (phủ định trước)" src/quy-tac.ts "/(?:^|[.;:!?])\\s*(?:\\*\\*\\s*)?chỉ trả lời" "/chỉ trả lời"
 ca "Câu chỉ thị không cần ở cuối dòng (phủ định sau)" src/quy-tac.ts "\\s*[.!]?\\s*\$/iu" "/iu"
-ca "Nhận chính câu tin làm ấm" src/quy-tac.ts "  if (l.includes(TIN_LAM_AM.replace('[phien-cache] ', '')) || l.includes('không yêu cầu gì')) return false
+ca "Nhận chính câu tin làm ấm" src/quy-tac.ts "  if (l.includes(TIN_LAM_AM.replace('[phien-cache] ', ''))) return false
 " ""
 ca "Rào đóng sai loại vẫn đóng" src/quy-tac.ts "if (d && d[1][0] === rao.kyTu && d[1].length >= rao.dai) rao = null" "if (/^ {0,3}[\`~]{3,}/.test(l)) rao = null"
 ca "Rào đóng kèm chữ vẫn đóng" src/quy-tac.ts "/^ {0,3}(\`{3,}|~{3,})[ \\t]*\$/.exec(l)" "/^ {0,3}(\`{3,}|~{3,})/.exec(l)"
@@ -75,7 +76,7 @@ ca "Không bỏ khối HTML" src/quy-tac.ts "    if (/^ {0,3}<\\/?[A-Za-z]/.test
       continue
     }
 " ""
-ca "Khối script đóng ở dòng trống" src/quy-tac.ts "    if (h) {" "    if (false && h) {"
+ca "Khối script đóng ở dòng trống" src/quy-tac.ts "    if (h) {" "    if (h && false) {"
 ca "Codex nhận tin một mục" src/quy-tac.ts " || p.content.length !== 2) return
     const [a, b] = p.content" ") return
     const [a, b] = [p.content[0], p.content[1] ?? { type: 'input_text', text: '<environment_context>' }]"
@@ -99,9 +100,14 @@ ca "Không quét lại khi không có chữ mới" src/theo-doi.ts "      if (r.
 " "      if (!r.text) return
       if (r.text) {
 "
+ca "Chú thích chung dòng vẫn tính" src/quy-tac.ts "    if (l.includes('\\u0000')) continue
+" ""
+ca "Mở câu bằng ** không cần dấu câu" src/quy-tac.ts "(?:^|[.;:!?])\\s*(?:\\*\\*\\s*)?chỉ trả lời" "(?:^|[.;:!?]|\\*\\*)\\s*chỉ trả lời"
+ca "Phủ định trước dấu mở câu vẫn tính" src/quy-tac.ts "  return !PHU_DINH_TRUOC.test(l.slice(0, m.index))" "  return true"
+ca "Loại nhầm dòng có «không yêu cầu gì»" src/quy-tac.ts "  if (l.includes(TIN_LAM_AM.replace('[phien-cache] ', ''))) return false" "  if (l.includes(TIN_LAM_AM.replace('[phien-cache] ', '')) || l.includes('không yêu cầu gì')) return false"
 ca "Antigravity được mở (đĩa)" src/lam-am-chay.ts "  if (agent === 'antigravity') return LY_DO_ANTIGRAVITY
 " ""
-ca "Nhận dòng trong chú thích HTML" src/quy-tac.ts ".replace(/<!--[\\s\\S]*?(?:-->|\$)/g, '')" ""
+ca "Nhận dòng trong chú thích HTML" src/quy-tac.ts ".replace(/<!--[\\s\\S]*?(?:-->|\$)/g, '\\u0000')" ""
 ca "Nhận dòng trong khối mã rào" src/quy-tac.ts "const m = /^ {0,3}(\`{3,}|~{3,})/.exec(l)" "const m = null as RegExpExecArray | null"
 ca "Nhận dòng trong khối mã thụt lề" src/quy-tac.ts "    if (/^( {4}|\\t)/.test(l)) continue
 " ""
@@ -169,7 +175,7 @@ ca "Tệp biến mất mà vẫn giữ số cũ" src/theo-doi.ts "      m.viTri 
 ca "Quét lại thư mục mỗi chu kỳ" src/theo-doi.ts "if (m.file === null && m.timLuc !== undefined && !moi && bay - m.timLuc < TIM_LAI_MS) return" ""
 ca "Cảnh báo cả khi agent đang chạy" src/theo-doi.ts "if (d.trangThai !== 'working') canhBao = true" "canhBao = true"
 # GĐ3: bảng
-ca "Bảng đếm cả phiên đang chạy là cần chú ý" src/panel.tsx "(d.cache?.kind === 'low' && d.trangThai !== 'working')" "(d.cache?.kind === 'low')"
+ca "Bảng đếm cả phiên đang chạy là cần chú ý" src/panel.tsx "  (d.cache?.kind === 'low' && d.trangThai !== 'working') ||" "  (d.cache?.kind === 'low') ||"
 ca "Bảng ghi Codex là chưa rõ hạn" src/panel.tsx "{ chu: 'hạn cache không rõ', tone: 'neutral' }" "{ chu: 'chưa rõ hạn', tone: 'neutral' }"
 ca "Bảng cho mở chi tiết phiên không đọc được" src/panel.tsx "        {coChiTiet ? (
           <Button" "        {true ? (
