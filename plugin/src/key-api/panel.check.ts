@@ -95,6 +95,10 @@ export default defineCheck({
   'opencode-chua-chay': { requests: requests({ 'cong.trangThai': { ...cong, dangNghe: false, diaChi: null, loi: 'cong_dang_ban' } }), persisted: the('opencode') },
   'nang-cao': { requests: requests(), persisted: the('nang-cao') },
   'nang-cao-mo': { requests: requests(), persisted: the('nang-cao', moHet) },
+  // Ảnh chỉ có 912 px đầu: mỗi kịch bản mở MỘT mục để thấy được nội dung mục đó (kiểm mù PR #16, NHẸ).
+  'nang-cao-chuoi': { requests: requests(), persisted: the('nang-cao', { 'keyApi.ncMo': { chuoi: true } }) },
+  'nang-cao-nha-khac': { requests: requests(), persisted: the('nang-cao', { 'keyApi.ncMo': { nhaKhac: true } }) },
+  'nang-cao-tin': { requests: requests(), persisted: the('nang-cao', { 'keyApi.ncMo': { tin: true } }) },
   'nang-cao-loi': { requests: requests({ 'cong.trangThai': { ...cong, dangNghe: false, diaChi: null, loi: 'cong_dang_ban' } }), persisted: the('nang-cao', { 'keyApi.ncMo': { cong: true } }) },
   'km': { requests: requests(), persisted: the('km') },
   'km-tin': { requests: requests(), persisted: the('km', { 'keyApi.tinMo': true }) },

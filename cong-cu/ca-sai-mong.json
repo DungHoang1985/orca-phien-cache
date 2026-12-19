@@ -794,5 +794,29 @@
  "b2-18: nhãn thẻ dài làm tràn 360 px": [
   "nhãn thẻ đủ ngắn để thanh thẻ vừa 360 px (ảnh thật bước 2: thẻ cuối bị cắt)",
   "bước 2: bốn thẻ đúng thứ tự, mở đầu ở «Key»; câu tổng nằm trên thanh thẻ"
+ ],
+ "xn-7: thẻ Cổng không nói Thu hồi rồi lưu key sẽ tạo token mới": [
+  "Duet 5: thẻ Cổng nói rõ lưu key kế tiếp sau «Thu hồi» sẽ tạo token mới"
+ ],
+ "b2-19: Miễn phí bỏ điều kiện daXacMinh": [
+  "Miễn phí (kiểm mù PR #16): có danh sách theo dõi nhưng danh sách trang xấu quá 7 ngày hay lần tải bị bỏ → vẫn báo trước và khóa nút"
+ ],
+ "b2-20: câu tổng chỉ xét congHong trước «không cần làm gì»": [
+  "câu tổng (kiểm mù PR #16): mọi key đang nghỉ mà còn key đỏ hay thiếu token → không hứa «không cần làm gì»"
+ ],
+ "b2-21: kiemNhanh bỏ c.khoa": [
+  "kiemNhanh (kiểm mù PR #16): cổng báo kho khóa mà danh sách key chưa thấy → dòng key cũng đỏ như câu tổng"
+ ],
+ "b2-22: Miễn phí luôn mời bấm «Nguồn»": [
+  "Miễn phí (kiểm mù PR #16): có danh sách theo dõi nhưng danh sách trang xấu quá 7 ngày hay lần tải bị bỏ → vẫn báo trước và khóa nút"
+ ],
+ "b2-23: dò dẫn đường bỏ «Mục» chữ hoa": [
+  "loiDanDuong (ca cố ý sai của phép dò): bắt «Mục «Cổng»», «thẻ **Chuỗi**»; không bắt tên đúng"
+ ],
+ "b2-24: CACH-DUNG.md chỉ thẻ cũ «Cổng»": [
+  "chữ dẫn đường: «thẻ «…»» và «mục «…»» chỉ tới thẻ, mục đang có"
+ ],
+ "b2-25: bảng dùng Date.now() thay đồng hồ chung": [
+  "«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; kiểm lại ĐẠT thì hết nghỉ"
  ]
 }

@@ -14,6 +14,7 @@ let panel: TestPanel | undefined
 /** Chữ worker «chép»: phép thử KHÔNG đụng clipboard thật của máy. */
 const daChep: string[] = []
 afterEach(async () => {
+  panelModule.dongHoBang.now = () => Date.now()
   panel?.unmount()
   panel = undefined
   await tatKeyApi()
@@ -373,18 +374,19 @@ test('«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; ki�
   let tra = 401
   const A = await mayGia((_q, r) => traJson(r, tra, tra === 200 ? { data: [] } : { error: 'x' }))
   let t = Date.parse('2026-12-19T08:00:00Z')
+  // Bảng và worker dùng CHUNG đồng hồ giả: kết quả không lệ thuộc ngày chạy (kiểm mù PR #16).
+  panelModule.dongHoBang.now = () => t
   const { p } = await dung({ cfg: { baseUrl: { openrouter: A.url } }, dichThem: [A.url], now: () => t })
   await p.type({ label: 'Key' }, keyGia())
   await p.press({ type: 'Button', text: 'Lưu key' })
   await p.settled()
   const tt = () => p.findAll({ type: 'Badge' })[0].text
-  // Bảng xét «cùng ngày» theo giờ máy thật (Date.now()), không theo đồng hồ giả của worker: câu mong đợi phải tính
-  // cùng cách, không thì phép thử hỏng từ 20/12/2026 (gặp lúc qua nửa đêm, bước 2).
   assert.equal(tt(), 'Dùng được')
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
   assert.equal(tt(), 'Key không dùng được')
-  assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000)}.`))
+  assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`), 'giờ dùng lại phải tính theo đồng hồ giả')
+  assert.equal(panelModule.gioDungLai(t + 5 * 60_000).includes('ngày'), false, 'bảng không dùng đồng hồ giả (nhánh khác ngày)')
   tra = 200
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
@@ -394,6 +396,8 @@ test('«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; ki�
 test('worker với đồng hồ giả lùi 2 giờ sau «Thử key» bị 401: key vẫn nghỉ đủ 5 phút (đồng hồ khởi động đi cùng đồng hồ giả)', async () => {
   const A = await mayGia((_q, r) => traJson(r, 401, { error: 'x' }))
   let t = Date.parse('2026-12-19T08:00:00Z')
+  // Bảng và worker dùng CHUNG đồng hồ giả: kết quả không lệ thuộc ngày chạy (kiểm mù PR #16).
+  panelModule.dongHoBang.now = () => t
   const { p } = await dung({ cfg: { baseUrl: { openrouter: A.url } }, dichThem: [A.url], now: () => t })
   await p.type({ label: 'Key' }, keyGia())
   await p.press({ type: 'Button', text: 'Lưu key' })
@@ -405,7 +409,7 @@ test('worker với đồng hồ giả lùi 2 giờ sau «Thử key» bị 401: k
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
   assert.equal(p.findAll({ type: 'Badge' })[0].text, 'Key không dùng được')
-  assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000)}.`), 'nghỉ phải còn đủ 5 phút')
+  assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`), 'nghỉ phải còn đủ 5 phút')
 })
 
 test('bước 2: worker mới cài, mở «Nâng cao» → mọi chuỗi gợi ý đều TẮT «Cho sang nhà khác khi lỗi»', async () => {

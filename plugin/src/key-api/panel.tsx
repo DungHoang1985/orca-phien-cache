@@ -37,7 +37,7 @@ import type { Tin } from './khuyen-mai'
 import { KM_DU_LIEU } from './khuyen-mai-du-lieu'
 import { MODEL_DE_XUAT } from './model-de-xuat'
 import { canCapNhat, KM_CU_SAU_NGAY, LOAI_KM_CHU, loaiHienThi, tuoiNgay } from './khuyen-mai-kieu'
-import { trangThaiLocRong, xepMau, type TrangThaiLoc } from './km-loc'
+import { daXacMinh, trangThaiLocRong, xepMau, type TrangThaiLoc } from './km-loc'
 import { jsonThuan } from './json-thuan'
 
 type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
@@ -88,7 +88,7 @@ export const MUC_NANG_CAO = {
   nhaKhac: 'Nhà khác (tự nhập)',
   tin: 'Tin khuyến mại và chặn tên miền'
 } as const
-/** Mục «Nâng cao» đang mở (lưu theo plugin để mở lại bảng vẫn giữ; kịch bản chụp đặt để chụp mục đang mở). */
+/** Các mục của thẻ «Nâng cao» đang mở (lưu theo plugin để mở lại bảng vẫn giữ; kịch bản chụp đặt để chụp mục đang mở). */
 export const ncMo = atom<Record<string, boolean>>('keyApi.ncMo', {}, { persist: 'plugin' })
 /** Khung «Tin khuyến mại mới từ mạng» ở thẻ «Miễn phí» (§5.6: thu gọn, cuối thẻ). */
 export const tinMo = atom<boolean>('keyApi.tinMo', false, { persist: 'plugin' })
@@ -370,7 +370,7 @@ const dungNgay = (d: DongKey, m = mauKey(d)) => m.nhom === 'xanh' || (m.nhom ===
 export function cauTong(
   k: { khoa: string | null; keys: DongKey[] } | null,
   c: TrangThaiCong | null,
-  now = Date.now()
+  now = dongHoBang.now()
 ): { tone: Tone; cau: string; phu?: string } | null {
   if (!k) return null
   if (k.khoa || c?.khoa) return { tone: 'danger', cau: 'Kho key đang bị khóa: chưa dùng được key nào.', phu: chu(k.khoa ?? c?.khoa) }
@@ -398,7 +398,7 @@ export function cauTong(
     }
   if (dung === 0) {
     const som = Math.min(...tuHoi.map((x) => x.d.nghiDen as number))
-    return { tone: 'warning', cau: `Bạn có ${n} key, tạm thời chưa key nào dùng được.`, phu: `Key sớm nhất tự dùng lại lúc ${gioDungLai(som, now)}${congHong ? '.' : ', bạn không cần làm gì.'}${xuLy}${thieuToken}${congHong}` }
+    return { tone: 'warning', cau: `Bạn có ${n} key, tạm thời chưa key nào dùng được.`, phu: `Key sớm nhất tự dùng lại lúc ${gioDungLai(som, now)}${xuLy || thieuToken || congHong ? '.' : ', bạn không cần làm gì.'}${xuLy}${thieuToken}${congHong}` }
   }
   const dau = `Bạn có ${n} key, ${dung} key đang dùng được.`
   if (c && !c.dangNghe)
@@ -418,8 +418,13 @@ export function chonHopLe(daChon: string | undefined, ds: readonly { value: stri
   return daChon !== undefined && ds.some((x) => x.value === daChon) ? daChon : ds[0].value
 }
 
+/** Đồng hồ của bảng (giờ hiện «dùng lại lúc …», «cùng ngày»). Phép thử nối worker có đồng hồ giả đặt `now` cùng đồng
+ *  hồ đó, để bảng và worker dùng chung một mốc giờ tất định (kiểm mù PR #16: trộn hai đồng hồ làm phép thử lệ thuộc ngày
+ *  chạy). Mã thật không đổi giá trị này. */
+export const dongHoBang = { now: (): number => Date.now() }
+
 /** Giờ dùng lại theo giờ máy: «14:05», khác ngày thì «14:05 ngày 20/12». */
-export function gioDungLai(den: number, now = Date.now()): string {
+export function gioDungLai(den: number, now = dongHoBang.now()): string {
   const d = new Date(den)
   const hai = (n: number) => String(n).padStart(2, '0')
   const gio = `${hai(d.getHours())}:${hai(d.getMinutes())}`
@@ -481,7 +486,7 @@ function TabCong() {
         </Button>
       </Row>
       <Text muted size="sm">
-        Đổi token: token cũ hết hiệu lực, OpenCode đang mở phải mở lại. Thu hồi: mọi chương trình đang dùng cổng bị từ chối, OpenCode đang mở mất kết nối tới khi chạy lại lệnh ở thẻ «OpenCode», Bước 2. Lần «Lưu key» kế tiếp sẽ tự tạo token mới (cổng dùng lại được); muốn tắt hẳn thì tạm tắt hay xóa các key.
+        Đổi token: token cũ hết hiệu lực, OpenCode đang mở phải mở lại. Thu hồi: mọi chương trình đang dùng cổng bị từ chối, OpenCode đang mở mất kết nối tới khi có token mới (bấm «Đổi token», hoặc lần «Lưu key» kế tiếp tự tạo) rồi chạy lại lệnh ở thẻ «OpenCode», Bước 2; muốn tắt hẳn thì tạm tắt hay xóa các key.
       </Text>
       <OSoNganSach ns={c.nganSach} />
       <Text muted size="sm">
@@ -545,8 +550,8 @@ export function kiemNhanh(k: { khoa: string | null; keys: DongKey[] } | null, c:
   const dung = ds.filter((d) => dungNgay(d)).length
   const dongKey: DongKiem = !k
     ? { ok: null, chu: 'Chưa đọc được danh sách key.' }
-    : k.khoa
-      ? { ok: false, nang: true, chu: `Kho key đang bị khóa: ${chu(k.khoa)}` }
+    : k.khoa || c?.khoa
+      ? { ok: false, nang: true, chu: `Kho key đang bị khóa: ${chu(k.khoa ?? c?.khoa)}` }
       : dung
         ? { ok: true, chu: `Có ${dung} key dùng được.` }
         : { ok: false, chu: ds.length ? 'Chưa key nào dùng được ngay: câu ở đầu bảng nói lý do.' : 'Chưa có key: thêm key ở thẻ «Key».' }
@@ -1005,15 +1010,18 @@ function BangApiMienPhi({ now, loc, bat }: { now: number; loc: TrangThaiLoc; bat
   const cu = KM_DU_LIEU.filter((m) => canCapNhat(m.checked_at, now)).length
   // Bảng hiện cả khi tắt tải tin (bước 2), mà link ngoài trang chính chủ chỉ mở được khi danh sách theo dõi đã xác minh:
   // nói trước trên bảng và khóa nút sẽ bị từ chối (phản biện bước 2, VỪA). Lúc bấm, moLink vẫn xét lại.
-  const chuaXacMinh = !!loc.watchLoi || !loc.watch
+  // Cùng điều kiện với xepMau (km-loc.ts): danh sách theo dõi lỗi/chưa có, HOẶC danh sách trang xấu chưa xác minh (chưa
+  // có bản tốt, lần tải gần nhất bị bỏ, bản tốt quá 7 ngày) — kiểm mù PR #16, VỪA.
+  const chuaXacMinh = !!loc.watchLoi || !loc.watch || !daXacMinh(loc, now)
+  const taiBo = !!loc.lanTai && !loc.lanTai.ok
   return (
     <Stack gap="xs">
       <Text size="sm" muted>
-        {`Nhà cho dùng AI miễn phí hoặc tặng tín dụng (${KM_DU_LIEU.length} nhà), tra trên web, ngày kiểm ghi ở từng nhà. Số liệu có thể đã đổi: bấm «Nguồn» xem lại trước khi đăng ký.`}
+        {`Nhà cho dùng AI miễn phí hoặc tặng tín dụng (${KM_DU_LIEU.length} nhà), tra trên web, ngày kiểm ghi ở từng nhà. Số liệu có thể đã đổi: ${chuaXacMinh ? 'xem lại trang nguồn khi mở được link, trước khi đăng ký.' : 'bấm «Nguồn» xem lại trước khi đăng ký.'}`}
       </Text>
       {chuaXacMinh ? (
         <Callout tone="neutral" title="Một số link chưa mở được">
-          {`Link không phải trang chính chủ (phần lớn nút «Nguồn», vài nút «Đăng ký») chỉ mở được sau khi plugin tải danh sách trang xấu: ${bat ? 'bấm «Kiểm ngay» ở thẻ «Nâng cao», mục «Tin khuyến mại và chặn tên miền».' : 'bật công tắc «Tải tin khuyến mại» trong Cài đặt của plugin.'}`}
+          {`Link không phải trang chính chủ (phần lớn nút «Nguồn», vài nút «Đăng ký») chỉ mở được sau khi plugin tải được danh sách trang xấu${taiBo ? ' (lần tải gần nhất bị bỏ)' : ''}: ${bat ? 'bấm «Kiểm ngay» ở thẻ «Nâng cao», mục «Tin khuyến mại và chặn tên miền».' : 'bật công tắc «Tải tin khuyến mại» trong Cài đặt của plugin.'}`}
         </Callout>
       ) : null}
       {cu ? <Callout tone="warning" title="Cần cập nhật">{`${cu}/${KM_DU_LIEU.length} mục kiểm đã quá ${KM_CU_SAU_NGAY} ngày: số liệu có thể đã đổi.`}</Callout> : null}

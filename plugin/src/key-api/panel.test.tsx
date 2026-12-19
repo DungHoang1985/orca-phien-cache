@@ -278,7 +278,8 @@ test('Sonnet 2: Bước 3 có mẫu cấu hình OpenCode đủ npm, options, mod
 test('Duet 5: thẻ Cổng nói rõ lưu key kế tiếp sau «Thu hồi» sẽ tạo token mới', async () => {
   panel = await mount(panelModule, { host: host() })
   await moNangCao(panel, 'cong')
-  assert.ok(JSON.stringify(panel.tree()).includes('sẽ tự tạo token mới'))
+  // Kiểm mù PR #16: sau «Thu hồi» phải có token mới trước khi chạy lại lệnh.
+  assert.ok(JSON.stringify(panel.tree()).includes('tới khi có token mới (bấm «Đổi token», hoặc lần «Lưu key» kế tiếp tự tạo) rồi chạy lại lệnh'))
 })
 
 // ---------- Xác nhận hẹp PR #8 lượt 2: bảng hiện «đã xác nhận» khi worker trả cho_xac_minh ----------
@@ -736,6 +737,26 @@ test('kiemNhanh: key, đường nội bộ, dự án — mỗi trạng thái m�
 
 /** Lỗi đã gặp: đổi tên/gộp thẻ mà câu chữ còn chỉ tới thẻ cũ (thẻ «Cổng», «Chuỗi», «Nhà khác»). Mọi «thẻ «X»» trong mã
  *  bảng, worker và goi_cong.py phải là nhãn thẻ đang có; mọi «mục «Y»» phải là mục của «Nâng cao». */
+/** Chỗ «thẻ X» / «mục Y» (ngoặc «» hay chữ đậm Markdown, chữ đầu hoa hay thường) chỉ tới thẻ/mục không có. */
+function loiDanDuong(s: string, the: Set<string>, muc: Set<string>): { dem: number; sai: string[] } {
+  const sai: string[] = []
+  let dem = 0
+  for (const [mau, tap, ten] of [[/[tT]hẻ (?:«([^»]+)»|\*\*([^*]+)\*\*)/g, the, 'thẻ'], [/[mM]ục (?:«([^»]+)»|\*\*([^*]+)\*\*)/g, muc, 'mục']] as const)
+    for (const m of s.matchAll(mau)) {
+      const x = m[1] ?? m[2]
+      dem++
+      if (!tap.has(x)) sai.push(`${ten} «${x}»`)
+    }
+  return { dem, sai }
+}
+
+test('loiDanDuong (ca cố ý sai của phép dò): bắt «Mục «Cổng»», «thẻ **Chuỗi**»; không bắt tên đúng', () => {
+  const the = new Set(['Key', 'Nâng cao'])
+  const muc = new Set(['Đường nội bộ cho OpenCode'])
+  assert.deepEqual(loiDanDuong('Mục «Cổng» ở đây. Mở thẻ **Chuỗi**. Thẻ «Cổng».', the, muc).sai.sort(), ['mục «Cổng»', 'thẻ «Chuỗi»', 'thẻ «Cổng»'].sort())
+  assert.deepEqual(loiDanDuong('thẻ «Nâng cao», mục «Đường nội bộ cho OpenCode»; Thẻ **Key**', the, muc), { dem: 3, sai: [] })
+})
+
 test('chữ dẫn đường: «thẻ «…»» và «mục «…»» chỉ tới thẻ, mục đang có', async () => {
   const { readdirSync, readFileSync } = await import('node:fs')
   const { join, dirname } = await import('node:path')
@@ -743,7 +764,9 @@ test('chữ dẫn đường: «thẻ «…»» và «mục «…»» chỉ tới
   const dir = dirname(fileURLToPath(import.meta.url))
   const tep = [
     ...readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f)).map((f) => join(dir, f)),
-    join(dir, '..', '..', '..', 'cong-cu', 'key-api', 'goi_cong.py')
+    join(dir, '..', '..', '..', 'cong-cu', 'key-api', 'goi_cong.py'),
+    // Tài liệu sống cho người dùng (kiểm mù PR #16: còn chỉ thẻ **Cổng**, **Chuỗi**). Tài liệu lịch sử khác trong docs/ không quét.
+    join(dir, '..', '..', '..', 'docs', 'key-api', 'CACH-DUNG.md')
   ]
   const the = new Set<string>(panelModule.CAC_THE.map((t) => t.label))
   const muc = new Set<string>(Object.values(panelModule.MUC_NANG_CAO))
@@ -751,8 +774,9 @@ test('chữ dẫn đường: «thẻ «…»» và «mục «…»» chỉ tới
   let dem = 0
   for (const f of tep) {
     const s = readFileSync(f, 'utf8')
-    for (const m of s.matchAll(/[tT]hẻ «([^»]+)»/g)) (dem++, the.has(m[1]) || sai.push(`${f}: thẻ «${m[1]}»`))
-    for (const m of s.matchAll(/mục «([^»]+)»/g)) (dem++, muc.has(m[1]) || sai.push(`${f}: mục «${m[1]}»`))
+    const kq = loiDanDuong(s, the, muc)
+    dem += kq.dem
+    sai.push(...kq.sai.map((x) => `${f}: ${x}`))
   }
   assert.deepEqual(sai, [])
   assert.ok(dem >= 10, `quét được quá ít chỗ (${dem}): mẫu dò hỏng?`)
@@ -806,4 +830,48 @@ test('nhãn thẻ đủ ngắn để thanh thẻ vừa 360 px (ảnh thật bư�
   assert.ok(tong <= panelModule.TRAN_NHAN_THE, `nhãn thẻ dài ${tong} ký tự (trần ${panelModule.TRAN_NHAN_THE})`)
   // Trần không được nới quá mức đã đo: 4 nhãn «Key của tôi», «Key miễn phí», «OpenCode», «Nâng cao» (39 ký tự) tràn.
   assert.ok(panelModule.TRAN_NHAN_THE < 39)
+})
+
+// ---------- Kiểm mù PR #16 (Neon): 2 VỪA + NHẸ ----------
+
+test('Miễn phí (kiểm mù PR #16): có danh sách theo dõi nhưng danh sách trang xấu quá 7 ngày hay lần tải bị bỏ → vẫn báo trước và khóa nút', async () => {
+  const cu = { ...apBlocklist(trangThaiLocRong(), { ok: true, domains: ['xau.example'] }, NOW - 8 * 86_400_000), watch: { luc: NOW, muc: [] } }
+  const bo = apBlocklist(locTot, { ok: false, lyDo: 'tai_loi' } as any, NOW)
+  for (const [ten, loc] of [['quá 7 ngày', cu], ['lần tải bị bỏ', bo]] as const) {
+    panel = await mount(panelModule, { host: host({}, { 'keyApi.km.loc': loc }) })
+    await panel.select({ type: 'Tabs' }, 'km')
+    assert.ok(panel.find({ type: 'Callout', text: /Một số link chưa mở được/ }), `${ten}: nút khóa mà không báo trước`)
+    assert.ok(panel.findAll({ type: 'Button', text: 'Nguồn' }).some((b) => b.props.disabled === true), `${ten}: không khóa nút sẽ bị từ chối`)
+    // Đang khóa link thì không mời «bấm «Nguồn»» (NHẸ).
+    assert.equal(panel.find({ type: 'Text', text: /bấm «Nguồn» xem lại/ }), null, `${ten}: mời bấm «Nguồn» khi nút đang khóa`)
+    if (ten === 'lần tải bị bỏ') assert.ok(panel.find({ type: 'Callout', text: /lần tải gần nhất bị bỏ/ }))
+    panel.unmount()
+    panel = undefined
+  }
+  // Đối chứng: danh sách đã xác minh thì mời bấm «Nguồn».
+  panel = await mount(panelModule, { host: host() })
+  await panel.select({ type: 'Tabs' }, 'km')
+  assert.ok(panel.find({ type: 'Text', text: /bấm «Nguồn» xem lại/ }))
+})
+
+test('câu tổng (kiểm mù PR #16): mọi key đang nghỉ mà còn key đỏ hay thiếu token → không hứa «không cần làm gì»', () => {
+  const den = NOW + 5 * 60_000
+  const k = (id: string, them: Record<string, unknown> = {}) =>
+    ({ id, nha: 'groq', nhan: id, che: '…wxyz', bat: true, them: NOW, matKhoa: false, phanTram: null, so429: 0, luot: 1, maLoi: null, nghiDen: null, cham90: false, nghiVi: null, nghiModel: null, thuDuoc: true, ...them }) as any
+  const cong = { khoa: null, dangNghe: true, diaChi: '127.0.0.1:3101', loi: null, coToken: true, congCaiDat: 3101, luotHomNay: 0, nganSach: { key: 1, nha: 1, tong: 1 }, conTong: 1 } as any
+  const nghi = k('n', { nghiDen: den })
+  const voiDo = panelModule.cauTong({ khoa: null, keys: [nghi, k('t', { maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: den })] }, cong, NOW)
+  assert.ok(voiDo?.phu?.includes('1 key cần bạn xử lý') && !voiDo.phu.includes('không cần làm gì'), `mâu thuẫn: ${voiDo?.phu}`)
+  const thieuTk = panelModule.cauTong({ khoa: null, keys: [nghi] }, { ...cong, coToken: false }, NOW)
+  assert.ok(thieuTk?.phu?.includes('Chưa có token nội bộ') && !thieuTk.phu.includes('không cần làm gì'), `mâu thuẫn: ${thieuTk?.phu}`)
+  assert.ok(panelModule.cauTong({ khoa: null, keys: [nghi] }, cong, NOW)?.phu?.includes('không cần làm gì'), 'đối chứng: chỉ có key nghỉ thì vẫn hứa')
+})
+
+test('kiemNhanh (kiểm mù PR #16): cổng báo kho khóa mà danh sách key chưa thấy → dòng key cũng đỏ như câu tổng', () => {
+  const k = { id: 'a', nha: 'groq', nhan: 'a', che: '…wxyz', bat: true, them: NOW, matKhoa: false, phanTram: null, so429: 0, luot: 1, maLoi: null, nghiDen: null, cham90: false, nghiVi: null, nghiModel: null, thuDuoc: true } as any
+  const c = { khoa: 'kho_khoa', dangNghe: false, diaChi: null, loi: null, coToken: true, congCaiDat: 3101, luotHomNay: 0, nganSach: { key: 1, nha: 1, tong: 1 }, conTong: 1 } as any
+  const d = panelModule.kiemNhanh({ khoa: null, keys: [k] }, c)[0]
+  assert.equal(d.ok, false)
+  assert.equal(d.nang, true)
+  assert.equal(panelModule.cauTong({ khoa: null, keys: [k] }, c, NOW)?.tone, 'danger')
 })

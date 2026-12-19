@@ -1,0 +1,116 @@
+"""Kiểm ảnh chụp bảng plugin trước khi đưa vào repo công khai (kiểm mù PR #16, NẶNG: một ảnh «bảng» thật ra là thanh bên
+của cửa sổ Orca, lộ tên bot, hội thoại và danh sách dự án riêng).
+
+Ảnh đúng là ảnh `orca plugin shot --panel` chụp bảng ở giao diện tối: nền bảng màu (23, 23, 23) chiếm phần lớn ảnh và
+mép trái là nền bảng. Thanh bên Orca có nền (42, 42, 42) và dải biểu tượng ở mép trái, nên trượt cả hai luật.
+Chỉ dùng thư viện chuẩn (CI không cài Pillow): tự giải PNG 8 bit RGB/RGBA không xen kẽ.
+
+Dùng: python -I cong-cu/kiem_anh_that.py [tệp.png …]   (không đối số: mọi ảnh trong thiet-ke/**/anh-that-*/)
+Thoát 1 nếu có ảnh trượt.
+"""
+from __future__ import annotations
+
+import glob
+import os
+import struct
+import sys
+import zlib
+from collections import Counter
+
+NEN = (23, 23, 23)  # nền bảng plugin, giao diện tối (đo trên 23 ảnh bước 1–2)
+SAI_SO = 3
+TI_LE_NEN_TOI_THIEU = 0.30  # nền bảng chiếm ít nhất 30% điểm ảnh (ảnh thật: 34–75%)
+TI_LE_MEP_TRAI = 0.85  # cột x=2: ít nhất 85% điểm là nền bảng
+GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def doc_png(du_lieu: bytes) -> tuple[int, int, list[list[tuple[int, int, int]]]]:
+    """Trả (rộng, cao, hàng điểm RGB). Chỉ nhận PNG 8 bit, màu RGB (2) hay RGBA (6), không xen kẽ."""
+    if du_lieu[:8] != b'\x89PNG\r\n\x1a\n':
+        raise ValueError('không phải PNG')
+    i, idat, w = 8, b'', 0
+    while i < len(du_lieu):
+        n, loai = struct.unpack('>I4s', du_lieu[i:i + 8])
+        khoi = du_lieu[i + 8:i + 8 + n]
+        if loai == b'IHDR':
+            w, h, sau, mau, _, _, xen = struct.unpack('>IIBBBBB', khoi)
+            if sau != 8 or mau not in (2, 6) or xen:
+                raise ValueError(f'PNG chưa hỗ trợ (độ sâu {sau}, kiểu màu {mau}, xen kẽ {xen})')
+            bpp = 3 if mau == 2 else 4
+        elif loai == b'IDAT':
+            idat += khoi
+        elif loai == b'IEND':
+            break
+        i += 12 + n
+    if not w:
+        raise ValueError('thiếu IHDR')
+    tho = zlib.decompress(idat)
+    dong = w * bpp
+    truoc = bytearray(dong)
+    hang = []
+    p = 0
+    for _ in range(h):
+        loc = tho[p]
+        cur = bytearray(tho[p + 1:p + 1 + dong])
+        p += 1 + dong
+        for x in range(dong):
+            a = cur[x - bpp] if x >= bpp else 0
+            b = truoc[x]
+            c = truoc[x - bpp] if x >= bpp else 0
+            if loc == 1:
+                cur[x] = (cur[x] + a) & 255
+            elif loc == 2:
+                cur[x] = (cur[x] + b) & 255
+            elif loc == 3:
+                cur[x] = (cur[x] + ((a + b) >> 1)) & 255
+            elif loc == 4:
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                cur[x] = (cur[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        hang.append([tuple(cur[k:k + 3]) for k in range(0, dong, bpp)])
+        truoc = cur
+    return w, h, hang
+
+
+def gan(m: tuple[int, int, int], n: tuple[int, int, int] = NEN) -> bool:
+    return all(abs(x - y) <= SAI_SO for x, y in zip(m, n))
+
+
+def kiem_diem(w: int, h: int, hang: list) -> list[str]:
+    """Lý do ảnh KHÔNG phải ảnh bảng plugin (rỗng: đạt)."""
+    loi = []
+    dem = Counter(px for r in hang for px in r)
+    nen = sum(v for k, v in dem.items() if gan(k))
+    if nen < TI_LE_NEN_TOI_THIEU * w * h:
+        loi.append(f'nền bảng {NEN} chỉ chiếm {nen / (w * h):.0%} (màu nhiều nhất {dem.most_common(1)[0][0]})')
+    if w > 2:
+        mep = sum(1 for r in hang if gan(r[2]))
+        if mep < TI_LE_MEP_TRAI * h:
+            loi.append(f'mép trái chỉ {mep / h:.0%} là nền bảng (thanh bên hay cửa sổ khác?)')
+    return loi
+
+
+def kiem_tep(duong: str) -> list[str]:
+    with open(duong, 'rb') as f:
+        w, h, hang = doc_png(f.read())
+    return kiem_diem(w, h, hang)
+
+
+def cac_anh() -> list[str]:
+    return sorted(glob.glob(os.path.join(GOC, 'thiet-ke', '**', 'anh-that-*', '*.png'), recursive=True))
+
+
+def main(ds: list[str]) -> int:
+    ds = ds or cac_anh()
+    hong = 0
+    for d in ds:
+        loi = kiem_tep(d)
+        if loi:
+            hong += 1
+            print(f'TRƯỢT {os.path.relpath(d, GOC)}: {"; ".join(loi)}')
+    print(f'kiểm {len(ds)} ảnh, {hong} trượt')
+    return 1 if hong else 0
+
+
+if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.exit(main(sys.argv[1:]))
