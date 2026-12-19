@@ -271,3 +271,19 @@ test('cổng chạy thật (không truyền đồng hồ đơn điệu): giờ h
   const con = c.tinhTrangKey(key).nghiDen! - dh.t
   assert.ok(con > 4 * PHUT && con <= 5 * PHUT, `còn ${con / PHUT} phút`)
 })
+
+test('storage hỏng có khóa `__proto__`: không ghi vào Object.prototype, hạn 429 của key khác vẫn được ghi', async () => {
+  const { b, tra, key } = await dung()
+  try {
+    b.cong.nap({ ngay: '2026-12-19', tong: 0, nghi: JSON.parse('{"__proto__":{"nha_429":9e15}}') })
+    assert.equal(({} as Record<string, unknown>).nha_429, undefined)
+    tra.status = 429
+    tra.body = { error: 'rate limit' }
+    tra.header = { 'Retry-After': '120' }
+    await goiCong(b, { body: chat() })
+    assert.ok(Object.keys(b.cong.xuat().nghi).length === 1, 'hạn 429 phải được ghi')
+  } finally {
+    delete (Object.prototype as Record<string, unknown>).nha_429
+  }
+  assert.equal(tt(b, key).maLoi, 'nha_429')
+})

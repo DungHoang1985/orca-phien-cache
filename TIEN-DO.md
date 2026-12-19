@@ -5,6 +5,15 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 15:13 — PR #9: sửa theo kiểm mù Codex + Duet (task_d9ce233d2f14, nhánh `key-api-giao-dien`)
+Viết 19/12/2026 15:13 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development.
+- Đã sửa 3 VỪA: mỗi lý do nghỉ một hạn riêng («Thử key» đạt giữ hạn 402/429); nghỉ 401/402/403 đếm bằng đồng hồ đơn điệu trong phiên; bảng chỉ hứa «Thử key» gỡ nghỉ với nhà có điểm kiểm (`DongKey.thuDuoc`). NHẸ của hai báo cáo đã sửa hết, trừ việc bình luận Codex trên GitHub.
+- Phản biện chỉ đọc (Opus) trên `4f5c05f`: 1 VỪA + 1 NHẸ đã sửa; 1 NHẸ để lại (đồng hồ đơn điệu trên macOS/Linux không chạy khi máy ngủ nên nghỉ kéo thêm, tối đa 60 phút thức; Windows chưa đo).
+- Kiểm: plugin 400/400 (key-api 284), tsc sạch (TS 5.9.3, `@types/node` 24.10.1), `test_ca_sai_no.py` 9/9, `test_goi_cong.py` 19/19, `test_vong1.py` 6/6; 289 ca đều thấy đoạn cần đổi, nợ 146; p12-1…12, p11-1…17, p10-6, p10-7 trượt đúng.
+- Ảnh (chỉ ở máy): `D:/orca-phien-cache/plugin/.orca/shots/key-api-pr9-sua-2026-12-19/`.
+- **Bước tiếp:** xác nhận hẹp đúng SHA mới (Codex, Duet) → gộp → nạp vào Orca, anh thử chép và key thật.
+
 ## BÀN GIAO 19/12/2026 14:45 — tab Key API: trả nợ giao diện sau PR #8 (task_7ba31f2b8912, nhánh `key-api-giao-dien`)
 Viết 19/12/2026 14:37 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
 **Đã xong:** mọi việc của task; PR nháp #9 (KHÔNG gộp); phản biện chỉ đọc 2 lượt (lượt 1: 1 VỪA + 2 NHẸ đã sửa; lượt 2 trên `997d27e`: không lỗi). Phiên dừng vì ngữ cảnh vượt 400K token.

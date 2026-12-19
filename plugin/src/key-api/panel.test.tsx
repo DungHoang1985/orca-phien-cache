@@ -341,7 +341,7 @@ test('bảng key: chỉ hứa «Thử key» gỡ nghỉ với nhà có điểm k
   }
   const co = await chuBang(true)
   assert.ok(co.includes('bấm «Thử key»: đạt thì hết nghỉ vì bị từ chối'))
-  panel.unmount()
+  panel?.unmount()
   const khong = await chuBang(false)
   assert.ok(khong.includes('hãy chờ tới giờ trên: nhà này chưa có cách kiểm key nên «Thử key» không gỡ nghỉ'))
   assert.equal(khong.includes('bấm «Thử key»: đạt'), false)

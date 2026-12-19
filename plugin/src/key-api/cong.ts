@@ -943,6 +943,8 @@ export class Cong {
     // Phần còn lại của hạn «bị từ chối» tính theo giờ hệ thống lúc nạp, không quá trần (đồng hồ lùi giữa hai phiên; bản
     // lưu trước 19/12/2026 cho key nghỉ 24 giờ).
     const sangMono = (den: unknown) => this.mono() + Math.min(so(den) - this.now(), NGHI_LOI_KEY_TRAN_MS)
+    // Chỉ nhận khóa đúng dạng khóa nghỉ: khóa lạ như `__proto__` từ storage hỏng sẽ ghi thẳng vào `Object.prototype`.
+    const laKhoaNghi = (k: string) => /^(k|p|n|np):/.test(k)
     const dot = new Map<string, DotLoi>()
     const cuaDot = (k: string): DotLoi => {
       let d = dot.get(k)
@@ -950,9 +952,9 @@ export class Cong {
       return d
     }
     for (const [k, d] of Object.entries(o.lanLoi ?? {}))
-      if (d && typeof d === 'object' && so(d.lan) > 0) Object.assign(cuaDot(k), { lan: Math.floor(so(d.lan)), den: sangMono(d.den) })
+      if (laKhoaNghi(k) && d && typeof d === 'object' && so(d.lan) > 0) Object.assign(cuaDot(k), { lan: Math.floor(so(d.lan)), den: sangMono(d.den) })
     for (const [k, n] of Object.entries((o.nghi ?? {}) as Record<string, unknown>)) {
-      if (!n || typeof n !== 'object') continue
+      if (!laKhoaNghi(k) || !n || typeof n !== 'object') continue
       const cu = n as { den?: unknown; ma?: unknown }
       // Bản lưu cũ: một hạn một mã `{ den, ma }`.
       const ds: [string, unknown][] = typeof cu.ma === 'string' ? [[cu.ma, cu.den]] : Object.entries(n)

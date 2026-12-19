@@ -391,6 +391,8 @@ CA: list[tuple] = [
     ('p12-8: worker báo nhà nào cũng kiểm được', 'plugin', K + 'worker-key.ts', 'thuDuoc: !!nhaCua(m.nha)?.diemThu', 'thuDuoc: true'),
     ('p12-9: bản lưu kiểu cũ không đọc được', 'plugin', K + 'cong.ts', "typeof cu.ma === 'string' ? [[cu.ma, cu.den]] : Object.entries(n)", 'Object.entries(n)'),
     ('p12-10: không lưu hạn bị từ chối', 'plugin', K + 'cong.ts', 'for (const [ma, den] of Object.entries(d.han)) if (den > m)', 'for (const [ma, den] of Object.entries(d.han)) if (den < 0)'),
+    ('p12-11: nạp khóa nghỉ lạ từ storage', 'plugin', K + 'cong.ts', "      if (!laKhoaNghi(k) || !n || typeof n !== 'object') continue\n", "      if (!n || typeof n !== 'object') continue\n"),
+    ('p12-12: nối khoảng bằng chữ không cần ranh giới từ', 'plugin', K + 'khuyen-mai-kieu.ts', '|đến|tới)(?!\\p{L})|', '|đến|tới)|'),
 ]
 
 

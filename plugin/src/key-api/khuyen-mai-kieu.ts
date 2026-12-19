@@ -50,7 +50,7 @@ export function canCapNhat(checkedAt: string, now: number): boolean {
 /** Một ngày, có thể kèm giờ (`T23:59`, ` 00:00`, `Z`). */
 const NGAY_GIO = String.raw`(\d{4}-\d{2}-\d{2})(?!\d)(?:[T ]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?`
 /** Dấu nối nói rõ «từ … tới …»: theo sau mà không phải ngày thì là khoảng mở/lạ. */
-const NOI_KHOANG = String.raw`(?:to|until|through|đến hết ngày|đến hết|đến ngày|đến|tới|~|〜|～|\.{2,}|…|→|->|=>)`
+const NOI_KHOANG = String.raw`(?:(?:to|until|through|đến hết ngày|đến hết|đến ngày|đến|tới)(?!\p{L})|~|〜|～|\.{2,}|…|→|->|=>)`
 /** Gạch cũng nối khoảng khi theo sau là ngày; theo sau là chữ thì chỉ là dấu câu. */
 const GACH = String.raw`(?:–|—|-|\/)`
 const DAU_CHUOI = new RegExp(String.raw`^(đến hết ngày|đến hết|đến ngày|đến|hết hạn|until|expires?(?: on)?)?\s*:?\s*${NGAY_GIO}`, 'iu')

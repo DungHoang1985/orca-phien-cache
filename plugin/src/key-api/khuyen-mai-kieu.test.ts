@@ -102,6 +102,6 @@ test('khoảng LẠ thì để chưa xác định (không báo hết hạn)', ()
   ])
     assert.equal(hanTuyetDoi(s), null, s)
   // Đối chứng: khoảng đủ hai ngày, phần sau chỉ là lời ghi thêm.
-  for (const s of ['2026-12-01..2026-12-15', '2026-12-01 ~ 2026-12-15 (new users)', '2026-12-01 to 2026-12-15 - new users only'])
+  for (const s of ['2026-12-01..2026-12-15', '2026-12-01 ~ 2026-12-15 (new users)', '2026-12-01 to 2026-12-15 - new users only', '2026-12-01 ~ 2026-12-15 tokens x2', '2026-12-01 ~ 2026-12-15 total 100 credits'])
     assert.equal(hanTuyetDoi(s), Date.parse('2026-12-15'), s)
 })

@@ -447,5 +447,11 @@
  ],
  "p12-10: không lưu hạn bị từ chối": [
   "đồng hồ lùi 2 giờ giữa đợt: vẫn hết nghỉ theo thời lượng thực, bậc sau 10 phút, nạp lại giữ phần còn lại"
+ ],
+ "p12-11: nạp khóa nghỉ lạ từ storage": [
+  "storage hỏng có khóa `__proto__`: không ghi vào Object.prototype, hạn 429 của key khác vẫn được ghi"
+ ],
+ "p12-12: nối khoảng bằng chữ không cần ranh giới từ": [
+  "khoảng LẠ thì để chưa xác định (không báo hết hạn)"
  ]
 }
