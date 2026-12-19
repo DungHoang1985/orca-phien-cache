@@ -101,6 +101,15 @@
  "p10-11: đường dẫn link giữ ký tự thừa quanh tên đoạn": [
   "B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận"
  ],
+ "p10-12: /key/create lại bị từ chối": [
+  "B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận"
+ ],
+ "p10-13: ngoại lệ tên trang sau «key» không đòi là đoạn cuối": [
+  "B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận"
+ ],
+ "p10-14: thêm/xóa nhà cũng báo «chờ xác minh»": [
+  "lượt 3: thêm/xóa nhà đã xong mà đọc lại xác nhận lỗi → báo ok trơn (không phải «đã ghi xác nhận»), bảng vẫn được báo đọc lỗi"
+ ],
  "p10-2: đọc dấu phiên bản lỗi coi như chưa có": [
   "lượt 3 (A2): đọc dấu rời lượt 1 LỖI → không nâng (giữ lựa chọn), chuoi.dat từ chối thay vì đoán"
  ],

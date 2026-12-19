@@ -5,6 +5,15 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 13:25 — PR #8: đóng băng thật danh sách nợ + 2 NHẸ (task_2711aed7597c)
+Viết 19/12/2026 13:25 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/DungHoang1985/key-api-vong-tiep-2`, `gh pr view 8`) trước khi làm tiếp.
+- `thu-ca-sai-key-api.py` (kiểm nhanh, chạy trước cả lượt đủ bộ): tập nợ phải là tập con của bản ở merge-base với `origin/main` (`git show`); base chưa có tệp thì trần 150 và bản đầu tiên tệp được thêm trên nhánh; git lỗi thì trượt. Phép thử `cong-cu/test_ca_sai_no.py` (6 ca, gồm thêm tay và tráo mục vào tệp thật).
+- `/key/create|new|list|manage|settings` (đoạn cuối) được nhận; `nha.them`/`nha.xoa` không còn báo «chờ xác minh» (chỉ `nha.xacNhan`). Ca p10-12…14.
+- Kiểm: plugin 366/366, tsc sạch, Python 19/19 + 6/6, `test_ca_sai_no.py` 6/6, `--kiem-doan` 260 ca (106 có tên, nợ 150); 11 ca liên quan trượt đúng.
+- Nợ để lại: khoảng ngày khuyến mại dùng dấu nối khác (ghi trong PR); `CA_CHO_TREO`/`CA_LOI_LA_BAT` vẫn sửa tay được; 150 ca chưa gắn tên.
+- Lượt này CHƯA có phản biện độc lập (task không giao tác tử phụ).
+- Kỹ năng nên gọi: orchestration, security-and-hardening, test-driven-development.
+
 ## BÀN GIAO 19/12/2026 13:16 — PR #8 lượt 3 HOÀN TẤT (task_2f7f013ad973)
 Viết 19/12/2026 13:16 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/DungHoang1985/key-api-vong-tiep-2`, `gh pr view 8`) trước khi làm tiếp.
 - Kiểm lại trên 9a69cec (sau đổi CRLF): plugin 365/365, key-api 249/249, tsc sạch, `test_goi_cong.py` 19/19, `test_vong1.py` 6/6.

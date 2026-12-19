@@ -247,6 +247,9 @@ const THAM_SO_BI_MAT = /(?:^|[_-])(?:key|apikey|api_key|token|secret|sig|signatu
 /** Tên đoạn đường dẫn mà đoạn SAU nó là giá trị bí mật (`/token/<giá trị>`, `/key/<giá trị>` — số ít, xác nhận hẹp PR #8
  *  lượt 2). Không gồm `keys`/`api-keys`: tên trang quản lý key thường gặp (`/settings/api-keys`, `/api-keys/create`). */
 const TEN_DOAN_BI_MAT = /^(?:access[_-]?token|refresh[_-]?token|auth[_-]?token|token|secret|client[_-]?secret|password|pass|pwd|sig|signature|jwt|bearer|apikey|api[_-]key|key)$/i
+/** Ngoại lệ riêng cho `key` số ít (phản biện lượt 3: trang thật kiểu `/key/create` từng bị từ chối): đoạn sau là tên trang
+ *  quản lý VÀ là đoạn cuối. Các tên bí mật khác không có ngoại lệ. */
+const TRANG_SAU_KEY = /^(?:create|new|list|manage|settings)$/i
 /** Tiền tố công khai của key (các nhà trong danh mục và dịch vụ không hỗ trợ): đoạn đường dẫn mở đầu bằng nó là key dán nhầm. */
 const TIEN_TO_KEY = /^(?:sk-|gsk_|nvapi-|AIza|csk-|ghp_|gho_|github_pat_|hf_|xai-)/
 /** Đường dẫn của link lấy key có mang bí mật (xác nhận hẹp PR #8, B4: `/token/demo-only-value` từng được lưu nguyên):
@@ -260,7 +263,8 @@ export function duongDanCoBiMat(pathname: string): boolean {
     .map((x) => x.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, ''))
     .filter((x) => x !== '')
   return doan.some((d, i) => {
-    if (TEN_DOAN_BI_MAT.test(d) && i < doan.length - 1) return true
+    const trangKey = i === doan.length - 2 && /^key$/i.test(d) && TRANG_SAU_KEY.test(doan[i + 1])
+    if (TEN_DOAN_BI_MAT.test(d) && i < doan.length - 1 && !trangKey) return true
     const m = /^([^=:]+)[=:](.+)$/.exec(d)
     if (m && (THAM_SO_BI_MAT.test(m[1]) || TEN_DOAN_BI_MAT.test(m[1]))) return true
     if (TIEN_TO_KEY.test(d)) return true

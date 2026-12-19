@@ -395,6 +395,18 @@ test('audit-confirm-readback (xác nhận hẹp PR #8): ghi xác nhận được
   assert.equal(d2.nha.find((n: any) => n.id === id).daXacNhan, true)
 })
 
+test('lượt 3: thêm/xóa nhà đã xong mà đọc lại xác nhận lỗi → báo ok trơn (không phải «đã ghi xác nhận»), bảng vẫn được báo đọc lỗi', async () => {
+  const host = hostMoi()
+  let hong = false
+  const w = await dungWorker(host, {}, { secretsGetLoi: (k) => hong && k.startsWith('xacnhan.') })
+  assert.deepEqual(await w.request('nha.them', { ten: 'Moi', baseUrl: 'https://api.moi.com/v1' }, KEY_PANEL), { ok: true })
+  hong = true
+  assert.deepEqual(await w.request('nha.them', { ten: 'Hai', baseUrl: 'https://api.hai.com/v1' }, KEY_PANEL), { ok: true })
+  assert.deepEqual(await w.request('nha.them', { ten: 'Ba', baseUrl: 'https://api.ba.com/v1', linkKey: 'https://api.ba.com/keys?tab=1' }, KEY_PANEL), { ok: true, ma: 'link_bo_bot' })
+  assert.deepEqual(await w.request('nha.xoa', { id: 'khac-api-moi-com' }, KEY_PANEL), { ok: true })
+  assert.equal(((await w.request('chuoi.ds', undefined, KEY_PANEL)) as any).loiNhaKhac, true)
+})
+
 test('NẶNG PR #8: xóa key xóa luôn ghim; xóa nhà xóa xác nhận ở kho bí mật', async () => {
   const { host } = hostGhim({})
   const w = await dungWorker(host)
@@ -535,10 +547,14 @@ test('B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu ph
     'https://example.org/key%20/demo-only-value',
     'https://example.org/%20key/demo-only-value',
     'https://example.org/key./demo-only-value',
-    'https://example.org/k/%20gsk_abc'
+    'https://example.org/k/%20gsk_abc',
+    // `key` + tên trang chỉ được nhận khi tên trang là đoạn CUỐI; `token` thì không có ngoại lệ.
+    'https://example.org/key/create/demo-only-value',
+    'https://example.org/key/newvalue',
+    'https://example.org/token/create'
   ])
     assert.deepEqual(kiemLinkKhac(l), { ok: false, ma: 'link_co_bi_mat' }, l)
-  for (const l of ['https://nha.com/settings/api-keys', 'https://nha.com/api-keys/create', 'https://nha.com/keys', 'https://console.nha.com/dashboard/keys/new', 'https://nha.com/tokens', 'https://console.cloud.google.com/apis/credentials/wizard', 'https://nha.com/projects/my-project-2024-production', 'https://nha.com/session/login', 'https://nha.com/docs/code/quickstart'])
+  for (const l of ['https://nha.com/settings/api-keys', 'https://nha.com/api-keys/create', 'https://nha.com/keys', 'https://console.nha.com/dashboard/keys/new', 'https://nha.com/tokens', 'https://console.cloud.google.com/apis/credentials/wizard', 'https://nha.com/projects/my-project-2024-production', 'https://nha.com/session/login', 'https://nha.com/docs/code/quickstart', 'https://console.nha.com/key/create', 'https://nha.com/key/new', 'https://nha.com/key/manage'])
     assert.equal(kiemLinkKhac(l).ok, true, l)
 })
 

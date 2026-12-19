@@ -313,6 +313,9 @@ CA: list[tuple] = [
     ('p10-9: đường dẫn link tách đoạn trước khi giải mã', 'plugin', K + 'nha-cung-cap.ts', "  const doan = giaiMaDeSoi(pathname)\n    .split(/[/\\\\;?#&]/)\n", "  const doan = pathname\n    .split('/')\n    .map(giaiMaDeSoi)\n"),
     ('p10-10: đường dẫn link chỉ giải mã một lần', 'plugin', K + 'nha-cung-cap.ts', "  return y === x ? y : giaiMaDeSoi(y)", "  return y"),
     ('p10-11: đường dẫn link giữ ký tự thừa quanh tên đoạn', 'plugin', K + 'nha-cung-cap.ts', "    .map((x) => x.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, ''))\n", ""),
+    ('p10-12: /key/create lại bị từ chối', 'plugin', K + 'nha-cung-cap.ts', " && i < doan.length - 1 && !trangKey) return true", " && i < doan.length - 1) return true"),
+    ('p10-13: ngoại lệ tên trang sau «key» không đòi là đoạn cuối', 'plugin', K + 'nha-cung-cap.ts', "const trangKey = i === doan.length - 2 && ", "const trangKey = "),
+    ('p10-14: thêm/xóa nhà cũng báo «chờ xác minh»', 'plugin', K + 'worker-key.ts', "      if (!ghiXacNhan) return kq\n", ""),
     ('py-p9-20: --cong dùng isdigit đơn thuần', 'py', 'goi_cong.py', "not re.fullmatch(r'[0-9]{1,5}', argv[1], re.ASCII)", "not argv[1].isdigit()"),
     ('lb-20: Bước 3 không chỉ lệnh OpenCode', 'plugin', K + 'panel.tsx', 'goi_cong.py --cong ${soCong} opencode -- opencode', 'goi_cong.py'),
     ('lb-21: lưu lỗi không nói ô key đã bị xóa', 'plugin', K + 'panel.tsx', ' Ô «Key» đã được xóa để key không nằm lại trên màn hình: dán lại key rồi bấm «Lưu key».', ''),
@@ -409,7 +412,8 @@ def loi_doan(ca: tuple, s: str) -> str | None:
 def doc_tep(p: str) -> str:
     """Đọc tệp về dạng LF: bản lấy ra bằng git trên Windows có thể là CRLF (core.autocrlf) trong khi đoạn cần đổi
     viết bằng LF — gặp 18/12/2026, 5 ca py nhiều dòng hỏng chỉ vì kiểu xuống dòng. Ghi lại cũng bằng LF."""
-    return open(p, encoding='utf-8', newline='').read().replace('\r\n', '\n')
+    with open(p, encoding='utf-8', newline='') as f:
+        return f.read().replace('\r\n', '\n')
 
 
 def tep_goc(ca: tuple) -> str:
@@ -465,14 +469,16 @@ TEP_MONG = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ca-sai-mong
 
 def doc_mong() -> dict[str, list[str]]:
     try:
-        return json.load(open(TEP_MONG, encoding='utf-8'))
+        with open(TEP_MONG, encoding='utf-8') as f:
+            return json.load(f)
     except FileNotFoundError:
         return {}
 
 
 # DANH SÁCH NỢ đóng băng (xác nhận hẹp PR #8 lượt 2, MỚI VỪA): ca cũ CHƯA gắn tên mong đợi lúc bắt đầu đo độ phủ
-# (19/12/2026). Chỉ được GIẢM (gắn tên cho ca nào thì xóa ca đó khỏi tệp); không được tăng: trần NO_TOI_DA, và ca mới thêm
-# mà không có tên mong đợi thì kiểm độ phủ trượt. Ngoại lệ có chủ ý (không cần tên trong ca-sai-mong.json): ca Python
+# (19/12/2026). Chỉ được GIẢM (gắn tên cho ca nào thì xóa ca đó khỏi tệp); không được thêm hay tráo mục: tập nợ phải là tập
+# con của bản ở merge-base với origin/main (`git show`); base chưa có tệp thì trần NO_TOI_DA và bản đầu tiên tệp được thêm
+# trên nhánh. Git không trả lời được → trượt (mặc định chặn). Ca mới không có tên mong đợi thì kiểm độ phủ trượt. Ngoại lệ có chủ ý (không cần tên trong ca-sai-mong.json): ca Python
 # lỗi-là-bắt (CA_LOI_LA_BAT, đã ghi đúng tên phép thử) và ca được phép treo (CA_CHO_TREO).
 TEP_CHO_DUYET = os.path.join(tempfile.gettempdir(), 'ca-sai-mong-cho-duyet.json')
 TEP_NO = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ca-sai-no.json')
@@ -481,9 +487,36 @@ NO_TOI_DA = 150
 
 def doc_no() -> list[str]:
     try:
-        return json.load(open(TEP_NO, encoding='utf-8'))
+        with open(TEP_NO, encoding='utf-8') as f:
+            return json.load(f)
     except FileNotFoundError:
         return []
+
+
+def doc_no_goc(kho: str = GOC) -> tuple[list[str] | None, str]:
+    """(bản danh sách nợ để so, commit chứa nó); (None, '') khi chưa commit nào có tệp — lúc đó chỉ còn trần NO_TOI_DA.
+    Ném RuntimeError khi git không trả lời được."""
+    def git(*a: str) -> str:
+        r = subprocess.run(['git', '-C', kho, *a], capture_output=True, encoding='utf-8')
+        if r.returncode:
+            raise RuntimeError(f'git {a[0]} lỗi: {(r.stderr or "").strip()[:200]}')
+        return r.stdout
+
+    tep = 'cong-cu/ca-sai-no.json'
+    goc = git('merge-base', 'HEAD', 'origin/main').strip()
+    if not git('ls-tree', '--name-only', goc, '--', tep).strip():
+        them = git('log', '--diff-filter=A', '--format=%H', f'{goc}..HEAD', '--', tep).split()
+        if not them:
+            return None, ''
+        goc = them[-1]
+    return json.loads(git('show', f'{goc}:{tep}')), goc[:7]
+
+
+def kiem_no_dong_bang(no: list[str], no_goc: list[str] | None, nguon: str) -> list[str]:
+    if no_goc is None:
+        return []
+    return [f'danh sách nợ có mục MỚI so với bản ở {nguon} (nợ chỉ được giảm; ca này phải có tên trong {os.path.basename(TEP_MONG)}): {t}'
+            for t in sorted(set(no) - set(no_goc))]
 
 
 def kiem_do_phu(ten_ca: list[str], mong: dict[str, list[str]], no: list[str]) -> list[str]:
@@ -578,6 +611,14 @@ def tu_kiem() -> list[str]:
     mong = doc_mong()
     ten_ca = [c[0] for c in CA]
     loi += kiem_do_phu(ten_ca, mong, doc_no())
+    try:
+        no_goc, nguon = doc_no_goc()
+        loi += kiem_no_dong_bang(doc_no(), no_goc, nguon)
+    except (RuntimeError, OSError, ValueError) as e:
+        loi.append(f'không so được danh sách nợ với bản gốc (kiểm origin/main): {e}')
+    # Ca cố ý sai CỦA CHÍNH kiểm đóng băng: bớt thì đạt, thêm hay tráo một mục thì phải bị bắt.
+    if kiem_no_dong_bang(['a'], ['a', 'b'], 'mẫu') or not kiem_no_dong_bang(['a', 'c'], ['a', 'b'], 'mẫu'):
+        loi.append('kiểm đóng băng nợ SAI với ca mẫu')
     # Ca cố ý sai CỦA CHÍNH kiểm độ phủ: bỏ ánh xạ của một ca đang dùng, thêm một ca mới không tên, tăng nợ → đều phải bị bắt.
     if mong:
         bo = sorted(mong)[0]

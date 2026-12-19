@@ -459,7 +459,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   // ---------- nhà anh tự nhập (5b) ----------
   /** Đổi danh sách nhà tự nhập: trong khóa ghi, ĐỌC LẠI storage và kho bí mật (đọc lỗi → không ghi gì), tính bản
    *  mới, ghi RỒI mới đổi bộ nhớ. `sau`: việc ở kho bí mật chạy sau khi ghi storage, vẫn trong khóa. */
-  const suaNhaKhac = (f: (ds: NhaKhacLuu[]) => NhaKhacLuu[] | string, sau?: (ds: NhaKhacLuu[]) => Promise<{ ok: boolean; ma?: string }>) =>
+  const suaNhaKhac = (f: (ds: NhaKhacLuu[]) => NhaKhacLuu[] | string, sau?: (ds: NhaKhacLuu[]) => Promise<{ ok: boolean; ma?: string }>, ghiXacNhan = false) =>
     luuTru.doc(async (w): Promise<{ ok: boolean; ma?: string }> => {
       try {
         await napNhaKhacTu((k) => w.get(k))
@@ -474,6 +474,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       const kq = sau ? await sau(moi) : { ok: true }
       // Đọc lại xác nhận từ kho bí mật (nguồn sự thật) sau mọi thay đổi; đọc lỗi → chặn gửi, cờ đọc lại, báo «chờ xác minh».
       const loi = await apXacNhan(moi)
+      // Chỉ lệnh GHI XÁC NHẬN báo «chờ xác minh»; thêm/xóa nhà đã xong thì báo đúng việc đã làm (bảng vẫn hiện lỗi đọc qua `loiNhaKhac`).
+      if (!ghiXacNhan) return kq
       return kq.ok && loi ? { ok: true, ma: 'cho_xac_minh' } : kq
     })
   xu('nha.them', async (i: { ten: string; baseUrl: string; linkKey?: string }) => {
@@ -505,7 +507,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
         if (typeof i.url !== 'string' || i.url !== n.baseUrl) return 'url_doi_chua_xem'
         return ds.map((x) => (x.id === i.id ? { ...x, daXacNhan: true } : x))
       },
-      () => kho.ghiXacNhan(String(i.id), String(i.url))
+      () => kho.ghiXacNhan(String(i.id), String(i.url)),
+      true
     )
     baoDoi()
     return kq
