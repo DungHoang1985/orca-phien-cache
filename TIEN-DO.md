@@ -5,6 +5,13 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 23:10 — PR #12 gộp main sau khi PR #9 vào main (task_2c25c9c08892)
+Viết 19/12/2026 23:10 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log -3 origin/key-api-ux-buoc1`, `gh pr checks 12`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration.
+- Base PR #12 nay là main. Gộp `origin/main` (190426a), xung đột chỉ ở TIEN-DO.md (giữ cả hai bên); phần đồng hồ/nghỉ key lấy nguyên bản main vòng 6.
+- Phép kiểm `test_khong_lo_duong_dan.py` của main bắt 2 đường dẫn có tên tài khoản trong mục bàn giao PR #12 → đổi sang `%LOCALAPPDATA%`.
+- **Bước tiếp:** xác nhận hẹp đúng SHA mới nếu Thủy Còi cần → gỡ nháp. PR vẫn nháp, không gộp.
+
 ## BÀN GIAO 19/12/2026 22:40 — PR #9 sửa 2 NHẸ của Duet (soát cuối DUYỆT tại 16e67bf) ĐÃ LÀM (task_48fb2dd3c5b8 → task_5cb071e65e81)
 Viết 19/12/2026 22:40 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr checks 9`) trước khi làm tiếp.
 Kỹ năng nên gọi: orchestration.
@@ -28,7 +35,7 @@ Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agen
 Viết 19/12/2026 20:30 (giờ máy). **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3 origin/key-api-ux-buoc1`, `orca plugin test plugin`, `python -I cong-cu/thu-ca-sai-key-api.py --kiem-doan`).
 **Kỹ năng nên gọi:** orchestration (worker), ux-ui-audit (khi chụp lại ảnh).
 
-- Lời giao: `C:/Users/Admin/AppData/Local/thuy-coi/giao-viec/kq-neon-xac-nhan-hep-key-api-pr12.md` (KẾT LUẬN: ĐẠT, 4 NHẸ). Đã sửa 3 điểm ở bộ kiểm; điểm ảnh CHƯA làm (xem dưới).
+- Lời giao: `%LOCALAPPDATA%/thuy-coi/giao-viec/kq-neon-xac-nhan-hep-key-api-pr12.md` (KẾT LUẬN: ĐẠT, 4 NHẸ). Đã sửa 3 điểm ở bộ kiểm; điểm ảnh CHƯA làm (xem dưới).
 - `chu-cam.ts`: thêm mẫu chiều ngược «Credential Manager … key» (dừng ở «;» và ở «token»), kèm ca tự kiểm cả bắt lẫn không bắt nhầm.
 - `chu-cam.test.ts` quét thêm: mọi tệp chữ trong `docs/` (kể cả `.json`), `thiet-ke/`, `cong-cu/cap_nhat_khuyen_mai.py`; tệp miễn so đúng đường dẫn tương đối. `thiet-ke/` của nhánh này chỉ có ảnh nên thêm `thiet-ke/key-api-ux/anh-that-buoc1/README.md` (mô tả bộ ảnh và trạng thái chụp).
 - `panel.test.tsx`: thêm khẳng định key `khoaGui` kèm `key_hong` không bị tính là «chờ thử lại».
@@ -41,7 +48,7 @@ Viết 19/12/2026 20:30 (giờ máy). **Phiên sau: kiểm lại trạng thái t
 Viết 19/12/2026 19:30 (giờ máy). **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3 origin/key-api-ux-buoc1`, `orca plugin test plugin`, `python -I cong-cu/thu-ca-sai-key-api.py --kiem-doan`).
 **Kỹ năng nên gọi:** orchestration (worker), ux-ui-audit (khi chụp lại ảnh), claude-security hoặc security-review (chỉ khi tới bước 7: OAuth, Gmail, key).
 
-- Lời giao: `C:/Users/Admin/AppData/Local/thuy-coi/giao-viec/kq-neon-kiem-mu-key-api-pr12.md` (0 NẶNG, 5 VỪA, 5 NHẸ tại 19d7a4b). Đã sửa cả 10 điểm (phản biện chỉ đọc xác nhận).
+- Lời giao: `%LOCALAPPDATA%/thuy-coi/giao-viec/kq-neon-kiem-mu-key-api-pr12.md` (0 NẶNG, 5 VỪA, 5 NHẸ tại 19d7a4b). Đã sửa cả 10 điểm (phản biện chỉ đọc xác nhận).
 - Gốc lỗi `panel.test.tsx` hỏng cả tệp: 4 dòng đuôi của phép thử cũ còn sót sau khi viết lại (lỗi cú pháp dòng 545). Không cần chặn riêng: `orca plugin test` đã trượt cả tệp.
 - `thu-ca-sai-key-api.py`: sửa neo p11-8, lb-27; bản sao tạm chép cả `docs/`. Ca mới b1-1…22: chữ cấm ở 6 nguồn, các nhánh bước 1, các điểm phản biện. lb-27 gắn tên, nợ 146 → 145.
 - Hai ca từng HỞ đã bịt: NHẸ 4 (`panel-that.test.tsx`) dò đầu câu «Đã lưu key»; thông báo đã xóa phải nằm trên thanh thẻ.
