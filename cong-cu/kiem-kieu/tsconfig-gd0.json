@@ -1,0 +1,8 @@
+{
+  "extends": "../../gd0-tham-do/.orca/types/tsconfig.json",
+  "compilerOptions": {
+    "typeRoots": ["../../gd0-tham-do/.orca/types", "./node_modules/@types"],
+    "types": ["orca", "orca-host", "orca-frame", "orca-worker", "orca-services", "orca-testing", "node"]
+  },
+  "include": ["../../gd0-tham-do/src"]
+}

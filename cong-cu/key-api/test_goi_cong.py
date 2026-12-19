@@ -55,7 +55,8 @@ def xu(c):
         try: d = c.recv(65536)
         except OSError: break
         if not d: break
-        open(tep, 'ab').write(d)
+        with open(tep, 'ab') as f:
+            f.write(d)
     c.close()
 while True:
     c, _ = s.accept(); threading.Thread(target=xu, args=(c,), daemon=True).start()
