@@ -624,5 +624,24 @@
  ],
  "p17-10: nhận `kl` không chặn trên": [
   "quy tắc thời gian: bản lưu có `kl` hỏng (lớn bất thường hay thiếu `gl`), cùng phiên máy → vẫn đúng thật, không hết nghỉ ngay"
+ ],
+ "p18-1: giờNay − g0 cho cả đợt (bỏ cận theo lúc lưu)": [
+  "quy tắc thời gian: bảng trạng thái (cong-cu/bang-trang-thai-thoi-gian.md) — {nạp ngay, khởi động lại plugin, khởi động lại máy} × đổi giờ {trước lưu, giữa lưu–nạp, sau nạp} × {0, ±120 s, ±2 h} × 8 kiểu mốc lưu × {uptime đúng, bước 1 s, có/không ngủ, không có uptime, uptime hỏng chỉ lúc nạp}"
+ ],
+ "p18-2: kiểm chéo kl cộng dung sai ε": [
+  "quy tắc thời gian: kl hỏng nằm trong cửa sổ ε khi đồng hồ trong phiên đi trước uptime (ngủ, bước 1 s), nạp 0,5 s sau khi lưu → không coi là khởi động lại, không gửi sớm"
+ ],
+ "p18-3: chỉ dùng cận theo lúc lưu (bỏ min với mốc gốc)": [
+  "quy tắc thời gian: bảng trạng thái (cong-cu/bang-trang-thai-thoi-gian.md) — {nạp ngay, khởi động lại plugin, khởi động lại máy} × đổi giờ {trước lưu, giữa lưu–nạp, sau nạp} × {0, ±120 s, ±2 h} × 8 kiểu mốc lưu × {uptime đúng, bước 1 s, có/không ngủ, không có uptime, uptime hỏng chỉ lúc nạp}",
+  "quy tắc thời gian: B5 — 7 lần khởi động lại máy, mỗi phiên ngủ ~10 s với uptime bước 1 s ở pha xấu: sớm hơn thật dưới 2 s mỗi lần, không dồn"
+ ],
+ "p18-4: không có uptime mà vẫn dùng cận theo lúc lưu": [
+  "quy tắc thời gian: bất biến — N lần lưu/nạp liên tiếp (chạy và ngủ trong phiên trước khi lưu, plugin tắt giữa lưu và nạp), giờ không đổi → hạn không đổi, hết nghỉ đúng hạn; × 4 kiểu đồng hồ, mọi pha lệch giây"
+ ],
+ "p18-5: bỏ nhánh uptime lỗi lúc đặt (ô 31)": [
+  "quy tắc thời gian: ô 23 / 23b / 31 — thiếu kl: mơ hồ có sàn 200 s, miễn sàn 202 s; uptime lỗi lúc đặt, đọc được lúc lưu và nạp, giờ tiến 2 h giữa lưu và nạp → 220 s"
+ ],
+ "p18-6: không có uptime lúc nạp thì chỉ theo mốc gốc (đổi giờ trước lưu làm gửi sớm, ô 28)": [
+  "quy tắc thời gian: bảng trạng thái (cong-cu/bang-trang-thai-thoi-gian.md) — {nạp ngay, khởi động lại plugin, khởi động lại máy} × đổi giờ {trước lưu, giữa lưu–nạp, sau nạp} × {0, ±120 s, ±2 h} × 8 kiểu mốc lưu × {uptime đúng, bước 1 s, có/không ngủ, không có uptime, uptime hỏng chỉ lúc nạp}"
  ]
 }

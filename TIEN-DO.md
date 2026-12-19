@@ -5,6 +5,18 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 21:45 — PR #9 vòng 6 (vòng sửa cuối) ĐÃ LÀM: bảng trạng thái thời gian (task_29113d505d54)
+Viết 19/12/2026 21:45 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
+- Đồng hồ bị bắt lần 6 (Codex xác nhận hẹp 5: đổi giờ TRƯỚC lưu rồi khởi động lại máy → trừ theo g0, còn 100 s thay vì 220 s; kl hỏng +2,001 s → hết nghỉ; kiem_tsc.py). Không vá từng ý: viết BẢNG TRẠNG THÁI đầy đủ `cong-cu/bang-trang-thai-thoi-gian.md` trước, phản biện Opus chỉ đọc soát bảng (1 VỪA + 8 NHẸ, có mô phỏng) → bản 2, rồi mới sửa `napGoc` theo bảng.
+- Quy tắc mới: N1 khởi động lại `t = min(A theo lúc lưu, B theo mốc gốc)`; N3 không có uptime: min chỉ khi lúc lưu có uptime; nhánh uptime lỗi lúc đặt (ô 31); kiểm chéo `kl − kd ≤ daLuu` KHÔNG cộng ε; cặp mốc (klD, glD).
+- Phép thử: liệt kê bảng 18 000 ô (3 phiên × 5³ đổi giờ × 8 mốc lưu × 6 kiểu đồng hồ), ô 23/23b/31, B5 (7 lần khởi động lại, ngủ, bước 1 s), kl trong cửa sổ ε. Ca cố ý sai p18-1…6 trượt; p16/p17 đổi đoạn theo mã mới, trượt đúng (p16-4 từng tương đương → sửa ca).
+- Phản biện Opus chỉ đọc trên diff: lượt 1 CHƯA ĐẠT (VỪA liệt kê chưa phủ ô 28–29; 5 NHẸ), lượt 2 ĐẠT kèm 2 NHẸ tài liệu/kiem_tsc — đã sửa hết. «Giới hạn đã biết» ghi trong mô tả PR #9 (anh Dũng chốt: ca đồng hồ hiếm mà sửa rủi ro thì ghi lại).
+- kiem_tsc.py: kiểm bộ kiểu Orca trước npm (thiếu → `orca plugin types plugin`, thoát 2); cấu hình riêng mỗi lần chạy; không bao giờ xóa/đổi tên thư mục cài chung; npm lỗi báo gọn. Thử: bản sạch, hai bản song song (một bản có lỗi cố ý), bản 23 không tồn tại, thư mục chung dở dang.
+- Kiểm: plugin 443/443 (key-api 327), tsc sạch 22/24/26, test_ca_sai_no OK, --kiem-doan 348 ca (198 có tên, nợ 146).
+- Ghi nhận: phép thử «deactivate: cổng đóng, nối lại bị từ chối» (kho-key.test.ts:230) trượt một lần khi máy tải cao (cổng vừa đóng bị tiến trình khác dùng lại), chạy lại đạt — chưa chặn; nếu gặp lần 2 thì sửa phép thử (kiểm bằng cổng không thể tái dùng ngay).
+- **Bước tiếp:** Duet soát lần cuối (anh Dũng chốt: không gửi Codex nữa) → gộp → nạp. PR vẫn nháp.
+
 ## BÀN GIAO 19/12/2026 20:35 — PR #9 vòng 5 ĐÃ LÀM: mốc gốc bất biến + 2 NHẸ + 4 lượt phản biện (task_eec2bc7e8202)
 Viết 19/12/2026 20:35 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
 Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.

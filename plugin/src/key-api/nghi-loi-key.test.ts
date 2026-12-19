@@ -1202,6 +1202,190 @@ test('quy tắc thời gian: bản lưu có `kl` hỏng (lớn bất thường h
   }
 })
 
+/** Biến đổi bản lưu theo kiểu mốc lưu của bảng trạng thái. */
+const MOC_LUU = {
+  du: () => {},
+  thieuGl: (x: Record<string, unknown>) => {
+    delete x.gl
+    delete x.kl
+  },
+  kl2001: (x: Record<string, unknown>) => void (x.kl = (x.kl as number) + 2001),
+  kl3000: (x: Record<string, unknown>) => void (x.kl = (x.kl as number) + 3000),
+  kl9e12: (x: Record<string, unknown>) => void (x.kl = 9e12),
+  klChu: (x: Record<string, unknown>) => void (x.kl = 'x'),
+  gl0: (x: Record<string, unknown>) => void (x.gl = 0),
+  gl9e15: (x: Record<string, unknown>) => void (x.gl = 9e15)
+} as const
+
+test('quy tắc thời gian: bảng trạng thái (cong-cu/bang-trang-thai-thoi-gian.md) — {nạp ngay, khởi động lại plugin, khởi động lại máy} × đổi giờ {trước lưu, giữa lưu–nạp, sau nạp} × {0, ±120 s, ±2 h} × 8 kiểu mốc lưu × {uptime đúng, bước 1 s, có/không ngủ, không có uptime, uptime hỏng chỉ lúc nạp}', () => {
+  const key = keyCua('groq', 'k1')
+  const DELTA = [0, 120_000, -120_000, 120 * PHUT, -120 * PHUT]
+  const sai: string[] = []
+  let so = 0
+  const kieuDs = [['dung', 0], ['dung', 10_001], ['giayChan', 0], ['giayChan', 10_001], ['khong', 0], ['loiNap', 0]] as const
+  for (const [kieu, ngu] of kieuDs)
+    for (const phien of ['ngay', 'plugin', 'may'] as const)
+      for (const moc of Object.keys(MOC_LUU) as (keyof typeof MOC_LUU)[])
+        for (const da of DELTA)
+          for (const db of DELTA)
+            for (const dc of DELTA) {
+              so++
+              const goc = kieu === 'giayChan' ? 4_000_400 : 4_000_000
+              const dh = { he: T0, mono: 1000, kd: goc }
+              // «loiNap»: uptime đọc được lúc đặt và lúc lưu, hỏng lúc nạp (ô 28–29).
+              let hongNap = false
+              const kdThuong = docKdKieu(kieu === 'loiNap' ? 'dung' : kieu, dh, goc)
+              const kd = () => {
+                if (hongNap) throw new Error('x')
+                return kdThuong()
+              }
+              let c = congTran(() => dh.he, () => dh.mono, kd)
+              c.ghiThuKey(key, 'key_hong')
+              const con = () => (c.tinhTrangKey(key).nghiDen ?? dh.he) - dh.he
+              let that = 0
+              const chay = (ms: number) => void ([dh.he, dh.mono, dh.kd, that] = [dh.he + ms, dh.mono + ms, dh.kd + ms, that + ms])
+              // Trong phiên: chạy 25 s, đổi giờ (a), ngủ (đơn điệu đứng yên), chạy 25 s rồi lưu.
+              chay(25_000)
+              dh.he += da
+              if (ngu) {
+                c.tinhTrangKey(key)
+                ;[dh.he, dh.kd, that] = [dh.he + ngu, dh.kd + ngu, that + ngu]
+                c.tinhTrangKey(key)
+              }
+              chay(25_000)
+              const luc = con()
+              const luu = JSON.parse(JSON.stringify(c.xuat()))
+              const x = luu.lanLoi['k:k1'].key_hong
+              if (kieu !== 'khong' || moc === 'du' || moc === 'thieuGl') MOC_LUU[moc](x) // «khong»: không có kl để làm hỏng
+              // Sau lưu: nạp ngay / plugin tắt 20 s / máy tắt 10 s rồi chạy lại 10 s; đổi giờ (b) trong lúc đó.
+              const tat = phien === 'ngay' ? 0 : 20_000
+              ;[dh.he, that] = [dh.he + tat + db, that + tat]
+              dh.kd = phien === 'may' ? 10_000 + (kieu === 'giayChan' ? 400 : 0) : dh.kd + tat
+              dh.mono = 3
+              hongNap = kieu === 'loiNap'
+              c = congTran(() => dh.he, () => dh.mono, kd)
+              c.nap(JSON.parse(JSON.stringify(luu)))
+              const con1 = con()
+              const R1 = Math.max(0, 300_000 - that)
+              // Sau nạp: đổi giờ (c), chạy 30 s.
+              dh.he += dc
+              chay(30_000)
+              const con2 = con()
+              const lech = kieu === 'giayChan' ? 2000 : 2
+              const tong = da + db
+              // Được phép ngắn hơn thật (B2): chỉ giờ hệ thống còn lại để đo thời gian sau lưu và giờ đã tiến.
+              let somDuoc: boolean
+              let dung: boolean // phải đúng thật (± lech)
+              if (kieu === 'khong') [somDuoc, dung] = [tong > 0, tong === 0]
+              else if (kieu === 'loiNap') {
+                // N3 có uptime lúc lưu: min(theo lúc lưu, theo mốc gốc); không có kl (thiếu, sai kiểu) hay gl hỏng về quá khứ: chỉ theo mốc gốc.
+                if (moc === 'thieuGl' || moc === 'klChu' || moc === 'gl0') [somDuoc, dung] = [tong > 0, tong === 0]
+                else if (moc === 'gl9e15') [somDuoc, dung] = [false, false]
+                else [somDuoc, dung] = [db > 0 && tong > 0, (db === 0 && da >= 0) || (tong === 0 && db >= 0)]
+              } else if (phien !== 'may') [somDuoc, dung] = [false, true]
+              else if (moc === 'thieuGl' || moc === 'gl0') [somDuoc, dung] = [tong > 0, tong === 0]
+              else if (moc === 'gl9e15') [somDuoc, dung] = [false, false]
+              else [somDuoc, dung] = [db > 0 && tong > 0, (db === 0 && da >= 0) || (tong === 0 && db >= 0)]
+              const ten = `${kieu}${ngu ? '+ngủ' : ''} ${phien} ${moc} a=${da} b=${db} c=${dc}`
+              const loi =
+                con1 < 0 || con1 > 300_000 ? 'ngoài [0, đợt]'
+                : con1 > luc + (phien === 'may' ? 0 : 2000) + lech ? `dài hơn lúc lưu ${luc}`
+                : !somDuoc && con1 < R1 - lech ? `SỚM hơn thật ${R1}`
+                : dung && Math.abs(con1 - R1) > lech ? `lệch thật ${R1}`
+                : Math.abs(con2 - Math.max(0, con1 - 30_000)) > lech ? `sau nạp đổi giờ làm lệch (${con2})`
+                : ''
+              if (loi) sai.push(`${ten}: ${loi} (nạp ${con1})`)
+            }
+  assert.equal(so, 6 * 3 * 8 * 125)
+  assert.deepEqual(sai.slice(0, 6), [], `${sai.length} ô lệch`)
+})
+
+test('quy tắc thời gian: ô 23 / 23b / 31 — thiếu kl: mơ hồ có sàn 200 s, miễn sàn 202 s; uptime lỗi lúc đặt, đọc được lúc lưu và nạp, giờ tiến 2 h giữa lưu và nạp → 220 s', () => {
+  const key = keyCua('groq', 'k1')
+  for (const [kdNap, mong] of [[60_000, 200_000], [129_000, 202_000]] as const) {
+    const dh = { he: T0, mono: 1000, kd: 31_000 }
+    const c = congTran(() => dh.he, () => dh.mono, () => dh.kd)
+    c.ghiThuKey(key, 'key_hong')
+    ;[dh.he, dh.mono, dh.kd] = [dh.he + 100_000, dh.mono + 100_000, dh.kd + 100_000]
+    const luu = JSON.parse(JSON.stringify(c.xuat()))
+    delete luu.lanLoi['k:k1'].key_hong.kl
+    delete luu.lanLoi['k:k1'].key_hong.gl
+    ;[dh.he, dh.kd] = [dh.he + 10_000 + kdNap, kdNap as number]
+    const c2 = congTran(() => dh.he, () => 3, () => dh.kd)
+    c2.nap(luu)
+    assert.equal(c2.tinhTrangKey(key).nghiDen! - dh.he, mong, `nạp ở uptime ${kdNap}`)
+  }
+  // Ô 31: đồng hồ khởi động lỗi lúc đặt đợt, đọc được về sau.
+  const dh = { he: T0, mono: 1000, kd: 4_000_000 }
+  let hong = true
+  const kd = () => {
+    if (hong) throw new Error('x')
+    return dh.kd
+  }
+  const c = congTran(() => dh.he, () => dh.mono, kd)
+  c.ghiThuKey(key, 'key_hong')
+  hong = false
+  ;[dh.he, dh.mono, dh.kd] = [dh.he + 60_000, dh.mono + 60_000, dh.kd + 60_000]
+  const luu = JSON.parse(JSON.stringify(c.xuat()))
+  ;[dh.he, dh.kd] = [dh.he + 20_000 + 120 * PHUT, dh.kd + 20_000]
+  const c2 = congTran(() => dh.he, () => 3, kd)
+  c2.nap(luu)
+  assert.equal(c2.tinhTrangKey(key).nghiDen! - dh.he, 220_000)
+})
+
+test('quy tắc thời gian: kl hỏng nằm trong cửa sổ ε khi đồng hồ trong phiên đi trước uptime (ngủ, bước 1 s), nạp 0,5 s sau khi lưu → không coi là khởi động lại, không gửi sớm', () => {
+  const key = keyCua('groq', 'k1')
+  for (const pha of [0, 1, 400, 999]) {
+    const dh = { he: T0, mono: 1000, kd: 4_000_000 + pha }
+    const kd = docKdKieu('giayChan', dh, 0)
+    const c = congTran(() => dh.he, () => dh.mono, kd)
+    c.ghiThuKey(key, 'key_hong')
+    let that = 0
+    const mep = 999 - (dh.kd % 1000)
+    ;[dh.he, dh.mono, dh.kd, that] = [dh.he + mep, dh.mono + mep, dh.kd + mep, that + mep]
+    c.tinhTrangKey(key)
+    ;[dh.he, dh.kd, that] = [dh.he + 10_001, dh.kd + 10_001, that + 10_001]
+    c.tinhTrangKey(key)
+    const luu = JSON.parse(JSON.stringify(c.xuat()))
+    const x = luu.lanLoi['k:k1'].key_hong
+    // kl hỏng: vượt thời gian cổng đã đếm 1,5 s (trong ε, ngoài phép kiểm chéo không dung sai).
+    x.kl = x.kd + (x.dai - x.con) + 1500
+    ;[dh.he, dh.kd, that] = [dh.he + 500, dh.kd + 500, that + 500]
+    const c2 = congTran(() => dh.he, () => 3, kd)
+    c2.nap(luu)
+    const con = (c2.tinhTrangKey(key).nghiDen ?? dh.he) - dh.he
+    assert.ok(con >= 300_000 - that - 2000, `pha ${pha}: còn ${con}, thật ${300_000 - that}`)
+  }
+})
+
+test('quy tắc thời gian: B5 — 7 lần khởi động lại máy, mỗi phiên ngủ ~10 s với uptime bước 1 s ở pha xấu: sớm hơn thật dưới 2 s mỗi lần, không dồn', () => {
+  const key = keyCua('groq', 'k1')
+  for (const pha of [0, 1, 400, 999]) {
+    const dh = { he: T0, mono: 1000, kd: 30_000 + pha }
+    const kd = docKdKieu('giayChan', dh, 0)
+    let c = congTran(() => dh.he, () => dh.mono, kd)
+    c.ghiThuKey(key, 'key_hong')
+    c.ghiThuKey(key, 'key_hong') // vẫn trong đợt: không tăng bậc
+    let that = 0
+    for (let i = 1; i <= 7; i++) {
+      // Thức tới sát mép giây, xem bảng, ngủ 10,001 s, xem bảng, chạy 2 s, lưu; tắt máy 3 s, máy chạy lại 5,5 s.
+      const mep = 999 - (dh.kd % 1000)
+      ;[dh.he, dh.mono, dh.kd, that] = [dh.he + mep, dh.mono + mep, dh.kd + mep, that + mep]
+      c.tinhTrangKey(key)
+      ;[dh.he, dh.kd, that] = [dh.he + 10_001, dh.kd + 10_001, that + 10_001]
+      c.tinhTrangKey(key)
+      ;[dh.he, dh.mono, dh.kd, that] = [dh.he + 2000, dh.mono + 2000, dh.kd + 2000, that + 2000]
+      const luu = JSON.parse(JSON.stringify(c.xuat()))
+      ;[dh.he, dh.kd, dh.mono, that] = [dh.he + 3000 + 5500, 5500 + pha, 3, that + 8500]
+      c = congTran(() => dh.he, () => dh.mono, kd)
+      c.nap(luu)
+      const con = (c.tinhTrangKey(key).nghiDen ?? dh.he) - dh.he
+      const som = 300_000 - that - con
+      assert.ok(som < 2000, `pha ${pha}, lần ${i}: sớm ${som} ms`)
+    }
+  }
+})
+
 test('quy tắc thời gian: đồng hồ khởi động nhảy theo giờ, đặt 401 rồi đồng hồ lùi lại: xuất thẳng hay sau khi xem bảng đều ≤ 300 s, nạp lại cũng vậy', () => {
   const key = keyCua('groq', 'k1')
   for (const xemTruoc of [false, true]) {

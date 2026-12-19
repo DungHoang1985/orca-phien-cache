@@ -1114,45 +1114,55 @@ export class Cong {
     const kdNay = this.docKd()
     const gNay = this.now()
     const napGoc = (x: Partial<ChuoiLuu>): { con: number; goc: MocGoc } => {
+      // Bảng trạng thái đầy đủ: cong-cu/bang-trang-thai-thoi-gian.md (mỗi nhánh dưới đây ghi số ô).
       const dai = Math.min(so(x.dai), NGHI_LOI_KEY_TRAN_MS)
       const g0 = so(x.g)
       const kd0 = typeof x.kd === 'number' && Number.isFinite(x.kd) && x.kd >= 0 ? x.kd : null
-      // Đồng hồ khởi động và giờ hệ thống lúc lưu `{ kl, gl }`. Cùng phiên máy thì kdNay ≥ kl (đơn điệu, cùng cách làm
-      // tròn); nhỏ hơn quá ε → chắc chắn đã khởi động lại. Chỉ nhận khi hợp lý: lúc lưu đợt còn chạy nên kd0 ≤ kl ≤ kd0 +
-      // dai + ε (bản lưu hỏng có `kl` lớn bất thường sẽ biến cùng phiên thành «khởi động lại»). Không có hay không hợp lý
-      // (bản lưu trước vòng 5) → lấy mốc gốc `{ kd0, g0 }`.
-      const klHop =
-        kd0 !== null && typeof x.kl === 'number' && Number.isFinite(x.kl) && x.kl >= kd0 && x.kl <= kd0 + dai + DUNG_SAI_KD_MS && typeof x.gl === 'number' && Number.isFinite(x.gl)
-      const kl = kd0 === null ? null : klHop ? (x.kl as number) : kd0
-      const gl = klHop ? (x.gl as number) : g0
-      // Đồng hồ khởi động suy từ giờ hệ thống (macOS nếu không chỉnh mốc): giờ lùi SAU LÚC LƯU kéo nó lùi ĐÚNG bằng bước lùi
-      // — không phải khởi động lại máy, không lấy nó làm «thời gian máy đã chạy lại» (giờ lùi sẽ cho hết nghỉ ngay).
-      const theoGio = kl !== null && kdNay !== null && gNay < gl && Math.abs(kdNay - kl - (gNay - gl)) <= DUNG_SAI_KD_MS
-      const khoiDongLai = kl !== null && kdNay !== null && kdNay < kl - DUNG_SAI_KD_MS && !theoGio
+      const coCon = typeof x.con === 'number' && Number.isFinite(x.con)
+      // Thời gian đã trôi từ mốc gốc tới lúc lưu, đo bằng đồng hồ trong phiên (không theo giờ hệ thống).
+      const daLuu = coCon ? dai - Math.min(dai, Math.max(0, x.con as number)) : 0
+      // Mốc lưu `{ kl, gl }` (uptime và giờ hệ thống lúc lưu). `gl` dùng khi có `con`. `kl` chỉ nhận khi KIỂM CHÉO với
+      // `daLuu`: cùng phiên máy, uptime từ mốc gốc tới lúc lưu không vượt thời gian cổng đã đếm (KHÔNG cộng ε: kl được nhận
+      // thì cùng phiên không thể rơi vào nhánh khởi động lại; kl đúng mà bị loại chỉ làm nhận ra khởi động lại kém đi).
+      const glHop = coCon && typeof x.gl === 'number' && Number.isFinite(x.gl)
+      const klSo = typeof x.kl === 'number' && Number.isFinite(x.kl) && x.kl >= 0 ? x.kl : null
+      const klHop = coCon && glHop && kd0 !== null && klSo !== null && klSo >= kd0 && klSo - kd0 <= daLuu
+      // Cặp mốc để nhận ra khởi động lại và «theo giờ» (luôn cùng một lần đọc).
+      const [klD, glD] = klHop ? [klSo as number, x.gl as number] : [kd0, g0]
+      // Uptime suy từ giờ hệ thống (macOS nếu không chỉnh mốc): giờ lùi SAU mốc kéo nó lùi ĐÚNG bằng bước lùi — không phải
+      // khởi động lại máy, không lấy nó làm «thời gian máy đã chạy lại» (ô 25–26).
+      const theoGio = klD !== null && kdNay !== null && gNay < glD && Math.abs(kdNay - klD - (gNay - glD)) <= DUNG_SAI_KD_MS
+      const khoiDongLai = klD !== null && kdNay !== null && kdNay < klD - DUNG_SAI_KD_MS && !theoGio
+      /** Hai cận dưới của thời gian thật, mỗi cái đúng theo một giả thiết: giờ không đổi SAU lưu / từ MỐC GỐC. Lấy min:
+       *  chỉ ngắn hơn thật khi giờ tiến ở cả hai đoạn; ≥ daLuu nên không dài hơn lúc lưu (ô 9–14, 33–37). */
+      const theoLuu = (sauLuu: number) => Math.min(daLuu + Math.max(0, sauLuu, gNay - (x.gl as number)), Math.max(sauLuu, gNay - g0, daLuu))
       let t: number
-      if (kd0 === null || kdNay === null) t = Math.max(0, gNay - g0)
-      else if (khoiDongLai) t = Math.max(kdNay, gNay - g0) // chắc chắn đã khởi động lại máy
-      else {
-        // Coi là cùng phiên máy: thời lượng thật, gồm cả ngủ; đổi giờ hệ thống không ảnh hưởng. Khởi động lại máy rồi
-        // chạy lâu hơn lúc lưu cũng rơi vào đây: nghỉ dài hơn thật nhưng không quá phần đã lưu (không gửi key sớm).
+      let mocMoi = false
+      if (kdNay !== null && khoiDongLai) {
+        // N1: chắc chắn đã khởi động lại máy (thời gian sau lưu ≥ uptime mới). Lập mốc mới.
+        t = glHop ? theoLuu(kdNay) : Math.max(kdNay, gNay - g0, coCon ? daLuu : 0) // thiếu gl: bản lưu trước vòng 5 (ô 16–19)
+        mocMoi = true
+      } else if (kd0 === null && kdNay !== null && glHop && klSo !== null && kdNay >= klSo - DUNG_SAI_KD_MS) {
+        // kd0 lỗi lúc đặt, uptime đọc được lúc lưu và lúc nạp, cùng phiên: đo từ lúc lưu bằng uptime (ô 31). Lập mốc mới.
+        t = daLuu + Math.max(0, kdNay - klSo)
+        mocMoi = true
+      } else if (kd0 === null || kdNay === null) {
+        // N3: không có uptime (ô 28–31b, 41). Cận theo lúc lưu chỉ khi lúc lưu đọc được uptime: phiên không có uptime thì
+        // `daLuu` không tính được lúc ngủ (macOS/Linux), chỉ còn giờ hệ thống từ mốc gốc. Lập mốc mới khi uptime nay đọc được.
+        t = glHop && klSo !== null ? theoLuu(0) : Math.max(0, gNay - g0, coCon ? daLuu : 0)
+        mocMoi = kdNay !== null
+      } else {
+        // N2: cùng phiên máy (gồm mơ hồ: khởi động lại mà uptime mới ≥ klD − ε; và «theo giờ»). Thời lượng thật từ mốc gốc,
+        // gồm cả ngủ; đổi giờ không ảnh hưởng; không vượt thời gian thật nên không gửi sớm. Sàn: không dài hơn lúc lưu, TRỪ
+        // khi CHẮC cùng phiên (uptime không lùi so với lúc lưu, không «theo giờ») và chênh ≤ ε — sai số làm tròn của phần
+        // ngủ đo trong phiên (uptime bước 1 s): tin phép đo từ CÙNG mốc để phần sớm không dồn (B3, B4). Giữ mốc gốc.
         t = Math.max(0, kdNay - kd0)
-      }
-      // Đã trôi ít nhất bằng lúc lưu: nạp xong không dài hơn lúc lưu (giờ lùi khi chỉ còn giờ hệ thống; khởi động lại máy
-      // mà không nhận ra). Trừ một chỗ: CHẮC cùng phiên máy (đồng hồ khởi động không lùi so với lúc lưu, không «theo giờ»)
-      // mà lúc lưu chỉ trước phép đo từ mốc gốc tới ε — đó là sai số làm tròn (phần ngủ trong phiên đo bằng đồng hồ bước
-      // 1 s nhanh hơn thật tới 2 s mỗi phiên): tin phép đo từ CÙNG mốc, không lấy sàn, để phần sớm đó không dồn qua các
-      // vòng lưu–nạp (nạp xong dài hơn lúc lưu tối đa ε, không dồn).
-      const chacCungPhien = kl !== null && kdNay !== null && kdNay >= kl && !theoGio
-      if (typeof x.con === 'number' && Number.isFinite(x.con)) {
-        const daLuu = dai - Math.min(dai, Math.max(0, x.con))
-        if (!(chacCungPhien && daLuu - t <= DUNG_SAI_KD_MS)) t = Math.max(t, daLuu)
+        const chacCungPhien = kdNay >= klD! && !theoGio
+        if (coCon && !(chacCungPhien && daLuu - t <= DUNG_SAI_KD_MS)) t = Math.max(t, daLuu)
       }
       const con = Math.max(0, dai - t) // mọi nhánh cho t ≥ 0, nên con ≤ dai
-      // Mốc gốc BẤT BIẾN: chỉ lập mốc mới khi có sự kiện — đã khởi động lại máy, hay đồng hồ khởi động lúc lưu không có mà
-      // nay đọc được. Còn lại giữ nguyên `{ dai, kd, g }` cũ: mỗi lần nạp đo lại từ CÙNG mốc nên sai số làm tròn của đồng
-      // hồ khởi động (bước 1 s) không dồn qua nhiều vòng lưu–nạp; `con` chỉ làm sàn (dòng trên).
-      const mocMoi = kdNay !== null && (kd0 === null || khoiDongLai)
-      return { con, goc: mocMoi ? { dai: con, kd: kdNay, g: gNay } : { dai, kd: kd0, g: g0 } }
+      // Mốc gốc BẤT BIẾN khi cùng phiên: mỗi lần nạp đo lại từ CÙNG mốc nên sai số làm tròn của uptime không dồn.
+      return { con, goc: mocMoi && kdNay !== null ? { dai: con, kd: kdNay, g: gNay } : { dai, kd: kd0, g: g0 } }
     }
     /** Chuỗi nạp theo quy tắc mới (có `con`/mốc gốc): hạn kiểu cũ trong `nghi` không được đè. */
     const theoMoc = new Set<ChuoiLoi>()
