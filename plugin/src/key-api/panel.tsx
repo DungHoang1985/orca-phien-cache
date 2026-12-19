@@ -298,13 +298,15 @@ export type NhomKey = 'xanh' | 'vang' | 'do' | 'xam'
 /** Tình trạng một key: `chu` ngắn cho huy hiệu (huy hiệu cắt chữ dài, lời thường, không mã); `them` nói vì sao, tới khi
  *  nào và cần làm gì. */
 export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; them?: string } {
+  // Key đang chờ xóa (kho mật khẩu chưa xóa được): đã tắt, không bao giờ được dùng; «Bật» bị kho từ chối nên không mời bật.
+  if (d.choXoa) return { nhom: 'xam', tone: 'neutral', chu: 'Đang xóa', them: chu('xoa_loi') }
   if (d.matKhoa) return { nhom: 'do', tone: 'danger', chu: 'Cần bạn xử lý', them: 'Kho bí mật không còn key này: bấm «Xóa» rồi thêm lại key.' }
   // Key bị khóa gửi vì nơi nhận lệch ghim trong kho bí mật (kiểm mù PR #8, NẶNG).
   if (d.khoaGui)
     return { nhom: 'do', tone: 'danger', chu: 'Cần bạn xử lý', them: d.khoaGui === 'nha_chua_xac_nhan' ? 'Nhà chưa xác nhận địa chỉ nhận key (thẻ «Nhà khác»).' : chu(d.khoaGui) }
   if (!d.bat) return { nhom: 'xam', tone: 'neutral', chu: 'Tạm tắt', them: 'Bạn đã tạm tắt key này. Bấm «Bật lại» để dùng.' }
   if (d.nghiDen && d.nghiVi === 'nha_402')
-    return { nhom: 'do', tone: 'danger', chu: 'Cần nạp tiền', them: `Nhà cung cấp báo hết tiền tặng. Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Chờ không tự khỏi: hãy nạp tiền ở trang của họ hoặc dùng key khác. ${LAU_HON}` }
+    return { nhom: 'do', tone: 'danger', chu: 'Cần nạp tiền', them: `Nhà cung cấp báo cần thanh toán. Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Chờ không tự khỏi: hãy nạp tiền ở trang của họ hoặc dùng key khác. ${LAU_HON}` }
   if (d.nghiDen && d.nghiVi === 'vua_duoc')
     return { nhom: 'vang', tone: 'warning', chu: 'Đang nghỉ', them: `Có lượt bị từ chối, nhưng lượt khác dùng key này vừa gọi được: tự dùng lại lúc ${gioDungLai(d.nghiDen)}, bạn không cần làm gì.` }
   if (d.nghiDen && d.nghiVi) {
@@ -320,7 +322,7 @@ export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; th
     }
   }
   if (d.nghiDen)
-    return { nhom: 'vang', tone: 'warning', chu: 'Đang nghỉ', them: `${d.cham90 ? 'Gần hết hạn mức' : 'Hết lượt miễn phí tạm thời'}: tự dùng lại lúc ${gioDungLai(d.nghiDen)}, bạn không cần làm gì. Trong lúc chờ, plugin dùng key khác.` }
+    return { nhom: 'vang', tone: 'warning', chu: 'Đang nghỉ', them: `${d.cham90 ? 'Gần hết hạn mức' : 'Hết lượt tạm thời'}: tự dùng lại lúc ${gioDungLai(d.nghiDen)}, bạn không cần làm gì. Trong lúc chờ, plugin dùng key khác.` }
   if (d.cham90) return { nhom: 'vang', tone: 'warning', chu: 'Gần hết lượt', them: 'Đã dùng từ 90% hạn mức của nhà cung cấp: sắp phải nghỉ, plugin sẽ tự đổi key.' }
   if (d.nghiModel)
     return { nhom: 'vang', tone: 'warning', chu: 'Dùng được', them: `${d.nghiModel.so} model bị cấm với key này, thử lại lúc ${gioDungLai(d.nghiModel.den)}; model khác vẫn chạy.` }
@@ -328,8 +330,10 @@ export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; th
   return { nhom: 'xanh', tone: 'success', chu: 'Dùng được' }
 }
 
-/** Key còn gọi được ngay (xanh, hay vàng mà không nghỉ cả key). */
-const dungNgay = (d: DongKey, m = mauKey(d)) => m.nhom === 'xanh' || (m.nhom === 'vang' && !d.nghiDen)
+/** Key vừa hết giờ nghỉ vì bị từ chối / đòi thanh toán: chưa chắc dùng được, lượt kế tiếp sẽ thử lại. */
+const dangThuLai = (d: DongKey) => !d.nghiDen && (d.maLoi === 'key_hong' || d.maLoi === 'nha_402')
+/** Key còn gọi được ngay (xanh, hay vàng mà không nghỉ cả key và không phải đang thử lại sau khi bị từ chối). */
+const dungNgay = (d: DongKey, m = mauKey(d)) => m.nhom === 'xanh' || (m.nhom === 'vang' && !d.nghiDen && !dangThuLai(d))
 
 /** Câu tổng đầu thẻ Key (DE-XUAT.md §3). Xét theo thứ tự Đỏ → Vàng → Xanh để mọi ca trộn rơi vào đúng một màu.
  *  Chưa biết anh đã cài vào dự án nào (bước 6 mới có), nên câu xanh không nói «sẵn sàng», chỉ nói đường gọi được. */
@@ -341,27 +345,33 @@ export function cauTong(
   if (!k) return null
   if (k.khoa || c?.khoa) return { tone: 'danger', cau: 'Kho key đang bị khóa: chưa dùng được key nào.', phu: chu(k.khoa ?? c?.khoa) }
   const ds = k.keys.filter((d) => !d.choXoa)
-  if (ds.length === 0) return { tone: 'danger', cau: 'Bạn chưa có key nào.', phu: 'Làm theo «Cách dùng» bên dưới để thêm key đầu tiên.' }
+  if (ds.length === 0) return { tone: 'danger', cau: 'Bạn chưa có key nào dùng được.', phu: 'Làm theo «Cách dùng» bên dưới để thêm key đầu tiên.' }
   const m = ds.map((d) => ({ d, m: mauKey(d) }))
   const dung = m.filter((x) => dungNgay(x.d, x.m)).length
   const tuHoi = m.filter((x) => x.m.nhom === 'vang' && x.d.nghiDen)
   const canXuLy = m.filter((x) => x.m.nhom === 'do').length
+  const thuLai = ds.filter(dangThuLai).length
   const n = ds.length
-  const xuLy = canXuLy ? ` ${canXuLy} key cần bạn xử lý (khung đỏ bên dưới).` : ''
+  const xuLy = canXuLy ? ` ${canXuLy} key cần bạn xử lý (key có nhãn đỏ bên dưới).` : ''
+  if (dung === 0 && tuHoi.length === 0 && thuLai > 0)
+    return { tone: 'warning', cau: `Bạn có ${n} key, chưa chắc key nào dùng được.`, phu: `${thuLai} key vừa hết giờ nghỉ sau khi bị từ chối: lượt gọi kế tiếp sẽ thử lại.${xuLy}` }
   if (dung === 0 && tuHoi.length === 0)
     return {
       tone: 'danger',
       cau: `Bạn có ${n} key nhưng chưa key nào dùng được.`,
-      phu: canXuLy ? 'Xem các khung đỏ bên dưới: mỗi khung nói cách xử lý.' : 'Các key đang tạm tắt: bấm «Bật lại» ở khung của key.'
+      phu: canXuLy ? 'Xem các key có nhãn đỏ bên dưới: mỗi key nói cách xử lý.' : 'Các key đang tạm tắt: bấm «Bật lại» ở khung của key.'
     }
   if (dung === 0) {
     const som = Math.min(...tuHoi.map((x) => x.d.nghiDen as number))
     return { tone: 'warning', cau: `Bạn có ${n} key, tạm thời chưa key nào dùng được.`, phu: `Key sớm nhất tự dùng lại lúc ${gioDungLai(som, now)}, bạn không cần làm gì.${xuLy}` }
   }
   const dau = `Bạn có ${n} key, ${dung} key đang dùng được.`
-  if (c && !c.dangNghe) return { tone: 'warning', cau: `${dau} Đường cho OpenCode chưa chạy.`, phu: c.loi ? chu(c.loi) : 'Mở thẻ «Cổng» để xem lý do.' }
+  if (c && !c.dangNghe)
+    return { tone: 'warning', cau: `${dau} Đường cho OpenCode chưa chạy.`, phu: `${c.loi ? chu(c.loi) : 'Mở thẻ «Cổng» để xem lý do.'}${xuLy}` }
   if (canXuLy) return { tone: 'warning', cau: dau, phu: xuLy.trim() }
-  return { tone: 'success', cau: `${dau} OpenCode gọi được qua plugin.`, phu: tuHoi.length ? `${tuHoi.length} key đang nghỉ, tự dùng lại: bạn không cần làm gì.` : undefined }
+  const nghi = tuHoi.length + thuLai
+  // Chưa đọc được trạng thái cổng (null): không khẳng định gì về OpenCode.
+  return { tone: 'success', cau: c ? `${dau} OpenCode gọi được qua plugin.` : dau, phu: nghi ? `${nghi} key đang nghỉ hay chờ thử lại, plugin tự lo: bạn không cần làm gì.` : undefined }
 }
 
 /** Lựa chọn của ô «Thêm model vào chuỗi»: giá trị đã chọn nếu còn trong danh sách, không thì mục đầu. Ô chọn và nút
@@ -645,7 +655,6 @@ function TabKey() {
           {tong.phu ?? ''}
         </Callout>
       ) : null}
-      {k.khoa ? <Callout tone="danger">{chu(k.khoa)}</Callout> : null}
       <HuongDan />
       <Card title="Lưu key mới">
         <Stack gap="xs">
@@ -681,7 +690,10 @@ function TabKey() {
         const m = mauKey(d)
         const nha = ch?.nha.find((n) => n.id === d.nha)?.ten ?? d.nha
         // Mất key hay khóa gửi: «Xóa» là việc chính, để ngoài; còn lại nằm trong «Xem chi tiết».
-        const xoaNgoai = m.nhom === 'do' && (d.matKhoa || !!d.khoaGui)
+        // Đỏ (trừ nhà chưa xác nhận: việc cần làm là xác nhận, không phải xóa) và đang chờ xóa: «Xóa» để ngoài.
+        const xoaNgoai = (m.nhom === 'do' && d.khoaGui !== 'nha_chua_xac_nhan') || !!d.choXoa
+        const linkNha = ch?.nha.find((n) => n.id === d.nha)?.linkKey
+        const moTrang = m.nhom === 'do' && !d.matKhoa && !d.khoaGui && !!linkNha
         const nutXoa = (
           <Row gap="xs">
             {xoaCho === d.id ? (
@@ -697,6 +709,8 @@ function TabKey() {
                       set(ketQuaLuu, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })
                       const { [d.id]: _bo, ...con } = read(kqDong)
                       set(kqDong, con)
+                      const { [d.id]: _mo, ...conMo } = read(chiTietMo)
+                      set(chiTietMo, conMo)
                     } else set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: chu(kq.ma) } })
                     await tai()
                   }}
@@ -726,7 +740,12 @@ function TabKey() {
                 </Text>
               ) : null}
               <Row gap="xs">
-                {m.nhom === 'xam' ? (
+                {moTrang ? (
+                  <Button size="sm" tone="accent" icon="open-external" onPress={() => moLink(linkNha!)}>
+                    {d.nghiVi === 'nha_402' ? 'Mở trang của nhà cung cấp' : 'Mở trang lấy key'}
+                  </Button>
+                ) : null}
+                {m.nhom === 'xam' && !d.choXoa ? (
                   <Button size="sm" variant="outline" onPress={() => lenhDong(d.id, yeuCau('key.bat', { id: d.id, bat: true }), 'Đã bật.')}>
                     Bật lại
                   </Button>
@@ -737,17 +756,17 @@ function TabKey() {
               </Row>
               {read(thuKq)[d.id] ? <NhanThu t={read(thuKq)[d.id]} /> : null}
               {xoaNgoai ? nutXoa : null}
-              <Collapsible title={`Xem chi tiết — ${d.nhan}`} open={!!read(chiTietMo)[d.id]} onChange={(v) => set(chiTietMo, { ...read(chiTietMo), [d.id]: v })}>
+              <Collapsible title={`Xem chi tiết — ${d.nhan} ${d.che}`} open={!!read(chiTietMo)[d.id]} onChange={(v) => set(chiTietMo, { ...read(chiTietMo), [d.id]: v })}>
                 <Stack gap="xs">
                   <Text size="sm" muted>{`Đã dùng hạn mức: ${d.phanTram === null ? 'nhà này không cho biết' : `${d.phanTram}%`}. Số lần hết lượt tạm thời hôm nay (mã 429): ${d.so429}.`}</Text>
                   {d.maLoi && !d.nghiVi ? <Text size="sm" muted>{`Lỗi gần nhất: ${chu(d.maLoi)}`}</Text> : null}
-                  {d.bat ? (
+                  {d.choXoa || m.nhom === 'xam' ? null : (
                     <Row gap="xs">
-                      <Button size="sm" variant="outline" onPress={() => lenhDong(d.id, yeuCau('key.bat', { id: d.id, bat: false }), 'Đã tạm tắt.')}>
-                        Tạm tắt
+                      <Button size="sm" variant="outline" onPress={() => lenhDong(d.id, yeuCau('key.bat', { id: d.id, bat: !d.bat }), d.bat ? 'Đã tạm tắt.' : 'Đã bật.')}>
+                        {d.bat ? 'Tạm tắt' : 'Bật'}
                       </Button>
                     </Row>
-                  ) : null}
+                  )}
                   <Input
                     label={`Giới hạn lượt/ngày ${d.nhan}`}
                     placeholder={d.gioiHanNgay ? String(d.gioiHanNgay) : 'để trống: không giới hạn'}
