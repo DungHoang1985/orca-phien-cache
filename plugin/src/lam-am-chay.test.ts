@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assert } from 'orca/testing'
+import { docXemChat } from './gui-lam-am'
 import { PHUT } from './lam-am'
 import {
   KHOA_ID_ORCA, KHOA_LAM_AM, KHOA_PHIEN_CUA_ID, LamAm, LY_DO_CHUA_XAC_MINH, LY_DO_CHUYEN_PHIEN, LY_DO_LOI_GHI, LY_DO_THIEU_ID, SO_ID_TOI_DA,
@@ -148,6 +149,16 @@ test('chat X: hỏi lỗi / hết hạn / không phải chat / mở hai chỗ / 
     assert.equal(await xongTrong(la.xet()), 'xong')
     assert.equal(daGui.length, 0)
   }
+})
+
+test('đọc kết quả orca agent show: dạng thật thì đọc được; ok:false, thiếu result, hay chữ lạ thì null (không gửi)', () => {
+  // Dạng đo trên Orca thật 20/12/2026 (rút gọn).
+  const that = { id: 'r1', ok: true, result: { orcaSessionId: C, kind: 'chat', places: [{ orcaSessionId: C, kind: 'chat', agent: 'claude', state: 'done', worktreeId: 'w::C:/x', paneKey: `structured-agent-session-${C}:p` }] }, _meta: {} }
+  assert.deepEqual(docXemChat(JSON.stringify(that)), { kind: 'chat', places: [{ state: 'done' }] })
+  assert.equal(docXemChat(JSON.stringify({ ...that, ok: false })), null)
+  assert.equal(docXemChat(JSON.stringify({ id: 'r1', ok: false, error: { code: 'not_found', message: 'x' } })), null)
+  assert.equal(docXemChat(JSON.stringify({ ok: true, result: null })), null)
+  assert.equal(docXemChat('không phải JSON'), null)
 })
 
 // ---------- pha A: bảng id (kiểm mù Neon NẶNG #1, #2, #3) ----------
