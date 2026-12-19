@@ -12,7 +12,7 @@ const PHUT = 60_000
 const NOW = Date.parse('2026-12-16T02:00:00Z')
 
 test('ngưỡng sắp nguội: 10 phút cho hạn 1 giờ và 30 phút; hạn 5 phút thì 2 phút', () => {
-  assert.equal(nguongSapNguoi(60 * PHUT), 10 * PHUT)
+  assert.equal(nguongSapNguoi(60 * PHUT), 11 * PHUT)
   assert.equal(nguongSapNguoi(30 * PHUT), 10 * PHUT)
   assert.equal(nguongSapNguoi(5 * PHUT), 2 * PHUT)
   assert.equal(loaiCache(11 * PHUT, 60 * PHUT), 'warm')

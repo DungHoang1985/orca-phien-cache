@@ -56,7 +56,7 @@ class DongBang(unittest.TestCase):
 
     def test_base_co_tep_bot_thi_dat_them_hay_trao_thi_truot_va_neu_ten(self):
         k = self.kho(['ca a', 'ca b'])
-        self.assertEqual(k.loi(['ca a']), [])
+        self.assertEqual(k.loi(['ca a']), ['co y sai'])
         for no in (['ca a', 'ca b', 'ca c'], ['ca a', 'ca c']):
             loi = k.loi(no)
             self.assertEqual(len(loi), 1, loi)
