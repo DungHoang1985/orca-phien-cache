@@ -16,8 +16,9 @@ _spec.loader.exec_module(m)
 class KhoTam:
     """Kho git tạm: `main` (cũng là origin/main) rồi một nhánh tách ra."""
 
-    def __init__(self, no_o_main):
-        self.tam = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+    def __init__(self, no_o_main, dang_ky):
+        self.tam = tempfile.TemporaryDirectory()
+        dang_ky(self.tam.cleanup)
         self.goc = self.tam.name
         os.mkdir(os.path.join(self.goc, 'cong-cu'))
         self.git('init', '-q', '-b', 'main')
@@ -49,9 +50,21 @@ class KhoTam:
 
 
 class DongBang(unittest.TestCase):
+    def test_setup_kho_loi_van_don(self):
+        from unittest.mock import patch
+        dang_ky = []
+        with patch.object(KhoTam, 'git', side_effect=RuntimeError('setup')):
+            with self.assertRaisesRegex(RuntimeError, 'setup'):
+                KhoTam([], dang_ky.append)
+        self.assertEqual(len(dang_ky), 1)
+        tam = dang_ky[0].__self__
+        self.assertTrue(os.path.isdir(tam.name))
+        self.addCleanup(dang_ky[0])
+        dang_ky[0]()
+        self.assertFalse(os.path.exists(tam.name))
+
     def kho(self, no_o_main):
-        k = KhoTam(no_o_main)
-        self.addCleanup(k.tam.cleanup)
+        k = KhoTam(no_o_main, self.addCleanup)
         return k
 
     def test_base_co_tep_bot_thi_dat_them_hay_trao_thi_truot_va_neu_ten(self):

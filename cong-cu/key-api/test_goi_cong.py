@@ -84,11 +84,16 @@ class May:
     def __init__(self, loai: str, port: int):
         # Thư mục tạm tự dọn: tệp chứa token/prompt giả không còn lại sau khi tắt (Codex vòng 1, điểm 15).
         self._thu_muc = tempfile.TemporaryDirectory(prefix=f'may-{loai}-')
-        self.tep = os.path.join(self._thu_muc.name, 'nhan.bin')
-        open(self.tep, 'wb').close()
-        lenh = [NODE, '-e', MAY_NODE, str(port), self.tep] if loai == 'node' else [sys.executable, '-I', '-c', MAY_PY, str(port), self.tep]
-        self.p = subprocess.Popen(lenh, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08000000)  # CREATE_NO_WINDOW
-        cho_nghe(port, self.p.pid)
+        self.p = None
+        try:
+            self.tep = os.path.join(self._thu_muc.name, 'nhan.bin')
+            open(self.tep, 'wb').close()
+            lenh = [NODE, '-e', MAY_NODE, str(port), self.tep] if loai == 'node' else [sys.executable, '-I', '-c', MAY_PY, str(port), self.tep]
+            self.p = subprocess.Popen(lenh, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08000000)  # CREATE_NO_WINDOW
+            cho_nghe(port, self.p.pid)
+        except BaseException:
+            self.tat()
+            raise
 
     def nhan(self) -> bytes:
         time.sleep(0.15)
@@ -96,10 +101,13 @@ class May:
             return f.read()
 
     def tat(self):
-        if self.p.poll() is None:
-            self.p.kill()
-        self.p.wait()
-        self._thu_muc.cleanup()
+        try:
+            if self.p is not None:
+                if self.p.poll() is None:
+                    self.p.kill()
+                self.p.wait()
+        finally:
+            self._thu_muc.cleanup()
 
 
 def ghi_cred(target: str, token: str) -> None:
@@ -127,23 +135,17 @@ def xoa_cred(target: str) -> None:
 class Diem6(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.addClassCleanup(xoa_cred, TARGET)
         ghi_cred(TARGET, TOKEN)
-
-    @classmethod
-    def tearDownClass(cls):
-        xoa_cred(TARGET)
 
     def setUp(self):
         self.port = cong_trong()
         self.may: list[May] = []
         self.cho_phep = [NODE]
 
-    def tearDown(self):
-        for m in self.may:
-            m.tat()
-
     def mo(self, loai: str) -> May:
         m = May(loai, self.port)
+        self.addCleanup(m.tat)
         self.may.append(m)
         return m
 
@@ -321,8 +323,9 @@ class Diem6(unittest.TestCase):
 
     def test_chay_opencode_lenh_cmd_cai_bang_npm(self):
         # OpenCode cài bằng npm là tệp .cmd: phải chạy được khi gọi bằng tên trần (xác nhận hẹp PR #7).
-        import shutil as sh, tempfile
-        d = tempfile.mkdtemp()
+        tam = tempfile.TemporaryDirectory()
+        self.addCleanup(tam.cleanup)
+        d = tam.name
         with open(os.path.join(d, 'opencode-gia-thu.cmd'), 'w', encoding='ascii') as f:
             f.write('@exit /b 7\r\n')
         goc = os.environ['PATH']
@@ -331,7 +334,6 @@ class Diem6(unittest.TestCase):
             ma = g.chay_opencode(['opencode-gia-thu'], cong=self.port, cho_phep=self.cho_phep, lay_token=lambda: TOKEN)
         finally:
             os.environ['PATH'] = goc
-            sh.rmtree(d, ignore_errors=True)
         self.assertEqual(ma, 7)
 
     def test_chay_opencode_khong_co_lenh_bao_ro(self):

@@ -636,8 +636,7 @@ def tu_kiem() -> list[str]:
 
 def chay(ca: tuple, mong: list[str] | None = None) -> tuple[str, str, set[str]]:
     ten, loai, tep, cu, moi = ca
-    T = tempfile.mkdtemp(prefix='ca-sai-')
-    try:
+    with tempfile.TemporaryDirectory(prefix='ca-sai-') as T:
         if loai == 'plugin':
             dich = os.path.join(T, 'plugin')
             shutil.copytree(PLUGIN, dich, ignore=shutil.ignore_patterns('node_modules', 'shots'))
@@ -696,8 +695,6 @@ def chay(ca: tuple, mong: list[str] | None = None) -> tuple[str, str, set[str]]:
             QUA_GIO: f'QUÁ GIỜ (không được phép, ca HỎNG): {ten}',
             LOI_CONG_CU: f'LỖI CÔNG CỤ (không đo được / trượt sai phép thử, ca HỎNG): {ten} — trượt: {"; ".join(sorted(truot))[:300]}',
         }[kq], truot
-    finally:
-        shutil.rmtree(T, ignore_errors=True)
 
 
 DOI_CHUNG = [('ĐỐI CHỨNG plugin (không đổi gì)', 'plugin', K + 'cong.ts', '', ''), ('ĐỐI CHỨNG py (không đổi gì)', 'py', 'goi_cong.py', '', '')]

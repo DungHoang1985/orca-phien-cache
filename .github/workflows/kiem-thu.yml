@@ -142,6 +142,10 @@ jobs:
       - name: Tự kiểm trình chạy unittest chặt
         run: python -I cong-cu/chay_unittest_chat.py cong-cu "test_chay_unittest_chat.py"
 
+      - name: Hồi quy dọn tạm (thành công, lỗi setup, lỗi test, song song, junction)
+        shell: bash
+        run: python -I cong-cu/kiem-don-tam.py --bash "$(command -v bash)"
+
       - name: Kiểm nhanh ca cố ý sai Key API
         run: python -I cong-cu/thu-ca-sai-key-api.py --kiem-doan
 
