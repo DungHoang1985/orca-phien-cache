@@ -91,6 +91,16 @@
  "p10-1: bỏ qua dấu phiên bản rời lượt 1": [
   "lượt 3 (A2): dữ liệu định dạng lượt 1 (dấu rời keyApi.phienBanChuoi = 2, chưa có pb) → GIỮ chuỗi anh đã cắt; lưu chuỗi khác chuyển dấu vào pb cùng lần ghi; mở lại vẫn giữ"
  ],
+ "p10-9: đường dẫn link tách đoạn trước khi giải mã": [
+  "B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận",
+  "B4 (xác nhận hẹp PR #8): thêm nhà với link đường dẫn mang bí mật → không lưu; link cũ như vậy trong storage → bảng không hiện"
+ ],
+ "p10-10: đường dẫn link chỉ giải mã một lần": [
+  "B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận"
+ ],
+ "p10-11: đường dẫn link giữ ký tự thừa quanh tên đoạn": [
+  "B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu phân cách, ngắn, mã hóa %) → từ chối; trang quản lý key thường gặp vẫn nhận"
+ ],
  "p10-2: đọc dấu phiên bản lỗi coi như chưa có": [
   "lượt 3 (A2): đọc dấu rời lượt 1 LỖI → không nâng (giữ lựa chọn), chuoi.dat từ chối thay vì đoán"
  ],

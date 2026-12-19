@@ -523,7 +523,19 @@ test('B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu ph
     'https://nha.com/%74oken/demo-only-value',
     'https://nha.com/k/gsk_abc',
     'https://nha.com/k/sk-or-v1-abc',
-    'https://nha.com/k/a1b2c3d4-e5f6-a7b8-c9d0'
+    'https://nha.com/k/a1b2c3d4-e5f6-a7b8-c9d0',
+    // Phản biện lượt 3: dấu phân cách nằm trong mã %, mã hóa hai lần, mã % hỏng kèm theo, ký tự thừa quanh tên.
+    'https://example.org/key%2Fdemo-only-value',
+    'https://example.org/token%2Fdemo-only-value',
+    'https://example.org/key%5Cdemo-only-value',
+    'https://example.org/key%252Fdemo-only-value',
+    'https://example.org/key%2Fdemo-only-value%FF',
+    'https://example.org/key;demo-only-value',
+    'https://example.org/x%3Ftoken=demo-only',
+    'https://example.org/key%20/demo-only-value',
+    'https://example.org/%20key/demo-only-value',
+    'https://example.org/key./demo-only-value',
+    'https://example.org/k/%20gsk_abc'
   ])
     assert.deepEqual(kiemLinkKhac(l), { ok: false, ma: 'link_co_bi_mat' }, l)
   for (const l of ['https://nha.com/settings/api-keys', 'https://nha.com/api-keys/create', 'https://nha.com/keys', 'https://console.nha.com/dashboard/keys/new', 'https://nha.com/tokens', 'https://console.cloud.google.com/apis/credentials/wizard', 'https://nha.com/projects/my-project-2024-production', 'https://nha.com/session/login', 'https://nha.com/docs/code/quickstart'])
@@ -531,7 +543,7 @@ test('B4 (xác nhận hẹp PR #8): đường dẫn mang bí mật (có dấu ph
 })
 
 test('B4 (xác nhận hẹp PR #8): thêm nhà với link đường dẫn mang bí mật → không lưu; link cũ như vậy trong storage → bảng không hiện', async () => {
-  for (const bad of ['https://nha.com/token/demo-only-value', 'https://example.org/key/demo-only-value']) {
+  for (const bad of ['https://nha.com/token/demo-only-value', 'https://example.org/key/demo-only-value', 'https://example.org/key%2Fdemo-only-value']) {
     const host = hostMoi({ [KHOA_NHA_KHAC]: [{ id: ID_TOT, ten: 'Tot', baseUrl: URL_TOT, linkKey: bad, daXacNhan: false }] })
     const w = await dungWorker(host)
     assert.deepEqual(await w.request('nha.them', { ten: 'Moi', baseUrl: 'https://api.moi.com/v1', linkKey: bad }, KEY_PANEL), { ok: false, ma: 'link_co_bi_mat' }, bad)

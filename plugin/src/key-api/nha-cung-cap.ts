@@ -236,12 +236,11 @@ export function kiemBaseKhac(s: unknown): { ok: true; url: string; host: string 
   return { ok: true, url: `https://${host}${p}`, host }
 }
 
-const safeDecode = (x: string) => {
-  try {
-    return decodeURIComponent(x)
-  } catch {
-    return x
-  }
+/** Giải mã `%XX` từng byte, lặp đến khi không đổi (`%252F` → `/`). Không bao giờ bỏ cuộc: một mã `%` hỏng ở cuối không
+ *  che được phần còn lại (`decodeURIComponent` thì ném lỗi cho cả chuỗi). Chỉ để SOI, không để dựng lại URL. */
+const giaiMaDeSoi = (x: string): string => {
+  const y = x.replace(/%([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+  return y === x ? y : giaiMaDeSoi(y)
 }
 /** Tên tham số hay mang bí mật (link dán nhầm từ trang đã đăng nhập: `?token=…`, `#access_token=…`). */
 const THAM_SO_BI_MAT = /(?:^|[_-])(?:key|apikey|api_key|token|secret|sig|signature|auth|password|pass|pwd|code|session|sid|jwt|bearer|credential)s?$/i
@@ -251,11 +250,15 @@ const TEN_DOAN_BI_MAT = /^(?:access[_-]?token|refresh[_-]?token|auth[_-]?token|t
 /** Tiền tố công khai của key (các nhà trong danh mục và dịch vụ không hỗ trợ): đoạn đường dẫn mở đầu bằng nó là key dán nhầm. */
 const TIEN_TO_KEY = /^(?:sk-|gsk_|nvapi-|AIza|csk-|ghp_|gho_|github_pat_|hf_|xai-)/
 /** Đường dẫn của link lấy key có mang bí mật (xác nhận hẹp PR #8, B4: `/token/demo-only-value` từng được lưu nguyên):
- *  sau giải mã, (1) đoạn tên bí mật có đoạn khác theo sau; (2) đoạn `tên=giá trị` / `tên:giá trị` với tên bí mật;
+ *  giải mã HẾT rồi mới tách đoạn (`/key%2F<giá trị>` từng lọt — phản biện lượt 3), tách ở `/ \\ ; ? # &`, bỏ ký tự
+ *  không phải chữ/số ở hai đầu đoạn (`key.`, `%20key`); trên các đoạn đó, (1) đoạn tên bí mật có đoạn khác theo sau; (2) đoạn `tên=giá trị` / `tên:giá trị` với tên bí mật;
  *  (3) đoạn mở đầu bằng tiền tố key đã biết; (4) đoạn ≥ 16 ký tự có một cụm chữ-số liền ≥ 8 ký tự trộn cả chữ lẫn số (token có dấu phân cách; tên
  *  dự án kiểu `my-project-2024-production` không bị chặn). Trang thật như `/apis/credentials/wizard` không bị chặn. */
 export function duongDanCoBiMat(pathname: string): boolean {
-  const doan = pathname.split('/').map(safeDecode).filter((x) => x !== '')
+  const doan = giaiMaDeSoi(pathname)
+    .split(/[/\\;?#&]/)
+    .map((x) => x.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, ''))
+    .filter((x) => x !== '')
   return doan.some((d, i) => {
     if (TEN_DOAN_BI_MAT.test(d) && i < doan.length - 1) return true
     const m = /^([^=:]+)[=:](.+)$/.exec(d)
@@ -280,7 +283,7 @@ export function kiemLinkKhac(s: unknown): { ok: true; url: string; boBot?: boole
   const thamSo = [...u.searchParams.keys(), ...new URLSearchParams(u.hash.replace(/^#\/?/, '').replace(/^[^?=&]*\?/, '')).keys()]
   if (thamSo.some((k) => THAM_SO_BI_MAT.test(k))) return { ok: false, ma: 'link_co_bi_mat' }
   // Đoạn chữ/số liền dài (≥ 24) ở bất cứ đâu trong link: giống token, không lưu.
-  if (/[A-Za-z0-9]{24,}/.test(safeDecode(u.pathname + u.search + u.hash))) return { ok: false, ma: 'link_co_bi_mat' }
+  if (/[A-Za-z0-9]{24,}/.test(giaiMaDeSoi(u.pathname + u.search + u.hash))) return { ok: false, ma: 'link_co_bi_mat' }
   if (duongDanCoBiMat(u.pathname)) return { ok: false, ma: 'link_co_bi_mat' }
   const boBot = !!(u.search || u.hash)
   return { ok: true, url: `${u.origin}${u.pathname}`, ...(boBot ? { boBot } : {}) }

@@ -5,6 +5,19 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 13:16 — PR #8 lượt 3 HOÀN TẤT (task_2f7f013ad973)
+Viết 19/12/2026 13:16 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/DungHoang1985/key-api-vong-tiep-2`, `gh pr view 8`) trước khi làm tiếp.
+- Kiểm lại trên 9a69cec (sau đổi CRLF): plugin 365/365, key-api 249/249, tsc sạch, `test_goi_cong.py` 19/19, `test_vong1.py` 6/6.
+- Phản biện chỉ đọc (Opus) diff `c2e7498..9a69cec`: không NẶNG, 1 VỪA, 4 NHẸ.
+  - VỪA (đã sửa): `/key%2F<giá trị>`, `/token%2F…` vẫn được lưu vì `duongDanCoBiMat` tách đoạn trước khi giải mã. Nay giải mã từng byte đến hết rồi mới tách và bỏ ký tự thừa hai đầu đoạn. Ca p10-9…11 và p10-3, p9-17 trượt đúng. Sau sửa: plugin 365/365, key-api 249/249, tsc sạch; `--kiem-doan` 257 ca, 103 có tên, nợ 150.
+- **4 NHẸ để lại, chưa sửa** (ngoài phạm vi NẶNG/VỪA):
+  1. Link có đoạn `key` đứng trước đoạn khác bị từ chối cả trang thật kiểu `/key/create`.
+  2. Khoảng ngày khuyến mại dùng dấu nối khác (`→`, `/`, `~`, `..`, «đến hết», «đến ngày», ngày cuối kèm `T…`) vẫn lấy ngày đầu; từ khóa mốc bắt đầu che hạn tuyệt đối (`from A to B`, `until B … after A`).
+  3. Danh sách nợ chỉ đếm so với trần: sửa tay `ca-sai-no.json` (trả một nợ rồi chèn một ca mới chưa tên) vẫn đạt; tên mong đợi không có thật chỉ bị bắt khi chạy ca.
+  4. Sau `nha.xoa` mà đọc lại xác nhận lỗi, bảng hiện câu `cho_xac_minh` thay cho «Đã xóa nhà».
+- Chưa làm: gắn tên cho 150 ca nợ (không bắt buộc lượt này).
+- Kỹ năng nên gọi: orchestration, security-and-hardening, test-driven-development.
+
 ## BÀN GIAO 19/12/2026 (tối) — PR #8 lượt 3 (task_9c66c26a602a), DỪNG vì phiên vượt 400K token
 Viết tối 19/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log origin/DungHoang1985/key-api-vong-tiep-2`, `gh pr view 8`, `python -I cong-cu/thu-ca-sai-key-api.py --kiem-doan`) trước khi làm tiếp.
 - Đã sửa theo xác nhận hẹp lượt 2 của Codex (`giao-viec/kq-xac-nhan-hep-2-key-api-pr8.md`):
