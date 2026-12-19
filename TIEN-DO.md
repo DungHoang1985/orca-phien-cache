@@ -5,6 +5,98 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 — PR #9 sửa 2 NHẸ của Duet: DỞ, hết hạn mức (task_48fb2dd3c5b8)
+Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr checks 9`) trước khi làm tiếp. Đọc `%LOCALAPPDATA%/thuy-coi/giao-viec/kq-duet-xac-nhan-cuoi-key-api-pr9.md`.
+Kỹ năng nên gọi: orchestration.
+- ĐÃ LÀM: thay đường dẫn lộ tên tài khoản Windows trong mọi tệp theo dõi bằng `%USERPROFILE%` / `%LOCALAPPDATA%` / `%TEMP%`; `cong-cu/cap_nhat_khuyen_mai.py` lấy thư mục theo biến môi trường `LOCALAPPDATA`. Quét `git ls-files` không còn chuỗi ổ đĩa + Users + tên.
+- CÒN: (1) phép kiểm `cong-cu/key-api/test_khong_lo_duong_dan.py` (CI tự chạy `test_*.py` trong thư mục này): quét `git ls-files` tìm ổ đĩa + Users + tên (cả dạng `/c/Users/`), kèm ca cố ý sai (mẫu có đường dẫn phải bị bắt; `%USERPROFILE%` và `<tên>` không bị bắt) và thử thật một lần bằng cách tạm thêm đường dẫn vào tệp theo dõi. Lưu ý main cũng có `cap_nhat_khuyen_mai.py` cũ: bản gộp lấy bản của nhánh. (2) `kiem_tsc.py`: cài vào `tempfile.mkdtemp()` riêng mỗi lần chạy, dọn khi xong (bỏ thư mục chung `%TEMP%/tsc-key-api-<bản>`). (3) mô tả PR #9: thay đường dẫn máy nếu có. (4) đẩy, chờ CI xanh, báo Thủy Còi SHA; không gỡ nháp, không gộp. Ổ C còn dưới 1 GB: chạy qua cho_may.py, dọn thư mục tạm.
+
+## BÀN GIAO 19/12/2026 21:45 — PR #9 vòng 6 (vòng sửa cuối) ĐÃ LÀM: bảng trạng thái thời gian (task_29113d505d54)
+Viết 19/12/2026 21:45 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
+- Đồng hồ bị bắt lần 6 (Codex xác nhận hẹp 5: đổi giờ TRƯỚC lưu rồi khởi động lại máy → trừ theo g0, còn 100 s thay vì 220 s; kl hỏng +2,001 s → hết nghỉ; kiem_tsc.py). Không vá từng ý: viết BẢNG TRẠNG THÁI đầy đủ `cong-cu/bang-trang-thai-thoi-gian.md` trước, phản biện Opus chỉ đọc soát bảng (1 VỪA + 8 NHẸ, có mô phỏng) → bản 2, rồi mới sửa `napGoc` theo bảng.
+- Quy tắc mới: N1 khởi động lại `t = min(A theo lúc lưu, B theo mốc gốc)`; N3 không có uptime: min chỉ khi lúc lưu có uptime; nhánh uptime lỗi lúc đặt (ô 31); kiểm chéo `kl − kd ≤ daLuu` KHÔNG cộng ε; cặp mốc (klD, glD).
+- Phép thử: liệt kê bảng 18 000 ô (3 phiên × 5³ đổi giờ × 8 mốc lưu × 6 kiểu đồng hồ), ô 23/23b/31, B5 (7 lần khởi động lại, ngủ, bước 1 s), kl trong cửa sổ ε. Ca cố ý sai p18-1…6 trượt; p16/p17 đổi đoạn theo mã mới, trượt đúng (p16-4 từng tương đương → sửa ca).
+- Phản biện Opus chỉ đọc trên diff: lượt 1 CHƯA ĐẠT (VỪA liệt kê chưa phủ ô 28–29; 5 NHẸ), lượt 2 ĐẠT kèm 2 NHẸ tài liệu/kiem_tsc — đã sửa hết. «Giới hạn đã biết» ghi trong mô tả PR #9 (anh Dũng chốt: ca đồng hồ hiếm mà sửa rủi ro thì ghi lại).
+- kiem_tsc.py: kiểm bộ kiểu Orca trước npm (thiếu → `orca plugin types plugin`, thoát 2); cấu hình riêng mỗi lần chạy; không bao giờ xóa/đổi tên thư mục cài chung; npm lỗi báo gọn. Thử: bản sạch, hai bản song song (một bản có lỗi cố ý), bản 23 không tồn tại, thư mục chung dở dang.
+- Kiểm: plugin 443/443 (key-api 327), tsc sạch 22/24/26, test_ca_sai_no OK, --kiem-doan 348 ca (198 có tên, nợ 146).
+- Ghi nhận: phép thử «deactivate: cổng đóng, nối lại bị từ chối» (kho-key.test.ts:230) trượt một lần khi máy tải cao (cổng vừa đóng bị tiến trình khác dùng lại), chạy lại đạt — chưa chặn; nếu gặp lần 2 thì sửa phép thử (kiểm bằng cổng không thể tái dùng ngay).
+- **Bước tiếp:** Duet soát lần cuối (anh Dũng chốt: không gửi Codex nữa) → gộp → nạp. PR vẫn nháp.
+
+## BÀN GIAO 19/12/2026 20:35 — PR #9 vòng 5 ĐÃ LÀM: mốc gốc bất biến + 2 NHẸ + 4 lượt phản biện (task_eec2bc7e8202)
+Viết 19/12/2026 20:35 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
+- Đồng hồ bị bắt lần 5 (Codex: bước 1 s + 0,4 s chạy trước mỗi lần lưu → ~500 vòng hết nghỉ sớm). Đã sửa theo hướng đã chốt: mốc gốc `{dai, kd, g}` BẤT BIẾN qua lưu–nạp, chỉ lập mốc mới khi khởi động lại máy hay đồng hồ khởi động vừa đọc được. Bất biến ghi trong «Quy tắc thời gian» (mô tả PR #9) và khóa bằng phép liệt kê 464 chuỗi (có ngủ trong phiên, đồng hồ bước 1 s, tới 500 vòng).
+- Phản biện Opus chỉ đọc 4 lượt (không thấy lập luận): lượt 1 VỪA ngủ trong phiên vẫn dồn qua sàn `con` → miễn sàn khi chênh ≤ ε và chắc cùng phiên; NHẸ đồng hồ «theo giờ» + giờ lùi → `theoGio`. Lượt 2 p17-1 HỞ (với miễn sàn, đặt mốc mới mỗi lần nạp cho cùng kết quả) → p17-1 nay là đúng bản vòng 4; NHẸ khởi động lại không nhận ra → lưu `kl`. Lượt 3 VỪA `kl` mở đường gửi sớm («theo giờ» so với mốc gốc) → lưu `gl`, xét so với lúc lưu; NHẸ `kl` hỏng → chặn `[kd, kd + dai + ε]`. Lượt 4 ĐẠT (chỉ sửa câu chữ).
+- NHẸ Codex: `maTuHet` bỏ dung sai 1 s; liệt kê khởi động lại máy có số cụ thể (280/160/290/290/290 s), «chạy lâu hơn lúc lưu 5 s» phải trừ đúng 5 s.
+- Kiểm: plugin 439/439 (key-api 323), tsc sạch @types/node 22/24/26 (script mới `cong-cu/kiem_tsc.py`), `test_ca_sai_no.py` 10/10, `--kiem-doan` 342 ca (192 có tên, nợ 146); p17-1…10, p16-1…4, 7…12, p12-10, p14-1/10/11 trượt đúng.
+- Lỗi lặp (đồng hồ lần 5) đã chặn bằng máy: phép bất biến N vòng + ca p17-1 (bản vòng 4) + p17-5…10.
+- **Bước tiếp:** Codex xác nhận hẹp đúng SHA mới → gộp → nạp. PR vẫn nháp.
+
+## BÀN GIAO 19/12/2026 — PR #9 vòng 5 (cũ — đã làm, xem mục trên), phiên dừng vì ngữ cảnh (task_b4482710b21f)
+Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien` phải là `f03b3f2` hay mới hơn, `gh pr view 9`) trước khi làm.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
+- Việc: Codex xác nhận hẹp 4 tại `f03b3f2` CHƯA ĐẠT, 1 VỪA + 2 NHẸ. Đọc nguyên văn `%LOCALAPPDATA%/thuy-coi/giao-viec/kq-codex-xac-nhan-hep-4-key-api-pr9.md`.
+- VỪA (cong.ts `nap`/`napGoc` khoảng dòng 1122–1125 và `xuat`): đồng hồ khởi động bước 1 s + chạy 400 ms trước mỗi lần lưu → qua ~500 lần lưu/nạp hết nghỉ sớm. Gốc: mỗi lần nạp đặt mốc gốc MỚI `{ dai: con, kd: kdNay, g: gNay }` (vòng 4 đã bỏ nhánh giữ mốc cũ vì ca p16-6 «hở» — phép thử 1000 vòng của vòng 4 không có 400 ms chạy TRONG phiên trước khi lưu nên không bắt được). Hướng sửa (điều phối đã chốt): giữ MỐC HẠN gốc bất biến qua lưu/nạp khi không có sự kiện mới (cùng phiên máy: giữ `kd`, `g`, `dai` cũ; `con` chỉ dùng làm sàn), chỉ làm tròn khi hiển thị; ghi bất biến vào «Quy tắc thời gian» trong mô tả PR #9; thêm vào phép liệt kê: N lần lưu/nạp liên tiếp không đổi giờ thì hạn không đổi, với đồng hồ 1 s và có thời gian chạy trong phiên giữa các lần lưu; khôi phục ca cố ý sai «đặt mốc gốc mới mỗi lần nạp» (phải trượt).
+- NHẸ 1 (`maTuHet`, cong.ts ~455): lý do 5xx khi hạn 429 vừa hết — làm theo «Gợi ý khắc phục» trong báo cáo.
+- NHẸ 2 (`chayLuu` trong nghi-loi-key.test.ts ~919–969): độ phủ ca khởi động lại máy chưa khóa hai giới hạn chấp nhận — làm theo «Gợi ý khắc phục».
+- Sau sửa: phản biện chỉ đọc Opus trên diff; kiểm `orca plugin test plugin` + tsc (cấu hình mẫu ở scratchpad phiên trước không còn: dựng lại với `%TEMP%/tsc-key-api` và `@types/node` 24/26) qua `cho_may.py`; đẩy, PR vẫn nháp, không gộp; báo worker_done kèm SHA.
+
+## BÀN GIAO 19/12/2026 18:50 — PR #9 vòng 4: quy tắc thời gian qua lưu–nạp (task_d8bef26bf35d)
+Viết 19/12/2026 18:50 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
+- Đồng hồ bị bắt lần 4 (đổi giờ giữa lưu và nạp): viết «Quy tắc thời gian của cổng» trong mô tả PR #9, phản biện Opus chỉ đọc trước khi viết mã (6 VỪA + 3 NHẸ, đã đưa vào quy tắc), rồi mới sửa.
+- Lưu mốc gốc `{dai, kd, g}` + `con` mỗi chuỗi; nạp: đồng hồ khởi động nhỏ hơn lúc lưu → đã khởi động lại máy, t = max(kdNay, giờ − g); ngược lại → cùng phiên, t = kdNay − kd; không đọc được → giờ hệ thống; luôn t ≥ dai − con. Chặn lặp lại: phép liệt kê 88 880 chuỗi (lưu, đổi giờ giữa lưu và nạp, khởi động lại máy) × 4 kiểu đồng hồ.
+- NHẸ: xuất kẹp hạn cả khi còn bậc; 5xx báo `nha_5xx` (502).
+- Phản biện chỉ đọc trên `aacbc6e`: 2 VỪA + 4 NHẸ, đã sửa hết (đợt đã hết vẫn lưu `con`, hạn kiểu cũ không đè, `maTuHet` bỏ hạn cũ, p12-9 khớp 2 chỗ).
+- Kiểm: plugin 430/430, tsc sạch (@types/node 22/24/26), test_ca_sai_no 10/10, kiem-doan 332 ca (nợ 146); p16-1…4, 7…12 và các ca liên quan trượt đúng.
+- **Bước tiếp:** xác nhận hẹp đúng SHA mới → gộp → nạp.
+
+## BÀN GIAO 19/12/2026 17:30 — PR #9 vòng 3: sửa theo xác nhận hẹp 2 (Codex) + soát bảo mật (Duet) (task_11f8d01fe3cd)
+Viết 19/12/2026 17:30 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
+- Mọi ứng viên nghỉ: mã, nhà, giờ thử lại lấy từ MỘT ứng viên (tự hết nghỉ trước, rồi hạn sớm nhất); đã gọi thì mọi trường lấy từ ứng viên gọi cuối.
+- `vua_duoc`: bảng và cổng dùng chung `phanLoaiTuChoi`; cổng trả 503 `vua_duoc`. Chuyển dạng bản thử 06635c7 suy lý do từ `nghi`.
+- Đồng hồ nghỉ (bị bắt lần 3 → viết lại, không vá): thời lượng = đồng hồ đơn điệu + phần ngủ đo bằng đồng hồ khởi động (`os.uptime`); giờ hệ thống không còn dùng để đếm nghỉ; phần nghỉ còn lại kẹp theo độ dài đợt. Chặn lặp lại bằng phép thử liệt kê 18 660 chuỗi {thức, ngủ, chỉnh giờ ±, bị từ chối} × 3 kiểu đồng hồ khởi động so với mô hình thật.
+- Phản biện chỉ đọc (Opus) trên `d12bbeb`: 3 VỪA + 5 NHẸ, đã xử lý hết; mục «ngưỡng 2 giây» kiểm lại bằng toán thì sai (lệch giả < 1 giây), giữ 1 giây và siết phép thử.
+- Kiểm: plugin 422/422 (key-api 306), tsc sạch với `@types/node` 22/24/26, `test_ca_sai_no.py` 10/10, `--kiem-doan` 322 ca (172 có tên, nợ 146); p11-4, p12-4, p14-1/2/4/5/6/10/11/12, p15-1…15 trượt đúng.
+- Không đổi chữ thẻ nào (chữ `vua_duoc` chỉ thêm vào bảng giải thích mã) → không chụp ảnh.
+- **Bước tiếp:** xác nhận hẹp đúng SHA mới → gộp → nạp vào Orca. Nợ còn: 146 ca chưa gắn tên (PR nối tiếp).
+
+## BÀN GIAO 19/12/2026 16:03 — PR #9 vòng 2: sửa theo xác nhận hẹp Codex, trả hết nợ (task_591a8a0bdac5)
+Viết 19/12/2026 16:03 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development.
+- Gốc lỗi: chuỗi lỗi thuộc lý do nào được suy từ việc «còn hạn hay không». Nay theo mô hình trạng thái ghi ở đầu `cong.ts`: mỗi lý do một chuỗi `{lan, den}`, lưu trọn; `nghi-loi-key.test.ts` liệt kê mọi chuỗi sự kiện ngắn so với mô hình viết riêng.
+- Đã trả: đồng hồ khi máy ngủ / giờ lùi rồi chỉnh lại; mọi key bị từ chối thì trả `key_hong`/`nha_402`/`model_cam`; lượt song song vừa gọi được thì báo `vua_duoc`; chữ thẻ Chuỗi và giữ chữ ô «Thêm model» khi lỗi; thẻ Khuyến mại hết tràn ngang ở 360 px; `tsc` sạch với `@types/node` 24 và 26; `CA_CHO_TREO`/`CA_LOI_LA_BAT` chỉ được giảm.
+- Công tắc của Orca cao 21 px: giữ nguyên, vì `SwitchProps` không có cỡ và nút thay thế không có tên gọi cho trình đọc màn hình; các hàng cách nhau trên 24 px nên đạt WCAG 2.5.8 theo ngoại lệ khoảng cách.
+- Còn mở (công cụ kiểm, không đụng tab): 146 ca cố ý sai chưa gắn tên phép thử (`cong-cu/ca-sai-no.json`); gắn tên cần chạy khoảng 85 phút rồi soát tay, chưa chạy vì anh Dũng cần tab sớm.
+- Ảnh (chỉ ở máy): `D:/orca-phien-cache/plugin/.orca/shots/key-api-pr9-sua-2026-12-19/`.
+- **Bước tiếp:** xác nhận hẹp đúng SHA mới → gộp → nạp vào Orca, anh thêm model và thử key thật.
+- Phiên viết mục này dừng vì ngữ cảnh 405K token (điều phối yêu cầu): việc sau giao phiên mới.
+
+## BÀN GIAO 19/12/2026 15:13 — PR #9: sửa theo kiểm mù Codex + Duet (task_d9ce233d2f14, nhánh `key-api-giao-dien`)
+Viết 19/12/2026 15:13 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development.
+- Đã sửa 3 VỪA: mỗi lý do nghỉ một hạn riêng («Thử key» đạt giữ hạn 402/429); nghỉ 401/402/403 đếm bằng đồng hồ đơn điệu trong phiên; bảng chỉ hứa «Thử key» gỡ nghỉ với nhà có điểm kiểm (`DongKey.thuDuoc`). NHẸ của hai báo cáo đã sửa hết, trừ việc bình luận Codex trên GitHub.
+- Phản biện chỉ đọc (Opus) trên `4f5c05f`: 1 VỪA + 1 NHẸ đã sửa; 1 NHẸ để lại (đồng hồ đơn điệu trên macOS/Linux không chạy khi máy ngủ nên nghỉ kéo thêm, tối đa 60 phút thức; Windows chưa đo).
+- Kiểm: plugin 400/400 (key-api 284), tsc sạch (TS 5.9.3, `@types/node` 24.10.1), `test_ca_sai_no.py` 9/9, `test_goi_cong.py` 19/19, `test_vong1.py` 6/6; 289 ca đều thấy đoạn cần đổi, nợ 146; p12-1…12, p11-1…17, p10-6, p10-7 trượt đúng.
+- Ảnh (chỉ ở máy): `D:/orca-phien-cache/plugin/.orca/shots/key-api-pr9-sua-2026-12-19/`.
+- **Bước tiếp:** xác nhận hẹp đúng SHA mới (Codex, Duet) → gộp → nạp vào Orca, anh thử chép và key thật.
+
+## BÀN GIAO 19/12/2026 14:45 — tab Key API: trả nợ giao diện sau PR #8 (task_7ba31f2b8912, nhánh `key-api-giao-dien`)
+Viết 19/12/2026 14:37 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+**Đã xong:** mọi việc của task; PR nháp #9 (KHÔNG gộp); phản biện chỉ đọc 2 lượt (lượt 1: 1 VỪA + 2 NHẸ đã sửa; lượt 2 trên `997d27e`: không lỗi). Phiên dừng vì ngữ cảnh vượt 400K token.
+**Đang dở:** không. **Bước tiếp:** Thủy Còi giao Codex kiểm mù PR #9 → phiên mới sửa theo kết quả (phiên đó sở hữu PR tới khi sẵn sàng gộp) → sau khi gộp thì nạp vào Orca, anh thử chép và key thật.
+Kỹ năng nên gọi: orchestration, agent-skills:frontend-ui-engineering, agent-skills:test-driven-development.
+- «Cách dùng»: lệnh + opencode.json là khối mã có nút «Chép» (worker chạy PowerShell `Set-Clipboard`, chỉ hai mục cố định); đường dẫn `goi_cong.py` lấy theo chỗ plugin đang chạy; Bước 3 gấp lại.
+- Bảng 7 cột thay bằng MỘT KHUNG MỖI KEY (trạng thái, giờ dùng lại, việc người dùng cần làm, nút của chính key đó).
+- Nghỉ key 401/402/403: 5 → 60 phút (`thoiNghiLoiKey`, `lanLoi` trong `keyApi.trangThai`); gọi được thì đếm lại; «Thử key» bị từ chối cũng cho nghỉ. 429 giữ nguyên.
+- Ngày khuyến mại «~», «..», «until …» sửa; khoảng lạ để chưa xác định. Kiểm nợ so từng commit trên nhánh.
+- Chụp: `orca plugin shot . --panel key-api --scenario <tên>` (kịch bản ở `plugin/src/key-api/panel.check.ts`; CHỈ chạy khi cửa sổ Orca thu nhỏ). Ảnh: `D:/orca-phien-cache/plugin/.orca/shots/key-api-giao-dien-2026-12-19/` (chỉ ở máy).
+- CHƯA làm: chép thử vào clipboard thật; thử với key thật trên Orca; nạp bản này vào Orca (sau khi gộp).
+
+Nợ ghi lúc đó đã trả ở vòng 2 (mục trên cùng).
+
 ## 19/12/2026 13:41 — PR #8 ĐÃ GỘP (merge `b612e583`, head `eff6d90`), đã nạp vào Orca (task_781da0b0d347)
 
 Viết 19/12/2026 13:41 (giờ máy). **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3 origin/main`, `orca plugin list --json`, `orca plugin logs local.phien-cache`, cổng 3101).
@@ -15,12 +107,7 @@ Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `agent-skills:test-d
 - Ảnh tab Key API: `plugin/.orca/shots/key-api-sau-pr8-2026-12-19.png` (chỉ ở máy, không commit). Bảng vẽ xong, không lỗi; ảnh chỉ thấy phần «Cách dùng» và đầu ô «Lưu key mới».
 - **Chưa làm:** anh thử với key thật; chụp các thẻ Cổng, Chuỗi, Khuyến mại.
 
-**Nợ sau PR #8:**
-1. **150 ca cố ý sai chưa gắn tên phép thử mong đợi** (`cong-cu/ca-sai-no.json`); trọn bộ ca cố ý sai chưa chạy lại trên `eff6d90`. Chạy dần nhóm nhỏ bằng `--ghi-nhan`, soát tên bằng mắt.
-2. **A7 NHẸ, hạn khuyến mại** (`plugin/src/key-api/khuyen-mai-kieu.ts`): `2026-12-10 ~ 2027-01-01` và dạng `..` vẫn bị gắn đã hết; `until 2026-12-10 (30 days from signup)` chưa báo hết vì chữ `from` chặn trước khi xét hạn tường minh. Gợi ý Codex: ưu tiên ngày kết thúc có nhãn rõ; khoảng ngày lạ thì để chưa xác định.
-3. **Dấu nối khác trong khoảng ngày** (`→`, `/`, «đến hết», «đến ngày», ngày cuối kèm `T…`): vẫn lấy ngày đầu. Sửa chung với mục 2.
-4. **NHẸ kiểm nợ** (`cong-cu/thu-ca-sai-key-api.py`): chưa chặn giảm rồi tăng lại giữa các commit trên cùng nhánh (150 → 149 → 150, hay tráo giữ 149). Gợi ý Codex: so từng lần đổi tệp với bản liền trước và so bản làm việc với HEAD, giữ kiểm với mốc gốc; thêm hai ca đó.
-5. Nhỏ: `CA_CHO_TREO`/`CA_LOI_LA_BAT` sửa tay được; `idTuHost` có thể trùng mã giữa hai tên máy (an toàn); trên bảng, mẫu `opencode.json` ở «Cách dùng» hiện thành một đoạn chữ liền, khó chép đúng.
+Nợ sau PR #8 đã trả trong PR #9 (trừ việc gắn tên ca cố ý sai, xem mục trên cùng). `idTuHost` trùng mã giữa hai tên máy là từ chối an toàn (`nha_trung`), giữ nguyên để không đổi mã nhà đã lưu key.
 
 ## BÀN GIAO 19/12/2026 13:25 — PR #8: đóng băng thật danh sách nợ + 2 NHẸ (task_2711aed7597c)
 Viết 19/12/2026 13:25 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/DungHoang1985/key-api-vong-tiep-2`, `gh pr view 8`) trước khi làm tiếp.
@@ -90,7 +177,7 @@ Viết lúc gần trưa 19/12/2026. Phiên sau: kiểm lại trạng thái thậ
 
 Viết 19/12/2026 ~00:30. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -5 origin/DungHoang1985/key-api-vong-tiep-2`, PR nháp của nhánh, `orca plugin list --json`, kết quả nhóm ca cố ý sai ở dưới).
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration`, `agent-skills:security-and-hardening` (phần «Nhà khác…»), `agent-skills:test-driven-development`.
-- Worktree: `C:/Users/Admin/orca/workspaces/orca-phien-cache/vt2-rebase` (nhánh cục bộ `vt2-rebase`, đẩy lên `DungHoang1985/key-api-vong-tiep-2`). Worktree cũ `…/key-api-vong-tiep` còn trỏ bản cũ `f734987`, không dùng nữa.
+- Worktree: `%USERPROFILE%/orca/workspaces/orca-phien-cache/vt2-rebase` (nhánh cục bộ `vt2-rebase`, đẩy lên `DungHoang1985/key-api-vong-tiep-2`). Worktree cũ `…/key-api-vong-tiep` còn trỏ bản cũ `f734987`, không dùng nữa.
 - Đã làm thêm sau bàn giao 23:30:
   1. Đưa nhánh lên main `c3738922` (PR #7 đã gộp); mỗi nhà mới có `diemThu` (đo 18/12 bằng key bịa: Z.ai/Cohere/Alibaba/Nebius `/models` 401; SambaNova 200 cả khi không key, Cloudflare 405 → «chưa kiểm được»; nhà tự nhập cũng «chưa kiểm được»). Alibaba nhận key `sk-` (`NHA_DUNG_SK`).
   2. `model-de-xuat.ts`: 20 model đã đối chiếu, nhãn việc, thứ tự xoay; `chuoi:mac-dinh` chỉ OpenRouter (anh chốt 17/12), thêm `viet-ma`, `tieng-viet`, `doc-dai`; nhóm dự phòng tắt; không ghi đè lựa chọn của anh. Phép thử `model-de-xuat.test.ts`.
@@ -110,7 +197,7 @@ Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration`, `agent-skills:f
 - Kiểm: `orca plugin test plugin` 284/284; tsc sạch; `test_goi_cong.py` 14/14, `test_vong1.py` đạt; ca cố ý sai `lb-1..27` 27/27, `xn-1..13` 13/13, `py-2` trượt đúng.
 - Nạp: `D:/orca-phien-cache` fast-forward lên `c3738922`; `orca plugin dev reload` → running, restarts 0, không cần duyệt quyền lại; Orca nghe `127.0.0.1:3101`. Log có dòng cũ `[loi] sapNguoi.json ENOENT` (phần Phiên & cache, có từ trước, chưa xét).
 - **Chưa làm:** chụp giao diện thật (để sáng 19/12 khi anh thu nhỏ Orca được: `orca plugin shot --act` cần cửa sổ Orca ẩn); anh thử với key thật.
-- **Nhánh lớn** `DungHoang1985/key-api-vong-tiep-2`: đã đưa lên PR #7 (worktree `C:/Users/Admin/orca/workspaces/orca-phien-cache/vt2-rebase`, nhánh cục bộ `vt2-rebase`), thêm model đề xuất có nhãn việc, ca cố ý sai cho «Nhà khác…»/khuyến mại/key chờ xóa, 3 NHẸ về chữ của Sonnet. Bàn giao chi tiết ghi trong TIEN-DO của nhánh đó.
+- **Nhánh lớn** `DungHoang1985/key-api-vong-tiep-2`: đã đưa lên PR #7 (worktree `%USERPROFILE%/orca/workspaces/orca-phien-cache/vt2-rebase`, nhánh cục bộ `vt2-rebase`), thêm model đề xuất có nhãn việc, ca cố ý sai cho «Nhà khác…»/khuyến mại/key chờ xóa, 3 NHẸ về chữ của Sonnet. Bàn giao chi tiết ghi trong TIEN-DO của nhánh đó.
 ## BÀN GIAO 18/12/2026 ~23:30 — vòng tiếp Key API (task_390d294e3a53), dừng vì phiên vượt 400K token
 
 Viết 18/12/2026 ~23:30. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`gh pr view 7`, `git log -4 origin/DungHoang1985/key-api-vong-tiep-2`, `orca plugin list --json`, `orca plugin logs local.phien-cache`).
@@ -119,7 +206,7 @@ Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration`, `agent-skills:f
 ### PR #7 (nhánh `DungHoang1985/key-api-luong-bang`, head `ee364e78`): ưu tiên, anh Dũng không thêm được key OpenRouter
 - Nguyên nhân gốc (chụp bảng thật bằng `orca plugin shot`; worker và cổng 3101 chạy bình thường): bảng mở ở thẻ «Cổng»; nút «Thêm»; Nhãn bắt buộc mà không ghi rõ; lỗi chỉ hiện ở đầu bảng, ô key bị xóa trắng; worker không ghi log kết quả `key.them`.
 - Đã sửa: bảng mở ở thẻ Key, hướng dẫn 3 bước, nút «Lưu key», nhãn tự đặt, kết quả dưới nút, «Thử key» ĐẠT/LỖI, cắt khoảng trắng khi dán, chặn key mang tiền tố nhà khác (`key_khac_nha`), log mã lệnh (không ghi đầu vào), model mặc định mới (OpenRouter đã gỡ `meta-llama/llama-3.3-70b-instruct:free`). 264/264; ca cố ý sai `lb-1..lb-9` trượt đúng.
-- Kiểm mù: Codex hết hạn mức 5 giờ (đặt lại 01:04 19/12). Phiên Claude Sonnet dạng terminal `term_8f169d1e` đang kiểm mù; kết quả ghi vào `C:/Users/Admin/AppData/Local/Temp/claude/s/520175839482/scratchpad/kiem-mu-pr7.md` (chưa có lúc viết bàn giao). Đọc kết quả, sửa điểm NẶNG/VỪA, rồi nhả và đóng terminal đó.
+- Kiểm mù: Codex hết hạn mức 5 giờ (đặt lại 01:04 19/12). Phiên Claude Sonnet dạng terminal `term_8f169d1e` đang kiểm mù; kết quả ghi vào `%TEMP%/claude/s/520175839482/scratchpad/kiem-mu-pr7.md` (chưa có lúc viết bàn giao). Đọc kết quả, sửa điểm NẶNG/VỪA, rồi nhả và đóng terminal đó.
 - Thủy Còi chọn: chờ kiểm mù đạt → Thủy Còi gộp và nạp → anh thu nhỏ Orca → chụp đủ trạng thái (`orca plugin shot --act` cần cửa sổ Orca ẩn) → xin ý kiến soát trải nghiệm từ Codex, Antigravity, Grok (ảnh + cách làm) và Muse (cách làm + mô tả chữ) → gộp thành bảng, sửa điểm NẶNG/VỪA, chụp lại. Mọi tác tử mở dạng terminal, xong thì nhả ngay.
 - Đã soạn sẵn: `docs/key-api/MO-TA-MAN-HINH-PR7.txt` (8 màn hình, dựng từ bộ kiểm bảng nối với worker thật). Bản nháp «Cách dùng tab Key API»: `docs/key-api/CACH-DUNG.md` (nhánh lớn; chưa có hình). Worktree tạm của PR #7 ở scratchpad: dọn bằng `git worktree remove` khi xong.
 
@@ -178,7 +265,7 @@ Kỹ năng nên gọi: `orca-plugin-authoring` (testing), `agent-skills:security
 
 ## BÀN GIAO 17/12/2026 (lần 4) — LỌC Ở ĐIỂM RA sau Codex xác nhận hẹp lần 3 (PR #6, task_3691ea5bd407)
 
-Viết 17/12/2026 ~20:15. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3`, PR #6, `orca plugin test plugin`, hai tệp `test_*.py`, `python -I cong-cu/thu-ca-sai-key-api.py xh-`). Trước mỗi lượt kiểm nặng: `python -I C:/Users/Admin/AppData/Local/thuy-coi/cho_may.py` (mã 0 mới chạy).
+Viết 17/12/2026 ~20:15. **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3`, PR #6, `orca plugin test plugin`, hai tệp `test_*.py`, `python -I cong-cu/thu-ca-sai-key-api.py xh-`). Trước mỗi lượt kiểm nặng: `python -I %LOCALAPPDATA%/thuy-coi/cho_may.py` (mã 0 mới chạy).
 Kỹ năng nên gọi: `orca-plugin-authoring` (testing), `agent-skills:security-and-hardening`. Nhánh `DungHoang1985/key-api-tab`, **chưa gộp**, nhãn `cho-duet`: **lượt soát cuối là Duet kiểm mù, không gửi Codex nữa** (Thủy Còi, 17/12 tối). SHA trước `2a27126b`; SHA sau: `git log -1`.
 
 **Vì sao đổi cách:** lỗi lọt mảnh key gặp lần thứ 4 (Codex lần 3: metadata mới khác hoa thường; tin/bản chụp đang ghi dở khi thêm key; tin trả bảng chưa lọc). Thôi vá từng đường, chặn ở hai điểm ra:

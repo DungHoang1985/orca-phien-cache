@@ -5,7 +5,7 @@ Giao: 15/12/2026. Anh Dũng không lập trình. Trả lời tiếng Việt, k�
 ## Đọc trước
 1. `D:\orca-phien-cache\KIEN-TRUC-VA-KE-HOACH.md`, đọc cả mục 9 (phản biện) và mục 10 (anh đã quyết 1B, 2A, 3A).
 2. Kỹ năng Orca: `orca skills get orca-plugin-authoring`, cùng các tài liệu tham chiếu khi cần.
-3. Lõi logic để chuyển sang: `C:\Users\Admin\.claude\mods\phien-cache\BAN-GIAO.md` và `hooks\*.ts`. **Chỉ đọc**, không sửa thư mục đó.
+3. Lõi logic để chuyển sang: `%USERPROFILE%\.claude\mods\phien-cache\BAN-GIAO.md` và `hooks\*.ts`. **Chỉ đọc**, không sửa thư mục đó.
 
 ## Việc lần này: chỉ GĐ0, rồi dừng
 - Làm GĐ0 (a)–(d) đúng như kế hoạch, trên bản nạp thật chứ không chỉ chạy `plugin test`.

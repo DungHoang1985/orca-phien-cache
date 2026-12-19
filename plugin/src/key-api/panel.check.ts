@@ -1,0 +1,97 @@
+// Kịch bản cho `orca plugin check` và `orca plugin shot --scenario` của tab Key API: dữ liệu tự dựng, key che giả,
+// không đụng kho key, storage hay worker thật. Giờ tính theo lúc chạy để «dùng lại lúc …» có nghĩa.
+import { defineCheck } from 'orca/testing'
+import type { DongKey, NhaBang, TrangThaiCong } from './giao-thuc'
+import { trangThaiLocRong } from './km-loc'
+
+const now = Date.now()
+
+const cong: TrangThaiCong = {
+  khoa: null,
+  dangNghe: true,
+  diaChi: '127.0.0.1:3101',
+  loi: null,
+  coToken: true,
+  congCaiDat: 3101,
+  goiCong: 'D:\\orca-phien-cache\\cong-cu\\key-api\\goi_cong.py',
+  luotHomNay: 12,
+  nganSach: { key: 500, nha: 1000, tong: 2000 },
+  conTong: 1988
+}
+
+const key = (id: string, them: Partial<DongKey>): DongKey => ({
+  id,
+  nha: 'openrouter',
+  nhan: 'openrouter 1',
+  che: '…7f3a',
+  bat: true,
+  them: now,
+  matKhoa: false,
+  phanTram: null,
+  so429: 0,
+  luot: 3,
+  maLoi: null,
+  nghiDen: null,
+  cham90: false,
+  nghiVi: null,
+  nghiModel: null,
+  thuDuoc: true,
+  khoaGui: null,
+  ...them
+})
+
+const keys: DongKey[] = [
+  key('a', { phanTram: 12 }),
+  key('b', { nha: 'groq', nhan: 'groq 1', che: '…Qz81', maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: now + 5 * 60_000 }),
+  key('c', { nha: 'mistral', nhan: 'mistral 1', che: '…m2Kd', maLoi: 'nha_402', nghiVi: 'nha_402', nghiDen: now + 20 * 60_000 }),
+  key('d', { nha: 'nvidia', nhan: 'nvidia 1', che: '…p4Lw', maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: now + 5 * 60_000, thuDuoc: false })
+]
+
+const nha = (id: string, ten: string, them: Partial<NhaBang> = {}): NhaBang =>
+  ({ id, ten, trungGian: false, linkKey: `https://${id}.ai/keys`, ghiChu: null, tuNhap: false, daXacNhan: true, host: `api.${id}.ai`, baseUrl: null, urlDaXacNhan: null, canTaiKhoan: false, ...them }) as NhaBang
+
+const chuoiDs = {
+  models: [
+    { dich: 'openrouter/z-ai/glm-5.3:free', bat: true },
+    { dich: 'groq/llama-3.3-70b-versatile', bat: true },
+    { dich: 'mistral/mistral-small-latest', bat: false }
+  ],
+  chuoi: { 'mac-dinh': { dich: ['openrouter/z-ai/glm-5.3:free', 'groq/llama-3.3-70b-versatile'], nhomDuPhong: ['openrouter', 'groq'] } },
+  nha: [nha('openrouter', 'OpenRouter', { trungGian: true, host: 'openrouter.ai' }), nha('groq', 'Groq'), nha('mistral', 'Mistral')],
+  loiNhaKhac: false
+}
+
+const tin = [{ id: 't1', nguon: 'rss', tieuDe: 'Nhà mới tặng tín dụng dùng thử', luc: now, link: 'https://www.youtube.com/shorts/x1', tenMien: ['vidu.example'], daXem: false }]
+
+const requests = (them: Record<string, unknown> = {}) =>
+  ({
+    'cong.trangThai': cong,
+    'key.ds': { khoa: null, keys },
+    'chuoi.ds': chuoiDs,
+    'km.ds': { bat: true, tin, loc: trangThaiLocRong() },
+    ...them
+  }) as any
+
+const the = (ten: string, moBuoc3 = false) => ({ plugin: { 'keyApi.theMoDau': ten, 'keyApi.moBuoc3': moBuoc3 } })
+
+export default defineCheck({
+  'key': { requests: requests() },
+  'key-buoc-3': { requests: requests(), persisted: the('key', true) },
+  'key-rong': {
+    requests: requests({
+      'key.ds': { khoa: null, keys: [] },
+      'cong.trangThai': { ...cong, dangNghe: false, diaChi: null, coToken: false, luotHomNay: 0, conTong: 2000 }
+    })
+  },
+  'key-loi-kho': {
+    requests: requests({
+      'key.ds': { khoa: 'khong_bao_ve', keys: [] },
+      'cong.trangThai': { ...cong, khoa: 'khong_bao_ve', dangNghe: false, diaChi: null, coToken: false }
+    })
+  },
+  'cong': { requests: requests(), persisted: the('cong') },
+  'cong-loi': { requests: requests({ 'cong.trangThai': { ...cong, dangNghe: false, diaChi: null, loi: 'cong_dang_ban' } }), persisted: the('cong') },
+  'chuoi': { requests: requests(), persisted: the('chuoi') },
+  'km': { requests: requests(), persisted: the('km') },
+  'km-tat': { requests: requests({ 'km.ds': { bat: false, tin: [], loc: trangThaiLocRong() } }), persisted: the('km') }
+})

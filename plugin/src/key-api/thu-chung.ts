@@ -95,6 +95,10 @@ export async function dungCong(o: {
   chuoi?: Record<string, Chuoi>
   cfg?: Partial<CauHinhCong>
   now?: () => number
+  /** Đồng hồ đơn điệu; không truyền thì đi cùng `now` giả. */
+  mono?: () => number
+  /** Đồng hồ khởi động (chạy cả lúc máy ngủ); mặc định = đồng hồ đơn điệu (máy không ngủ). */
+  khoiDong?: () => number
 }): Promise<BoThu> {
   const che = new BoChe()
   const token = { gia: tokenGia() as string | null }
@@ -113,7 +117,7 @@ export async function dungCong(o: {
     nganSach: () => nganSach
   }
   const goiRa = taoGoiRa(() => Object.values(o.baseUrl) as string[])
-  const cong = new Cong({ ...CAU_HINH_MAC_DINH, cong: 0, baseUrl: o.baseUrl, ...o.cfg }, nguon, goiRa, che, o.now ?? Date.now, (s) => logs.push(che.day(s)))
+  const cong = new Cong({ ...CAU_HINH_MAC_DINH, cong: 0, baseUrl: o.baseUrl, ...o.cfg }, nguon, goiRa, che, o.now ?? Date.now, (s) => logs.push(che.day(s)), undefined, o.mono ?? o.now, o.khoiDong ?? o.mono ?? o.now)
   await cong.nghe()
   const dong = async () => {
     DANG_MO.delete(dong)
@@ -154,7 +158,7 @@ export function guiTho(port: number, tho: string): Promise<string> {
   return new Promise((ok) => {
     const s = net.connect(port, '127.0.0.1', () => s.write(tho))
     const phan: Buffer[] = []
-    s.on('data', (d) => phan.push(d))
+    s.on('data', (d) => phan.push(d as Buffer))
     s.on('close', () => ok(Buffer.concat(phan).toString('utf8')))
     s.on('error', () => ok(Buffer.concat(phan).toString('utf8')))
     setTimeout(() => s.destroy(), 3000)

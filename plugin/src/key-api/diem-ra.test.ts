@@ -741,7 +741,7 @@ test('từ công khai: đủ mã lỗi cổng (MA_HTTP) và mọi tên trường
     await b.rq('km.kiem', {})
     await b.rq('km.kiem', {})
     await b.w.deactivate()
-    const DONG: Record<string, string[]> = { 'keyApi.models': [''], 'keyApi.chuoi': [''], 'keyApi.km.loc': ['tungChan', 'roi'], 'keyApi.km.chup': ['nha'], 'keyApi.trangThai': ['theoNha', 'keys', 'nghi', 'hanMucNhom'] }
+    const DONG: Record<string, string[]> = { 'keyApi.models': [''], 'keyApi.chuoi': [''], 'keyApi.km.loc': ['tungChan', 'roi'], 'keyApi.km.chup': ['nha'], 'keyApi.trangThai': ['theoNha', 'keys', 'nghi', 'hanMucNhom', 'lanLoi'] }
     const thieu = new Set<string>()
     const di = (v: unknown, duong: string, dong: string[]) => {
       if (Array.isArray(v)) return v.forEach((x) => di(x, duong, dong))

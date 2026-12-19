@@ -120,6 +120,7 @@ const MAU_DAU_VAO: Record<string, (k: string) => unknown> = {
   'chuoi.dat': (k) => ({ ten: k.slice(0, 20).toLowerCase(), dich: [`groq/${k}`], nhomDuPhong: null }),
   'model.dat': (k) => ({ dich: `groq/${k}`, bat: true }),
   'cong.trangThai': () => undefined,
+  'huongDan.chep': (k) => ({ muc: k }),
   'cong.doiToken': () => undefined,
   'cong.thuHoi': () => undefined,
   'cong.nganSach': () => ({ key: 1, nha: 1, tong: 1 }),
