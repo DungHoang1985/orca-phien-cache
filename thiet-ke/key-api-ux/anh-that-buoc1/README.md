@@ -11,4 +11,4 @@
 
 Key nằm trong kho bí mật của Orca; chỉ token nội bộ của cổng nằm trong Windows Credential Manager.
 
-**Trạng thái (19/12/2026):** ảnh chụp ở commit `19d7a4b`, CHƯA phản ánh chữ mới của các commit sau (huy hiệu «Chờ thử lại», dòng «Hôm nay đã dùng N lượt.» ở key xanh, câu tổng nhắc thiếu token, link dạng chữ cho nhà tự nhập). Cần chụp lại cả 8 ảnh khi anh Dũng thu nhỏ Orca, xem từng ảnh trước khi commit.
+**Trạng thái (19/12/2026 20:55):** chụp lại cả 8 ảnh ở commit `e7deab7` (huy hiệu «Chờ thử lại», «Hôm nay đã dùng N lượt.» ở key xanh, câu tổng mới). Đã xem từng ảnh: không còn chữ sai về nơi cất key, key lỗi không tô xanh, chỉ có khung plugin với dữ liệu giả. `key-rong-*` và `key-loi-kho-360` ra giống hệt bản cũ từng byte vì chữ của các cảnh đó không đổi.
