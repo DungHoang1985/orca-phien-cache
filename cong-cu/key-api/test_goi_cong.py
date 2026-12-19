@@ -14,6 +14,8 @@ import ctypes
 import ctypes.wintypes as wt
 import http.client
 import json
+import contextlib
+import io
 import os
 import secrets
 import shutil
@@ -334,6 +336,42 @@ class Diem6(unittest.TestCase):
     def test_chay_opencode_khong_co_lenh_bao_ro(self):
         with self.assertRaises(g.KhongTimThayLenh):
             g.chay_opencode(['khong-co-lenh-nay-xyz'], cong=self.port, cho_phep=self.cho_phep, lay_token=lambda: TOKEN)
+
+
+
+class TestCongTuCaiDat(unittest.TestCase):
+    """`--cong N` đi tới đúng chỗ gọi (kiểm mù PR #8, VỪA: lệnh luôn gọi 3101 dù Cài đặt đổi cổng)."""
+
+    def _bat(self, ten):
+        thay = {}
+        goc = getattr(g, ten)
+        setattr(g, ten, lambda *a, **k: thay.update(a=a, k=k) or (0 if ten == 'chay_opencode' else {'status': 200}))
+        self.addCleanup(setattr, g, ten, goc)
+        return thay
+
+    def test_opencode_nhan_cong_khac_mac_dinh(self):
+        thay = self._bat('chay_opencode')
+        self.assertEqual(g.main(['--cong', '4567', 'opencode', '--', 'opencode']), 0)
+        self.assertEqual(thay['k']['cong'], 4567)
+        self.assertEqual(thay['a'][0], ['opencode'])
+
+    def test_hoi_nhan_cong_khac_mac_dinh(self):
+        thay = self._bat('goi_model')
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(g.main(['--cong', '4567', 'hoi', 'chuoi:mac-dinh', 'x']), 0)
+        self.assertEqual(thay['k']['cong'], 4567)
+
+    def test_khong_co_cong_dung_3101(self):
+        thay = self._bat('chay_opencode')
+        g.main(['opencode', '--', 'opencode'])
+        self.assertEqual(thay['k']['cong'], 3101)
+
+    def test_cong_sai_dang_bao_loi(self):
+        thay = self._bat('chay_opencode')
+        for sai in (['--cong'], ['--cong', 'abc', 'opencode', '--', 'x'], ['--cong', '0', 'opencode', '--', 'x'], ['--cong', '70000', 'opencode', '--', 'x']):
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(g.main(sai), 2)
+        self.assertEqual(thay, {})
 
 
 if __name__ == '__main__':

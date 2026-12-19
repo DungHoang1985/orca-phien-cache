@@ -220,6 +220,8 @@ test('Duet 4: cổng chưa chạy → Bước 3 lấy số cổng trong Cài đ�
   })
   const s = JSON.stringify(panel.tree())
   assert.ok(s.includes('127.0.0.1:4567'))
+  // Lệnh OpenCode truyền đúng cổng theo Cài đặt (kiểm mù PR #8, VỪA): không để goi_cong.py tự gọi 3101.
+  assert.ok(s.includes('goi_cong.py --cong 4567 opencode -- opencode'), 'lệnh OpenCode không mang cổng theo Cài đặt')
   assert.equal(s.includes('3101'), false)
   assert.ok(s.includes('Chưa có token nội bộ'), 'không nói chưa có token')
 })

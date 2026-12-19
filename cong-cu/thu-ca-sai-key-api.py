@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -240,7 +241,10 @@ CA: list[tuple] = [
     ('lb-17: bắt nhầm key base64 có = đệm là tên biến', 'plugin', K + 'kho-key.ts', '[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]*\\s*=/', '[A-Za-z][A-Za-z0-9_]*\\s*=/'),
     ('lb-18: lưu key không tự tạo token nội bộ', 'plugin', K + 'worker-key.ts', '    if (!kho.coToken && kho.baoVe.ok) {', '    if (false) {'),
     ('lb-19: tạo token lỗi mà không báo', 'plugin', K + 'worker-key.ts', '      if (!t.ok) maToken = ', '      if (!t.ok) void '),
-    ('lb-20: Bước 3 không chỉ lệnh OpenCode', 'plugin', K + 'panel.tsx', 'goi_cong.py opencode -- opencode', 'goi_cong.py'),
+    ('p8-1: lệnh OpenCode bỏ số cổng', 'plugin', K + 'panel.tsx', 'goi_cong.py --cong ${soCong} opencode', 'goi_cong.py opencode'),
+    ('p8-2: goi_cong bỏ qua --cong', 'py', 'goi_cong.py', "        return chay_opencode(argv[argv.index('--') + 1:], cong=cong)", "        return chay_opencode(argv[argv.index('--') + 1:])"),
+    ('p8-3: goi_cong nhận cổng 0', 'py', 'goi_cong.py', 'not 1 <= int(argv[1]) <= 65535', 'not 0 <= int(argv[1]) <= 65535'),
+    ('lb-20: Bước 3 không chỉ lệnh OpenCode', 'plugin', K + 'panel.tsx', 'goi_cong.py --cong ${soCong} opencode -- opencode', 'goi_cong.py'),
     ('lb-21: lưu lỗi không nói ô key đã bị xóa', 'plugin', K + 'panel.tsx', ' Ô «Key» đã được xóa để key không nằm lại trên màn hình: dán lại key rồi bấm «Lưu key».', ''),
     ('lb-22: nút tắt không nói vì sao', 'plugin', K + 'panel.tsx', ' : !read(khoaNhap) ? <Text size="sm" muted>Nút «Lưu key» bật khi ô «Key» có chữ: dán key vào ô trên.</Text> : null}', ' : null}'),
     ('lb-23: nút «Lưu key» không tắt khi ô key trống', 'plugin', K + 'panel.tsx', 'disabled={!!k.khoa || !read(khoaNhap)}', 'disabled={!!k.khoa}'),
@@ -367,13 +371,56 @@ CA_HONG_MAU = [
 ]
 
 
+# Ca được phép QUÁ GIỜ (đúng bản chất: máy chủ không đóng thì tiến trình thử không thoát). Ca khác quá giờ = HỎNG,
+# không tính là phép kiểm bắt được lỗi (kiểm mù PR #8, VỪA: mọi chuỗi «TRƯỢT…» từng được coi là đạt).
+CA_CHO_TREO = {'dong() không đóng máy chủ'}
+
+BAT_DUNG, TREO_DUNG, HO, QUA_GIO, LOI_CONG_CU = 'bat_dung', 'treo_dung', 'ho', 'qua_gio', 'loi_cong_cu'
+# Lỗi nạp tệp thử (không phải khẳng định sai): ca không đo được gì.
+DAU_LOI_NAP = ('ERR_MODULE_NOT_FOUND', 'ERR_INVALID_TYPESCRIPT_SYNTAX', 'ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING', 'SyntaxError:', 'ModuleNotFoundError', 'ImportError')
+
+
+def phan_loai(loai: str, ma: int | None, ra: str) -> str:
+    """Kết quả một lần chạy phép thử trên bản đã đổi. `ma` None = quá giờ.
+    Chỉ BAT_DUNG khi bộ thử chạy xong, có tổng kết, và có ít nhất một phép thử trượt; lỗi nạp tệp hay không có
+    tổng kết (orca/node/python hỏng) là LOI_CONG_CU."""
+    if ma is None:
+        return QUA_GIO
+    if ma == 0:
+        return HO
+    if any(d in ra for d in DAU_LOI_NAP):
+        return LOI_CONG_CU
+    if loai == 'plugin':
+        m = re.search(r'^ℹ fail (\d+)\s*$', ra, re.M)
+        n = re.search(r'^ℹ tests (\d+)\s*$', ra, re.M)
+        return BAT_DUNG if m and n and int(m.group(1)) >= 1 and int(n.group(1)) >= int(m.group(1)) else LOI_CONG_CU
+    return BAT_DUNG if re.search(r'^FAILED \((failures|errors)=\d+', ra, re.M) else LOI_CONG_CU
+
+
+# Ca cố ý sai CỦA CHÍNH bộ phân loại: mỗi dòng (loại, mã, đầu ra, kết quả đúng).
+MAU_PHAN_LOAI = [
+    ('plugin', 1, 'ℹ tests 5\nℹ pass 4\nℹ fail 1\n', BAT_DUNG),
+    ('plugin', None, '', QUA_GIO),
+    ('plugin', 0, 'ℹ tests 5\nℹ fail 0\n', HO),
+    ('plugin', 1, 'orca: lệnh lỗi\n', LOI_CONG_CU),
+    ('plugin', 1, 'ℹ tests 1\nℹ fail 0\n', LOI_CONG_CU),
+    ('plugin', 1, "Error [ERR_MODULE_NOT_FOUND]: Cannot find module\nℹ tests 1\nℹ fail 1\n", LOI_CONG_CU),
+    ('py', 1, 'FAILED (failures=1)\n', BAT_DUNG),
+    ('py', 1, 'Traceback\nModuleNotFoundError: No module named x\n', LOI_CONG_CU),
+    ('py', 2, 'python: lỗi\n', LOI_CONG_CU),
+]
+
+
 def tu_kiem() -> list[str]:
-    """Phép kiểm nhanh tự kiểm: ca mẫu hỏng phải bị bắt, ca thật phải không ca nào hỏng."""
+    """Phép kiểm nhanh tự kiểm: ca mẫu hỏng phải bị bắt, ca thật phải không ca nào hỏng, bộ phân loại đúng mẫu."""
     loi = [f'phép kiểm nhanh BỎ SÓT ca mẫu: {c[0]}' for c in CA_HONG_MAU if not kiem_doan([c])]
+    loi += [f'phân loại SAI: {l}/{m}/{r!r} → {phan_loai(l, m, r)}, phải là {d}' for l, m, r, d in MAU_PHAN_LOAI if phan_loai(l, m, r) != d]
+    ten_ca = {c[0] for c in CA}
+    loi += [f'CA_CHO_TREO có tên không thuộc CA: {t}' for t in CA_CHO_TREO if t not in ten_ca]
     return loi + kiem_doan(CA)
 
 
-def chay(ca: tuple) -> str:
+def chay(ca: tuple) -> tuple[str, str]:
     ten, loai, tep, cu, moi = ca
     T = tempfile.mkdtemp(prefix='ca-sai-')
     try:
@@ -387,7 +434,7 @@ def chay(ca: tuple) -> str:
         s = doc_tep(p)
         ly_do = loi_doan(ca, s)
         if ly_do:
-            return f'CA HỎNG: {ten} ({ly_do})'
+            return LOI_CONG_CU, f'CA HỎNG: {ten} ({ly_do})'
         doi = cac_doan(ca)
         for c, m in doi:
             s = s.replace(c, m, 1)
@@ -401,21 +448,33 @@ def chay(ca: tuple) -> str:
             lenh = [orca, 'plugin', 'test', thu, '--json']
         else:
             lenh = None
-        if lenh is None:
-            # Chạy TỪNG tệp thử như script (`-m unittest` dưới `-I` không nhập được mô-đun, gặp 17/12/2026).
-            ma = 0
-            for tep_thu in ('test_goi_cong.py', 'test_vong1.py'):
-                ma = ma or chay_lenh([sys.executable, '-I', os.path.join(dich, tep_thu)], dich, 180)
-        else:
-            ma = chay_lenh(lenh, dich, 180)
-        if ma != 0 and ten.startswith('ĐỐI CHỨNG'):
-            with open(os.path.join(dich, '..', 'ra.txt'), 'rb') as f:
-                print(f.read().decode('utf-8', 'replace')[-3000:], flush=True)
-        return f'HỞ  : {ten} (phép kiểm vẫn đạt)' if ma == 0 else f'TRƯỢT đúng: {ten}'
-    except subprocess.TimeoutExpired:
-        # Phép thử không xong trong 180 giây thì không thể là ĐẠT; vẫn báo riêng để xem có rò máy chủ giả không
-        # (ca «dong() không đóng máy chủ» treo là đúng bản chất: máy chủ không đóng thì tiến trình không thoát).
-        return f'TRƯỢT (quá giờ): {ten}'
+        ra_txt = os.path.join(dich, '..', 'ra.txt')
+        doc_ra = lambda: open(ra_txt, 'rb').read().decode('utf-8', 'replace')
+        try:
+            if lenh is None:
+                # Chạy TỪNG tệp thử như script (`-m unittest` dưới `-I` không nhập được mô-đun, gặp 17/12/2026).
+                ma, ra = 0, ''
+                for tep_thu in ('test_goi_cong.py', 'test_vong1.py'):
+                    if ma == 0:
+                        ma = chay_lenh([sys.executable, '-I', os.path.join(dich, tep_thu)], dich, 180)
+                        ra = doc_ra()
+            else:
+                ma = chay_lenh(lenh, dich, 180)
+                ra = doc_ra()
+        except subprocess.TimeoutExpired:
+            ma, ra = None, ''
+        kq = phan_loai(loai, ma, ra)
+        if kq != HO and ten.startswith('ĐỐI CHỨNG'):
+            print(ra[-3000:], flush=True)
+        if kq == QUA_GIO and ten in CA_CHO_TREO:
+            kq = TREO_DUNG
+        return kq, {
+            BAT_DUNG: f'TRƯỢT đúng: {ten}',
+            TREO_DUNG: f'TRƯỢT (treo, đúng chủ ý ca): {ten}',
+            HO: f'HỞ  : {ten} (phép kiểm vẫn đạt)',
+            QUA_GIO: f'QUÁ GIỜ (không được phép, ca HỎNG): {ten}',
+            LOI_CONG_CU: f'LỖI CÔNG CỤ (không đo được, ca HỎNG): {ten}',
+        }[kq]
     finally:
         shutil.rmtree(T, ignore_errors=True)
 
@@ -458,16 +517,19 @@ def main() -> int:
     for dc in DOI_CHUNG:
         if not any(c[1] == dc[1] for c in ds):
             continue
-        kq = chay(dc)
-        if not kq.startswith('HỞ'):
-            print(f'ĐỐI CHỨNG HỎNG: {dc[0]} ({kq})', flush=True)
+        kq, chu = chay(dc)
+        if kq != HO:
+            print(f'ĐỐI CHỨNG HỎNG: {dc[0]} ({chu})', flush=True)
             return 1
         print(f'đối chứng đạt: {dc[0]}', flush=True)
+    dem: dict[str, int] = {}
     for ca in ds:
-        kq = chay(ca)
-        print(kq, flush=True)
-        if not kq.startswith('TRƯỢT'):
+        kq, chu = chay(ca)
+        print(chu, flush=True)
+        dem[kq] = dem.get(kq, 0) + 1
+        if kq not in (BAT_DUNG, TREO_DUNG):
             hong = 1
+    print('tổng: ' + ', '.join(f'{k} {v}' for k, v in sorted(dem.items())), flush=True)
     return hong
 
 

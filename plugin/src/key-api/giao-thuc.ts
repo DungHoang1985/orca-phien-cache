@@ -23,6 +23,8 @@ export type DongKey = {
   maLoi: string | null
   nghiDen: number | null
   cham90: boolean
+  /** Vì sao key KHÔNG được gửi đi (ghim trong kho bí mật lệch cấu hình); null: không bị khóa vì ghim. */
+  khoaGui: 'chua_ghim' | 'ghim_lech_nha' | 'nha_chua_xac_nhan' | 'url_doi' | null
 }
 /** `maToken`: chỉ ở `key.them` khi key đã lưu mà chưa tạo được token nội bộ cho cổng. */
 export type KetQua = { ok: boolean; ma?: string; maToken?: string }
@@ -38,6 +40,10 @@ export type NhaBang = {
   daXacNhan: boolean
   /** Tên máy sẽ nhận key. */
   host: string
+  /** Nhà tự nhập: URL đầy đủ sẽ nhận key (bảng gửi lại đúng chuỗi này khi xác nhận). Nhà có sẵn: null. */
+  baseUrl: string | null
+  /** Nhà tự nhập: URL anh đã xác nhận (kho bí mật); khác `baseUrl` = cấu hình đã đổi sau khi xác nhận. */
+  urlDaXacNhan: string | null
   /** Mỗi key cần mã tài khoản (Cloudflare). */
   canTaiKhoan: boolean
 }
@@ -64,9 +70,9 @@ declare module 'orca' {
     'key.gioiHan': { input: { id: string; gioiHanNgay: number | null }; output: KetQua }
     'key.bat': { input: { id: string; bat: boolean }; output: KetQua }
     'key.thu': { input: { id: string }; output: KetQua }
-    'chuoi.ds': { output: { models: { dich: string; bat: boolean }[]; chuoi: Record<string, ChuoiBang>; nha: NhaBang[] } }
+    'chuoi.ds': { output: { models: { dich: string; bat: boolean }[]; chuoi: Record<string, ChuoiBang>; nha: NhaBang[]; loiNhaKhac: boolean } }
     'nha.them': { input: { ten: string; baseUrl: string; linkKey?: string }; output: KetQua }
-    'nha.xacNhan': { input: { id: string }; output: KetQua }
+    'nha.xacNhan': { input: { id: string; url: string }; output: KetQua }
     'nha.xoa': { input: { id: string }; output: KetQua }
     'chuoi.dat': { input: { ten: string; dich: string[]; nhomDuPhong: string[] | null }; output: KetQua }
     'model.dat': { input: { dich: string; bat: boolean }; output: KetQua }

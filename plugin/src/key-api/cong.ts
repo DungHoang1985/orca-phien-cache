@@ -13,10 +13,10 @@ import { BoChe } from './che'
 import { DungLuot, LoiDinhDang } from './dung-lai'
 import { docThan, LoiGoiRa, type GoiRa } from './goi-ra'
 import { cham90, choThuTiep, docHanMuc, parseRetryAfterMs, parseStatedRetryMs, phanTramDung, quyetDinhNghi, RetryHintTracker, retryAfterSeconds, type CuaSo, type MaLoi, type PhamVi } from './loi'
-import { baseCua, nhaCua, tachDich, type IdNha } from './nha-cung-cap'
+import { gocGuiKey, nhaCua, tachDich, type GhimKey, type IdNha } from './nha-cung-cap'
 
 /** Key trong bộ nhớ worker (khóa đầy đủ chỉ ở đây, không bao giờ trả ra). */
-export type KeyCong = { id: string; nha: IdNha; khoa: string; bat: boolean; duAn?: string; gioiHanNgay?: number; taiKhoan?: string }
+export type KeyCong = { id: string; nha: IdNha; khoa: string; bat: boolean; duAn?: string; gioiHanNgay?: number; taiKhoan?: string; ghim?: GhimKey | null }
 export type Chuoi = { dich: string[]; nhomDuPhong: IdNha[] | null }
 
 export interface NguonCong {
@@ -411,9 +411,9 @@ export class Cong {
     })
   }
 
-  /** Gốc URL gửi key này (null: không được gửi). Phép thử ghi đè bằng `cfg.baseUrl` nhưng vẫn qua luật của baseCua. */
+  /** Gốc URL gửi key này (null: không được gửi). Phép thử ghi đè bằng `cfg.baseUrl` nhưng vẫn qua cổng gocGuiKey. */
   private gocCua(key: KeyCong): string | null {
-    const goc = baseCua(key.nha, key.taiKhoan)
+    const goc = gocGuiKey(key)
     return goc === null ? null : (this.cfg.baseUrl?.[key.nha] ?? goc)
   }
 

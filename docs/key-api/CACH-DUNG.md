@@ -30,11 +30,11 @@ Key chỉ nằm trong kho mật khẩu của Windows. Bảng chỉ hiện 4 ký 
 ## Bước 3: Dùng
 
 1. Mở thẻ **Cổng**:
-   - Dòng **Cổng** phải ghi «đang nghe 127.0.0.1:3101».
+   - Dòng **Cổng** phải ghi «đang nghe 127.0.0.1:<số cổng>» (mặc định 3101; đổi trong Cài đặt của plugin, mục «congKeyApi»).
    - Dòng **Token nội bộ** phải ghi «có». Nếu chưa có, bấm **Đổi token**.
 2. Trong OpenCode hay script, đặt:
-   - địa chỉ (base URL): `http://127.0.0.1:3101/v1`;
-   - khóa (API key): token nội bộ. Script Python đọc token bằng `cong-cu/key-api/goi_cong.py`, không cần chép tay.
+   - địa chỉ (base URL): `http://127.0.0.1:<số cổng>/v1` (số cổng ở thẻ **Cổng**);
+   - khóa (API key): token nội bộ. Script Python đọc token bằng `cong-cu/key-api/goi_cong.py`, không cần chép tay. Cổng khác 3101 thì thêm `--cong <số cổng>` ngay sau tên script, ví dụ `python goi_cong.py --cong 4567 opencode -- opencode` (Bước 3 trên bảng đã ghi sẵn đúng số).
 3. Chọn model theo một trong hai cách:
    - `chuoi:mac-dinh`: tự xoay các model đã xếp trong thẻ **Chuỗi**;
    - `nhà/model`, ví dụ `openrouter/nvidia/nemotron-3-ultra-550b-a55b:free`.

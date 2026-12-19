@@ -4,9 +4,16 @@
 //  2. luôn `redirect: 'manual'`; gặp 3xx/opaqueredirect thì ném `chuyen_huong`, không đi theo;
 //  3. header gửi đi dựng mới hoàn toàn: Content-Type, Accept và khóa của đúng nhà đó. Không chuyển
 //     token nội bộ, cookie hay bất kỳ header nào của khách.
+//  4. Đích là tên máy anh tự nhập («Nhà khác…»): tên miền công khai chưa đủ — DNS có thể trỏ về máy nội bộ. Kết nối
+//     tới đó đi qua `https.request` với `lookup` kiểm từng địa chỉ NGAY LÚC KẾT NỐI (dùng đúng địa chỉ đã kiểm, TLS vẫn
+//     kiểm chứng chỉ theo tên máy); có địa chỉ không công cộng → `ip_noi_bo`, không mở kết nối (kiểm mù PR #8, VỪA).
+import * as https from 'node:https'
+import * as dns from 'node:dns'
+import { isIP } from 'node:net'
+import { Readable } from 'node:stream'
 
 export class LoiGoiRa extends Error {
-  constructor(readonly ma: 'chuyen_huong' | 'dich_cam' | 'mang' | 'het_gio' | 'qua_lon') {
+  constructor(readonly ma: 'chuyen_huong' | 'dich_cam' | 'mang' | 'het_gio' | 'qua_lon' | 'ip_noi_bo') {
     super(ma)
   }
 }
@@ -52,17 +59,108 @@ export function trongDanhSach(url: string, dich: readonly string[]): boolean {
 
 export type GoiRa = (url: string, yc: YeuCauRa) => Promise<Response>
 
+/** IPv4 dạng chấm → 4 số; null nếu không phải. */
+function v4(ip: string): number[] | null {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip)
+  return m ? m.slice(1).map(Number) : null
+}
+/** Địa chỉ IP công cộng (định tuyến được trên Internet). Loopback, riêng, link-local, CGNAT, multicast, dành riêng,
+ *  tài liệu, IPv6 ULA/link-local, và IPv4 nhúng trong IPv6 (::ffff:, 64:ff9b::) xét theo IPv4 bên trong. */
+export function laIpCongKhai(ip: string): boolean {
+  const a = v4(ip)
+  if (a) {
+    const [x, y] = a
+    if (a.some((n) => n > 255)) return false
+    if (x === 0 || x === 10 || x === 127 || x >= 224) return false
+    if (x === 100 && y >= 64 && y <= 127) return false
+    if (x === 169 && y === 254) return false
+    if (x === 172 && y >= 16 && y <= 31) return false
+    if (x === 192 && (y === 168 || (y === 0 && (a[2] === 0 || a[2] === 2)))) return false
+    if (x === 198 && (y === 18 || y === 19 || (y === 51 && a[2] === 100))) return false
+    if (x === 203 && y === 0 && a[2] === 113) return false
+    return true
+  }
+  if (isIP(ip) !== 6) return false
+  const s = ip.toLowerCase().replace(/%.*$/, '')
+  const nhung = /^(?:::ffff:|64:ff9b::|::ffff:0:)(\d+\.\d+\.\d+\.\d+)$/.exec(s)
+  if (nhung) return laIpCongKhai(nhung[1])
+  // Dạng ::ffff:7f00:1 (IPv4 ánh xạ viết hex).
+  const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(s)
+  if (hex) {
+    const h = parseInt(hex[1], 16)
+    const l = parseInt(hex[2], 16)
+    return laIpCongKhai(`${h >> 8}.${h & 255}.${l >> 8}.${l & 255}`)
+  }
+  if (s === '::' || s === '::1') return false
+  const dau = parseInt(s.split(':')[0] || '0', 16)
+  if ((dau & 0xfe00) === 0xfc00) return false // fc00::/7
+  if ((dau & 0xffc0) === 0xfe80) return false // fe80::/10
+  if ((dau & 0xff00) === 0xff00) return false // ff00::/8
+  if (s.startsWith('2001:db8:') || s.startsWith('2001:0db8:')) return false
+  if (s.startsWith('64:ff9b:') || s.startsWith('::')) return false // NAT64 dạng khác, ::/96 cũ: không nhận
+  return true
+}
+
+type BoPhanGiai = (host: string, cb: (err: Error | null, ds: { address: string; family: number }[]) => void) => void
+const phanGiaiThat: BoPhanGiai = (host, cb) => dns.lookup(host, { all: true, verbatim: true }, (e, ds) => cb(e, (ds ?? []) as { address: string; family: number }[]))
+
+/** `lookup` cho `https.request`: phân giải, MỌI địa chỉ phải công cộng (một địa chỉ nội bộ là bỏ cả tên máy). */
+export function lookupCongKhai(phanGiai: BoPhanGiai = phanGiaiThat) {
+  return (host: string, opts: { all?: boolean; family?: number } | number, cb: (...a: any[]) => void) => {
+    const o = typeof opts === 'object' && opts ? opts : {}
+    phanGiai(host, (e, ds) => {
+      if (e) return cb(e)
+      const loc = ds.filter((d) => !o.family || d.family === o.family)
+      if (!loc.length || ds.some((d) => !laIpCongKhai(d.address))) {
+        const loi = Object.assign(new Error('ip_noi_bo'), { code: 'EIPNOIBO' })
+        return cb(loi)
+      }
+      if (o.all) return cb(null, loc)
+      cb(null, loc[0].address, loc[0].family)
+    })
+  }
+}
+
+/** Gọi qua `https.request` với lookup kiểm IP; trả `Response` như fetch (không theo chuyển hướng). */
+function goiKiemIp(url: string, init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal }, phanGiai?: BoPhanGiai): Promise<Response> {
+  return new Promise((ok, loi) => {
+    const req = https.request(url, { method: init.method, headers: init.headers, signal: init.signal, lookup: lookupCongKhai(phanGiai) as any, agent: false }, (res) => {
+      const h = new Headers()
+      for (const [k, v] of Object.entries(res.headers)) if (v !== undefined) h.set(k, Array.isArray(v) ? v.join(', ') : String(v))
+      const st = res.statusCode ?? 502
+      const coThan = !(st === 204 || st === 304 || st < 200)
+      if (!coThan) res.resume()
+      ok(new Response(coThan ? (Readable.toWeb(res) as unknown as ReadableStream) : null, { status: st < 200 ? 502 : st, headers: h }))
+    })
+    req.on('error', (e: Error & { code?: string }) => loi(e.code === 'EIPNOIBO' ? new LoiGoiRa('ip_noi_bo') : e))
+    req.end(init.body)
+  })
+}
+
+export type TuyChonGoiRa = {
+  /** URL này phải kiểm IP lúc kết nối (tên máy của nhà tự nhập). */
+  kiemIp?: (url: URL) => boolean
+  /** Chỉ phép thử: bộ phân giải giả. */
+  phanGiai?: BoPhanGiai
+}
+
 /** Dựng hàm gọi ra với danh sách đích lấy lúc gọi (công tắc tải tin có thể đổi). */
-export function taoGoiRa(dichChoPhep: () => readonly string[]): GoiRa {
+export function taoGoiRa(dichChoPhep: () => readonly string[], tcg: TuyChonGoiRa = {}): GoiRa {
   return async (url, yc) => {
     if (!trongDanhSach(url, dichChoPhep())) throw new LoiGoiRa('dich_cam')
     const headers: Record<string, string> = { Accept: yc.accept ?? 'application/json' }
     if (yc.than !== undefined) headers['Content-Type'] = 'application/json'
     if (yc.khoa) headers.Authorization = `Bearer ${yc.khoa}`
+    const method = yc.method ?? (yc.than !== undefined ? 'POST' : 'GET')
     let r: Response
     try {
+      const u = new URL(url)
+      if (tcg.kiemIp?.(u)) {
+        if (u.protocol !== 'https:') throw new LoiGoiRa('dich_cam')
+        r = await goiKiemIp(url, { method, headers, body: yc.than, signal: yc.signal }, tcg.phanGiai)
+      } else
       r = await fetch(url, {
-        method: yc.method ?? (yc.than !== undefined ? 'POST' : 'GET'),
+        method,
         headers,
         body: yc.than,
         redirect: 'manual',
@@ -71,6 +169,7 @@ export function taoGoiRa(dichChoPhep: () => readonly string[]): GoiRa {
         cache: 'no-store'
       } as RequestInit)
     } catch (e) {
+      if (e instanceof LoiGoiRa) throw e
       if (yc.signal?.aborted) throw new LoiGoiRa('het_gio')
       throw new LoiGoiRa('mang')
     }

@@ -4,8 +4,10 @@
 //
 // «Nhà khác» (tuNhap): key đi tới URL anh nhập, nên (1) chỉ nhận https, tên miền (không IP, không localhost), không
 // cổng, không chuỗi truy vấn, đường dẫn kết thúc bằng `/v1`; (2) KHÔNG gửi key nào tới nhà chưa được anh xác nhận
-// tên miền trên bảng (`daXacNhan`): cổng bỏ ứng viên, `key.thu` từ chối, danh sách đích của `goiRa` không có URL đó.
-// Cấu hình nhà (không có key) ở storage `keyApi.nhaKhac`; key vẫn chỉ ở kho bí mật.
+// URL trên bảng: cổng bỏ ứng viên, `key.thu` từ chối, danh sách đích của `goiRa` không có URL đó.
+// Cấu hình nhà (không có key) ở storage `keyApi.nhaKhac` — tệp thường, có thể bị khôi phục hay sửa tay. Vì vậy NGUỒN SỰ
+// THẬT của «được gửi key tới URL nào» nằm ở KHO BÍ MẬT (kiểm mù PR #8, NẶNG): `xacnhan.<idNha>` = URL anh đã xác nhận,
+// `ghim.<idKey>` = {nhà, URL} lúc lưu key. `gocGuiKey` so cả hai với cấu hình ngay trước mỗi lần gửi; lệch → không gửi.
 
 import { MODEL_DE_XUAT } from './model-de-xuat'
 
@@ -35,9 +37,14 @@ export type Nha = {
   ghiChu?: string
   /** Nhà anh tự nhập (không viết cứng trong mã). */
   tuNhap?: boolean
-  /** Nhà tự nhập: anh đã xác nhận tên miền nhận key. Nhà viết cứng luôn coi như đã xác nhận. */
+  /** Nhà tự nhập: URL trong cấu hình đúng bằng URL anh đã xác nhận (ghi ở kho bí mật). Nhà viết cứng luôn coi như đã xác nhận. */
   daXacNhan?: boolean
+  /** Nhà tự nhập: URL anh đã xác nhận (kho bí mật); khác `baseUrl` nghĩa là cấu hình đã đổi sau khi xác nhận. */
+  urlDaXacNhan?: string | null
 }
+
+/** Ghim của một key trong kho bí mật: nhà và (nhà tự nhập) URL chuẩn lúc lưu key. */
+export type GhimKey = { nha: string; url?: string }
 
 /** Mẫu mã tài khoản của Cloudflare (32 chữ số hex), thay vào `{taiKhoan}`. */
 export const MAU_TAI_KHOAN = /^[0-9a-f]{32}$/
@@ -136,14 +143,20 @@ export const laNha = (x: unknown): x is IdNha => laNhaCo(x) || (typeof x === 'st
 export const nhaCua = (id: unknown): Nha | null => (laNhaCo(id) ? NHA[id] : typeof id === 'string' && Object.prototype.hasOwnProperty.call(NHA_KHAC, id) ? NHA_KHAC[id] : null)
 /** Mọi nhà: có sẵn trước, tự nhập sau. */
 export const dsNhaDayDu = (): Nha[] => [...DS_NHA.map((n) => NHA[n]), ...Object.values(NHA_KHAC)]
-/** Thay danh sách nhà tự nhập (worker gọi sau mỗi lần nạp/ghi `keyApi.nhaKhac`). */
-export function datNhaKhac(ds: readonly NhaKhacLuu[]): void {
-  NHA_KHAC = Object.fromEntries(ds.map((n) => [n.id, { id: n.id, ten: n.ten, baseUrl: n.baseUrl, linkKey: n.linkKey, trungGian: false, tuNhap: true, daXacNhan: n.daXacNhan === true, diemThu: null }]))
+/** Thay danh sách nhà tự nhập (worker gọi sau mỗi lần nạp/ghi `keyApi.nhaKhac` hay xác nhận). `xacNhan`: URL anh đã
+ *  xác nhận cho từng nhà, ĐỌC TỪ KHO BÍ MẬT. Cờ `daXacNhan` trong storage không được dùng (giả được). */
+export function datNhaKhac(ds: readonly NhaKhacLuu[], xacNhan: Readonly<Record<string, string>> = {}): void {
+  NHA_KHAC = Object.fromEntries(
+    ds.map((n) => {
+      const xn = Object.prototype.hasOwnProperty.call(xacNhan, n.id) ? xacNhan[n.id] : null
+      return [n.id, { id: n.id, ten: n.ten, baseUrl: n.baseUrl, linkKey: n.linkKey, trungGian: false, tuNhap: true, daXacNhan: xn === n.baseUrl, urlDaXacNhan: xn, diemThu: null }]
+    })
+  )
 }
 
 /**
- * Gốc URL dùng cho một key; null khi KHÔNG được gửi key: nhà không có, nhà tự nhập chưa xác nhận, nhà cần mã tài
- * khoản mà key thiếu hay sai mẫu. Mọi chỗ gửi key (cổng, `key.thu`, danh sách đích) đi qua hàm này.
+ * Gốc URL theo CẤU HÌNH NHÀ; null khi nhà không có, nhà tự nhập chưa xác nhận (theo kho bí mật), nhà cần mã tài khoản
+ * mà thiếu hay sai mẫu. KHÔNG dùng hàm này để gửi key: gửi key chỉ qua `gocGuiKey` (có so ghim của key).
  */
 export function baseCua(id: IdNha, taiKhoan?: string): string | null {
   const n = nhaCua(id)
@@ -151,7 +164,36 @@ export function baseCua(id: IdNha, taiKhoan?: string): string | null {
   if (!n.baseUrl.includes(CHO_TAI_KHOAN)) return n.baseUrl
   return typeof taiKhoan === 'string' && MAU_TAI_KHOAN.test(taiKhoan) ? n.baseUrl.replace(CHO_TAI_KHOAN, taiKhoan) : null
 }
+
+/**
+ * CỔNG DUY NHẤT trước khi gửi một key (cổng nội bộ và «Thử key»). Gốc URL, hay null (không gửi) khi:
+ * - key không có ghim trong kho bí mật, hoặc ghim ghi nhà khác với `nha` của key (storage bị sửa: key nhà A đổi sang B);
+ * - nhà tự nhập: URL cấu hình khác URL anh đã xác nhận, hoặc khác URL ghim lúc lưu key (đổi host hay đường dẫn đều lệch);
+ * - các luật của `baseCua`.
+ */
+export function gocGuiKey(key: { nha: IdNha; taiKhoan?: string; ghim?: GhimKey | null }): string | null {
+  const g = key.ghim
+  if (!g || g.nha !== key.nha) return null
+  const goc = baseCua(key.nha, key.taiKhoan)
+  if (goc === null) return null
+  const n = nhaCua(key.nha)!
+  if (n.tuNhap && (typeof g.url !== 'string' || g.url !== n.baseUrl || n.urlDaXacNhan !== n.baseUrl)) return null
+  return goc
+}
+/** Vì sao key không được gửi (bảng hiện tại dòng key); null: gửi được hoặc lý do khác (thiếu mã tài khoản…). */
+export function lyDoKhoaGui(key: { nha: IdNha; ghim?: GhimKey | null }): 'chua_ghim' | 'ghim_lech_nha' | 'nha_chua_xac_nhan' | 'url_doi' | null {
+  const g = key.ghim
+  if (!g) return 'chua_ghim'
+  if (g.nha !== key.nha) return 'ghim_lech_nha'
+  const n = nhaCua(key.nha)
+  if (!n?.tuNhap) return null
+  if (!n.daXacNhan) return 'nha_chua_xac_nhan'
+  return g.url === n.baseUrl ? null : 'url_doi'
+}
 export const canTaiKhoan = (id: IdNha) => !!nhaCua(id)?.baseUrl.includes(CHO_TAI_KHOAN)
+
+/** URL thuộc tên máy của một nhà tự nhập: goiRa phải kiểm IP lúc kết nối (DNS có thể trỏ về máy nội bộ). */
+export const canKiemIp = (u: URL): boolean => Object.values(NHA_KHAC).some((n) => new URL(n.baseUrl).hostname === u.hostname.toLowerCase())
 
 /** Danh sách đích cho `goiRa`: gốc URL của mọi nhà ĐƯỢC gửi key (nhà cần mã tài khoản: phần trước mã). */
 export function dichNha(): string[] {
@@ -188,11 +230,25 @@ export function kiemBaseKhac(s: unknown): { ok: true; url: string; host: string 
   if (!MAU_TEN_MAY.test(host) || DUOI_NOI_BO.test(host)) return { ok: false, ma: 'url_ten_mien_sai' }
   const p = u.pathname.replace(/\/+$/, '')
   if (!/^(?:\/[A-Za-z0-9_~-][A-Za-z0-9._~-]{0,63}){0,6}\/v1$/.test(p) || p.split('/').some((x) => x === '.' || x === '..')) return { ok: false, ma: 'url_khong_v1' }
+  // Kiểm cả CHUỖI GỐC (kiểm mù PR #8, NHẸ: `new URL` chuẩn hóa nên `:443`, `?`/`#` rỗng, tab giữa tên máy từng lọt):
+  // chỉ `https://` + tên máy + đường dẫn, không cổng, không ký tự lạ.
+  if (!/^https:\/\/[A-Za-z0-9.-]+(?:\/[A-Za-z0-9._~-]+)*\/?$/i.test(s.trim())) return { ok: false, ma: 'url_sai' }
   return { ok: true, url: `https://${host}${p}`, host }
 }
 
-/** Kiểm link trang lấy key anh nhập: https, không thông tin đăng nhập. Chỉ hiện dạng chữ trên bảng. */
-export function kiemLinkKhac(s: unknown): { ok: true; url: string } | { ok: false; ma: string } {
+const safeDecode = (x: string) => {
+  try {
+    return decodeURIComponent(x)
+  } catch {
+    return x
+  }
+}
+/** Tên tham số hay mang bí mật (link dán nhầm từ trang đã đăng nhập: `?token=…`, `#access_token=…`). */
+const THAM_SO_BI_MAT = /(?:^|[_-])(?:key|apikey|api_key|token|secret|sig|signature|auth|password|pass|pwd|code|session|sid|jwt|bearer|credential)s?$/i
+/** Kiểm link trang lấy key anh nhập: https, không thông tin đăng nhập. Chỉ để mở trang, nên BỎ chuỗi truy vấn và
+ *  fragment trước khi lưu (`boBot`: có bỏ, bảng báo cho anh); tham số mang tên bí mật hay đoạn giống token → từ chối
+ *  `link_co_bi_mat` (kiểm mù PR #8, VỪA: link dán nhầm có token từng được lưu và hiện nguyên văn). */
+export function kiemLinkKhac(s: unknown): { ok: true; url: string; boBot?: boolean } | { ok: false; ma: string } {
   if (typeof s !== 'string' || !s.trim()) return { ok: true, url: '' }
   if (s.length > 300) return { ok: false, ma: 'link_sai' }
   let u: URL
@@ -202,7 +258,12 @@ export function kiemLinkKhac(s: unknown): { ok: true; url: string } | { ok: fals
     return { ok: false, ma: 'link_sai' }
   }
   if (u.protocol !== 'https:' || u.username || u.password) return { ok: false, ma: 'link_sai' }
-  return { ok: true, url: u.href }
+  const thamSo = [...u.searchParams.keys(), ...new URLSearchParams(u.hash.replace(/^#\/?/, '').replace(/^[^?=&]*\?/, '')).keys()]
+  if (thamSo.some((k) => THAM_SO_BI_MAT.test(k))) return { ok: false, ma: 'link_co_bi_mat' }
+  // Đoạn chữ/số liền dài (≥ 24) ở bất cứ đâu trong link: giống token, không lưu.
+  if (/[A-Za-z0-9]{24,}/.test(safeDecode(u.pathname + u.search + u.hash))) return { ok: false, ma: 'link_co_bi_mat' }
+  const boBot = !!(u.search || u.hash)
+  return { ok: true, url: `${u.origin}${u.pathname}`, ...(boBot ? { boBot } : {}) }
 }
 
 /** Mã nhà khác lấy từ tên máy: `khac-api-example-com`. */

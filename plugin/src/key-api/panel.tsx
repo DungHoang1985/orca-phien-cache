@@ -42,7 +42,7 @@ type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
 
 export const congAtom = atom<TrangThaiCong | null>(null)
 export const keysAtom = atom<{ khoa: string | null; keys: DongKey[] } | null>(null)
-export const chuoiAtom = atom<{ models: { dich: string; bat: boolean }[]; chuoi: Record<string, ChuoiBang>; nha: NhaBang[] } | null>(null)
+export const chuoiAtom = atom<{ models: { dich: string; bat: boolean }[]; chuoi: Record<string, ChuoiBang>; nha: NhaBang[]; loiNhaKhac?: boolean } | null>(null)
 export const kmAtom = atom<{ bat: boolean; tin: Tin[] } | null>(null)
 /** Trạng thái lọc khuyến mại: lấy thẳng từ storage, luôn là bản hiện có (worker ghi). */
 export const locAtom = atom<TrangThaiLoc | null>('keyApi.km.loc', null, { persist: 'storage' })
@@ -153,6 +153,13 @@ export const MA_CHU: Record<string, string> = {
   url_ten_mien_sai: 'URL gốc phải là tên miền công khai: không địa chỉ IP, không localhost hay tên nội bộ.',
   url_khong_v1: 'URL gốc phải kết thúc bằng /v1 (cổng kiểu OpenAI), ví dụ https://api.nha.com/v1.',
   link_sai: 'Link lấy key phải là https:// và không có tên đăng nhập.',
+  link_bo_bot: 'Đã thêm nhà; link lấy key đã bỏ phần sau «?» hoặc «#» (phần đó có thể chứa mã bí mật).',
+  link_co_bi_mat: 'Link lấy key có vẻ chứa mã bí mật (tham số token/key/code… hay một chuỗi dài giống token): không lưu. Mở trang lấy key, chép link trên thanh địa chỉ khi CHƯA đăng nhập, hoặc chỉ dán phần tên miền.',
+  url_doi: 'Địa chỉ của nhà này đã đổi so với lúc lưu key: key KHÔNG được gửi tới địa chỉ mới. Nếu đúng ý bạn: xác nhận địa chỉ mới ở «Nhà khác», xóa key này rồi lưu lại.',
+  chua_ghim: 'Key này thiếu thông tin nơi nhận trong kho bí mật (khôi phục dữ liệu cũ?): key không được gửi đi. Xóa key rồi lưu lại.',
+  ghim_lech_nha: 'Nhà của key này trong dữ liệu đã bị đổi so với lúc lưu: key không được gửi đi. Xóa key rồi lưu lại dưới đúng nhà.',
+  url_doi_chua_xem: 'Địa chỉ của nhà vừa đổi trong lúc bạn xem: bảng đã tải lại, đọc địa chỉ mới rồi mới xác nhận.',
+  nha_khac_doc_loi: 'Không đọc được danh sách «Nhà khác» đã lưu: chưa ghi gì để khỏi mất nhà cũ. Thử lại sau; vẫn lỗi thì báo Thủy Còi.',
   nha_trung: 'Đã có nhà với tên miền này.',
   qua_nhieu_nha: 'Tối đa 20 nhà tự nhập.',
   nha_con_key: 'Nhà này còn key: xóa hết key của nhà trước rồi mới xóa nhà.',
@@ -251,6 +258,8 @@ export async function moLink(url: string): Promise<void> {
 
 function mauKey(d: DongKey): { tone: Tone; chu: string } {
   if (d.matKhoa) return { tone: 'danger', chu: 'mất key trong kho bí mật (xóa để dùng tiếp)' }
+  // Key bị khóa gửi vì nơi nhận lệch ghim trong kho bí mật (kiểm mù PR #8, NẶNG).
+  if (d.khoaGui) return { tone: 'danger', chu: d.khoaGui === 'nha_chua_xac_nhan' ? 'không gửi: nhà chưa xác nhận địa chỉ' : `không gửi: ${chu(d.khoaGui)}` }
   if (!d.bat) return { tone: 'neutral', chu: 'tạm tắt' }
   if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { tone: 'danger', chu: d.maLoi === 'key_hong' ? 'key hỏng' : 'hết tiền/ngày' }
   if (d.nghiDen || d.cham90) return { tone: 'warning', chu: d.cham90 ? 'đã dùng ≥ 90%' : 'đang nghỉ' }
@@ -325,12 +334,14 @@ function HuongDan() {
   const c = read(congAtom)
   // Cổng chưa chạy: lấy số cổng trong Cài đặt (không ghi cứng 3101: Duet vòng 1).
   const dc = c?.diaChi ?? `127.0.0.1:${c?.congCaiDat ?? 3101}`
+  // Lệnh truyền đúng cổng đang nghe (hay cổng theo Cài đặt): goi_cong.py mặc định 3101 (kiểm mù PR #8, VỪA).
+  const soCong = dc.slice(dc.lastIndexOf(':') + 1)
   return (
     <Callout tone="neutral" title="Cách dùng (3 bước)">
       <Stack gap="xs">
         <Text size="sm">Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key.</Text>
         <Text size="sm">Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.</Text>
-        <Text size="sm">{`Bước 3 — Dùng với OpenCode: mở cửa sổ lệnh ở thư mục dự án bạn muốn làm, gõ «python D:\\orca-phien-cache\\cong-cu\\key-api\\goi_cong.py opencode -- opencode». Đường dẫn này là chỗ đặt plugin phien-cache trên máy này; chép plugin sang máy hay thư mục khác thì thay phần «D:\\orca-phien-cache». Lệnh tự lấy token nội bộ và nối OpenCode vào cổng: bạn không phải chép token.`}</Text>
+        <Text size="sm">{`Bước 3 — Dùng với OpenCode: mở cửa sổ lệnh ở thư mục dự án bạn muốn làm, gõ «python D:\\orca-phien-cache\\cong-cu\\key-api\\goi_cong.py --cong ${soCong} opencode -- opencode». Đường dẫn này là chỗ đặt plugin phien-cache trên máy này; chép plugin sang máy hay thư mục khác thì thay phần «D:\\orca-phien-cache». Lệnh tự lấy token nội bộ và nối OpenCode vào cổng: bạn không phải chép token.`}</Text>
         <Text size="sm">{`Chỉ làm một lần — tạo tệp opencode.json ở thư mục dự án (hoặc sửa tệp chung %USERPROFILE%\\.config\\opencode\\opencode.json) với nội dung: { "$schema": "https://opencode.ai/config.json", "provider": { "phien-cache": { "npm": "@ai-sdk/openai-compatible", "name": "Phiên & cache", "options": { "baseURL": "{env:PHIEN_CACHE_BASE_URL}", "apiKey": "{env:PHIEN_CACHE_KEY}" }, "models": { "chuoi:mac-dinh": {}, "chuoi:viet-ma": {}, "chuoi:tieng-viet": {}, "chuoi:doc-dai": {} } } }, "model": "phien-cache/chuoi:mac-dinh" }. Tệp đã có nội dung thì chỉ thêm mục "phien-cache" vào "provider".`}</Text>
         {c && !c.coToken ? (
           <Text size="sm" tone="warning">Chưa có token nội bộ: lưu một key sẽ tự tạo, hoặc mở thẻ «Cổng» bấm «Đổi token».</Text>
@@ -396,6 +407,7 @@ function NhaKhac() {
   return (
     <Card title="Nhà khác (tự nhập)">
       <Stack gap="xs">
+        {ch?.loiNhaKhac ? <Callout tone="danger" title="Không đọc được danh sách nhà đã lưu">{chu('nha_khac_doc_loi')}</Callout> : null}
         {tuNhap.map((n) => (
           <Stack gap="xs" key={n.id}>
             <Row gap="xs">
@@ -408,8 +420,11 @@ function NhaKhac() {
             {!n.daXacNhan ? (
               <Callout tone="warning" title={`Gửi key tới ${n.host}?`}>
                 <Stack gap="xs">
-                  <Text size="sm">{`Mọi key anh thêm cho «${n.ten}» sẽ được gửi (header Authorization) tới máy ${n.host}, cùng toàn bộ prompt. Chỉ xác nhận nếu anh tin tên miền này.`}</Text>
-                  <Button size="xs" tone="danger" onPress={() => lenh(yeuCau('nha.xacNhan', { id: n.id }), `Đã xác nhận gửi key tới ${n.host}.`)}>
+                  {n.urlDaXacNhan && n.urlDaXacNhan !== n.baseUrl ? (
+                    <Text size="sm" tone="danger">{`Địa chỉ đã ĐỔI sau khi bạn xác nhận: trước là ${n.urlDaXacNhan}, nay là ${n.baseUrl}. Key đã lưu vẫn chỉ gửi tới địa chỉ cũ nên đang bị khóa; xác nhận địa chỉ mới thì phải lưu lại key.`}</Text>
+                  ) : null}
+                  <Text size="sm">{`Mọi key bạn thêm cho «${n.ten}» sẽ được gửi (header Authorization) tới đúng địa chỉ ${n.baseUrl}, cùng toàn bộ prompt. Chỉ xác nhận nếu bạn tin tên miền ${n.host}.`}</Text>
+                  <Button size="xs" tone="danger" onPress={() => lenh(yeuCau('nha.xacNhan', { id: n.id, url: n.baseUrl ?? '' }), `Đã xác nhận gửi key tới ${n.baseUrl}.`)}>
                     {`Xác nhận gửi key tới ${n.host}`}
                   </Button>
                 </Stack>
@@ -428,7 +443,8 @@ function NhaKhac() {
                 size="sm"
                 onPress={async () => {
                   const kq = await yeuCau('nha.them', { ten: v.ten, baseUrl: v.baseUrl, linkKey: v.linkKey || undefined }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
-                  set(thongBao, kq.ok ? { tone: 'warning', chu: 'Đã thêm nhà. Xác nhận tên miền nhận key trước khi dùng.' } : { tone: 'danger', chu: chu(kq.ma) })
+                  const boBot = kq.ok && kq.ma === 'link_bo_bot' ? ' Link lấy key đã bỏ phần sau «?» hoặc «#» (phần đó có thể chứa mã bí mật).' : ''
+                  set(thongBao, kq.ok ? { tone: 'warning', chu: `Đã thêm nhà. Xác nhận địa chỉ nhận key trước khi dùng.${boBot}` } : { tone: 'danger', chu: chu(kq.ma) })
                   if (kq.ok) {
                     set(nhaKhacNhap, { ten: '', baseUrl: '', linkKey: '' })
                     set(nhaKhacMo, false)

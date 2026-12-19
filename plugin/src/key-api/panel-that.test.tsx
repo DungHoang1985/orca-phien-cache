@@ -242,7 +242,7 @@ test('VỪA 1: lưu key đầu tiên tự tạo token nội bộ (không phải 
   const sau = (await (w.request as any)('cong.trangThai', undefined, { panel: 'key-api' })) as any
   assert.equal(sau.coToken, true, 'lưu key mà chưa có token nội bộ')
   const s = chuCua(p)
-  assert.ok(s.includes('goi_cong.py opencode'), 'Bước 3 không chỉ lệnh chạy OpenCode')
+  assert.ok(s.includes('opencode -- opencode'), 'Bước 3 không chỉ lệnh chạy OpenCode')
   assert.ok(s.includes('Đã lưu key'))
 })
 
