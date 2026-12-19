@@ -19,7 +19,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import zlib
 from typing import Callable
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -60,7 +59,10 @@ def chup_va_kiem(dich: str, muc: str, chup: Callable[[str, str, str | None, str]
     """Chụp vào thư mục tạm, kiểm, đạt thì chuyển vào `dich`. Trả lý do bỏ hoặc None."""
     sc, rong, cao = doc_muc(muc)
     ly_do = None
-    with tempfile.TemporaryDirectory(prefix='chup-anh-') as tam:
+    # Thư mục tạm nằm CẠNH thư mục đích (cùng thư mục cha, cùng ổ): os.replace không chuyển được qua ổ khác (WinError 17
+    # khi %TEMP% ở C: mà đích ở D:; xác nhận hẹp 2 PR #16). Tên bắt đầu bằng dấu chấm, tự xóa khi xong.
+    cha = os.path.dirname(os.path.abspath(dich))
+    with tempfile.TemporaryDirectory(prefix='.chup-anh-', dir=cha) as tam:
         ra_tam = os.path.join(tam, f'{sc}-{rong}.png')
         for _ in range(2):
             if os.path.exists(ra_tam):
@@ -69,8 +71,8 @@ def chup_va_kiem(dich: str, muc: str, chup: Callable[[str, str, str | None, str]
             if ly_do is None:
                 try:
                     loi = k.kiem_tep(ra_tam)
-                except (OSError, ValueError, zlib.error) as e:
-                    loi = [f'không đọc được ảnh: {type(e).__name__}']
+                except (OSError, k.AnhHong) as e:
+                    loi = [f'không đọc được ảnh: {e}']
                 ly_do = '; '.join(loi) if loi else None
             if ly_do is None:
                 os.replace(ra_tam, os.path.join(dich, f'{sc}-{rong}.png'))

@@ -31,18 +31,29 @@ NHO_NHAT = 40  # ảnh nhỏ hơn 40×40 không phải ảnh bảng
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+class AnhHong(ValueError):
+    """Tệp không phải PNG đọc được (hỏng, cụt, kiểu chưa hỗ trợ). Mọi lỗi định dạng của doc_png đều về lớp này."""
+
+
 def doc_png(du_lieu: bytes) -> tuple[int, int, list[list[tuple[int, int, int]]]]:
-    """Trả (rộng, cao, hàng điểm RGB). Chỉ nhận PNG 8 bit, màu RGB (2) hay RGBA (6), không xen kẽ."""
+    """Trả (rộng, cao, hàng điểm RGB). Chỉ nhận PNG 8 bit, màu RGB (2) hay RGBA (6), không xen kẽ.
+    Tệp hỏng hay cụt (xác nhận hẹp 2 PR #16: IDAT cụt từng ném IndexError) → AnhHong, không lỗi nào khác lọt ra."""
     if du_lieu[:8] != b'\x89PNG\r\n\x1a\n':
-        raise ValueError('không phải PNG')
-    i, idat, w = 8, b'', 0
+        raise AnhHong('không phải PNG')
+    i, idat, w, h, bpp = 8, b'', 0, 0, 0
     while i < len(du_lieu):
+        if i + 12 > len(du_lieu):
+            raise AnhHong('khối PNG cụt')
         n, loai = struct.unpack('>I4s', du_lieu[i:i + 8])
+        if i + 12 + n > len(du_lieu):
+            raise AnhHong(f'khối {loai!r} cụt')
         khoi = du_lieu[i + 8:i + 8 + n]
         if loai == b'IHDR':
+            if n != 13:
+                raise AnhHong('IHDR sai độ dài')
             w, h, sau, mau, _, _, xen = struct.unpack('>IIBBBBB', khoi)
-            if sau != 8 or mau not in (2, 6) or xen:
-                raise ValueError(f'PNG chưa hỗ trợ (độ sâu {sau}, kiểu màu {mau}, xen kẽ {xen})')
+            if sau != 8 or mau not in (2, 6) or xen or not w or not h:
+                raise AnhHong(f'PNG chưa hỗ trợ (độ sâu {sau}, kiểu màu {mau}, xen kẽ {xen}, {w}×{h})')
             bpp = 3 if mau == 2 else 4
         elif loai == b'IDAT':
             idat += khoi
@@ -50,14 +61,21 @@ def doc_png(du_lieu: bytes) -> tuple[int, int, list[list[tuple[int, int, int]]]]
             break
         i += 12 + n
     if not w:
-        raise ValueError('thiếu IHDR')
-    tho = zlib.decompress(idat)
+        raise AnhHong('thiếu IHDR')
+    try:
+        tho = zlib.decompress(idat)
+    except zlib.error as e:
+        raise AnhHong('dữ liệu ảnh nén hỏng') from e
     dong = w * bpp
+    if len(tho) != h * (1 + dong):
+        raise AnhHong(f'dữ liệu ảnh dài {len(tho)} byte, cần {h * (1 + dong)} (ảnh cụt?)')
     truoc = bytearray(dong)
     hang = []
     p = 0
     for _ in range(h):
         loc = tho[p]
+        if loc > 4:
+            raise AnhHong(f'kiểu lọc {loc} không hợp lệ')
         cur = bytearray(tho[p + 1:p + 1 + dong])
         p += 1 + dong
         for x in range(dong):
@@ -124,7 +142,10 @@ def main(ds: list[str]) -> int:
     ds = ds or cac_anh()
     hong = 0
     for d in ds:
-        loi = kiem_tep(d)
+        try:
+            loi = kiem_tep(d)
+        except AnhHong as e:
+            loi = [f'ảnh hỏng: {e}']
         if loi:
             hong += 1
             print(f'TRƯỢT {os.path.relpath(d, GOC)}: {"; ".join(loi)}')

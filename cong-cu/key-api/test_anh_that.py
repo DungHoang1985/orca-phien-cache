@@ -102,7 +102,9 @@ class ChupAnh(unittest.TestCase):
 
     def setUp(self):
         self.tam = tempfile.TemporaryDirectory()
-        self.dich = self.tam.name
+        # Đích lồng một cấp: cha của đích KHÁC %TEMP%, nên tạm ở %TEMP% thì phép thử cạnh-đích trượt.
+        self.dich = os.path.join(self.tam.name, 'dich')
+        os.mkdir(self.dich)
         self.cu = os.path.join(self.dich, 'key-360.png')
         with open(self.cu, 'wb') as f:
             f.write(png(360, 300, bang))
@@ -135,6 +137,44 @@ class ChupAnh(unittest.TestCase):
         self.assertIn('không đọc được ảnh', chup_anh.chup_va_kiem(self.dich, 'km:360', loi) or '')
         self.assertEqual(chup_anh.chup_va_kiem(self.dich, 'km:360', lambda *a: 'orca lỗi'), 'orca lỗi')
         self.assertEqual(sorted(os.listdir(self.dich)), ['key-360.png'])
+
+    def test_png_cut_bi_tu_choi_gon(self):
+        # Xác nhận hẹp 2 PR #16 (NHẸ): IDAT cụt từng ném IndexError lọt khỏi chup_va_kiem. Mọi chỗ cắt đều phải ra AnhHong.
+        du = png(60, 50, bang)
+        for cat in range(9, len(du) - 1, 7):
+            with self.assertRaises(k.AnhHong, msg=f'cắt ở byte {cat}'):
+                k.doc_png(du[:cat])
+        def cut(sc, rong, cao, ra):
+            with open(ra, 'wb') as f:
+                f.write(du[: len(du) // 2])
+        self.assertIn('không đọc được ảnh', chup_anh.chup_va_kiem(self.dich, 'km:360', cut) or '')
+        self.assertEqual(sorted(os.listdir(self.dich)), ['key-360.png'])
+
+    def test_thu_muc_tam_canh_dich(self):
+        # Xác nhận hẹp 2 PR #16 (VỪA): tạm ở %TEMP% (ổ C:) mà đích ở ổ D: thì os.replace hỏng (WinError 17).
+        # Thư mục tạm phải nằm cùng thư mục cha với đích; xong thì không để lại gì.
+        cho = []
+
+        def ghi(sc, rong, cao, ra):
+            cho.append(ra)
+            with open(ra, 'wb') as f:
+                f.write(png(360, 300, bang))
+        cha = os.path.dirname(os.path.abspath(self.dich))
+        truoc = set(os.listdir(cha))
+        self.assertIsNone(chup_anh.chup_va_kiem(self.dich, 'km:360', ghi))
+        self.assertEqual(os.path.dirname(os.path.dirname(os.path.abspath(cho[0]))), cha, f'thư mục tạm không cạnh đích: {cho[0]}')
+        self.assertEqual(set(os.listdir(cha)), truoc, 'sót thư mục tạm')
+
+    def test_dich_trong_repo(self):
+        # Đích nằm trong repo như khi dùng thật. Trên CI (repo ở D:, %TEMP% ở C:) đây là phép thử khác ổ thật.
+        dich = tempfile.mkdtemp(prefix='.thu-chup-', dir=k.GOC)
+        try:
+            self.assertIsNone(chup_anh.chup_va_kiem(dich, 'km:360', self.ghi(bang)))
+            self.assertEqual(os.listdir(dich), ['km-360.png'])
+        finally:
+            for f in os.listdir(dich):
+                os.remove(os.path.join(dich, f))
+            os.rmdir(dich)
 
     def test_anh_dat_moi_vao_thu_muc_dich(self):
         self.assertIsNone(chup_anh.chup_va_kiem(self.dich, 'km:360', self.ghi(bang)))

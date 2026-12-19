@@ -1,2 +1,6 @@
 node_modules/
 __pycache__/
+
+# Thư mục tạm của cong-cu/chup-anh-key-api.py và phép thử của nó (tự xóa; bị ngắt giữa chừng thì không lỡ commit)
+.chup-anh-*/
+.thu-chup-*/
