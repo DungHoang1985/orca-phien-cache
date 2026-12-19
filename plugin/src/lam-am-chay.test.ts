@@ -224,6 +224,28 @@ test('sự kiện đổi đúng chat/phiên chen vào giữa lúc hỏi Orca: kh
   assert.equal(daGui.length, 0)
 })
 
+test('chat/phiên đổi rồi đổi lại (A→B→A) trong lúc hỏi Orca: không gửi lượt này (số đời đã đổi)', async () => {
+  let laRef: LamAm | undefined
+  const { la, daGui } = dung({
+    danhBa: async () => {
+      await laRef!.quenIdOrca('s1') // phiên sang terminal…
+      await laRef!.nhoIdOrca('s1', C) // …rồi quay lại chat: bảng y như cũ nhưng đã qua một lần đổi
+      return [{ sessionId: 's1', terminalId: null, state: 'done' }]
+    }
+  })
+  laRef = la
+  await la.xet()
+  assert.equal(daGui.length, 0)
+})
+
+test('chiều ngược của cặp đã xác minh bị mất khỏi storage: không gửi', async () => {
+  const { la, du, daGui } = dung()
+  await la.idGuiDuoc('s1') // chờ lần xác minh trong dung() xong
+  du[KHOA_PHIEN_CUA_ID] = {}
+  await la.xet()
+  assert.equal(daGui.length, 0)
+})
+
 test('sự kiện của chat KHÁC chen vào giữa lúc hỏi Orca: vẫn gửi (số đời theo từng chat/phiên)', async () => {
   let laRef: LamAm | undefined
   const { la, daGui } = dung({

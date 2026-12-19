@@ -701,3 +701,25 @@ Head PR trên GitHub vẫn 46a7209b (commit WIP này chỉ ở máy, chưa push)
    - phép kiểm tệp sap-nguoi tính cả dòng trả lại biến cũ;
    - đoạn đặt biến bị trùng hai chỗ.
 6. **Ca cố ý sai Key API (`thu-ca-sai-key-api.py`, của PR #12) trên CI:** quá 60 phút, có ca HỞ «v1-10: lỗi xác thực lan sang cả dự án», ca LỖI CÔNG CỤ «protection: bỏ nhánh status» và «py v1-15: máy giả không dọn tệp» (IndentationError khi đột biến `test_goi_cong.py`). Chưa đưa vào job `ca-sai`, đã báo Thủy Còi để giao người làm Key API.
+
+## Bàn giao 20/12/2026 ~03:10 — PR #10 sửa sau kiểm mù Neon (tại 7bfa98b: 3 NẶNG, 4 VỪA, 5 NHẸ)
+**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`gh pr checks 10` đúng SHA mới nhất, `git log -1`).
+**Kỹ năng nên gọi:** orchestration, phản biện chỉ đọc (Opus, tối đa 1), security-review. Bộ đủ chạy trên CI; trên máy chỉ chạy phép thử của phần vừa sửa.
+
+**Đã làm:**
+- Nguyên nhân gốc của 3 NẶNG: quyết định gửi rải nhiều nơi, dựa vào dữ liệu cũ, không xác minh lúc gửi.
+- Thay bằng MỘT cổng `LamAm.guiNeuDuoc`. Phương án ở `docs/PHUONG-AN-CHON-DICH-LAM-AM.md`; Opus duyệt có 3 điều kiện, đã áp cả 3.
+- Sửa đủ 12 điểm của Neon. Có phép thử và ca cố ý sai cho từng điều kiện của cổng: 181 ca trong `thu-ca-sai.sh`, 5 ca Python cho `kiem_kieu_dong.py`, tất cả chạy trên CI.
+- Tin làm ấm thêm «không làm tiếp việc đang dở». Thử thật lại 3 hãng: đều trả «.», không gọi công cụ; ca thiếu lời dặn cả 3 trả lời câu hỏi.
+
+**Lần chạy CI đầu ở cc260fe:** 4 ca HỞ do phép thử yếu, đã siết và chạy lại trên máy, nay trượt đúng:
+- id chỉ có chữ số;
+- cặp chưa xác minh;
+- thiếu ca A→B→A;
+- thiếu ca mất chiều ngược.
+
+**Còn lại / cần biết:**
+- Chờ CI xanh đúng SHA mới, rồi Neon xác nhận hẹp.
+- Antigravity chưa làm ấm được: chỉ chạy dạng terminal, `orca agent send` chỉ gửi chat.
+- Rủi ro còn lại đã chấp nhận, ghi trong phương án: chat `/clear` mà Orca chưa phát sự kiện.
+- Ngoài PR này: phép thử Key API `panel-that.test.tsx:372,392` phụ thuộc ngày thật; trên máy đã trượt, CI sẽ trượt sau 00:00 UTC 20/12.

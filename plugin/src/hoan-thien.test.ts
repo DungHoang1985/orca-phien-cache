@@ -252,6 +252,7 @@ test('worker: dừng giữa việc thì không gửi; hết dừng thì gửi', 
   a.kho.set('lamAm.phien', { s1: { bat: true, daGui: [] } })
   a.kho.set('lamAm.idOrca', { s1: 'orca-1' })
   a.kho.set('lamAm.phienCuaId', { 'orca-1': 's1' })
+  await a.la.nhoIdOrca('s1', 'orca-1') // cặp đã xác minh: chỉ cờ dừng giữa việc còn chặn
   await a.la.xet()
   assert.deepEqual(a.gui, [])
   const b = lamAmGia({ dungGiua: false })

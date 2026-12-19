@@ -146,13 +146,16 @@ test('worker: sự kiện chat KHÔNG kèm phiên (chat mới, /clear) bỏ ch�
   })
   const w = await mountWorker(main, { host })
   try {
-    const pane = `structured-agent-session-${ID1.toUpperCase()}:x` // chữ hoa: vẫn cùng một chat
+    // Id có chữ cái, gửi bằng chữ hoa: bảng phải dùng khóa chữ thường (một chat, một khóa).
+    const idHoa = 'ABCDEF12-3456-7890-ABCD-EF1234567890'
+    const pane = `structured-agent-session-${idHoa}:x`
     await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: pane, state: 'done', receivedAt: Date.now(), sessionId: 's-cu' })
     let kho = (await w.host.data().storage) as Record<string, any>
-    assert.equal(kho['lamAm.phienCuaId'][ID1.toLowerCase()], 's-cu')
+    assert.equal(kho['lamAm.phienCuaId'][idHoa.toLowerCase()], 's-cu')
+    assert.equal(kho['lamAm.phienCuaId'][idHoa], undefined)
     await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: pane, state: 'waiting', receivedAt: Date.now() })
     kho = (await w.host.data().storage) as Record<string, any>
-    assert.equal(kho['lamAm.phienCuaId'][ID1.toLowerCase()], undefined)
+    assert.equal(kho['lamAm.phienCuaId'][idHoa.toLowerCase()], undefined)
     assert.equal(kho['lamAm.idOrca']['s-cu'], undefined)
   } finally {
     await w.deactivate()
