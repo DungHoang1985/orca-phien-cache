@@ -110,6 +110,11 @@ class ChupAnh(unittest.TestCase):
     def tearDown(self):
         self.tam.cleanup()
 
+    @staticmethod
+    def doc(duong):
+        with open(duong, 'rb') as f:
+            return f.read()
+
     def ghi(self, mau):
         def chup(sc, rong, cao, ra):
             with open(ra, 'wb') as f:
@@ -117,10 +122,10 @@ class ChupAnh(unittest.TestCase):
         return chup
 
     def test_anh_lo_bi_bo_ban_cu_giu_nguyen(self):
-        truoc = open(self.cu, 'rb').read()
+        truoc = self.doc(self.cu)
         ly_do = chup_anh.chup_va_kiem(self.dich, 'key:360', self.ghi(thanh_ben))
         self.assertIn('mép trái', ly_do or '')
-        self.assertEqual(open(self.cu, 'rb').read(), truoc, 'bản sạch cũ bị ghi đè hay xóa')
+        self.assertEqual(self.doc(self.cu), truoc, 'bản sạch cũ bị ghi đè hay xóa')
         self.assertEqual(sorted(os.listdir(self.dich)), ['key-360.png'], 'sót tệp chưa kiểm trong thư mục đích')
 
     def test_chup_loi_hay_anh_hong_khong_de_sot(self):
