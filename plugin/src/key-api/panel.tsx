@@ -236,7 +236,7 @@ async function themKey(): Promise<void> {
     ? { tone: 'danger' as Tone, chu: `Chưa lưu: ${chu(kq.ma)} Ô «Key» đã được xóa để key không nằm lại trên màn hình: dán lại key rồi bấm «Lưu key».` }
     : kq.maToken
       ? { tone: 'warning' as Tone, chu: `Đã lưu key, nhưng chưa tạo được token nội bộ cho cổng (${chu(kq.maToken)}). Mở thẻ «Cổng», bấm «Đổi token».` }
-      : { tone: 'success' as Tone, chu: 'Đã lưu key. Kéo xuống khung của key này rồi bấm «Thử key» để kiểm.' }
+      : { tone: 'success' as Tone, chu: 'Đã lưu key. Bấm «Thử key» ở khung của key này (danh sách key ở đầu thẻ) để kiểm.' }
   // Chỉ hiện ngay dưới nút «Lưu key» (không lặp ở đầu bảng: hai chỗ cùng câu làm người dùng không biết nhìn đâu).
   set(thongBao, null)
   set(ketQuaLuu, tb)
@@ -297,7 +297,7 @@ export type NhomKey = 'xanh' | 'vang' | 'do' | 'xam'
 
 /** Tình trạng một key: `chu` ngắn cho huy hiệu (huy hiệu cắt chữ dài, lời thường, không mã); `them` nói vì sao, tới khi
  *  nào và cần làm gì. */
-export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; them?: string } {
+export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; them?: string; chiTiet?: string } {
   // Key đang chờ xóa (kho mật khẩu chưa xóa được): đã tắt, không bao giờ được dùng; «Bật» bị kho từ chối nên không mời bật.
   if (d.choXoa) return { nhom: 'xam', tone: 'neutral', chu: 'Đang xóa', them: chu('xoa_loi') }
   if (d.matKhoa) return { nhom: 'do', tone: 'danger', chu: 'Cần bạn xử lý', them: 'Kho bí mật không còn key này: bấm «Xóa» rồi thêm lại key.' }
@@ -306,7 +306,7 @@ export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; th
     return { nhom: 'do', tone: 'danger', chu: 'Cần bạn xử lý', them: d.khoaGui === 'nha_chua_xac_nhan' ? 'Nhà chưa xác nhận địa chỉ nhận key (thẻ «Nhà khác»).' : chu(d.khoaGui) }
   if (!d.bat) return { nhom: 'xam', tone: 'neutral', chu: 'Tạm tắt', them: 'Bạn đã tạm tắt key này. Bấm «Bật lại» để dùng.' }
   if (d.nghiDen && d.nghiVi === 'nha_402')
-    return { nhom: 'do', tone: 'danger', chu: 'Cần nạp tiền', them: `Nhà cung cấp báo cần thanh toán. Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Chờ không tự khỏi: hãy nạp tiền ở trang của họ hoặc dùng key khác. ${LAU_HON}` }
+    return { nhom: 'do', tone: 'danger', chu: 'Cần nạp tiền', them: `Nhà cung cấp báo cần thanh toán. Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Chờ không tự khỏi: hãy nạp tiền ở trang của họ hoặc dùng key khác.`, chiTiet: LAU_HON }
   if (d.nghiDen && d.nghiVi === 'vua_duoc')
     return { nhom: 'vang', tone: 'warning', chu: 'Đang nghỉ', them: `Có lượt bị từ chối, nhưng lượt khác dùng key này vừa gọi được: tự dùng lại lúc ${gioDungLai(d.nghiDen)}, bạn không cần làm gì.` }
   if (d.nghiDen && d.nghiVi) {
@@ -318,7 +318,9 @@ export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; th
       nhom: 'do',
       tone: 'danger',
       chu: 'Key không dùng được',
-      them: `Nhà cung cấp từ chối key này (key sai, đã bị xóa hoặc chép thiếu). Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Key sai thì chờ không tự khỏi: chép lại key ở trang nhà cung cấp, xóa key này rồi lưu key mới. Đã sửa ở phía nhà cung cấp thì ${daSua}. ${LAU_HON}`
+      // Mặt chính chỉ «vì sao + làm gì» (ảnh thật 360 px: đoạn đỏ 7 dòng); phần còn lại vào «Xem chi tiết».
+      them: `Nhà cung cấp từ chối key này (key sai, đã bị xóa hoặc chép thiếu). Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Key sai thì chờ không tự khỏi: chép lại key ở trang nhà cung cấp, xóa key này rồi lưu key mới.`,
+      chiTiet: `Đã sửa ở phía nhà cung cấp thì ${daSua}. ${LAU_HON}`
     }
   }
   if (d.nghiDen)
@@ -494,7 +496,7 @@ function HuongDan() {
         <Text size="sm">
           {c?.khoa
             ? 'Bước 2 — Đang tạm chưa lưu được key: xem thông báo đỏ.'
-            : 'Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.'}
+            : 'Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho bí mật của Orca (được hệ điều hành bảo vệ), bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.'}
         </Text>
         <Collapsible title="Bước 3 — Dùng với OpenCode" description="Lệnh và tệp để chép" open={read(moBuoc3)} onChange={(v) => set(moBuoc3, v)}>
           <Stack gap="sm">
@@ -648,6 +650,124 @@ function TabKey() {
   const xoaCho = read(xoaChoAtom)
   if (!k) return <Text muted>Đang tải…</Text>
   const tong = cauTong(k, read(congAtom))
+  // Đã có key thì danh sách key đứng ngay dưới câu tổng: trạng thái trước, biểu mẫu thêm key sau (ảnh thật 360 px:
+  // khung key đầu tiên nằm dưới ~900 px biểu mẫu, ngoài màn đầu).
+  const dsKey = k.keys.map((d) => {
+      const m = mauKey(d)
+      const nha = ch?.nha.find((n) => n.id === d.nha)?.ten ?? d.nha
+      // Mất key hay khóa gửi: «Xóa» là việc chính, để ngoài; còn lại nằm trong «Xem chi tiết».
+      // Đỏ (trừ nhà chưa xác nhận: việc cần làm là xác nhận, không phải xóa) và đang chờ xóa: «Xóa» để ngoài.
+      const xoaNgoai = (m.nhom === 'do' && d.khoaGui !== 'nha_chua_xac_nhan') || !!d.choXoa
+      const linkNha = ch?.nha.find((n) => n.id === d.nha)?.linkKey
+      const moTrang = m.nhom === 'do' && !d.matKhoa && !d.khoaGui && !!linkNha
+      const nutXoa = (
+        <Row gap="xs">
+          {xoaCho === d.id ? (
+            <Row gap="xs">
+              <Button
+                size="sm"
+                tone="danger"
+                onPress={async () => {
+                  set(xoaChoAtom, null)
+                  const kq = await yeuCau('key.xoa', { id: d.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+                  if (kq.ok) {
+                    // Khung biến mất là đủ thấy; bỏ câu «Đã lưu key…» cũ để không nói sai (kiểm mù NHẸ 4).
+                    set(ketQuaLuu, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })
+                    const { [d.id]: _bo, ...con } = read(kqDong)
+                    set(kqDong, con)
+                    const { [d.id]: _mo, ...conMo } = read(chiTietMo)
+                    set(chiTietMo, conMo)
+                  } else set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: chu(kq.ma) } })
+                  await tai()
+                }}
+              >
+                Xác nhận xóa
+              </Button>
+              <Button size="sm" variant="ghost" onPress={() => set(xoaChoAtom, null)}>
+                Thôi
+              </Button>
+            </Row>
+          ) : (
+            <Button size="sm" tone="danger" variant="ghost" onPress={() => set(xoaChoAtom, d.id)}>
+              Xóa
+            </Button>
+          )}
+        </Row>
+      )
+      return (
+        <Card key={d.id} title={`${d.nhan} ${d.che}`} description={nha}>
+          <Stack gap="xs">
+            <Row gap="xs">
+              <Badge tone={m.tone}>{m.chu}</Badge>
+            </Row>
+            {m.them ? (
+              <Text size="sm" tone={m.tone === 'neutral' ? undefined : m.tone}>
+                {m.them}
+              </Text>
+            ) : null}
+            <Row gap="xs">
+              {moTrang ? (
+                <Button size="sm" tone="accent" icon="open-external" onPress={() => moLink(linkNha!)}>
+                  {d.nghiVi === 'nha_402' ? 'Mở trang của nhà cung cấp' : 'Mở trang lấy key'}
+                </Button>
+              ) : null}
+              {m.nhom === 'xam' && !d.choXoa ? (
+                <Button size="sm" variant="outline" onPress={() => lenhDong(d.id, yeuCau('key.bat', { id: d.id, bat: true }), 'Đã bật.')}>
+                  Bật lại
+                </Button>
+              ) : null}
+              <Button size="sm" variant="outline" onPress={() => thuKey(d.id)}>
+                Thử key
+              </Button>
+            </Row>
+            {read(thuKq)[d.id] ? <NhanThu t={read(thuKq)[d.id]} /> : null}
+            {xoaNgoai ? nutXoa : null}
+            <Collapsible title={`Xem chi tiết — ${d.nhan} ${d.che}`} open={!!read(chiTietMo)[d.id]} onChange={(v) => set(chiTietMo, { ...read(chiTietMo), [d.id]: v })}>
+              <Stack gap="xs">
+                {m.chiTiet ? <Text size="sm">{m.chiTiet}</Text> : null}
+                <Text size="sm" muted>{`Đã dùng hạn mức: ${d.phanTram === null ? 'nhà này không cho biết' : `${d.phanTram}%`}. Số lần hết lượt tạm thời hôm nay (mã 429): ${d.so429}.`}</Text>
+                {d.maLoi && !d.nghiVi ? <Text size="sm" muted>{`Lỗi gần nhất: ${chu(d.maLoi)}`}</Text> : null}
+                {d.choXoa || m.nhom === 'xam' ? null : (
+                  <Row gap="xs">
+                    <Button size="sm" variant="outline" onPress={() => lenhDong(d.id, yeuCau('key.bat', { id: d.id, bat: !d.bat }), d.bat ? 'Đã tạm tắt.' : 'Đã bật.')}>
+                      {d.bat ? 'Tạm tắt' : 'Bật'}
+                    </Button>
+                  </Row>
+                )}
+                <Input
+                  label={`Giới hạn lượt/ngày ${d.nhan}`}
+                  placeholder={d.gioiHanNgay ? String(d.gioiHanNgay) : 'để trống: không giới hạn'}
+                  value={read(gioiHanNhap)[d.id] ?? ''}
+                  maxLength={7}
+                  onChange={(x) => set(gioiHanNhap, { ...read(gioiHanNhap), [d.id]: x })}
+                />
+                <Row gap="xs">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onPress={async () => {
+                      const x = (read(gioiHanNhap)[d.id] ?? '').trim()
+                      const n = x === '' ? null : soNguyen(x)
+                      if (n !== null && (Number.isNaN(n) || n <= 0)) return set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: 'Giới hạn phải là số nguyên dương (để trống: bỏ giới hạn).' } })
+                      set(gioiHanNhap, { ...read(gioiHanNhap), [d.id]: '' })
+                      await lenhDong(d.id, yeuCau('key.gioiHan', { id: d.id, gioiHanNgay: n }), n === null ? 'Đã bỏ giới hạn.' : 'Đã đặt giới hạn.')
+                    }}
+                  >
+                    Đặt giới hạn
+                  </Button>
+                </Row>
+                {xoaNgoai ? null : nutXoa}
+              </Stack>
+            </Collapsible>
+            {read(kqDong)[d.id] ? (
+              <Text size="sm" tone={read(kqDong)[d.id].tone === 'success' ? 'success' : 'danger'}>
+                {read(kqDong)[d.id].chu}
+              </Text>
+            ) : null}
+          </Stack>
+        </Card>
+      )
+    })
   return (
     <Stack gap="sm">
       {tong ? (
@@ -655,6 +775,7 @@ function TabKey() {
           {tong.phu ?? ''}
         </Callout>
       ) : null}
+      {dsKey}
       <HuongDan />
       <Card title="Lưu key mới">
         <Stack gap="xs">
@@ -686,121 +807,6 @@ function TabKey() {
       {k.keys.length === 0 ? (
         <EmptyState title="Chưa có key" description="Lấy key ở trang chính chủ của nhà cung cấp rồi dán vào ô «Key» ở trên." icon="plug" />
       ) : null}
-      {k.keys.map((d) => {
-        const m = mauKey(d)
-        const nha = ch?.nha.find((n) => n.id === d.nha)?.ten ?? d.nha
-        // Mất key hay khóa gửi: «Xóa» là việc chính, để ngoài; còn lại nằm trong «Xem chi tiết».
-        // Đỏ (trừ nhà chưa xác nhận: việc cần làm là xác nhận, không phải xóa) và đang chờ xóa: «Xóa» để ngoài.
-        const xoaNgoai = (m.nhom === 'do' && d.khoaGui !== 'nha_chua_xac_nhan') || !!d.choXoa
-        const linkNha = ch?.nha.find((n) => n.id === d.nha)?.linkKey
-        const moTrang = m.nhom === 'do' && !d.matKhoa && !d.khoaGui && !!linkNha
-        const nutXoa = (
-          <Row gap="xs">
-            {xoaCho === d.id ? (
-              <Row gap="xs">
-                <Button
-                  size="sm"
-                  tone="danger"
-                  onPress={async () => {
-                    set(xoaChoAtom, null)
-                    const kq = await yeuCau('key.xoa', { id: d.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
-                    if (kq.ok) {
-                      // Khung biến mất là đủ thấy; bỏ câu «Đã lưu key…» cũ để không nói sai (kiểm mù NHẸ 4).
-                      set(ketQuaLuu, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })
-                      const { [d.id]: _bo, ...con } = read(kqDong)
-                      set(kqDong, con)
-                      const { [d.id]: _mo, ...conMo } = read(chiTietMo)
-                      set(chiTietMo, conMo)
-                    } else set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: chu(kq.ma) } })
-                    await tai()
-                  }}
-                >
-                  Xác nhận xóa
-                </Button>
-                <Button size="sm" variant="ghost" onPress={() => set(xoaChoAtom, null)}>
-                  Thôi
-                </Button>
-              </Row>
-            ) : (
-              <Button size="sm" tone="danger" variant="ghost" onPress={() => set(xoaChoAtom, d.id)}>
-                Xóa
-              </Button>
-            )}
-          </Row>
-        )
-        return (
-          <Card key={d.id} title={`${d.nhan} ${d.che}`} description={nha}>
-            <Stack gap="xs">
-              <Row gap="xs">
-                <Badge tone={m.tone}>{m.chu}</Badge>
-              </Row>
-              {m.them ? (
-                <Text size="sm" tone={m.tone === 'neutral' ? undefined : m.tone}>
-                  {m.them}
-                </Text>
-              ) : null}
-              <Row gap="xs">
-                {moTrang ? (
-                  <Button size="sm" tone="accent" icon="open-external" onPress={() => moLink(linkNha!)}>
-                    {d.nghiVi === 'nha_402' ? 'Mở trang của nhà cung cấp' : 'Mở trang lấy key'}
-                  </Button>
-                ) : null}
-                {m.nhom === 'xam' && !d.choXoa ? (
-                  <Button size="sm" variant="outline" onPress={() => lenhDong(d.id, yeuCau('key.bat', { id: d.id, bat: true }), 'Đã bật.')}>
-                    Bật lại
-                  </Button>
-                ) : null}
-                <Button size="sm" variant="outline" onPress={() => thuKey(d.id)}>
-                  Thử key
-                </Button>
-              </Row>
-              {read(thuKq)[d.id] ? <NhanThu t={read(thuKq)[d.id]} /> : null}
-              {xoaNgoai ? nutXoa : null}
-              <Collapsible title={`Xem chi tiết — ${d.nhan} ${d.che}`} open={!!read(chiTietMo)[d.id]} onChange={(v) => set(chiTietMo, { ...read(chiTietMo), [d.id]: v })}>
-                <Stack gap="xs">
-                  <Text size="sm" muted>{`Đã dùng hạn mức: ${d.phanTram === null ? 'nhà này không cho biết' : `${d.phanTram}%`}. Số lần hết lượt tạm thời hôm nay (mã 429): ${d.so429}.`}</Text>
-                  {d.maLoi && !d.nghiVi ? <Text size="sm" muted>{`Lỗi gần nhất: ${chu(d.maLoi)}`}</Text> : null}
-                  {d.choXoa || m.nhom === 'xam' ? null : (
-                    <Row gap="xs">
-                      <Button size="sm" variant="outline" onPress={() => lenhDong(d.id, yeuCau('key.bat', { id: d.id, bat: !d.bat }), d.bat ? 'Đã tạm tắt.' : 'Đã bật.')}>
-                        {d.bat ? 'Tạm tắt' : 'Bật'}
-                      </Button>
-                    </Row>
-                  )}
-                  <Input
-                    label={`Giới hạn lượt/ngày ${d.nhan}`}
-                    placeholder={d.gioiHanNgay ? String(d.gioiHanNgay) : 'để trống: không giới hạn'}
-                    value={read(gioiHanNhap)[d.id] ?? ''}
-                    maxLength={7}
-                    onChange={(x) => set(gioiHanNhap, { ...read(gioiHanNhap), [d.id]: x })}
-                  />
-                  <Row gap="xs">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onPress={async () => {
-                        const x = (read(gioiHanNhap)[d.id] ?? '').trim()
-                        const n = x === '' ? null : soNguyen(x)
-                        if (n !== null && (Number.isNaN(n) || n <= 0)) return set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: 'Giới hạn phải là số nguyên dương (để trống: bỏ giới hạn).' } })
-                        set(gioiHanNhap, { ...read(gioiHanNhap), [d.id]: '' })
-                        await lenhDong(d.id, yeuCau('key.gioiHan', { id: d.id, gioiHanNgay: n }), n === null ? 'Đã bỏ giới hạn.' : 'Đã đặt giới hạn.')
-                      }}
-                    >
-                      Đặt giới hạn
-                    </Button>
-                  </Row>
-                  {xoaNgoai ? null : nutXoa}
-                </Stack>
-              </Collapsible>
-              {read(kqDong)[d.id] ? (
-                <Text size="sm" tone={read(kqDong)[d.id].tone === 'success' ? 'success' : 'danger'}>
-                  {read(kqDong)[d.id].chu}
-                </Text>
-              ) : null}
-            </Stack>
-          </Card>
-        )
-      })}
     </Stack>
   )
 }

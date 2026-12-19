@@ -340,7 +340,7 @@ const khoiMa = (p: TestPanel) => p.findAll({ type: 'CodeView' }).map((e: any) =>
 
 test('nút «Chép» với worker thật: chép đúng chữ đang hiện; đường dẫn goi_cong.py lấy theo chỗ plugin đang chạy và có thật', async () => {
   const { p } = await dung()
-  await p.toggle({ type: 'Collapsible' })
+  await p.toggle({ type: 'Collapsible', label: /^Bước 3/ })
   const [json, lenh] = khoiMa(p)
   const duong = /^python "(.+)" --cong \d+ opencode -- opencode$/.exec(lenh)?.[1]
   assert.ok(duong && /[\\/]cong-cu[\\/]key-api[\\/]goi_cong\.py$/.test(duong), `đường dẫn lạ: ${lenh}`)
@@ -356,7 +356,7 @@ test('nút «Chép» với worker thật: chép đúng chữ đang hiện; đư�
 
 test('không có goi_cong.py cạnh plugin: hiện chỗ cần thay và nói rõ, không bịa đường dẫn', async () => {
   const { p } = await dung({ goiCong: 'Z:\\khong-co\\goi_cong.py' })
-  await p.toggle({ type: 'Collapsible' })
+  await p.toggle({ type: 'Collapsible', label: /^Bước 3/ })
   assert.ok(khoiMa(p)[1].includes('<thư mục phien-cache>'))
   assert.ok(chuCua(p).includes('Không thấy goi_cong.py cạnh plugin'))
 })

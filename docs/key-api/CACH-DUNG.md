@@ -3,7 +3,7 @@
 Viết 18/12/2026 cho bản PR #7. Tab Key API giữ key của các nhà cung cấp AI (OpenRouter, Google, Groq…) và mở một
 cổng trên máy (`127.0.0.1`) để OpenCode hay script dùng các key đó, kiểu OpenAI.
 
-Key chỉ nằm trong kho mật khẩu của Windows. Bảng chỉ hiện 4 ký tự cuối. Plugin không ghi key vào tệp hay vào nhật ký.
+Key chỉ nằm trong kho bí mật của Orca (được kho khóa của hệ điều hành bảo vệ); token nội bộ của cổng nằm trong Windows Credential Manager. Bảng chỉ hiện 4 ký tự cuối. Plugin không ghi key vào tệp hay vào nhật ký.
 
 ## Bước 1: Lấy key
 

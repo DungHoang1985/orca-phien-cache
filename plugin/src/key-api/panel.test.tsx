@@ -317,7 +317,7 @@ test('khối mã: opencode.json giữ xuống dòng, lệnh mang đường dẫn
     host: host({ 'cong.trangThai': { khoa: null, dangNghe: true, diaChi: '127.0.0.1:3101', loi: null, coToken: true, congCaiDat: 3101, goiCong: 'E:\\noi khac\\cong-cu\\key-api\\goi_cong.py', luotHomNay: 0, nganSach: { key: 1, nha: 1, tong: 1 }, conTong: 1 } })
   })
   assert.equal(panel.findAll({ type: 'CodeView' }).length, 0, 'Bước 3 gấp lại lúc mở bảng: ô dán key nằm trong tầm mắt')
-  await panel.toggle({ type: 'Collapsible' })
+  await panel.toggle({ type: 'Collapsible', label: /^Bước 3/ })
   const khoi = panel.findAll({ type: 'CodeView' }).map((e: any) => e.props.code as string)
   assert.equal(khoi.length, 2)
   assert.equal(khoi[1], 'python "E:\\noi khac\\cong-cu\\key-api\\goi_cong.py" --cong 3101 opencode -- opencode')
@@ -330,7 +330,7 @@ test('nút «Chép»: gọi worker theo mục, báo «Đã chép» cạnh đúng
   const goi: unknown[] = []
   let ok = true
   panel = await mount(panelModule, { host: host({ 'huongDan.chep': (i: unknown) => (goi.push(i), ok ? { ok: true } : { ok: false, ma: 'chep_loi' }) }) })
-  await panel.toggle({ type: 'Collapsible' })
+  await panel.toggle({ type: 'Collapsible', label: /^Bước 3/ })
   await panel.press({ type: 'Button', text: 'Chép nội dung tệp' })
   await panel.settled()
   assert.deepEqual(goi, [{ muc: 'json' }])
@@ -392,7 +392,7 @@ test('chưa hỏi được cổng thì không cho chép lệnh (chữ đang hi�
       }
     })
   })
-  await panel.toggle({ type: 'Collapsible' })
+  await panel.toggle({ type: 'Collapsible', label: /^Bước 3/ })
   assert.equal(panel.find({ type: 'Button', text: 'Chép lệnh' })?.disabled, true)
   assert.equal(panel.find({ type: 'Button', text: 'Chép nội dung tệp' })?.disabled, false)
 })
@@ -502,4 +502,27 @@ test('khung key: chờ xóa không mời «Bật lại»; key đỏ có nút m�
   // «Xóa» ngoài mặt chính: key chờ xóa và key bị từ chối, KHÔNG có key nhà chưa xác nhận.
   assert.equal(panel.findAll({ type: 'Button', text: 'Xóa' }).length, 2)
   assert.ok(panel.find({ type: 'Callout', text: /^Bạn có 2 key/ }), 'câu tổng đếm cả key chờ xóa')
+  // Ảnh thật 360 px: đoạn đỏ 7 dòng. Mặt chính chỉ «vì sao + làm gì»; câu phụ nằm trong «Xem chi tiết».
+  assert.equal(panel.find({ type: 'Text', text: /Lỗi lặp lại thì chờ lâu hơn/ }), null, 'câu phụ hiện ở mặt chính')
+  await panel.toggle({ type: 'Collapsible', label: 'Xem chi tiết — sai …wxyz' })
+  assert.ok(panel.find({ type: 'Text', text: /Lỗi lặp lại thì chờ lâu hơn/ }))
+})
+
+test('thẻ Key có key: danh sách key đứng trước biểu mẫu «Lưu key mới» (ảnh thật 360 px: khung key nằm ngoài màn đầu)', async () => {
+  panel = await mount(panelModule, { host: host() })
+  const s = JSON.stringify(panel.tree())
+  const iKey = s.indexOf('Groq 1 …wxyz')
+  const iForm = s.indexOf('Lưu key mới')
+  const iHd = s.indexOf('Cách dùng (3 bước)')
+  assert.ok(iKey >= 0 && iForm >= 0 && iKey < iForm, 'khung key đứng sau biểu mẫu thêm key')
+  assert.ok(iHd >= 0 && iKey < iHd, 'khung key đứng sau hướng dẫn: trạng thái phải lên trước')
+})
+
+/** Lỗi lặp lại (DE-XUAT bản đầu và bảng cùng ghi sai): key nằm trong kho `secrets` của Orca, không phải «kho mật khẩu
+ *  của Windows» (chỉ token nội bộ nằm trong Credential Manager). Chặn bằng máy, không chỉ ghi nhớ. */
+test('chữ trên bảng không nói key nằm trong kho mật khẩu Windows', async () => {
+  panel = await mount(panelModule, { host: host() })
+  const s = JSON.stringify(panel.tree())
+  assert.equal(/[Kk]ey[^.]{0,40}kho mật khẩu (của )?Windows/.test(s), false)
+  assert.equal(/[Kk]ey[^.]{0,40}kho mật khẩu (của )?Windows/.test(Object.values(panelModule.MA_CHU).join(' ')), false)
 })
