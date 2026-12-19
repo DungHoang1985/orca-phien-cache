@@ -289,8 +289,8 @@ test('VỪA 4: lỗi «Đặt giới hạn» hiện ngay ở dòng key, không �
   await p.type({ label: /^Giới hạn lượt\/ngày/ }, 'abc')
   await p.press({ type: 'Button', text: 'Đặt giới hạn' })
   await p.settled()
-  const dong = p.find({ type: 'Row', text: /Đặt giới hạn/ })
-  assert.ok(dong?.text.includes('số nguyên dương'), 'lỗi không hiện ở dòng key')
+  const khung = p.find({ type: 'Card', text: /Đặt giới hạn/ })
+  assert.ok(khung?.text.includes('số nguyên dương'), 'lỗi không hiện ở khung của key')
   assert.equal(p.find({ type: 'Callout', text: /số nguyên dương/ }), null, 'lỗi vẫn hiện ở đầu bảng')
 })
 
@@ -301,7 +301,7 @@ test('VỪA 4: «Tạm tắt» báo kết quả ngay ở dòng key', async () =>
   await p.settled()
   await p.press({ type: 'Button', text: 'Tạm tắt' })
   await p.settled()
-  assert.ok(p.find({ type: 'Row', text: /Bật/ })?.text.includes('Đã tạm tắt'))
+  assert.ok(p.find({ type: 'Card', text: /Đặt giới hạn/ })?.text.includes('Đã tạm tắt'))
 })
 
 test('NHẸ 4: xóa key → câu «Đã lưu key (dòng mới…)» không còn nói sai', async () => {
@@ -338,7 +338,7 @@ const khoiMa = (p: TestPanel) => p.findAll({ type: 'CodeView' }).map((e: any) =>
 test('nút «Chép» với worker thật: chép đúng chữ đang hiện; đường dẫn goi_cong.py lấy theo chỗ plugin đang chạy và có thật', async () => {
   const { p } = await dung()
   await p.toggle({ type: 'Collapsible' })
-  const [lenh, json] = khoiMa(p)
+  const [json, lenh] = khoiMa(p)
   const duong = /^python "(.+)" --cong \d+ opencode -- opencode$/.exec(lenh)?.[1]
   assert.ok(duong && /[\\/]cong-cu[\\/]key-api[\\/]goi_cong\.py$/.test(duong), `đường dẫn lạ: ${lenh}`)
   assert.ok(existsSync(duong!), 'goi_cong.py ở đường dẫn đã báo không tồn tại')
@@ -354,7 +354,7 @@ test('nút «Chép» với worker thật: chép đúng chữ đang hiện; đư�
 test('không có goi_cong.py cạnh plugin: hiện chỗ cần thay và nói rõ, không bịa đường dẫn', async () => {
   const { p } = await dung({ goiCong: 'Z:\\khong-co\\goi_cong.py' })
   await p.toggle({ type: 'Collapsible' })
-  assert.ok(khoiMa(p)[0].includes('<thư mục phien-cache>'))
+  assert.ok(khoiMa(p)[1].includes('<thư mục phien-cache>'))
   assert.ok(chuCua(p).includes('Không thấy goi_cong.py cạnh plugin'))
 })
 
@@ -373,12 +373,12 @@ test('«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; ki�
   await p.type({ label: 'Key' }, keyGia())
   await p.press({ type: 'Button', text: 'Lưu key' })
   await p.settled()
-  const tt = () => (p.find({ type: 'Table' }) as any).props.rows[0].cells.tt as string
+  const tt = () => p.findAll({ type: 'Badge' })[0].text
   assert.equal(tt(), 'dùng được')
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
-  assert.ok(tt().startsWith('bị từ chối, nghỉ tới '), tt())
-  assert.ok(chuCua(p).includes(panelModule.gioDungLai(t + 5 * 60_000, t)))
+  assert.equal(tt(), 'bị từ chối')
+  assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`))
   tra = 200
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()

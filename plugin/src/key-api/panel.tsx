@@ -26,7 +26,6 @@ import {
   Stack,
   Switch,
   Tab,
-  Table,
   Tabs,
   Text,
   type PanelContext
@@ -233,7 +232,7 @@ async function themKey(): Promise<void> {
     ? { tone: 'danger' as Tone, chu: `Chưa lưu: ${chu(kq.ma)} Ô «Key» đã được xóa để key không nằm lại trên màn hình: dán lại key rồi bấm «Lưu key».` }
     : kq.maToken
       ? { tone: 'warning' as Tone, chu: `Đã lưu key, nhưng chưa tạo được token nội bộ cho cổng (${chu(kq.maToken)}). Mở thẻ «Cổng», bấm «Đổi token».` }
-      : { tone: 'success' as Tone, chu: 'Đã lưu key (dòng mới ở bảng bên dưới). Bấm «Thử key» để kiểm.' }
+      : { tone: 'success' as Tone, chu: 'Đã lưu key. Kéo xuống khung của key này rồi bấm «Thử key» để kiểm.' }
   // Chỉ hiện ngay dưới nút «Lưu key» (không lặp ở đầu bảng: hai chỗ cùng câu làm người dùng không biết nhìn đâu).
   set(thongBao, null)
   set(ketQuaLuu, tb)
@@ -285,16 +284,26 @@ export async function moLink(url: string): Promise<void> {
   } catch {}
 }
 
-function mauKey(d: DongKey): { tone: Tone; chu: string } {
-  if (d.matKhoa) return { tone: 'danger', chu: 'mất key trong kho bí mật (xóa để dùng tiếp)' }
+const LAU_HON = 'Lỗi lặp lại thì chờ lâu hơn (5 tới 60 phút).'
+
+/** Tình trạng một key: `chu` ngắn cho huy hiệu (huy hiệu cắt chữ dài); `them` nói vì sao, tới khi nào và cần làm gì. */
+function mauKey(d: DongKey): { tone: Tone; chu: string; them?: string } {
+  if (d.matKhoa) return { tone: 'danger', chu: 'mất key', them: 'Kho bí mật không còn key này: xóa để dùng tiếp.' }
   // Key bị khóa gửi vì nơi nhận lệch ghim trong kho bí mật (kiểm mù PR #8, NẶNG).
-  if (d.khoaGui) return { tone: 'danger', chu: d.khoaGui === 'nha_chua_xac_nhan' ? 'không gửi: nhà chưa xác nhận địa chỉ' : `không gửi: ${chu(d.khoaGui)}` }
-  if (!d.bat) return { tone: 'neutral', chu: 'tạm tắt' }
-  if (d.nghiDen && d.nghiVi) return { tone: 'danger', chu: `${d.nghiVi === 'nha_402' ? 'cần nạp tiền' : 'bị từ chối'}, nghỉ tới ${gioDungLai(d.nghiDen)}` }
-  if (d.nghiDen) return { tone: 'warning', chu: `${d.cham90 ? 'đã dùng ≥ 90%' : 'đang nghỉ'}, tới ${gioDungLai(d.nghiDen)}` }
-  if (d.cham90) return { tone: 'warning', chu: 'đã dùng ≥ 90%' }
-  if (d.nghiModel) return { tone: 'warning', chu: `dùng được, ${d.nghiModel.so} model đang nghỉ` }
-  if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { tone: 'warning', chu: 'hết nghỉ, sẽ thử lại' }
+  if (d.khoaGui) return { tone: 'danger', chu: 'không gửi', them: d.khoaGui === 'nha_chua_xac_nhan' ? 'Nhà chưa xác nhận địa chỉ nhận key (thẻ «Nhà khác»).' : chu(d.khoaGui) }
+  if (!d.bat) return { tone: 'neutral', chu: 'tạm tắt', them: 'Bấm «Bật» để dùng lại.' }
+  if (d.nghiDen && d.nghiVi === 'nha_402')
+    return { tone: 'danger', chu: 'cần nạp tiền', them: `Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Nhà cung cấp đòi thanh toán: chờ không tự khỏi, hãy nạp tiền ở trang của họ hoặc dùng key khác. ${LAU_HON}` }
+  if (d.nghiDen && d.nghiVi)
+    return {
+      tone: 'danger',
+      chu: 'bị từ chối',
+      them: `Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Key sai thì chờ không tự khỏi: chép lại key ở trang nhà cung cấp, xóa key này rồi lưu key mới. Đã sửa ở phía nhà cung cấp thì bấm «Thử key» để dùng lại ngay. ${LAU_HON}`
+    }
+  if (d.nghiDen) return { tone: 'warning', chu: 'đang nghỉ', them: `${d.cham90 ? 'Gần hết hạn mức' : 'Hết lượt tạm thời'}: tự dùng lại lúc ${gioDungLai(d.nghiDen)}, bạn không cần làm gì.` }
+  if (d.cham90) return { tone: 'warning', chu: 'đã dùng ≥ 90%', them: 'Gần hết hạn mức của nhà cung cấp.' }
+  if (d.nghiModel) return { tone: 'warning', chu: 'dùng được', them: `${d.nghiModel.so} model bị cấm với key này, thử lại lúc ${gioDungLai(d.nghiModel.den)}; model khác vẫn chạy.` }
+  if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { tone: 'warning', chu: 'chờ thử lại', them: 'Đã hết thời gian nghỉ: lượt gọi kế tiếp sẽ thử lại key này.' }
   return { tone: 'success', chu: 'dùng được' }
 }
 
@@ -315,6 +324,7 @@ function OSoNganSach({ ns }: { ns: { key: number; nha: number; tong: number } })
         <Input label="Mỗi key" value={v.key} maxLength={7} onChange={(x) => doi('key', x)} />
         <Input label="Mỗi nhà" value={v.nha} maxLength={7} onChange={(x) => doi('nha', x)} />
         <Input label="Toàn cổng" value={v.tong} maxLength={7} onChange={(x) => doi('tong', x)} />
+        <Text size="sm" muted>Số lượt gọi nhiều nhất trong một ngày; chạm một trong ba mức thì ngừng gọi tới ngày mai. Đặt 0 là chặn hết.</Text>
         <Button
           size="sm"
           onPress={async () => {
@@ -342,12 +352,13 @@ function TabCong() {
         </Callout>
       ) : null}
       {c.loi ? <Callout tone="danger">{chu(c.loi)}</Callout> : null}
+      <Text size="sm">Cổng là cửa nội bộ (chỉ máy này dùng được) để OpenCode gọi AI bằng key đã lưu. Bình thường bạn không cần làm gì ở thẻ này.</Text>
       <KeyValue
         items={[
           { label: 'Cổng', value: c.dangNghe ? `đang nghe ${c.diaChi}` : 'không chạy' },
           { label: 'Token nội bộ', value: c.coToken ? 'có (trong Credential Manager: phien-cache-cong)' : 'chưa có — mọi yêu cầu bị từ chối' },
           { label: 'Lượt hôm nay', value: String(c.luotHomNay) },
-          { label: 'Ngân sách còn (toàn cổng)', value: `${c.conTong}/${c.nganSach.tong}` }
+          { label: 'Lượt còn lại hôm nay', value: `${c.conTong} trên ${c.nganSach.tong}` }
         ]}
       />
       <Row gap="sm">
@@ -359,7 +370,7 @@ function TabCong() {
         </Button>
       </Row>
       <Text muted size="sm">
-        Thu hồi: mọi chương trình đang dùng cổng bị từ chối. Lần «Lưu key» kế tiếp sẽ tự tạo token mới (cổng dùng lại được); muốn tắt hẳn thì tạm tắt hay xóa các key.
+        Đổi token: token cũ hết hiệu lực, OpenCode đang mở phải mở lại. Thu hồi: mọi chương trình đang dùng cổng bị từ chối. Lần «Lưu key» kế tiếp sẽ tự tạo token mới (cổng dùng lại được); muốn tắt hẳn thì tạm tắt hay xóa các key.
       </Text>
       <OSoNganSach ns={c.nganSach} />
       <Text muted size="sm">
@@ -376,13 +387,13 @@ async function chep(muc: MucChep): Promise<void> {
 }
 
 /** Khối chữ để chép: giữ nguyên xuống dòng, nút chép và kết quả ngay dưới. */
-function KhoiChep({ muc, nhan, nut, ma, ngonNgu }: { muc: MucChep; nhan: string; nut: string; ma: string; ngonNgu: string }) {
+function KhoiChep({ muc, nhan, nut, ma, ngonNgu, tat }: { muc: MucChep; nhan: string; nut: string; ma: string; ngonNgu: string; tat?: boolean }) {
   const kq = read(kqChep)
   return (
     <Stack gap="xs">
-      <CodeView label={nhan} code={ma} language={ngonNgu} wrap />
+      <CodeView label={nhan} code={ma} language={ngonNgu} wrap maxHeight="none" />
       <Row gap="xs">
-        <Button size="sm" variant="outline" icon="copy" onPress={() => chep(muc)}>
+        <Button size="sm" variant="outline" icon="copy" disabled={tat} onPress={() => chep(muc)}>
           {nut}
         </Button>
         {kq?.muc === muc ? (
@@ -410,16 +421,16 @@ function HuongDan() {
         <Text size="sm">Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.</Text>
         <Collapsible title="Bước 3 — Dùng với OpenCode" description="Lệnh và tệp để chép" open={read(moBuoc3)} onChange={(v) => set(moBuoc3, v)}>
           <Stack gap="sm">
-            <Text size="sm">Mỗi lần dùng: mở cửa sổ lệnh ở thư mục dự án bạn muốn làm, dán lệnh này rồi nhấn Enter. Lệnh tự lấy token nội bộ và nối OpenCode vào cổng: bạn không phải chép token.</Text>
-            <KhoiChep muc="lenh" nhan="Lệnh mở OpenCode" nut="Chép lệnh" ma={lenhOpencode(c?.goiCong ?? null, soCong)} ngonNgu="powershell" />
+            <Text size="sm">Làm một lần: trong thư mục dự án bạn muốn làm, tạo tệp tên opencode.json, dán nội dung dưới đây rồi lưu. Tệp đó đã có sẵn thì KHÔNG dán đè: chỉ thêm mục "phien-cache" vào phần "provider" (hoặc nhờ trợ lý lập trình làm giúp).</Text>
+            <KhoiChep muc="json" nhan="Nội dung opencode.json" nut="Chép nội dung tệp" ma={MAU_OPENCODE} ngonNgu="json" />
+            <Text size="sm">Mỗi lần dùng: mở PowerShell tại thư mục dự án đó, dán lệnh dưới đây rồi nhấn Enter. Bạn không phải chép token: lệnh tự lấy.</Text>
+            <KhoiChep muc="lenh" nhan="Lệnh mở OpenCode" nut="Chép lệnh" ma={lenhOpencode(c?.goiCong ?? null, soCong)} ngonNgu="powershell" tat={!c} />
             {c && !c.goiCong ? (
               <Text size="sm" tone="warning">Không thấy goi_cong.py cạnh plugin: thay phần trong dấu &lt; &gt; bằng thư mục chứa phien-cache.</Text>
             ) : null}
-            <Text size="sm">Chỉ làm một lần: tạo tệp opencode.json ở thư mục dự án (hoặc mở tệp chung %USERPROFILE%\.config\opencode\opencode.json) rồi dán nội dung dưới đây. Tệp đã có nội dung thì chỉ thêm mục "phien-cache" vào "provider".</Text>
-            <KhoiChep muc="json" nhan="Nội dung opencode.json" nut="Chép nội dung tệp" ma={MAU_OPENCODE} ngonNgu="json" />
           </Stack>
         </Collapsible>
-        {c && !c.coToken ? (
+        {c && !c.coToken && !c.khoa ? (
           <Text size="sm" tone="warning">Chưa có token nội bộ: lưu một key sẽ tự tạo, hoặc mở thẻ «Cổng» bấm «Đổi token».</Text>
         ) : null}
         <Text size="sm" muted>{c?.dangNghe ? `Cổng đang nghe ${dc}.` : c?.loi ? `Cổng chưa chạy: ${chu(c.loi)}` : `Cổng chưa chạy (thường do chưa có key). Địa chỉ theo Cài đặt: ${dc}.`}</Text>
@@ -467,11 +478,11 @@ function ThongTinNha({ n }: { n: NhaBang | null }) {
   return (
     <Stack gap="xs">
       {n.ghiChu ? <Text size="sm" tone="warning">{n.ghiChu}</Text> : null}
-      <Text size="sm" muted>{`Key sẽ gửi tới: ${n.host}`}</Text>
+      <Text size="sm" muted>{`Khi dùng hay «Thử key», key được gửi tới: ${n.host}`}</Text>
       {n.tuNhap ? (
         n.linkKey ? <Text size="sm" muted>{`Trang lấy key (anh tự nhập, tự mở): ${n.linkKey}`}</Text> : null
       ) : (
-        <Button size="xs" icon="open-external" variant="outline" onPress={() => moLink(n.linkKey)}>
+        <Button size="sm" icon="open-external" variant="outline" onPress={() => moLink(n.linkKey)}>
           Trang lấy key
         </Button>
       )}
@@ -498,7 +509,7 @@ function NhaKhac() {
             <Row gap="xs">
               <Text size="sm">{`${n.ten} — key gửi tới ${n.host}`}</Text>
               {n.daXacNhan ? <Badge tone="success">đã xác nhận</Badge> : <Badge tone="warning">chưa xác nhận: chưa gửi key nào</Badge>}
-              <Button size="xs" tone="danger" variant="ghost" onPress={() => lenh(yeuCau('nha.xoa', { id: n.id }), 'Đã xóa nhà.')}>
+              <Button size="sm" tone="danger" variant="ghost" onPress={() => lenh(yeuCau('nha.xoa', { id: n.id }), 'Đã xóa nhà.')}>
                 Xóa nhà
               </Button>
             </Row>
@@ -509,7 +520,7 @@ function NhaKhac() {
                     <Text size="sm" tone="danger">{`Địa chỉ đã ĐỔI sau khi bạn xác nhận: trước là ${n.urlDaXacNhan}, nay là ${n.baseUrl}. Key đã lưu vẫn chỉ gửi tới địa chỉ cũ nên đang bị khóa; xác nhận địa chỉ mới thì phải lưu lại key.`}</Text>
                   ) : null}
                   <Text size="sm">{`Mọi key bạn thêm cho «${n.ten}» sẽ được gửi (header Authorization) tới đúng địa chỉ ${n.baseUrl}, cùng toàn bộ prompt. Chỉ xác nhận nếu bạn tin tên miền ${n.host}.`}</Text>
-                  <Button size="xs" tone="danger" onPress={() => xacNhanNha(n.id, n.baseUrl ?? '')}>
+                  <Button size="sm" tone="danger" onPress={() => xacNhanNha(n.id, n.baseUrl ?? '')}>
                     {`Xác nhận gửi key tới ${n.host}`}
                   </Button>
                 </Stack>
@@ -580,7 +591,8 @@ function TabKey() {
           {ch?.nha.find((x) => x.id === read(nhaNhap))?.canTaiKhoan ? (
             <Input label="Account ID (32 ký tự hex)" value={read(taiKhoanNhap)} maxLength={32} onChange={(v) => set(taiKhoanNhap, v)} />
           ) : null}
-          <Input label="Dự án chung hạn mức (tùy chọn)" value={read(duAnNhap)} maxLength={32} onChange={(v) => set(duAnNhap, v)} />
+          <Input label="Dự án chung hạn mức (tùy chọn)" placeholder="không rõ thì để trống" value={read(duAnNhap)} maxLength={32} onChange={(v) => set(duAnNhap, v)} />
+          <Text size="sm" muted>Chỉ điền (cùng một tên) khi nhiều key thuộc cùng một dự án và dùng chung hạn mức.</Text>
           <Button icon="add" tone="accent" disabled={!!k.khoa || !read(khoaNhap)} onPress={themKey}>
             Lưu key
           </Button>
@@ -590,101 +602,92 @@ function TabKey() {
       </Card>
       <NhaKhac />
       {k.keys.length === 0 ? (
-        <EmptyState title="Chưa có key" description="Lấy key ở trang chính chủ của nhà cung cấp rồi dán vào đây." icon="plug" />
-      ) : (
-        <Table
-          label="Danh sách key"
-          columns={[
-            { key: 'nha', label: 'Nhà' },
-            { key: 'nhan', label: 'Nhãn' },
-            { key: 'che', label: 'Key' },
-            { key: 'tt', label: 'Trạng thái' },
-            { key: 'dung', label: 'Đã dùng' },
-            { key: 'l429', label: '429 hôm nay' },
-            { key: 'loi', label: 'Lỗi gần nhất' }
-          ]}
-          rows={k.keys.map((d) => {
-            const m = mauKey(d)
-            return {
-              key: d.id,
-              cells: {
-                nha: d.nha,
-                nhan: d.nhan,
-                che: d.che,
-                tt: m.chu,
-                dung: d.phanTram === null ? 'không đo được' : `${d.phanTram}%`,
-                l429: String(d.so429),
-                loi: d.maLoi ? chu(d.maLoi) : '—'
-              }
-            }
-          })}
-        />
-      )}
-      {k.keys.map((d) => (
-        <Row gap="xs" key={d.id}>
-          <Text size="sm">
-            {d.nhan} {d.che}
-          </Text>
-          {d.nghiDen ? <Text size="sm" tone="warning">{`Đang nghỉ, dùng lại lúc ${gioDungLai(d.nghiDen)}.`}</Text> : null}
-          {d.nghiModel ? <Text size="sm" tone="warning">{`${d.nghiModel.so} model bị cấm với key này, thử lại lúc ${gioDungLai(d.nghiModel.den)}.`}</Text> : null}
-          <Button size="xs" variant="outline" onPress={() => lenhDong(d.id, yeuCau('key.bat', { id: d.id, bat: !d.bat }), d.bat ? 'Đã tạm tắt.' : 'Đã bật.')}>
-            {d.bat ? 'Tạm tắt' : 'Bật'}
-          </Button>
-          <Button size="xs" variant="outline" onPress={() => thuKey(d.id)}>
-            Thử key
-          </Button>
-          {read(thuKq)[d.id] ? <NhanThu t={read(thuKq)[d.id]} /> : null}
-          <Input
-            label={`Giới hạn lượt/ngày ${d.nhan}`}
-            labelHidden
-            placeholder={d.gioiHanNgay ? String(d.gioiHanNgay) : 'giới hạn/ngày'}
-            value={read(gioiHanNhap)[d.id] ?? ''}
-            maxLength={7}
-            onChange={(x) => set(gioiHanNhap, { ...read(gioiHanNhap), [d.id]: x })}
-          />
-          <Button
-            size="xs"
-            variant="outline"
-            onPress={async () => {
-              const x = (read(gioiHanNhap)[d.id] ?? '').trim()
-              const n = x === '' ? null : soNguyen(x)
-              if (n !== null && (Number.isNaN(n) || n <= 0)) return set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: 'Giới hạn phải là số nguyên dương (để trống: bỏ giới hạn).' } })
-              set(gioiHanNhap, { ...read(gioiHanNhap), [d.id]: '' })
-              await lenhDong(d.id, yeuCau('key.gioiHan', { id: d.id, gioiHanNgay: n }), n === null ? 'Đã bỏ giới hạn.' : 'Đã đặt giới hạn.')
-            }}
-          >
-            Đặt giới hạn
-          </Button>
-          {xoaCho === d.id ? (
-            <Button
-              size="xs"
-              tone="danger"
-              onPress={async () => {
-                set(xoaChoAtom, null)
-                const kq = await yeuCau('key.xoa', { id: d.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
-                if (kq.ok) {
-                  // Dòng biến mất là đủ thấy; bỏ câu «Đã lưu key (dòng mới…)» cũ để không nói sai (kiểm mù NHẸ 4).
-                  set(ketQuaLuu, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })
-                  const { [d.id]: _bo, ...con } = read(kqDong)
-                  set(kqDong, con)
-                } else set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: chu(kq.ma) } })
-                await tai()
-              }}
-            >
-              Xác nhận xóa
-            </Button>
-          ) : (
-            <Button size="xs" tone="danger" variant="ghost" onPress={() => set(xoaChoAtom, d.id)}>
-              Xóa
-            </Button>
-          )}
-          {read(kqDong)[d.id] ? (
-            <Text size="sm" tone={read(kqDong)[d.id].tone === 'success' ? 'success' : 'danger'}>
-              {read(kqDong)[d.id].chu}
-            </Text>
-          ) : null}
-        </Row>
-      ))}
+        <EmptyState title="Chưa có key" description="Lấy key ở trang chính chủ của nhà cung cấp rồi dán vào ô «Key» ở trên." icon="plug" />
+      ) : null}
+      {k.keys.map((d) => {
+        const m = mauKey(d)
+        const nha = ch?.nha.find((n) => n.id === d.nha)?.ten ?? d.nha
+        return (
+          <Card key={d.id} title={`${d.nhan} ${d.che}`} description={nha}>
+            <Stack gap="xs">
+              <Row gap="xs">
+                <Badge tone={m.tone}>{m.chu}</Badge>
+              </Row>
+              {m.them ? (
+                <Text size="sm" tone={m.tone === 'neutral' ? undefined : m.tone}>
+                  {m.them}
+                </Text>
+              ) : null}
+              <Text size="sm" muted>{`Đã dùng hạn mức: ${d.phanTram === null ? 'nhà này không cho biết' : `${d.phanTram}%`}. Bị giới hạn (429) hôm nay: ${d.so429} lần.`}</Text>
+              {d.maLoi && !d.nghiVi ? <Text size="sm" muted>{`Lỗi gần nhất: ${chu(d.maLoi)}`}</Text> : null}
+              <Row gap="xs">
+                <Button size="sm" variant="outline" onPress={() => lenhDong(d.id, yeuCau('key.bat', { id: d.id, bat: !d.bat }), d.bat ? 'Đã tạm tắt.' : 'Đã bật.')}>
+                  {d.bat ? 'Tạm tắt' : 'Bật'}
+                </Button>
+                <Button size="sm" variant="outline" onPress={() => thuKey(d.id)}>
+                  Thử key
+                </Button>
+              </Row>
+              {read(thuKq)[d.id] ? <NhanThu t={read(thuKq)[d.id]} /> : null}
+              <Input
+                label={`Giới hạn lượt/ngày ${d.nhan}`}
+                placeholder={d.gioiHanNgay ? String(d.gioiHanNgay) : 'để trống: không giới hạn'}
+                value={read(gioiHanNhap)[d.id] ?? ''}
+                maxLength={7}
+                onChange={(x) => set(gioiHanNhap, { ...read(gioiHanNhap), [d.id]: x })}
+              />
+              <Row gap="xs">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onPress={async () => {
+                    const x = (read(gioiHanNhap)[d.id] ?? '').trim()
+                    const n = x === '' ? null : soNguyen(x)
+                    if (n !== null && (Number.isNaN(n) || n <= 0)) return set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: 'Giới hạn phải là số nguyên dương (để trống: bỏ giới hạn).' } })
+                    set(gioiHanNhap, { ...read(gioiHanNhap), [d.id]: '' })
+                    await lenhDong(d.id, yeuCau('key.gioiHan', { id: d.id, gioiHanNgay: n }), n === null ? 'Đã bỏ giới hạn.' : 'Đã đặt giới hạn.')
+                  }}
+                >
+                  Đặt giới hạn
+                </Button>
+                {xoaCho === d.id ? (
+                  <Row gap="xs">
+                    <Button
+                      size="sm"
+                      tone="danger"
+                      onPress={async () => {
+                        set(xoaChoAtom, null)
+                        const kq = await yeuCau('key.xoa', { id: d.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+                        if (kq.ok) {
+                          // Khung biến mất là đủ thấy; bỏ câu «Đã lưu key…» cũ để không nói sai (kiểm mù NHẸ 4).
+                          set(ketQuaLuu, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })
+                          const { [d.id]: _bo, ...con } = read(kqDong)
+                          set(kqDong, con)
+                        } else set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: chu(kq.ma) } })
+                        await tai()
+                      }}
+                    >
+                      Xác nhận xóa
+                    </Button>
+                    <Button size="sm" variant="ghost" onPress={() => set(xoaChoAtom, null)}>
+                      Thôi
+                    </Button>
+                  </Row>
+                ) : (
+                  <Button size="sm" tone="danger" variant="ghost" onPress={() => set(xoaChoAtom, d.id)}>
+                    Xóa
+                  </Button>
+                )}
+              </Row>
+              {read(kqDong)[d.id] ? (
+                <Text size="sm" tone={read(kqDong)[d.id].tone === 'success' ? 'success' : 'danger'}>
+                  {read(kqDong)[d.id].chu}
+                </Text>
+              ) : null}
+            </Stack>
+          </Card>
+        )
+      })}
     </Stack>
   )
 }
@@ -702,6 +705,7 @@ function TabChuoi() {
   const trungGian = new Set(ch.nha.filter((n) => n.trungGian).map((n) => n.id))
   return (
     <Stack gap="sm">
+      <Text size="sm">Chuỗi là danh sách model xếp thứ tự: model đứng trước hết lượt hay lỗi thì dùng model kế tiếp. Trong OpenCode chọn «chuoi:tên».</Text>
       <Text size="sm" muted>
         Khách phải gọi rõ «nhà/model» hoặc «chuoi:tên». Model lạ bị từ chối; không có «auto».
       </Text>
@@ -738,10 +742,10 @@ function TabChuoi() {
               {c.dich.map((d, i) => (
                 <Row gap="xs" key={d}>
                   <Text size="sm">{`${i + 1}. ${d}`}</Text>
-                  <Button size="xs" variant="ghost" disabled={i === 0} onPress={() => datChuoi(ten, [...c.dich.slice(0, i - 1), d, c.dich[i - 1], ...c.dich.slice(i + 1)], c.nhomDuPhong, 'Đã đổi thứ tự.')}>
+                  <Button size="sm" variant="ghost" disabled={i === 0} onPress={() => datChuoi(ten, [...c.dich.slice(0, i - 1), d, c.dich[i - 1], ...c.dich.slice(i + 1)], c.nhomDuPhong, 'Đã đổi thứ tự.')}>
                     Lên
                   </Button>
-                  <Button size="xs" variant="ghost" tone="danger" disabled={c.dich.length === 1} onPress={() => datChuoi(ten, c.dich.filter((x) => x !== d), c.nhomDuPhong, 'Đã bỏ đích.')}>
+                  <Button size="sm" variant="ghost" tone="danger" disabled={c.dich.length === 1} onPress={() => datChuoi(ten, c.dich.filter((x) => x !== d), c.nhomDuPhong, 'Đã bỏ đích.')}>
                     Bỏ
                   </Button>
                 </Row>
@@ -749,7 +753,7 @@ function TabChuoi() {
               {conLai.length ? (
                 <Row gap="xs">
                   <Select label={`Thêm đích vào chuoi:${ten}`} value={read(themDichNhap)[ten] ?? conLai[0].value} options={conLai} onChange={(v) => set(themDichNhap, { ...read(themDichNhap), [ten]: v })} />
-                  <Button size="xs" onPress={() => datChuoi(ten, [...c.dich, read(themDichNhap)[ten] ?? conLai[0].value], c.nhomDuPhong, 'Đã thêm đích.')}>
+                  <Button size="sm" onPress={() => datChuoi(ten, [...c.dich, read(themDichNhap)[ten] ?? conLai[0].value], c.nhomDuPhong, 'Đã thêm đích.')}>
                     Thêm đích
                   </Button>
                 </Row>
@@ -804,14 +808,14 @@ function BangApiMienPhi({ now }: { now: number }) {
               {m.expires ? <Text size="sm" muted>{`Hạn: ${m.expires}`}</Text> : null}
               {canCN ? <Badge tone="warning">cần cập nhật</Badge> : null}
               <Row gap="xs">
-                <Button size="xs" icon="open-external" variant="outline" onPress={() => moLink(m.source_url)}>
+                <Button size="sm" icon="open-external" variant="outline" onPress={() => moLink(m.source_url)}>
                   Nguồn
                 </Button>
-                <Button size="xs" icon="open-external" variant="ghost" onPress={() => moLink(m.signup_url)}>
+                <Button size="sm" icon="open-external" variant="ghost" onPress={() => moLink(m.signup_url)}>
                   Đăng ký
                 </Button>
-                <Text size="sm" muted>{m.source_url}</Text>
               </Row>
+              <Text size="sm" muted>{m.source_url}</Text>
             </Stack>
           </Card>
         )
@@ -840,6 +844,7 @@ function TabKhuyenMai() {
           Nhận bản mới
         </Button>
       </Row>
+      <Text size="sm" muted>«Kiểm ngay»: tải tin và danh sách trang xấu mới nhất. «Nhận bản mới»: chỉ khi lần tải báo bị bỏ mà bạn vẫn muốn nhận. «Gỡ chặn»: chỉ khi chắc một tên miền bị chặn nhầm.</Text>
       <Row gap="xs">
         <Input label="Gỡ chặn tên miền" value={read(goChanNhap)} maxLength={253} onChange={(v) => set(goChanNhap, v)} />
         <Button
@@ -866,12 +871,12 @@ function TabKhuyenMai() {
               <Row gap="xs">
                 {x ? <Badge tone={MAU_TONE[x.mau]}>{`${x.host ?? ''} · ${chu(x.lyDo)}`}</Badge> : null}
                 {t.link ? (
-                  <Button size="xs" icon="open-external" variant="outline" onPress={() => moLink(t.link!)}>
+                  <Button size="sm" icon="open-external" variant="outline" onPress={() => moLink(t.link!)}>
                     Mở trang
                   </Button>
                 ) : null}
                 {!t.daXem ? (
-                  <Button size="xs" variant="ghost" onPress={() => lenh(yeuCau('km.daXem', { id: t.id }), 'Đã đánh dấu.')}>
+                  <Button size="sm" variant="ghost" onPress={() => lenh(yeuCau('km.daXem', { id: t.id }), 'Đã đánh dấu.')}>
                     Đã xem
                   </Button>
                 ) : null}

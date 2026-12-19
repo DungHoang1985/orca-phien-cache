@@ -5,6 +5,23 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 14:45 — tab Key API: trả nợ giao diện sau PR #8 (task_7ba31f2b8912, nhánh `key-api-giao-dien`)
+Viết 19/12/2026 14:45 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr list --head key-api-giao-dien`) trước khi làm tiếp. PR nháp, KHÔNG gộp; chờ kiểm mù.
+Kỹ năng nên gọi: orchestration, agent-skills:frontend-ui-engineering, agent-skills:test-driven-development.
+- «Cách dùng»: lệnh + opencode.json là khối mã có nút «Chép» (worker chạy PowerShell `Set-Clipboard`, chỉ hai mục cố định); đường dẫn `goi_cong.py` lấy theo chỗ plugin đang chạy; Bước 3 gấp lại.
+- Bảng 7 cột thay bằng MỘT KHUNG MỖI KEY (trạng thái, giờ dùng lại, việc người dùng cần làm, nút của chính key đó).
+- Nghỉ key 401/402/403: 5 → 60 phút (`thoiNghiLoiKey`, `lanLoi` trong `keyApi.trangThai`); gọi được thì đếm lại; «Thử key» bị từ chối cũng cho nghỉ. 429 giữ nguyên.
+- Ngày khuyến mại «~», «..», «until …» sửa; khoảng lạ để chưa xác định. Kiểm nợ so từng commit trên nhánh.
+- Chụp: `orca plugin shot . --panel key-api --scenario <tên>` (kịch bản ở `plugin/src/key-api/panel.check.ts`; CHỈ chạy khi cửa sổ Orca thu nhỏ). Ảnh: `D:/orca-phien-cache/plugin/.orca/shots/key-api-giao-dien-2026-12-19/` (chỉ ở máy).
+- CHƯA làm: chép thử vào clipboard thật; thử với key thật trên Orca; nạp bản này vào Orca (sau khi gộp).
+
+**Nợ còn lại:**
+1. Khi MỌI key đang nghỉ vì bị từ chối, cổng vẫn trả `nha_429` («hết hạn mức») cho khách.
+2. Thẻ Khuyến mại có thanh cuộn ngang ở khung 360 px (có từ trước); dòng «Làm mới: python -I …» là chữ cho lập trình viên.
+3. Công tắc của Orca cao 21 px (dưới 24 px, WCAG 2.5.8): linh kiện của host.
+4. Muse còn gợi ý chữ thẻ Chuỗi (thuật ngữ «khách», «đích», «nhóm dự phòng») và giữ chữ ô «Thêm model» khi lỗi.
+5. 146 ca cố ý sai chưa gắn tên; `tsc` với `@types/node` 26 báo 1 lỗi ở `thu-chung.ts:157` (22 và 24 sạch).
+
 ## 19/12/2026 13:41 — PR #8 ĐÃ GỘP (merge `b612e583`, head `eff6d90`), đã nạp vào Orca (task_781da0b0d347)
 
 Viết 19/12/2026 13:41 (giờ máy). **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3 origin/main`, `orca plugin list --json`, `orca plugin logs local.phien-cache`, cổng 3101).

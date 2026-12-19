@@ -7,7 +7,11 @@ export type MucChep = 'lenh' | 'json'
 /** Không tìm thấy tệp goi_cong.py cạnh plugin (chỉ cài riêng thư mục plugin): người dùng tự thay phần trong <…>. */
 export const GOI_CONG_MAU = '<thư mục phien-cache>\\cong-cu\\key-api\\goi_cong.py'
 
-export const lenhOpencode = (goiCong: string | null, soCong: string) => `python "${goiCong ?? GOI_CONG_MAU}" --cong ${soCong} opencode -- opencode`
+/** Nháy kép chạy được cả PowerShell lẫn cmd; đường dẫn có `$` hay dấu huyền thì PowerShell sẽ thay biến trong nháy kép,
+ *  nên bọc nháy đơn (chỉ PowerShell, đúng như hướng dẫn). */
+const boc = (p: string) => (/[$`]/.test(p) ? `'${p.replace(/'/g, "''")}'` : `"${p}"`)
+
+export const lenhOpencode = (goiCong: string | null, soCong: string) => `python ${boc(goiCong ?? GOI_CONG_MAU)} --cong ${soCong} opencode -- opencode`
 
 export const MAU_OPENCODE = JSON.stringify(
   {

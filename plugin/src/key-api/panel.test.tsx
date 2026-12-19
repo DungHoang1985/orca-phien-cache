@@ -3,6 +3,7 @@ import { storage } from 'orca'
 import { afterEach, assert, mockHost, mount, test, type TestPanel } from 'orca/testing'
 import { apBlocklist, trangThaiLocRong, type TrangThaiLoc } from './km-loc'
 import * as panelModule from './panel'
+import { lenhOpencode } from './huong-dan'
 import { keyGia } from './thu-chung'
 
 let panel: TestPanel | undefined
@@ -39,7 +40,7 @@ test('bảng vẽ không lỗi; trạng thái cổng và key (che) hiện đúng
   const s = JSON.stringify(panel.tree())
   assert.ok(s.includes('…wxyz'))
   assert.ok(s.includes('95%'))
-  assert.ok(s.includes('đã dùng ≥ 90%'))
+  assert.ok(s.includes('Gần hết hạn mức: tự dùng lại lúc'))
 })
 
 test('thêm key thất bại: ô key bị xóa, thông báo chỉ là chữ theo mã, không chứa key', async () => {
@@ -207,7 +208,7 @@ test('NHẸ 7: một lệnh lỗi (key.ds) không làm trống các thẻ khác 
   assert.ok(s.includes('Không hỏi được worker'))
 })
 
-test('NHẸ 7: cột «Lỗi gần nhất» hiện câu tiếng Việt, không hiện mã', async () => {
+test('NHẸ 7: dòng «Lỗi gần nhất» hiện câu tiếng Việt, không hiện mã', async () => {
   panel = await mount(panelModule, { host: host() })
   const s = JSON.stringify(panel.tree())
   assert.ok(s.includes('Nhà cung cấp báo hết hạn mức (429).'))
@@ -289,9 +290,9 @@ test('khối mã: opencode.json giữ xuống dòng, lệnh mang đường dẫn
   await panel.toggle({ type: 'Collapsible' })
   const khoi = panel.findAll({ type: 'CodeView' }).map((e: any) => e.props.code as string)
   assert.equal(khoi.length, 2)
-  assert.equal(khoi[0], 'python "E:\\noi khac\\cong-cu\\key-api\\goi_cong.py" --cong 3101 opencode -- opencode')
-  assert.ok(khoi[1].split('\n').length > 10, 'mẫu opencode.json phải nhiều dòng')
-  assert.equal(JSON.parse(khoi[1]).model, 'phien-cache/chuoi:mac-dinh')
+  assert.equal(khoi[1], 'python "E:\\noi khac\\cong-cu\\key-api\\goi_cong.py" --cong 3101 opencode -- opencode')
+  assert.ok(khoi[0].split('\n').length > 10, 'mẫu opencode.json phải nhiều dòng')
+  assert.equal(JSON.parse(khoi[0]).model, 'phien-cache/chuoi:mac-dinh')
   assert.equal(JSON.stringify(panel.tree()).includes('D:\\\\orca-phien-cache'), false)
 })
 
@@ -322,14 +323,35 @@ test('bảng key: key đang nghỉ vì bị từ chối / cần nạp tiền nó
     })
   })
   const gio = panelModule.gioDungLai(den)
-  const bang = panel.find({ type: 'Table' }) as any
-  assert.deepEqual(bang.props.rows.map((r: any) => r.cells.tt), [`bị từ chối, nghỉ tới ${gio}`, `cần nạp tiền, nghỉ tới ${gio}`, 'dùng được, 2 model đang nghỉ', 'hết nghỉ, sẽ thử lại'])
+  assert.deepEqual(panel.findAll({ type: 'Badge' }).map((b) => b.text), ['bị từ chối', 'cần nạp tiền', 'dùng được', 'chờ thử lại'])
   const s = JSON.stringify(panel.tree())
-  assert.ok(s.includes(`dùng lại lúc ${gio}`) && s.includes(`2 model bị cấm với key này, thử lại lúc ${gio}`))
+  assert.equal(s.split(`Tạm nghỉ, thử lại lúc ${gio}.`).length - 1, 2, 'mỗi key đang nghỉ phải nói giờ dùng lại')
+  assert.ok(s.includes('chép lại key ở trang nhà cung cấp') && s.includes('nạp tiền ở trang của họ'), 'phải nói người dùng làm gì: chờ không tự khỏi')
+  // Khung đang nghỉ đã nói lý do: không lặp thêm dòng «Lỗi gần nhất» (chỉ key «chờ thử lại» còn dòng này).
+  assert.equal(s.split('Lỗi gần nhất:').length - 1, 1)
+  assert.ok(s.includes(`2 model bị cấm với key này, thử lại lúc ${gio}`))
 })
 
 test('giờ dùng lại: cùng ngày chỉ hiện giờ, khác ngày kèm ngày', () => {
   const now = new Date(2026, 11, 19, 23, 50).getTime()
   assert.equal(panelModule.gioDungLai(new Date(2026, 11, 19, 23, 55).getTime(), now), '23:55')
   assert.equal(panelModule.gioDungLai(new Date(2026, 11, 20, 0, 5).getTime(), now), '00:05 ngày 20/12')
+})
+
+test('chưa hỏi được cổng thì không cho chép lệnh (chữ đang hiện chưa chắc đúng)', async () => {
+  panel = await mount(panelModule, {
+    host: host({
+      'cong.trangThai': () => {
+        throw new Error('x')
+      }
+    })
+  })
+  await panel.toggle({ type: 'Collapsible' })
+  assert.equal(panel.find({ type: 'Button', text: 'Chép lệnh' })?.disabled, true)
+  assert.equal(panel.find({ type: 'Button', text: 'Chép nội dung tệp' })?.disabled, false)
+})
+
+test('đường dẫn có ký tự PowerShell thay biến ($, dấu huyền) được bọc nháy đơn; đường dẫn thường giữ nháy kép', () => {
+  assert.equal(lenhOpencode('C:\\a b\\g.py', '1'), 'python "C:\\a b\\g.py" --cong 1 opencode -- opencode')
+  assert.equal(lenhOpencode("C:\\a$b\\o'k\\g.py", '1'), "python 'C:\\a$b\\o''k\\g.py' --cong 1 opencode -- opencode")
 })

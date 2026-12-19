@@ -83,6 +83,10 @@ test('nợ PR #8: «until …» có nhãn rõ thì hạn là ngày đó, dù sau
 test('khoảng LẠ thì để chưa xác định (không báo hết hạn)', () => {
   for (const s of [
     '2026-12-10 ~',
+    '2026-12-10 - TBD',
+    '2026-12-10 – nay',
+    '2026-12-10 — present',
+    '2026-12-10 / ongoing',
     '2026-12-10.. còn mở',
     '2026-12-10 đến khi hết tín dụng',
     '2026-12-10 until further notice',

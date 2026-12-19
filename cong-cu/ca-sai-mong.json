@@ -408,5 +408,14 @@
  ],
  "xn-8: mẫu cấu hình OpenCode thiếu npm": [
   "Sonnet 2: Bước 3 có mẫu cấu hình OpenCode đủ npm, options, models; chạy ở thư mục dự án của người dùng"
+ ],
+ "p11-15: gạch rồi chữ vẫn lấy ngày đầu làm hạn": [
+  "khoảng LẠ thì để chưa xác định (không báo hết hạn)"
+ ],
+ "p11-16: chưa biết cổng vẫn cho chép lệnh": [
+  "chưa hỏi được cổng thì không cho chép lệnh (chữ đang hiện chưa chắc đúng)"
+ ],
+ "p11-17: đường dẫn có $ để nguyên trong nháy kép": [
+  "đường dẫn có ký tự PowerShell thay biến ($, dấu huyền) được bọc nháy đơn; đường dẫn thường giữ nháy kép"
  ]
 }
