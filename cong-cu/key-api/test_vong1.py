@@ -92,10 +92,13 @@ class Diem4(unittest.TestCase):
             )
             p = subprocess.Popen([sys.executable, '-I', '-c', tram], creationflags=0x08000000)
             for _ in range(200):
-                if os.path.exists(tep_pid) and open(tep_pid).read().strip():
-                    break
+                if os.path.exists(tep_pid):
+                    with open(tep_pid) as f:
+                        if f.read().strip():
+                            break
                 time.sleep(0.05)
-            pid_con, pid_chau = map(int, open(tep_pid).read().split())
+            with open(tep_pid) as f:
+                pid_con, pid_chau = map(int, f.read().split())
             p.kill()
             p.wait()
             het = time.time() + 5
@@ -152,8 +155,9 @@ class Diem12(unittest.TestCase):
         tram = self.mo('cham')
         s = self.gui(tram)
         for _ in range(100):
-            if 'REQ' in open(self.tep, encoding='utf-8').read():
-                break
+            with open(self.tep, encoding='utf-8') as f:
+                if 'REQ' in f.read():
+                    break
             time.sleep(0.03)
         luc = time.time()
         s.close()

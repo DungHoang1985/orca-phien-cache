@@ -286,6 +286,7 @@ test('VỪA 4: lỗi «Đặt giới hạn» hiện ngay ở dòng key, không �
   await p.type({ label: 'Key' }, 'sk-or-v1-' + keyGia())
   await p.press({ type: 'Button', text: 'Lưu key' })
   await p.settled()
+  await p.toggle({ type: 'Collapsible', label: /^Xem chi tiết/ })
   await p.type({ label: /^Giới hạn lượt\/ngày/ }, 'abc')
   await p.press({ type: 'Button', text: 'Đặt giới hạn' })
   await p.settled()
@@ -299,6 +300,7 @@ test('VỪA 4: «Tạm tắt» báo kết quả ngay ở dòng key', async () =>
   await p.type({ label: 'Key' }, 'sk-or-v1-' + keyGia())
   await p.press({ type: 'Button', text: 'Lưu key' })
   await p.settled()
+  await p.toggle({ type: 'Collapsible', label: /^Xem chi tiết/ })
   await p.press({ type: 'Button', text: 'Tạm tắt' })
   await p.settled()
   assert.ok(p.find({ type: 'Card', text: /Đặt giới hạn/ })?.text.includes('Đã tạm tắt'))
@@ -309,12 +311,14 @@ test('NHẸ 4: xóa key → câu «Đã lưu key (dòng mới…)» không còn 
   await p.type({ label: 'Key' }, 'sk-or-v1-' + keyGia())
   await p.press({ type: 'Button', text: 'Lưu key' })
   await p.settled()
+  await p.toggle({ type: 'Collapsible', label: /^Xem chi tiết/ })
   await p.press({ type: 'Button', text: 'Xóa' })
   await p.press({ type: 'Button', text: 'Xác nhận xóa' })
   await p.settled()
   const s = chuCua(p)
-  assert.equal(s.includes('dòng mới ở bảng'), false)
+  // Dò câu «Đã lưu key…» theo đầu câu, không theo đuôi: đuôi câu đã đổi (PR #12) làm phép thử cũ không bắt được gì.
   assert.ok(s.includes('Đã xóa key'))
+  assert.equal(s.includes('Đã lưu key'), false, 'câu «Đã lưu key…» cũ còn sau khi xóa')
 })
 
 test('NHẸ 7: có nút «Trang lấy key» cho nhà đang chọn', async () => {
@@ -337,7 +341,7 @@ const khoiMa = (p: TestPanel) => p.findAll({ type: 'CodeView' }).map((e: any) =>
 
 test('nút «Chép» với worker thật: chép đúng chữ đang hiện; đường dẫn goi_cong.py lấy theo chỗ plugin đang chạy và có thật', async () => {
   const { p } = await dung()
-  await p.toggle({ type: 'Collapsible' })
+  await p.toggle({ type: 'Collapsible', label: /^Bước 3/ })
   const [json, lenh] = khoiMa(p)
   const duong = /^python "(.+)" --cong \d+ opencode -- opencode$/.exec(lenh)?.[1]
   assert.ok(duong && /[\\/]cong-cu[\\/]key-api[\\/]goi_cong\.py$/.test(duong), `đường dẫn lạ: ${lenh}`)
@@ -353,7 +357,7 @@ test('nút «Chép» với worker thật: chép đúng chữ đang hiện; đư�
 
 test('không có goi_cong.py cạnh plugin: hiện chỗ cần thay và nói rõ, không bịa đường dẫn', async () => {
   const { p } = await dung({ goiCong: 'Z:\\khong-co\\goi_cong.py' })
-  await p.toggle({ type: 'Collapsible' })
+  await p.toggle({ type: 'Collapsible', label: /^Bước 3/ })
   assert.ok(khoiMa(p)[1].includes('<thư mục phien-cache>'))
   assert.ok(chuCua(p).includes('Không thấy goi_cong.py cạnh plugin'))
 })
@@ -374,15 +378,15 @@ test('«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; ki�
   await p.press({ type: 'Button', text: 'Lưu key' })
   await p.settled()
   const tt = () => p.findAll({ type: 'Badge' })[0].text
-  assert.equal(tt(), 'dùng được')
+  assert.equal(tt(), 'Dùng được')
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
-  assert.equal(tt(), 'bị từ chối')
+  assert.equal(tt(), 'Key không dùng được')
   assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`))
   tra = 200
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
-  assert.equal(tt(), 'dùng được')
+  assert.equal(tt(), 'Dùng được')
 })
 
 test('worker với đồng hồ giả lùi 2 giờ sau «Thử key» bị 401: key vẫn nghỉ đủ 5 phút (đồng hồ khởi động đi cùng đồng hồ giả)', async () => {
@@ -398,6 +402,6 @@ test('worker với đồng hồ giả lùi 2 giờ sau «Thử key» bị 401: k
   // Thử lại khi còn nghỉ: không mở đợt mới, giờ dùng lại vẫn là 5 phút (đồng hồ hỏng thì nghỉ đã hết và đợt mới 10 phút).
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
-  assert.equal(p.findAll({ type: 'Badge' })[0].text, 'bị từ chối')
+  assert.equal(p.findAll({ type: 'Badge' })[0].text, 'Key không dùng được')
   assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`), 'nghỉ phải còn đủ 5 phút')
 })

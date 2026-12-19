@@ -1,3 +1,4 @@
+BẢN GHI LỊCH SỬ: chữ màn hình bản PR #7, giữ nguyên lời cũ. Lời đúng hiện nay: key nằm trong kho bí mật của Orca; chỉ token nội bộ của cổng nằm trong Windows Credential Manager (xem CACH-DUNG.md).
 
 ===== 1. Mở tab lần đầu (chưa có key) =====
   [Callout neutral] nhãn «Cách dùng (3 bước)» chữ «Cách dùng (3 bước) Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key. Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho mật khẩu của Windows, bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm. Bước 3 — Dùng: OpenCode hay script gọi http://127.0.0.1:56340/v1 (kiểu OpenAI) với token nội bộ (thẻ «Cổng»; script Python dùng goi_cong.p»
