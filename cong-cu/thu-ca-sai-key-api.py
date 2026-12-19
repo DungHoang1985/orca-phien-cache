@@ -471,7 +471,7 @@ CA: list[tuple] = [
     ('b2-7: tin từ mạng không thu gọn', 'plugin', K + 'panel.tsx', 'open={read(tinMo)}', 'open={true}'),
     ('b2-8: kiểm tra nhanh đếm cả key đang nghỉ', 'plugin', K + 'panel.tsx', '  const dung = ds.filter((d) => dungNgay(d)).length\n', '  const dung = ds.length\n'),
     ('b2-9: chuỗi mac-dinh gợi ý bật sẵn chuyển nhà', 'plugin', K + 'worker-key.ts', "{ 'mac-dinh': { dich: dichMacDinh(), nhomDuPhong: null } }", "{ 'mac-dinh': { dich: dichMacDinh(), nhomDuPhong: ['openrouter'] } }"),
-    ('b2-10: Nhà khác còn ở thẻ Key của tôi', 'plugin', K + 'panel.tsx', '      <Text size="sm" muted>Nhà bạn cần không có trong ô', '      <NhaKhac />\n      <Text size="sm" muted>Nhà bạn cần không có trong ô'),
+    ('b2-10: Nhà khác còn ở thẻ Key', 'plugin', K + 'panel.tsx', '      <Text size="sm" muted>Nhà bạn cần không có trong ô', '      <NhaKhac />\n      <Text size="sm" muted>Nhà bạn cần không có trong ô'),
     ('b2-11: kiểm tra nhanh chỉ 2 dòng', 'plugin', K + 'panel.tsx', '{kiemNhanh(read(keysAtom), c).map(', '{kiemNhanh(read(keysAtom), c).slice(0, 2).map('),
     ('b2-12: Đổi token còn ở thẻ OpenCode', 'plugin', K + 'panel.tsx', '      <KhoiChep muc="json" nhan="Nội dung opencode.json"', '      <TabCong />\n      <KhoiChep muc="json" nhan="Nội dung opencode.json"'),
     # Phản biện Opus bước 2 (3 VỪA + NHẸ kho khóa)

@@ -639,7 +639,7 @@ function nhanThe(p: TestPanel): string[] {
   return ra
 }
 
-test('bước 2: bốn thẻ đúng thứ tự, mở đầu ở «Key của tôi»; câu tổng nằm trên thanh thẻ', async () => {
+test('bước 2: bốn thẻ đúng thứ tự, mở đầu ở «Key»; câu tổng nằm trên thanh thẻ', async () => {
   panel = await mount(panelModule, { host: host() })
   assert.deepEqual(nhanThe(panel), ['Key', 'Miễn phí', 'OpenCode', 'Nâng cao'])
   assert.ok(panel.find({ type: 'Button', text: 'Lưu key' }), 'mở bảng không thấy ngay ô lưu key')
@@ -651,7 +651,7 @@ test('bước 2: bốn thẻ đúng thứ tự, mở đầu ở «Key của tôi
   assert.ok(panel.find({ type: 'Callout', text: /^Bạn có 1 key/ }), 'sang thẻ khác mất câu tổng')
 })
 
-test('bước 2: thẻ đã lưu là tên cũ («cong») thì mở «Key của tôi»; tên còn đúng thì mở thẻ đó', async () => {
+test('bước 2: thẻ đã lưu là tên cũ («cong») thì mở «Key»; tên còn đúng thì mở thẻ đó', async () => {
   panel = await mount(panelModule, { host: host(), persisted: { plugin: { 'keyApi.theMoDau': 'cong' } } } as any)
   assert.ok(panel.find({ type: 'Button', text: 'Lưu key' }), 'thẻ cũ «cong» làm bảng trống')
   // Không đưa tên thẻ không có cho Orca (bộ vẽ thử tự lùi về thẻ đầu, Orca bản khác chưa chắc).
@@ -677,7 +677,7 @@ test('bước 2: Cổng, Chuỗi, Nhà khác, tải tin và gỡ chặn chỉ �
   for (const n of nut) assert.ok(panel.find({ type: 'Button', text: n }), `mở hết «Nâng cao» mà không thấy «${n}»`)
 })
 
-test('bước 2: «Key miễn phí» hiện bảng dữ liệu đang có cả khi tắt tải tin; tin từ mạng trong khung thu gọn cuối thẻ', async () => {
+test('bước 2: «Miễn phí» hiện bảng dữ liệu đang có cả khi tắt tải tin; tin từ mạng trong khung thu gọn cuối thẻ', async () => {
   panel = await mount(panelModule, { host: host({ 'km.ds': { bat: false, tin: [], loc: locTot } }) })
   await panel.select({ type: 'Tabs' }, 'km')
   assert.ok(panel.findAll({ type: 'Button', text: 'Đăng ký' }).length > 0, 'tắt tải tin làm mất bảng dữ liệu đang có')
@@ -693,7 +693,7 @@ test('bước 2: «Key miễn phí» hiện bảng dữ liệu đang có cả kh
   assert.ok(s.indexOf('Nhà cho dùng AI miễn phí') < s.indexOf('Tin khuyến mại mới từ mạng'))
 })
 
-test('bước 2: thẻ «OpenCode» có kiểm tra nhanh 3 dòng và hai khối chép; thẻ «Key của tôi» chỉ chỉ đường sang', async () => {
+test('bước 2: thẻ «OpenCode» có kiểm tra nhanh 3 dòng và hai khối chép; thẻ «Key» chỉ chỉ đường sang', async () => {
   panel = await mount(panelModule, { host: host() })
   assert.ok(panel.find({ type: 'Text', text: 'Bước 3 — Dùng với OpenCode: mở thẻ «OpenCode».' }))
   await panel.select({ type: 'Tabs' }, 'opencode')
@@ -787,7 +787,7 @@ test('câu tổng (bước 2): mọi key đang nghỉ mà đường cho OpenCode
   assert.ok(panelModule.cauTong({ khoa: null, keys: [k('n', { nghiDen: den })] }, { ...hong, dangNghe: true, loi: null }, NOW)?.phu?.includes('không cần làm gì'))
 })
 
-test('Key miễn phí (bước 2): chưa có danh sách trang xấu thì nói trước và khóa nút link sẽ bị từ chối; có danh sách thì mở được', async () => {
+test('Miễn phí (bước 2): chưa có danh sách trang xấu thì nói trước và khóa nút link sẽ bị từ chối; có danh sách thì mở được', async () => {
   panel = await mount(panelModule, { host: host({ 'km.ds': { bat: false, tin: [], loc: trangThaiLocRong() } }, { 'keyApi.km.loc': trangThaiLocRong() }) })
   await panel.select({ type: 'Tabs' }, 'km')
   assert.ok(panel.find({ type: 'Callout', text: /bật công tắc «Tải tin khuyến mại»/ }), 'không nói trước vì sao link chưa mở được')

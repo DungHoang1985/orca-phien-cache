@@ -746,20 +746,20 @@
   "chữ dẫn đường: «thẻ «…»» và «mục «…»» chỉ tới thẻ, mục đang có"
  ],
  "b2-3: bỏ câu tổng trên thanh thẻ": [
-  "bước 2: bốn thẻ đúng thứ tự, mở đầu ở «Key của tôi»; câu tổng nằm trên thanh thẻ",
+  "bước 2: bốn thẻ đúng thứ tự, mở đầu ở «Key»; câu tổng nằm trên thanh thẻ",
   "thẻ Key: câu tổng hiện ở đầu; chi tiết kỹ thuật (mã 429, %) chỉ hiện khi mở «Xem chi tiết»"
  ],
  "b2-4: thẻ đã lưu tên cũ không lùi về thẻ đầu": [
-  "bước 2: thẻ đã lưu là tên cũ («cong») thì mở «Key của tôi»; tên còn đúng thì mở thẻ đó"
+  "bước 2: thẻ đã lưu là tên cũ («cong») thì mở «Key»; tên còn đúng thì mở thẻ đó"
  ],
  "b2-5: mục Nâng cao mở sẵn": [
   "bước 2: Cổng, Chuỗi, Nhà khác, tải tin và gỡ chặn chỉ ở «Nâng cao», trong khung thu gọn"
  ],
  "b2-6: bảng Key miễn phí ẩn khi tắt tải tin": [
-  "bước 2: «Key miễn phí» hiện bảng dữ liệu đang có cả khi tắt tải tin; tin từ mạng trong khung thu gọn cuối thẻ"
+  "bước 2: «Miễn phí» hiện bảng dữ liệu đang có cả khi tắt tải tin; tin từ mạng trong khung thu gọn cuối thẻ"
  ],
  "b2-7: tin từ mạng không thu gọn": [
-  "bước 2: «Key miễn phí» hiện bảng dữ liệu đang có cả khi tắt tải tin; tin từ mạng trong khung thu gọn cuối thẻ"
+  "bước 2: «Miễn phí» hiện bảng dữ liệu đang có cả khi tắt tải tin; tin từ mạng trong khung thu gọn cuối thẻ"
  ],
  "b2-8: kiểm tra nhanh đếm cả key đang nghỉ": [
   "kiemNhanh: key, đường nội bộ, dự án — mỗi trạng thái một câu đúng"
@@ -767,11 +767,11 @@
  "b2-9: chuỗi mac-dinh gợi ý bật sẵn chuyển nhà": [
   "bước 2: worker mới cài, mở «Nâng cao» → mọi chuỗi gợi ý đều TẮT «Cho sang nhà khác khi lỗi»"
  ],
- "b2-10: Nhà khác còn ở thẻ Key của tôi": [
+ "b2-10: Nhà khác còn ở thẻ Key": [
   "bước 2: Cổng, Chuỗi, Nhà khác, tải tin và gỡ chặn chỉ ở «Nâng cao», trong khung thu gọn"
  ],
  "b2-11: kiểm tra nhanh chỉ 2 dòng": [
-  "bước 2: thẻ «OpenCode» có kiểm tra nhanh 3 dòng và hai khối chép; thẻ «Key của tôi» chỉ chỉ đường sang"
+  "bước 2: thẻ «OpenCode» có kiểm tra nhanh 3 dòng và hai khối chép; thẻ «Key» chỉ chỉ đường sang"
  ],
  "b2-12: Đổi token còn ở thẻ OpenCode": [
   "bước 2: Cổng, Chuỗi, Nhà khác, tải tin và gỡ chặn chỉ ở «Nâng cao», trong khung thu gọn"
@@ -783,16 +783,16 @@
   "câu tổng (bước 2): mọi key đang nghỉ mà đường cho OpenCode chưa chạy → nói lỗi, không hứa «không cần làm gì»"
  ],
  "b2-15: nút Nguồn không khóa khi sẽ bị từ chối": [
-  "Key miễn phí (bước 2): chưa có danh sách trang xấu thì nói trước và khóa nút link sẽ bị từ chối; có danh sách thì mở được"
+  "Miễn phí (bước 2): chưa có danh sách trang xấu thì nói trước và khóa nút link sẽ bị từ chối; có danh sách thì mở được"
  ],
  "b2-16: không báo trước link chưa mở được": [
-  "Key miễn phí (bước 2): chưa có danh sách trang xấu thì nói trước và khóa nút link sẽ bị từ chối; có danh sách thì mở được"
+  "Miễn phí (bước 2): chưa có danh sách trang xấu thì nói trước và khóa nút link sẽ bị từ chối; có danh sách thì mở được"
  ],
  "b2-17: kho khóa ở kiểm tra nhanh chỉ vàng": [
   "kiemNhanh: key, đường nội bộ, dự án — mỗi trạng thái một câu đúng"
  ],
  "b2-18: nhãn thẻ dài làm tràn 360 px": [
   "nhãn thẻ đủ ngắn để thanh thẻ vừa 360 px (ảnh thật bước 2: thẻ cuối bị cắt)",
-  "bước 2: bốn thẻ đúng thứ tự, mở đầu ở «Key của tôi»; câu tổng nằm trên thanh thẻ"
+  "bước 2: bốn thẻ đúng thứ tự, mở đầu ở «Key»; câu tổng nằm trên thanh thẻ"
  ]
 }

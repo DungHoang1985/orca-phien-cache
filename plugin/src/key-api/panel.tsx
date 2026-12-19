@@ -78,7 +78,8 @@ export const CAC_THE = [
   { value: 'nang-cao', label: 'Nâng cao' }
 ] as const
 /** Tổng số ký tự nhãn thẻ tối đa: ảnh thật 360 px bước 2 (nhãn «Key của tôi», «Key miễn phí») làm thanh thẻ tràn
- *  ngang, thẻ «Nâng cao» bị cắt. Chừa chỗ cho số đếm trên thẻ «Miễn phí» (bước 4). */
+ *  ngang, thẻ «Nâng cao» bị cắt. Trần này CHƯA tính số đếm trên thẻ «Miễn phí»: bước 4 thêm số đếm thì chụp lại ảnh 360 px
+ *  rồi đặt trần theo số đo. */
 export const TRAN_NHAN_THE = 28
 /** Các mục thu gọn của thẻ «Nâng cao» (§4.4): tên mục trong chữ dẫn đường phải là một tên ở đây. */
 export const MUC_NANG_CAO = {
