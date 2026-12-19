@@ -139,8 +139,6 @@
  "xn-3: nhận dạng Bearer",
  "xn-4: nhãn tự đặt đếm số dòng (trùng sau khi xóa)",
  "xn-5: Bước 3 ghi cứng 3101",
- "xn-6: Bước 3 không nói chưa có token",
- "xn-7: thẻ Cổng không nói Thu hồi rồi lưu key sẽ tạo token mới",
  "xn-9: một lệnh lỗi làm trống cả bảng (Promise.all)",
  "xóa một dòng ghi công",
  "đọc YAML từng dòng đơn"

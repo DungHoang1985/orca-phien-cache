@@ -5,6 +5,26 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 20/12/2026 ~01:30 — PR #16 sửa sau kiểm mù Neon (task_9df7047ea415)
+Viết 20/12/2026 ~01:30 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log -3 origin/key-api-ux-buoc2`, `gh pr checks 16`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration (worker).
+- Lời giao: `%LOCALAPPDATA%/thuy-coi/giao-viec/sua-pr16-sau-kiem-mu.md`; báo cáo: `kq-neon-kiem-mu-key-api-pr16.md` (1 NẶNG, 2 VỪA, 6 NHẸ). Đã sửa hết.
+- **Quyết định (Thủy Còi, 20/12/2026):** nhãn thẻ «Key» và «Miễn phí» (thay «Key của tôi», «Key miễn phí» vì tràn 360 px) được chấp nhận. DE-XUAT.md ở PR #11 sẽ cập nhật sau, không sửa ở nhánh này.
+- NẶNG: ảnh `anh-that-buoc2/key-360.png` (thêm ở commit 1b15db8, còn ở 0b563cf) là thanh bên Orca, lộ bot, hội thoại và danh sách dự án. Đã thay bằng commit mới. CHƯA viết lại lịch sử, chưa force-push: chờ anh Dũng quyết. 8 ảnh `anh-that-buoc1/` ở main đã soát từng ảnh: sạch.
+- Chặn bằng máy: `cong-cu/kiem_anh_that.py` + `cong-cu/key-api/test_anh_that.py` (CI; có ca cố ý sai ảnh thanh bên tổng hợp). Chụp ảnh bằng `cong-cu/chup-anh-key-api.py` (kiểm từng ảnh, trượt thì bỏ).
+- Đồng hồ: bảng có `dongHoBang` dùng chung với đồng hồ giả của worker trong phép thử (bỏ trộn hai đồng hồ).
+
+## BÀN GIAO 20/12/2026 ~00:30 — Key API bước 2 (bố cục 4 thẻ), PR #16 nháp (task_afe84a98236b)
+Viết 20/12/2026 ~00:30 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log -3 origin/key-api-ux-buoc2`, `gh pr checks 16`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration (worker), ux-ui-audit (khi chụp ảnh).
+- Lời giao: `%LOCALAPPDATA%/thuy-coi/giao-viec/key-api-buoc2-3-2026-12-19.md`. Bước 3 (trình hướng dẫn thêm key) làm SAU khi bước 2 gộp.
+- Đã làm: 4 thẻ; câu tổng trên thanh thẻ; Nâng cao gồm 4 khung thu gọn (`MUC_NANG_CAO`); thẻ OpenCode có `kiemNhanh` + chép cấu hình/lệnh; Key miễn phí hiện bảng cả khi tắt tải tin, link sẽ bị từ chối thì khóa kèm lý do.
+- Chặn bằng máy: phép thử «chữ dẫn đường» (`thẻ «X»`/`mục «Y»` trong mã bảng, worker, goi_cong.py phải đang có); ca cố ý sai b2-1…17 (có tên mong đợi), xn-6 gắn tên (nợ 145 → 144).
+- Phản biện Opus chỉ đọc: 3 VỪA + 4 NHẸ, đã sửa hết. Muse soát chữ: sửa phần chữ mới; thuật ngữ token/cổng cũ để lại.
+- Ảnh thật (16 ảnh) ở `thiet-ke/key-api-ux/anh-that-buoc2/`, chụp lúc cửa sổ Orca thu nhỏ. Ảnh lần đầu cho thấy thanh thẻ tràn ở 360 px, thẻ «Nâng cao» bị cắt. Đã rút nhãn còn «Key», «Miễn phí» và chặn bằng phép thử `TRAN_NHAN_THE` (ca b2-18).
+- Qua nửa đêm 20/12, hai phép thử ở `panel-that.test.tsx` (401 và đồng hồ lùi) hỏng vì gắn ngày 19/12 cố định. Đã sửa: câu mong đợi tính giờ theo đồng hồ thật, như bảng.
+- **Bước tiếp:** Thủy Còi giao kiểm mù → anh duyệt gộp → bước 3.
+
 ## BÀN GIAO 19/12/2026 23:10 — PR #12 gộp main sau khi PR #9 vào main (task_2c25c9c08892)
 Viết 19/12/2026 23:10 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log -3 origin/key-api-ux-buoc1`, `gh pr checks 12`) trước khi làm tiếp.
 Kỹ năng nên gọi: orchestration.

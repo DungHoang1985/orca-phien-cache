@@ -14,6 +14,7 @@ let panel: TestPanel | undefined
 /** Chữ worker «chép»: phép thử KHÔNG đụng clipboard thật của máy. */
 const daChep: string[] = []
 afterEach(async () => {
+  panelModule.dongHoBang.now = () => Date.now()
   panel?.unmount()
   panel = undefined
   await tatKeyApi()
@@ -341,7 +342,7 @@ const khoiMa = (p: TestPanel) => p.findAll({ type: 'CodeView' }).map((e: any) =>
 
 test('nút «Chép» với worker thật: chép đúng chữ đang hiện; đường dẫn goi_cong.py lấy theo chỗ plugin đang chạy và có thật', async () => {
   const { p } = await dung()
-  await p.toggle({ type: 'Collapsible', label: /^Bước 3/ })
+  await p.select({ type: 'Tabs' }, 'opencode')
   const [json, lenh] = khoiMa(p)
   const duong = /^python "(.+)" --cong \d+ opencode -- opencode$/.exec(lenh)?.[1]
   assert.ok(duong && /[\\/]cong-cu[\\/]key-api[\\/]goi_cong\.py$/.test(duong), `đường dẫn lạ: ${lenh}`)
@@ -357,7 +358,7 @@ test('nút «Chép» với worker thật: chép đúng chữ đang hiện; đư�
 
 test('không có goi_cong.py cạnh plugin: hiện chỗ cần thay và nói rõ, không bịa đường dẫn', async () => {
   const { p } = await dung({ goiCong: 'Z:\\khong-co\\goi_cong.py' })
-  await p.toggle({ type: 'Collapsible', label: /^Bước 3/ })
+  await p.select({ type: 'Tabs' }, 'opencode')
   assert.ok(khoiMa(p)[1].includes('<thư mục phien-cache>'))
   assert.ok(chuCua(p).includes('Không thấy goi_cong.py cạnh plugin'))
 })
@@ -373,6 +374,8 @@ test('«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; ki�
   let tra = 401
   const A = await mayGia((_q, r) => traJson(r, tra, tra === 200 ? { data: [] } : { error: 'x' }))
   let t = Date.parse('2026-12-19T08:00:00Z')
+  // Bảng và worker dùng CHUNG đồng hồ giả: kết quả không lệ thuộc ngày chạy (kiểm mù PR #16).
+  panelModule.dongHoBang.now = () => t
   const { p } = await dung({ cfg: { baseUrl: { openrouter: A.url } }, dichThem: [A.url], now: () => t })
   await p.type({ label: 'Key' }, keyGia())
   await p.press({ type: 'Button', text: 'Lưu key' })
@@ -382,7 +385,8 @@ test('«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; ki�
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
   assert.equal(tt(), 'Key không dùng được')
-  assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`))
+  assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`), 'giờ dùng lại phải tính theo đồng hồ giả')
+  assert.equal(panelModule.gioDungLai(t + 5 * 60_000).includes('ngày'), false, 'bảng không dùng đồng hồ giả (nhánh khác ngày)')
   tra = 200
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
@@ -392,6 +396,8 @@ test('«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; ki�
 test('worker với đồng hồ giả lùi 2 giờ sau «Thử key» bị 401: key vẫn nghỉ đủ 5 phút (đồng hồ khởi động đi cùng đồng hồ giả)', async () => {
   const A = await mayGia((_q, r) => traJson(r, 401, { error: 'x' }))
   let t = Date.parse('2026-12-19T08:00:00Z')
+  // Bảng và worker dùng CHUNG đồng hồ giả: kết quả không lệ thuộc ngày chạy (kiểm mù PR #16).
+  panelModule.dongHoBang.now = () => t
   const { p } = await dung({ cfg: { baseUrl: { openrouter: A.url } }, dichThem: [A.url], now: () => t })
   await p.type({ label: 'Key' }, keyGia())
   await p.press({ type: 'Button', text: 'Lưu key' })
@@ -404,4 +410,13 @@ test('worker với đồng hồ giả lùi 2 giờ sau «Thử key» bị 401: k
   await p.settled()
   assert.equal(p.findAll({ type: 'Badge' })[0].text, 'Key không dùng được')
   assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`), 'nghỉ phải còn đủ 5 phút')
+})
+
+test('bước 2: worker mới cài, mở «Nâng cao» → mọi chuỗi gợi ý đều TẮT «Cho sang nhà khác khi lỗi»', async () => {
+  const { p } = await dung()
+  await p.select({ type: 'Tabs' }, 'nang-cao')
+  await p.toggle({ type: 'Collapsible', label: panelModule.MUC_NANG_CAO.chuoi })
+  const sw = p.findAll({ type: 'Switch', label: 'Cho sang nhà khác khi lỗi' })
+  assert.ok(sw.length >= 4, `chỉ thấy ${sw.length} công tắc chuyển nhà (4 chuỗi gợi ý)`)
+  assert.deepEqual(sw.map((x: any) => x.props.checked), sw.map(() => false), 'có chuỗi gợi ý bật sẵn chuyển nhà')
 })

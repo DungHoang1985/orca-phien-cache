@@ -1,4 +1,4 @@
-// Bộ lọc mục «Khuyến mại» (THIET-KE.md §8.2). Mã thuần, không nhập `node:`: bảng dùng chung để xét lại
+// Bộ lọc link khuyến mại (thẻ «Miễn phí») (THIET-KE.md §8.2). Mã thuần, không nhập `node:`: bảng dùng chung để xét lại
 // link NGAY LÚC BẤM với danh sách hiện có.
 import { BLOCKLIST_NEN } from './blocklist-nen'
 import { NHA } from './nha-cung-cap'
