@@ -1,0 +1,162 @@
+name: Kiểm thử
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }} # main: chạy hết từng commit
+
+# Dùng Windows vì sản phẩm chạy trên Windows: phép thử Python cần Credential Manager, Job Object
+# (trên Linux bị bỏ qua gần hết), và bộ thử plugin chạy bằng bản Orca cho Windows.
+#
+# BỎ QUA, chạy trên máy anh (không giả lập để qua):
+# - Trọn bộ ca cố ý sai (cong-cu/thu-ca-sai.sh, thu-ca-sai-key-api.py không kèm --kiem-doan):
+#   vài trăm lượt chạy lại bộ thử, quá lâu cho mỗi PR. CI chỉ kiểm mọi đoạn cần đổi còn khớp.
+# - Thử trong Orca đang chạy (nạp plugin, bảng thật, agent thật) và gọi nhà cung cấp bằng key thật.
+#
+# Mỗi lệnh kiểm là MỘT bước: pwsh chỉ trả mã thoát của lệnh ngoài cuối cùng, ghép hai lệnh là lỗi của
+# lệnh đầu bị nuốt (kiểm mù PR #13). Bước nào buộc có nhiều lệnh thì bật $PSNativeCommandUseErrorActionPreference.
+
+jobs:
+  plugin:
+    name: Plugin (orca plugin test, check, tsc)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      # Bản Orca công khai (MIT, github.com/stablyai/orca), khóa theo SHA256. Đổi bản thì đổi cả hai.
+      ORCA_BAN: "1.4.313"
+      ORCA_SHA256: 89aada1949331179d74fc3ad12d678a83a1003ca631596b4266770e351654ca5
+    steps:
+      - name: Giữ nguyên kiểu xuống dòng như trong kho
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: cong-cu/kiem-kieu/package-lock.json
+
+      - name: Nhớ đệm Orca
+        id: orca
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}\orca
+          key: orca-win-${{ env.ORCA_SHA256 }}
+
+      - name: Tải và giải nén Orca (không cài đặt)
+        if: steps.orca.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ProgressPreference = 'SilentlyContinue'
+          $setup = "$env:RUNNER_TEMP\orca-setup.exe"
+          Invoke-WebRequest "https://github.com/stablyai/orca/releases/download/v$env:ORCA_BAN/orca-windows-setup.exe" -OutFile $setup -MaximumRetryCount 3 -RetryIntervalSec 5
+          $ma = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          if ($ma -ne $env:ORCA_SHA256) { throw "SHA256 của bản Orca không khớp: $ma" }
+          7z x $setup "-o$env:RUNNER_TEMP\orca-ns" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "giải nén bộ cài lỗi" }
+          $goi = Get-ChildItem "$env:RUNNER_TEMP\orca-ns" -Recurse -Filter 'app-64.7z' | Select-Object -First 1
+          if ($goi) {
+            7z x $goi.FullName "-o$env:RUNNER_TEMP\orca" -y | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "giải nén app-64.7z lỗi" }
+          } else {
+            Move-Item "$env:RUNNER_TEMP\orca-ns" "$env:RUNNER_TEMP\orca"
+          }
+
+      - name: Đưa lệnh orca vào PATH
+        shell: pwsh
+        run: |
+          $bin = "$env:RUNNER_TEMP\orca\resources\bin"
+          if (-not (Test-Path "$bin\orca.exe")) {
+            Get-ChildItem "$env:RUNNER_TEMP\orca" | Out-Host
+            throw "không thấy $bin\orca.exe"
+          }
+          Add-Content $env:GITHUB_PATH $bin
+
+      - name: Sinh kiểu TypeScript (plugin)
+        run: orca plugin types plugin
+
+      - name: Sinh kiểu TypeScript (gd0-tham-do)
+        run: orca plugin types gd0-tham-do
+
+      - name: Bộ thử plugin
+        run: orca plugin test plugin
+
+      - name: Bộ thử gd0-tham-do
+        run: orca plugin test gd0-tham-do
+
+      - name: orca plugin check (plugin)
+        run: orca plugin check plugin
+
+      - name: orca plugin check (gd0-tham-do)
+        run: orca plugin check gd0-tham-do
+
+      - name: Cài công cụ kiểm kiểu
+        run: npm ci --prefix cong-cu/kiem-kieu --ignore-scripts --no-audit --no-fund
+
+      - name: tsc (plugin)
+        run: node cong-cu/kiem-kieu/node_modules/typescript/bin/tsc --noEmit -p cong-cu/kiem-kieu/tsconfig.json
+
+      - name: tsc (gd0-tham-do)
+        run: node cong-cu/kiem-kieu/node_modules/typescript/bin/tsc --noEmit -p cong-cu/kiem-kieu/tsconfig-gd0.json
+
+  python:
+    name: Python (công cụ Key API, nợ ca cố ý sai)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Giữ nguyên kiểu xuống dòng như trong kho
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # phép kiểm nợ so với merge-base với origin/main
+
+      # Chỉ dùng thư viện chuẩn nên không có gì để cache bằng pip.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24" # máy chủ giả trong phép thử chạy bằng node.exe
+
+      - name: Phép thử công cụ Key API
+        run: python -I cong-cu/chay_unittest_chat.py cong-cu/key-api "test_*.py"
+
+      - name: Danh sách nợ đóng băng
+        run: python -I cong-cu/chay_unittest_chat.py cong-cu "test_ca_sai_no.py"
+
+      - name: Tự kiểm trình chạy unittest chặt
+        run: python -I cong-cu/chay_unittest_chat.py cong-cu "test_chay_unittest_chat.py"
+
+      - name: Kiểm nhanh ca cố ý sai Key API
+        run: python -I cong-cu/thu-ca-sai-key-api.py --kiem-doan
+
+      - name: Kiểm nhanh ca cố ý sai phần lõi
+        shell: bash
+        run: bash cong-cu/thu-ca-sai.sh plugin --kiem-doan
+
+      - name: Cờ gõ nhầm của thu-ca-sai.sh bị từ chối
+        shell: bash
+        run: |
+          ma=0; bash cong-cu/thu-ca-sai.sh plugin --kiem_doan || ma=$?
+          test "$ma" = 2
+
+      - name: Tự kiểm bộ kiểm dữ liệu khuyến mại
+        run: python -I cong-cu/cap_nhat_khuyen_mai.py --tu-kiem
+
+      - name: Kiểm dữ liệu khuyến mại
+        run: python -I cong-cu/cap_nhat_khuyen_mai.py --kiem
