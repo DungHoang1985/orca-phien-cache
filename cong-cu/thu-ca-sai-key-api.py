@@ -449,6 +449,11 @@ CA: list[tuple] = [
     ('b1-16: key xanh không nói số lượt hôm nay', 'plugin', K + 'panel.tsx', "chu: 'Dùng được', them: `Hôm nay đã dùng ${d.luot} lượt.` }", "chu: 'Dùng được' }"),
     ('b1-17: «gần hết lượt» xét trước «chờ thử lại»', 'plugin', K + 'panel.tsx', "if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { nhom: 'vang'", "if (!d.cham90 && (d.maLoi === 'key_hong' || d.maLoi === 'nha_402')) return { nhom: 'vang'"),
     ('b1-18: «Đã xóa key» báo trong khung «Lưu key mới»', 'plugin', K + 'panel.tsx', "set(thongBao, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })\n                    set(ketQuaLuu, null)", "set(ketQuaLuu, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })"),
+    # Phản biện chỉ đọc PR #12.
+    ('b1-19: mọi key đang nghỉ mà thiếu token: câu tổng không nhắc', 'plugin', K + 'panel.tsx', 'bạn không cần làm gì.${xuLy}${thieuToken}`', 'bạn không cần làm gì.${xuLy}`'),
+    ('b1-20: nhà tự nhập: khung key đỏ không chỉ đường tới trang lấy key', 'plugin', K + 'panel.tsx', '<Text size="sm" muted>{`Trang lấy key (anh tự nhập, tự mở): ${linkNha}`}</Text>', 'null'),
+    ('b1-21: bộ dò bỏ mẫu «key … Credential Manager»', 'plugin', K + 'chu-cam.ts', ', /\\bkeys?\\b(?:(?!token)[^.\\n]){0,60}credential\\s+manager/iu]', ']'),
+    ('b1-22: tệp lịch sử được miễn mà thiếu dòng đầu', 'plugin', '../docs/key-api/MO-TA-MAN-HINH-PR7.txt', 'BẢN GHI LỊCH SỬ: ', ''),
 ]
 
 

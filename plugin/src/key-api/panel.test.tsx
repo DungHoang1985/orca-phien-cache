@@ -479,6 +479,10 @@ test('câu tổng: chưa key, khóa kho, toàn đỏ, toàn đang nghỉ, trộn
   const khongToken = tong([xanh], { ...cong, coToken: false })
   assert.equal(khongToken?.tone, 'warning')
   assert.ok(khongToken?.cau.includes('Chưa có token nội bộ') && !khongToken.cau.includes('OpenCode gọi được'))
+  // Phản biện PR #12: mọi key đang nghỉ / chờ thử lại mà thiếu token → vẫn nhắc token, không chỉ «bạn không cần làm gì».
+  assert.ok(tong([nghi], { ...cong, coToken: false })?.phu?.includes('Chưa có token nội bộ'), 'key nghỉ: không nhắc thiếu token')
+  assert.ok(tong([k('r2', { maLoi: 'key_hong' })], { ...cong, coToken: false })?.phu?.includes('Chưa có token nội bộ'), 'chờ thử lại: không nhắc thiếu token')
+  assert.equal(tong([nghi], cong)?.phu?.includes('token'), false, 'nhắc token khi đã có')
   // Kiểm mù PR #12: key đã tắt / mất / khóa gửi mà còn mã lỗi cũ không phải «chờ thử lại» (không hạ Đỏ xuống Vàng).
   assert.equal(tong([k('t1', { bat: false, maLoi: 'key_hong' })])?.tone, 'danger')
   assert.equal(tong([k('t2', { matKhoa: true, maLoi: 'key_hong' })])?.tone, 'danger')
@@ -527,6 +531,13 @@ test('thẻ Key có key: danh sách key đứng trước biểu mẫu «Lưu key
   assert.ok(iHd >= 0 && iKey < iHd, 'khung key đứng sau hướng dẫn: trạng thái phải lên trước')
 })
 
+/** Mọi chuỗi trong cây bảng (chữ của từng nút), theo thứ tự cây. */
+function chuCay(x: unknown): string[] {
+  if (typeof x === 'string') return [x]
+  if (x && typeof x === 'object') return Object.values(x as Record<string, unknown>).flatMap(chuCay)
+  return []
+}
+
 /** Lỗi lặp lại 3 lần (xem chu-cam.test.ts): chữ bảng VẼ ra ở MỌI thẻ, kể cả khung thu gọn (tree() thấy cả nội dung
  *  đang đóng), với key ở mọi nhóm trạng thái, không nói «kho mật khẩu». */
 test('chữ cấm: bảng vẽ ra ở mọi thẻ không nói «kho mật khẩu»', async () => {
@@ -536,7 +547,9 @@ test('chữ cấm: bảng vẽ ra ở mọi thẻ không nói «kho mật khẩu
   panel = await mount(panelModule, { host: host({ 'key.ds': { khoa: null, keys } }) })
   for (const the of ['key', 'cong', 'chuoi', 'km']) {
     await panel.select({ type: 'Tabs' }, the)
-    assert.equal(coChuCam(JSON.stringify(panel.tree())), false, `thẻ ${the} nói «kho mật khẩu»`)
+    // Dò trên CHỮ của từng nút (mỗi chuỗi một dòng), không trên chuỗi JSON: JSON biến xuống dòng thành «\n» dạng chữ
+    // làm mẫu `\s+` không khớp (phản biện PR #12).
+    assert.equal(coChuCam(chuCay(panel.tree()).join('\n')), false, `thẻ ${the} nói «kho mật khẩu»`)
   }
 })
 
@@ -559,7 +572,8 @@ test('nút «Xóa» ở mặt chính: hỏi xác nhận, «Thôi» thì không x
   // Đầu bảng = trên thanh thẻ (khung «Lưu key mới» nằm trong thẻ Key, dưới danh sách key, có thể khuất ở 360 px).
   const s = JSON.stringify(panel.tree())
   const iTabs = s.indexOf('"Tabs"')
-  assert.ok(iTabs >= 0 && s.indexOf('Đã xóa key a2.') < iTabs, 'thông báo đã xóa không ở đầu bảng')
+  const iTb = s.indexOf('Đã xóa key a2.')
+  assert.ok(iTabs >= 0 && iTb >= 0 && iTb < iTabs, 'thông báo đã xóa không ở đầu bảng')
 })
 
 test('nút «Mở trang lấy key» ở key đỏ: mở link chính chủ qua moLink; nhà tự nhập không có nút', async () => {
@@ -579,6 +593,8 @@ test('nút «Mở trang lấy key» ở key đỏ: mở link chính chủ qua mo
   await panel.press({ type: 'Button', text: 'Mở trang lấy key' })
   assert.equal(h.callsOf('shell.openExternal').length, 1)
   assert.ok(JSON.stringify(h.callsOf('shell.openExternal')).includes('https://openrouter.ai/keys'))
+  // Nhà tự nhập: không nút, nhưng link hiện dạng chữ (cùng luật ThongTinNha).
+  assert.ok(panel.find({ type: 'Text', text: 'Trang lấy key (anh tự nhập, tự mở): https://nha-toi.example/keys' }), 'nhà tự nhập không thấy đường tới trang lấy key')
 })
 
 test('moLink bị chặn: câu báo dùng lời (chu), không in mã thô', async () => {
@@ -592,8 +608,8 @@ test('moLink bị chặn: câu báo dùng lời (chu), không in mã thô', asyn
 
 test('khung key: «Thử key» ẩn với key chờ xóa và key mất trong kho; key xanh nói số lượt hôm nay; chờ thử lại xét trước gần hết lượt', async () => {
   const k = (id: string, them: Record<string, unknown>) => ({ ...keyDo(id), maLoi: null, nghiDen: null, nghiVi: null, luot: 12, ...them })
-  panel = await mount(panelModule, { host: host({ 'key.ds': { khoa: null, keys: [k('xoa', { bat: false, choXoa: true }), k('mat', { matKhoa: true }), k('ok', {}), k('gan', { cham90: true, maLoi: 'key_hong' })] } }) })
-  assert.equal(panel.findAll({ type: 'Button', text: 'Thử key' }).length, 2, '«Thử key» hiện ở key không thể thử')
+  panel = await mount(panelModule, { host: host({ 'key.ds': { khoa: null, keys: [k('xoa', { bat: false, choXoa: true }), k('mat', { matKhoa: true }), k('ok', {}), k('gan', { cham90: true, maLoi: 'key_hong' }), k('cam', { nghiModel: { so: 1, den: NOW + 60_000 }, maLoi: 'nha_402' })] } }) })
+  assert.equal(panel.findAll({ type: 'Button', text: 'Thử key' }).length, 3, '«Thử key» hiện ở key không thể thử')
   assert.ok(panel.find({ type: 'Text', text: 'Hôm nay đã dùng 12 lượt.' }))
-  assert.deepEqual(panel.findAll({ type: 'Badge' }).map((b) => b.text), ['Đang xóa', 'Cần bạn xử lý', 'Dùng được', 'Chờ thử lại'])
+  assert.deepEqual(panel.findAll({ type: 'Badge' }).map((b) => b.text), ['Đang xóa', 'Cần bạn xử lý', 'Dùng được', 'Chờ thử lại', 'Chờ thử lại'])
 })

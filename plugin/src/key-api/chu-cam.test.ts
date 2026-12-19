@@ -43,10 +43,18 @@ test('chữ cấm: bộ dò bắt cả hai trật tự câu và không bắt tê
     'Key nằm trong kho mật khẩu của Windows',
     'kho mật khẩu chưa sẵn sàng',
     'lưu trong MẬT KHẨU WINDOWS',
-    'Kho mật khẩu'.normalize('NFD')
+    'Kho mật khẩu'.normalize('NFD'),
+    'Key nằm trong Windows Credential Manager.',
+    'Mỗi key được cất ở Credential Manager'
   ])
     assert.equal(coChuCam(sai), true, `bộ dò bỏ sót: ${sai}`)
-  for (const dung of ['Token nội bộ nằm trong Windows Credential Manager.', 'kho bí mật của Orca', 'mật khẩu ứng dụng'])
+  for (const dung of [
+    'Token nội bộ nằm trong Windows Credential Manager.',
+    'Key nằm trong kho bí mật của Orca; token nội bộ của cổng nằm trong Windows Credential Manager.',
+    'Key đã lưu.\nToken ở Credential Manager',
+    'kho bí mật của Orca',
+    'mật khẩu ứng dụng'
+  ])
     assert.equal(coChuCam(dung), false, `bộ dò bắt nhầm: ${dung}`)
 })
 
@@ -63,12 +71,21 @@ test('chữ cấm: không script nào trong cong-cu/key-api nói «kho mật kh�
   assert.deepEqual(tepCoChuCam(cacTep(thu)), [])
 })
 
-test('chữ cấm: không tài liệu .md nào trong docs/ nói «kho mật khẩu»', () => {
+/** Bản ghi lịch sử, giữ nguyên lời cũ có chủ ý (đầu tệp ghi rõ). Chỉ được miễn tệp ghi ở đây, kèm dòng đầu đó. */
+const DOCS_LICH_SU = [path.join('key-api', 'MO-TA-MAN-HINH-PR7.txt')]
+
+test('chữ cấm: không tài liệu nào trong docs/ (.md, .txt) nói «kho mật khẩu»', () => {
   const docs = path.join(REPO, 'docs')
   // Thiếu docs thì TRƯỢT, không lặng lẽ bỏ qua (bản sao của bộ ca cố ý sai phải chép cả docs/).
   assert.ok(existsSync(docs), `thiếu ${docs}`)
-  const ds = cacTep(docs, /\.md$/i)
-  assert.ok(ds.some((p) => p.endsWith('CACH-DUNG.md')), 'không quét tới CACH-DUNG.md')
+  const tatCa = cacTep(docs, /\.(?:md|txt)$/i)
+  assert.ok(tatCa.some((p) => p.endsWith('CACH-DUNG.md')), 'không quét tới CACH-DUNG.md')
+  for (const ls of DOCS_LICH_SU) {
+    const p = path.join(docs, ls)
+    assert.ok(existsSync(p), `tệp miễn không còn, bỏ khỏi DOCS_LICH_SU: ${ls}`)
+    assert.ok(readFileSync(p, 'utf8').startsWith('BẢN GHI LỊCH SỬ'), `tệp miễn thiếu dòng đầu «BẢN GHI LỊCH SỬ…»: ${ls}`)
+  }
+  const ds = tatCa.filter((p) => !DOCS_LICH_SU.some((ls) => p.endsWith(ls)))
   assert.deepEqual(tepCoChuCam(ds), [])
 })
 

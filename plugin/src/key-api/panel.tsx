@@ -358,8 +358,10 @@ export function cauTong(
   const thuLai = ds.filter(dangThuLai).length
   const n = ds.length
   const xuLy = canXuLy ? ` ${canXuLy} key cần bạn xử lý (key có nhãn đỏ bên dưới).` : ''
+  // Cổng nghe mà chưa có token: nhắc cả khi mọi key đang nghỉ, không chỉ hứa «bạn không cần làm gì» (phản biện PR #12).
+  const thieuToken = c && c.dangNghe && !c.coToken ? ' Chưa có token nội bộ cho OpenCode: mở thẻ «Cổng» bấm «Đổi token».' : ''
   if (dung === 0 && tuHoi.length === 0 && thuLai > 0)
-    return { tone: 'warning', cau: `Bạn có ${n} key, chưa chắc key nào dùng được.`, phu: `${thuLai} key vừa hết giờ nghỉ sau khi bị từ chối: lượt gọi kế tiếp sẽ thử lại.${xuLy}` }
+    return { tone: 'warning', cau: `Bạn có ${n} key, chưa chắc key nào dùng được.`, phu: `${thuLai} key vừa hết giờ nghỉ sau khi bị từ chối: lượt gọi kế tiếp sẽ thử lại.${xuLy}${thieuToken}` }
   if (dung === 0 && tuHoi.length === 0)
     return {
       tone: 'danger',
@@ -368,7 +370,7 @@ export function cauTong(
     }
   if (dung === 0) {
     const som = Math.min(...tuHoi.map((x) => x.d.nghiDen as number))
-    return { tone: 'warning', cau: `Bạn có ${n} key, tạm thời chưa key nào dùng được.`, phu: `Key sớm nhất tự dùng lại lúc ${gioDungLai(som, now)}, bạn không cần làm gì.${xuLy}` }
+    return { tone: 'warning', cau: `Bạn có ${n} key, tạm thời chưa key nào dùng được.`, phu: `Key sớm nhất tự dùng lại lúc ${gioDungLai(som, now)}, bạn không cần làm gì.${xuLy}${thieuToken}` }
   }
   const dau = `Bạn có ${n} key, ${dung} key đang dùng được.`
   if (c && !c.dangNghe)
@@ -720,6 +722,9 @@ function TabKey() {
                 <Button size="sm" tone="accent" icon="open-external" onPress={() => moLink(linkNha!)}>
                   {d.nghiVi === 'nha_402' ? 'Mở trang của nhà cung cấp' : 'Mở trang lấy key'}
                 </Button>
+              ) : m.nhom === 'do' && !d.matKhoa && !d.khoaGui && linkNha && nhaObj?.tuNhap ? (
+                // Nhà tự nhập: không nút mở, nhưng vẫn chỉ đường tới trang (cùng chữ với ThongTinNha).
+                <Text size="sm" muted>{`Trang lấy key (anh tự nhập, tự mở): ${linkNha}`}</Text>
               ) : null}
               {m.nhom === 'xam' && !d.choXoa ? (
                 <Button size="sm" variant="outline" onPress={() => lenhDong(d.id, yeuCau('key.bat', { id: d.id, bat: true }), 'Đã bật.')}>

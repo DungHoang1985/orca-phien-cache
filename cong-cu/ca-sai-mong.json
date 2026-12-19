@@ -570,7 +570,7 @@
   "chữ cấm: bảng vẽ ra ở mọi thẻ không nói «kho mật khẩu»"
  ],
  "b1-3: CACH-DUNG.md nói «kho mật khẩu Windows»": [
-  "chữ cấm: không tài liệu .md nào trong docs/ nói «kho mật khẩu»"
+  "chữ cấm: không tài liệu nào trong docs/ (.md, .txt) nói «kho mật khẩu»"
  ],
  "b1-4: tệp src khác nói «kho mật khẩu»": [
   "chữ cấm: không tệp nào (không phải phép thử) trong plugin/ nói «kho mật khẩu»"
@@ -619,5 +619,17 @@
  ],
  "lb-27: xóa key mà câu «Đã lưu key (dòng mới…)» còn nguyên": [
   "NHẸ 4: xóa key → câu «Đã lưu key (dòng mới…)» không còn nói sai"
+ ],
+ "b1-19: mọi key đang nghỉ mà thiếu token: câu tổng không nhắc": [
+  "câu tổng: chưa key, khóa kho, toàn đỏ, toàn đang nghỉ, trộn xanh+đỏ, cổng chưa chạy, toàn xanh"
+ ],
+ "b1-20: nhà tự nhập: khung key đỏ không chỉ đường tới trang lấy key": [
+  "nút «Mở trang lấy key» ở key đỏ: mở link chính chủ qua moLink; nhà tự nhập không có nút"
+ ],
+ "b1-21: bộ dò bỏ mẫu «key … Credential Manager»": [
+  "chữ cấm: bộ dò bắt cả hai trật tự câu và không bắt tên đúng «Credential Manager» (ca cố ý sai của chính bộ dò)"
+ ],
+ "b1-22: tệp lịch sử được miễn mà thiếu dòng đầu": [
+  "chữ cấm: không tài liệu nào trong docs/ (.md, .txt) nói «kho mật khẩu»"
  ]
 }
