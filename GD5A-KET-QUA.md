@@ -7,7 +7,7 @@ Kỹ năng nên gọi: `orca-plugin-authoring`, `orchestration`.
 
 ## Cách làm
 
-- Mọi phép thử làm trong **workspace thử** `thu-lam-am` (worktree của kho, `C:\Users\Admin\orca\workspaces\orca-phien-cache\thu-lam-am`).
+- Mọi phép thử làm trong **workspace thử** `thu-lam-am` (worktree của kho, `%USERPROFILE%\orca\workspaces\orca-phien-cache\thu-lam-am`).
   - Workspace này có một `CLAUDE.md` **chỉ dùng cho thử nghiệm**, chứa dòng quy tắc về tin `[phien-cache]` theo kế hoạch mục 10. Không đụng `CLAUDE.md` của dự án thật nào.
 - **Phiên thử:**
   - Claude A `938ba79e`, B `45380b5f`, C `7588f294`;

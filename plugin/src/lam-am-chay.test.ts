@@ -1,5 +1,6 @@
+import { test } from 'node:test'
 // Phép kiểm phần chạy làm ấm: khóa tổng, ba lớp an toàn, lưu storage. Mọi thứ là giả: không gửi tin thật.
-import { assert, test } from 'orca/testing'
+import { assert } from 'orca/testing'
 import { PHUT } from './lam-am'
 import { KHOA_ID_ORCA, KHOA_LAM_AM, KHOA_PHIEN_CUA_ID, LamAm, LY_DO_CHUYEN_PHIEN, LY_DO_THIEU_ID, SO_ID_TOI_DA, type DuLieuPhien, type PhuThuoc, type TrangLamAm } from './lam-am-chay'
 
@@ -44,7 +45,7 @@ function dung(o: Partial<PhuThuoc> & { trangThaiTruocGui?: string; trangThaiSauG
   return { la, du, daGui, hen, nhatKy }
 }
 
-test('khóa tổng đóng: không bao giờ gửi, chỉ ghi "đang khóa"; không bật được từ bảng', async () => {
+test('khóa tổng đóng: không bao giờ gửi, chỉ ghi "đang khóa"; không bật được từ bảng', async (ctx) => {
   const { la, daGui, nhatKy } = dung({ mo: false })
   await la.xet()
   assert.equal(daGui.length, 0)
@@ -52,7 +53,7 @@ test('khóa tổng đóng: không bao giờ gửi, chỉ ghi "đang khóa"; khô
   assert.equal((await la.dat('s1', true)).ok, false)
 })
 
-test('đã mở khóa (giả): đến lượt thì gửi đúng một lần, ghi lần gửi vào storage trước khi gửi', async () => {
+test('đã mở khóa (giả): đến lượt thì gửi đúng một lần, ghi lần gửi vào storage trước khi gửi', async (ctx) => {
   const { la, du, daGui } = dung()
   await la.xet()
   assert.equal(daGui.length, 1)
@@ -61,7 +62,7 @@ test('đã mở khóa (giả): đến lượt thì gửi đúng một lần, ghi
   assert.equal(daGui.length, 1)
 })
 
-test('lớp 2: hỏi lại thấy agent không còn "done" thì không gửi', async () => {
+test('lớp 2: hỏi lại thấy agent không còn "done" thì không gửi', async (ctx) => {
   for (const tt of ['waiting', 'blocked', 'working']) {
     const { la, daGui } = dung({ trangThaiTruocGui: tt })
     await la.xet()
@@ -69,7 +70,7 @@ test('lớp 2: hỏi lại thấy agent không còn "done" thì không gửi', a
   }
 })
 
-test('lớp 3: sau khi gửi agent chuyển sang chờ anh thì tự tắt làm ấm phiên đó', async () => {
+test('lớp 3: sau khi gửi agent chuyển sang chờ anh thì tự tắt làm ấm phiên đó', async (ctx) => {
   const { la, du, hen } = dung({ trangThaiSauGui: 'waiting' })
   await la.xet()
   assert.equal(hen.length, 1)
@@ -111,7 +112,7 @@ test('nhoIdOrca ghi cả hai chiều; chat chuyển sang phiên mới thì chi�
   assert.deepEqual(du[KHOA_PHIEN_CUA_ID], { c1: 's2' })
 })
 
-test('trần cứng: mỗi lần bật tối đa 4 tin, kể cả khi bộ đọc không nhận ra lượt làm ấm', async () => {
+test('trần cứng: mỗi lần bật tối đa 4 tin, kể cả khi bộ đọc không nhận ra lượt làm ấm', async (ctx) => {
   // Bộ đọc hỏng: các lượt làm ấm không có cờ lamAm → luật tưởng là tin thật, đếm lại từ đầu.
   const { keHoach, TRAN_MOI_LAN_BAT } = await import('./lam-am')
   const daGui = [T0, T0 + 55 * PHUT, T0 + 110 * PHUT, T0 + 165 * PHUT]
@@ -122,7 +123,7 @@ test('trần cứng: mỗi lần bật tối đa 4 tin, kể cả khi bộ đọ
   assert.equal(k.tat, true)
 })
 
-test('anh bấm tắt đúng lúc đang xét: không gửi, và lệnh tắt không bị ghi đè', async () => {
+test('anh bấm tắt đúng lúc đang xét: không gửi, và lệnh tắt không bị ghi đè', async (ctx) => {
   let laRef: LamAm | undefined
   const { la, du, daGui } = dung({
     trangThaiMoi: async () => {
@@ -136,21 +137,21 @@ test('anh bấm tắt đúng lúc đang xét: không gửi, và lệnh tắt kh�
   assert.equal((du[KHOA_LAM_AM] as any).s1.bat, false)
 })
 
-test('loại agent chưa mở (không nằm trong danh sách): không bật được và không gửi', async () => {
+test('loại agent chưa mở (không nằm trong danh sách): không bật được và không gửi', async (ctx) => {
   const { la, daGui } = dung({ dl: { agent: 'grok', ttl: undefined } })
   assert.equal((await la.dat('s1', true)).ok, false)
   await la.xet()
   assert.equal(daGui.length, 0)
 })
 
-test('Claude: một lần làm ấm trượt cache là tự tắt', async () => {
+test('Claude: một lần làm ấm trượt cache là tự tắt', async (ctx) => {
   const { keHoach } = await import('./lam-am')
   const truot = { lamAm: true, moi: 4, doc: 20_000, ghi: 30_000 }
   const k = keHoach({ bat: true, agent: 'claude', trangThai: 'done', doiLuc: T0, now: T0 + 56 * PHUT, cacheKind: 'low', ttl: '1h', buoc: [{ at: T0 - 60_000, ...lon }, { at: T0 - 30_000, ...truot }, { at: T0, ...lon }], daGui: [T0 - 35_000] })
   assert.equal(k.tat, true)
 })
 
-test('Antigravity: 3 lượt làm ấm dùng lại khoảng 90% không bị coi là trượt (ngưỡng 0,8)', async () => {
+test('Antigravity: 3 lượt làm ấm dùng lại khoảng 90% không bị coi là trượt (ngưỡng 0,8)', async (ctx) => {
   const { keHoach } = await import('./lam-am')
   const agy = { lamAm: true, moi: 2_162, doc: 19_000, ghi: 0 } // khoảng 89,8%, như số đo thật
   const thuong = { moi: 2_000, doc: 19_000, ghi: 0 }
@@ -160,7 +161,7 @@ test('Antigravity: 3 lượt làm ấm dùng lại khoảng 90% không bị coi 
   assert.equal(k.gui, true)
 })
 
-test('lượt làm ấm trượt từ TRƯỚC lúc bật không làm tự tắt', async () => {
+test('lượt làm ấm trượt từ TRƯỚC lúc bật không làm tự tắt', async (ctx) => {
   const { keHoach } = await import('./lam-am')
   const truotCu = { lamAm: true, moi: 4, doc: 20_000, ghi: 30_000 }
   const k = keHoach({ bat: true, agent: 'claude', trangThai: 'done', doiLuc: T0, now: T0 + 56 * PHUT, cacheKind: 'low', ttl: '1h',
@@ -169,7 +170,7 @@ test('lượt làm ấm trượt từ TRƯỚC lúc bật không làm tự tắt
   assert.equal(k.gui, true)
 })
 
-test('bảng: phiên ngữ cảnh nhỏ thì báo lý do sẽ không gửi, không báo giờ gửi', async () => {
+test('bảng: phiên ngữ cảnh nhỏ thì báo lý do sẽ không gửi, không báo giờ gửi', async (ctx) => {
   const { la, du } = dung({ dl: { buoc: [{ at: T0, moi: 10, doc: 5_000, ghi: 0 }] } })
   const r = la.lanToi('s1', (du[KHOA_LAM_AM] as any).s1)
   assert.equal(r.luc, undefined)

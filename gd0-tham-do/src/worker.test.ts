@@ -1,15 +1,18 @@
+import { test, type TestContext } from 'node:test'
 // Phép kiểm GĐ0 trên dữ liệu giả (không dùng nhật ký thật).
-import { promises as fs } from 'node:fs'
+import { mkdtempSync, realpathSync, promises as fs } from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { assert, mockHost, mountWorker, test } from 'orca/testing'
+import { assert, mockHost, mountWorker } from 'orca/testing'
 import { demBuoc, docDuoi, timTepNhatKy, type Roots } from './tham-do'
 import * as main from './worker'
 
 const BI_MAT = 'NOI-DUNG-BI-MAT-KHONG-DUOC-LO'
 
-async function taoGoc(): Promise<Roots> {
-  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'gd0-'))
+async function taoGoc(ctx: TestContext): Promise<Roots> {
+  // Đồng bộ: không có khoảng await giữa tạo thư mục và đăng ký dọn (kiểm mù Duet PR #15).
+  const base = mkdtempSync(path.join(realpathSync(os.tmpdir()), 'gd0-'))
+  ctx.after(() => fs.rm(base, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }))
   const home = path.join(base, 'home')
   const appData = path.join(base, 'appdata')
   const claudeDir = path.join(home, '.claude', 'projects', 'D--du-an')
@@ -34,8 +37,8 @@ async function taoGoc(): Promise<Roots> {
   return { home, appData }
 }
 
-test('đọc đuôi bỏ dòng ghi dở, đếm khử trùng requestId', async () => {
-  const r = await taoGoc()
+test('đọc đuôi bỏ dòng ghi dở, đếm khử trùng requestId', async (ctx) => {
+  const r = await taoGoc(ctx)
   const loc = await timTepNhatKy('claude', 'native-1', r)
   assert.ok(loc)
   const text = await docDuoi(loc!.file, 1 << 20)
@@ -45,14 +48,14 @@ test('đọc đuôi bỏ dòng ghi dở, đếm khử trùng requestId', async (
   assert.equal(d.requestIdKhac, 2)
 })
 
-test('tìm được tệp codex và antigravity theo id gốc; id lạ thì không đoán', async () => {
-  const r = await taoGoc()
+test('tìm được tệp codex và antigravity theo id gốc; id lạ thì không đoán', async (ctx) => {
+  const r = await taoGoc(ctx)
   assert.equal((await timTepNhatKy('codex', 'native-2', r))?.noi, 'codexSessions')
   assert.equal((await timTepNhatKy('antigravity', 'native-3', r))?.noi, 'agySessions')
   assert.equal(await timTepNhatKy('claude', 'khong-co', r), null)
 })
 
-test('worker không trả tiêu đề phiên ra ngoài', async () => {
+test('worker không trả tiêu đề phiên ra ngoài', async (ctx) => {
   const host = mockHost({
     results: {
       'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'n', path: 'p', branch: null, hostId: 'local' }], truncated: false },
@@ -75,14 +78,14 @@ test('worker không trả tiêu đề phiên ra ngoài', async () => {
   await w.deactivate()
 })
 
-test('id gốc lạ (có ..) bị từ chối, không ghép theo hậu tố trần', async () => {
-  const r = await taoGoc()
+test('id gốc lạ (có ..) bị từ chối, không ghép theo hậu tố trần', async (ctx) => {
+  const r = await taoGoc(ctx)
   assert.equal(await timTepNhatKy('claude', '../D--du-an/native-1', r), null)
   // "ve-2" là hậu tố của "native-2" nhưng không phải id: không được khớp.
   assert.equal(await timTepNhatKy('codex', 've-2', r), null)
 })
 
-test('agent không có sessionId lẫn terminal thì không bị gộp làm một', async () => {
+test('agent không có sessionId lẫn terminal thì không bị gộp làm một', async (ctx) => {
   const host = mockHost({
     results: {
       'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'n', path: 'p', branch: null, hostId: 'local' }], truncated: false },
@@ -101,7 +104,7 @@ test('agent không có sessionId lẫn terminal thì không bị gộp làm mộ
   await w.deactivate()
 })
 
-test('phiên done không có sessionId không bị gán vào tệp của phiên khác cùng workspace', async () => {
+test('phiên done không có sessionId không bị gán vào tệp của phiên khác cùng workspace', async (ctx) => {
   const host = mockHost({
     results: {
       'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'n', path: 'p', branch: null, hostId: 'local' }], truncated: false },
@@ -123,8 +126,8 @@ test('phiên done không có sessionId không bị gán vào tệp của phiên 
   await w.deactivate()
 })
 
-test('đuôi tệp chỉ có một dòng dài bị cắt thì trả rỗng; id Codex trùng ở hai tệp thì không đoán', async () => {
-  const r = await taoGoc()
+test('đuôi tệp chỉ có một dòng dài bị cắt thì trả rỗng; id Codex trùng ở hai tệp thì không đoán', async (ctx) => {
+  const r = await taoGoc(ctx)
   const dai = path.join(r.home, 'dai.jsonl')
   await fs.writeFile(dai, 'x'.repeat(5000) + '\n')
   assert.equal(await docDuoi(dai, 100), '')

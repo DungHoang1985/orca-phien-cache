@@ -1,21 +1,21 @@
+import { test, type TestContext } from 'node:test'
+import { thuMucTam } from './thu-muc-tam'
 // Phép kiểm tự đặt tên phiên (3A). Kho giả trong bộ nhớ, lệnh đổi tên giả, tệp nhật ký tạm.
 import { promises as fs } from 'node:fs'
-import * as os from 'node:os'
 import * as path from 'node:path'
-import { assert, test } from 'orca/testing'
+import { assert } from 'orca/testing'
 import { DatTen, idChat, KHOA_BAT_LUC, tenPhien, type Kho } from './dat-ten'
 
 // Worker ghi tệp sap-nguoi.json: trong phép kiểm ghi vào thư mục tạm, không đụng tệp thật
 // (lỗi gặp 16/12/2026: phép kiểm này đã ghi đè tệp thật mà lịch của Thủy Còi đọc).
-process.env.PHIEN_CACHE_SAP_NGUOI = path.join(os.tmpdir(), `phien-cache-thu-${process.pid}`, 'sap-nguoi.json')
 
 const khoGia = (dau: Record<string, unknown> = {}): Kho & { du: Record<string, unknown> } => {
   const du: Record<string, unknown> = { ...dau }
   return { du, get: async (k) => du[k] ?? null, set: async (k, v) => void (du[k] = v) }
 }
 const GIO = Date.parse('2026-12-15T06:00:00Z')
-async function tep(gio: number): Promise<string> {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dt-'))
+async function tep(ctx: TestContext, gio: number): Promise<string> {
+  const dir = thuMucTam(ctx, 'dt-')
   const f = path.join(dir, 'a.jsonl')
   await fs.writeFile(f, JSON.stringify({ type: 'user', timestamp: new Date(gio).toISOString() }) + '\n')
   return f
@@ -34,45 +34,45 @@ test('tên: dự án, số thứ tự, ngày/tháng', () => {
   assert.equal(tenPhien('orca-phien-cache', 3, Date.parse('2026-12-15T06:00:00Z')), 'orca-phien-cache #3 · 15/12')
 })
 
-test('phiên mới sau mốc: đánh số theo dự án trong ngày; mỗi phiên một lần; sang ngày đếm lại', async () => {
+test('phiên mới sau mốc: đánh số theo dự án trong ngày; mỗi phiên một lần; sang ngày đếm lại', async (ctx) => {
   let bay = GIO
   const kho = khoGia({ [KHOA_BAT_LUC]: GIO - 60_000 })
   const da: string[] = []
   const dt = new DatTen(kho, async (_id, ten) => (da.push(ten), true), () => bay)
-  assert.equal(await dt.xet(ID1, await tep(GIO), 'du-an'), 'du-an #1 · 15/12')
-  assert.equal(await dt.xet(ID2, await tep(GIO), 'du-an'), 'du-an #2 · 15/12')
-  assert.equal(await dt.xet(ID3, await tep(GIO), 'khac'), 'khac #1 · 15/12')
-  assert.equal(await dt.xet(ID1, await tep(GIO), 'du-an'), null) // đã đặt rồi
+  assert.equal(await dt.xet(ID1, await tep(ctx, GIO), 'du-an'), 'du-an #1 · 15/12')
+  assert.equal(await dt.xet(ID2, await tep(ctx, GIO), 'du-an'), 'du-an #2 · 15/12')
+  assert.equal(await dt.xet(ID3, await tep(ctx, GIO), 'khac'), 'khac #1 · 15/12')
+  assert.equal(await dt.xet(ID1, await tep(ctx, GIO), 'du-an'), null) // đã đặt rồi
   bay = GIO + 24 * 3_600_000
-  assert.equal(await dt.xet('44444444-4444-4444-4444-444444444444', await tep(bay), 'du-an'), 'du-an #1 · 16/12')
+  assert.equal(await dt.xet('44444444-4444-4444-4444-444444444444', await tep(ctx, bay), 'du-an'), 'du-an #1 · 16/12')
   assert.equal(da.length, 4)
 })
 
-test('phiên có lượt đầu trước lúc bật tính năng thì không đổi tên', async () => {
+test('phiên có lượt đầu trước lúc bật tính năng thì không đổi tên', async (ctx) => {
   const kho = khoGia({ [KHOA_BAT_LUC]: GIO })
   let goi = 0
   const dt = new DatTen(kho, async () => (goi++, true), () => GIO + 1000)
-  assert.equal(await dt.xet(ID1, await tep(GIO - 3_600_000), 'du-an'), null)
+  assert.equal(await dt.xet(ID1, await tep(ctx, GIO - 3_600_000), 'du-an'), null)
   assert.equal(goi, 0)
 })
 
-test('đổi tên lỗi thì không tính số, lần sau thử lại', async () => {
+test('đổi tên lỗi thì không tính số, lần sau thử lại', async (ctx) => {
   const kho = khoGia({ [KHOA_BAT_LUC]: GIO - 1 })
   let lan = 0
   const dt = new DatTen(kho, async () => ++lan > 1, () => GIO)
-  const f = await tep(GIO)
+  const f = await tep(ctx, GIO)
   assert.equal(await dt.xet(ID1, f, 'du-an'), null)
   assert.equal(await dt.xet(ID1, f, 'du-an'), 'du-an #1 · 15/12')
 })
 
-test('lần đầu bật: ghi mốc là lúc bật, không phải 0', async () => {
+test('lần đầu bật: ghi mốc là lúc bật, không phải 0', async (ctx) => {
   const kho = khoGia()
   const dt = new DatTen(kho, async () => true, () => GIO)
   assert.equal(await dt.damBaoMoc(), GIO)
   assert.equal(kho.du[KHOA_BAT_LUC], GIO)
 })
 
-test('worker: phiên chat mới mà tệp nhật ký có sau sự kiện vẫn được đặt tên ở chu kỳ sau; danh sách chờ lưu trong storage', async () => {
+test('worker: phiên chat mới mà tệp nhật ký có sau sự kiện vẫn được đặt tên ở chu kỳ sau; danh sách chờ lưu trong storage', async (ctx) => {
   const { mountWorker, mockHost } = await import('orca/testing')
   const main = await import('./worker')
   const host = mockHost({
@@ -81,6 +81,12 @@ test('worker: phiên chat mới mà tệp nhật ký có sau sự kiện vẫn �
       'agents.list': { agents: [] }
     }
   })
+  const cu = process.env.PHIEN_CACHE_SAP_NGUOI
+  ctx.after(() => {
+    if (cu === undefined) delete process.env.PHIEN_CACHE_SAP_NGUOI
+    else process.env.PHIEN_CACHE_SAP_NGUOI = cu
+  })
+  process.env.PHIEN_CACHE_SAP_NGUOI = path.join(thuMucTam(ctx, 'pc-worker-'), 'sap-nguoi.json')
   const w = await mountWorker(main, { host })
   try {
     await w.emit('agent.status.changed', {
@@ -97,9 +103,15 @@ test('worker: phiên chat mới mà tệp nhật ký có sau sự kiện vẫn �
   }
 })
 
-test('worker: phiên chuyển sang pane terminal (resume) thì quên id chat cũ, máy ngoài không nhận id đó', async () => {
+test('worker: phiên chuyển sang pane terminal (resume) thì quên id chat cũ, máy ngoài không nhận id đó', async (ctx) => {
   const { mountWorker, mockHost } = await import('orca/testing')
   const main = await import('./worker')
+  const cu = process.env.PHIEN_CACHE_SAP_NGUOI
+  ctx.after(() => {
+    if (cu === undefined) delete process.env.PHIEN_CACHE_SAP_NGUOI
+    else process.env.PHIEN_CACHE_SAP_NGUOI = cu
+  })
+  process.env.PHIEN_CACHE_SAP_NGUOI = path.join(thuMucTam(ctx, 'dt-worker-'), 'sap-nguoi.json')
   const host = mockHost({
     results: {
       'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'du-an', path: 'p', branch: null, hostId: 'local' }], truncated: false },
@@ -122,17 +134,17 @@ test('worker: phiên chuyển sang pane terminal (resume) thì quên id chat cũ
   }
 })
 
-test('hai phiên mới cùng lúc không lấy trùng số thứ tự', async () => {
+test('hai phiên mới cùng lúc không lấy trùng số thứ tự', async (ctx) => {
   const kho = khoGia({ [KHOA_BAT_LUC]: GIO - 1 })
   const dt = new DatTen(kho, async () => (await new Promise((r) => setTimeout(r, 5)), true), () => GIO)
   // Tạo cả hai tệp TRƯỚC rồi mới gọi cùng lúc: tạo tệp giữa hai lệnh gọi thì máy chậm làm lệnh đầu
   // xong trước khi lệnh sau bắt đầu, phép thử không còn đo chạy chồng (ca cố ý sai lọt 19/12/2026).
-  const [t1, t2] = [await tep(GIO), await tep(GIO)]
+  const [t1, t2] = [await tep(ctx, GIO), await tep(ctx, GIO)]
   const [a, b] = await Promise.all([dt.xet(ID1, t1, 'du-an'), dt.xet(ID2, t2, 'du-an')])
   assert.deepEqual([a, b].sort(), ['du-an #1 · 15/12', 'du-an #2 · 15/12'])
 })
 
-test('đường orca.exe: biến môi trường lạ thì không dùng', async () => {
+test('đường orca.exe: biến môi trường lạ thì không dùng', async (ctx) => {
   const { duongOrca } = await import('./dat-ten')
   const cu = process.env.ORCA_CLI_COMMAND
   try {

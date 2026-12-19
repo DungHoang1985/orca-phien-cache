@@ -16,8 +16,14 @@ hong=0
 so_ca=0
 khop=0
 if [ "$KIEM_DOAN" = 0 ]; then
+# Một vùng riêng mỗi lượt; bẫy được đăng ký trước mkdir/cp/chạy bộ thử.
+LUOT=$(mktemp -d) || exit 1
+trap 'rm -rf -- "$LUOT"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 # Đối chứng: bản sao KHÔNG sửa gì phải đạt; trượt thì mọi «TRƯỢT đúng» bên dưới vô nghĩa (thêm 17/12/2026).
-DC=$(mktemp -d); cp -r "$GOC/." "$DC/"
+DC="$LUOT/doi-chung"
+mkdir -- "$DC" && cp -r "$GOC/." "$DC/" || exit 1
 if ! orca plugin test "$DC" --json >/dev/null 2>&1; then echo "ĐỐI CHỨNG HỎNG: bản sao không sửa vẫn trượt"; rm -r -- "$DC"; exit 1; fi
 rm -r -- "$DC"; echo "đối chứng đạt"
 fi
@@ -39,8 +45,8 @@ ca() { # ca <tên> <tệp> <python-replace: cũ> <mới>
     if khop_doan "$GOC/$tep" "$cu"; then khop=$((khop + 1)); else echo "CA HỎNG: $ten (không thấy đoạn cần đổi)"; hong=1; fi
     return
   fi
-  T=$(mktemp -d)
-  cp -r "$GOC/." "$T/"
+  T=$(mktemp -d "$LUOT/ca-XXXXXX") || exit 1
+  cp -r "$GOC/." "$T/" || exit 1
   # MSYS_NO_PATHCONV: Git Bash đổi tham số mở đầu bằng / thành đường Windows (gặp 19/12/2026: "/chỉ trả lời"
   # thành "C:/Program Files/Git/chỉ trả lời" làm mã đột biến hỏng cú pháp, ca bị tính LỖI CÔNG CỤ).
   # Đường tệp thì tự đổi sang dạng Windows (cygpath; máy không có cygpath thì giữ nguyên).
@@ -71,7 +77,7 @@ PY
     echo "TRƯỢT đúng: $ten"
   fi
   rm -f -- "$T.ra"
-  case "$T" in /tmp/*|*/Temp/*|*/tmp.*) rm -r -- "$T" ;; esac
+  rm -r -- "$T"
 }
 ca "Quét lỗi vẫn đánh dấu đã quét" src/theo-doi.ts "        } catch {
           /* tệp đang bị khóa" "        } catch {

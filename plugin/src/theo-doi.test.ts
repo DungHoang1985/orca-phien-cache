@@ -1,18 +1,17 @@
+import { test, type TestContext } from 'node:test'
+import { thuMucTam } from './thu-muc-tam'
 // Phép kiểm GĐ2: danh bạ agent, ghép tệp, đọc tăng dần, thanh trạng thái. Host giả, thư mục tạm,
 // dữ liệu tự dựng.
 import { promises as fs } from 'node:fs'
-import * as os from 'node:os'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assert, mockHost, mountWorker, test } from 'orca/testing'
+import { assert, mockHost, mountWorker } from 'orca/testing'
 import { AN_SAU_NGUOI_MS, BO_SAU_DONE, conHien, TheoDoi, thanhTrangThai, type DongTom, type HostGoi } from './theo-doi'
 import type { Goc } from './tim-tep'
 import * as main from './worker'
 
 const BI_MAT = 'TIEU-DE-BI-MAT cau hoi dau tien'
 // Worker ghi tệp sap-nguoi.json: trong phép kiểm ghi vào thư mục tạm, không đụng tệp thật.
-const TEP_SAP_NGUOI = path.join(os.tmpdir(), `phien-cache-thu-${process.pid}`, 'sap-nguoi.json')
-process.env.PHIEN_CACHE_SAP_NGUOI = TEP_SAP_NGUOI
 const NOW = Date.parse('2026-12-15T05:00:00Z')
 const j = (o: unknown) => JSON.stringify(o) + '\n'
 const claude = (req: string, phutTruoc: number, doc: number, ghi = 0) =>
@@ -26,8 +25,8 @@ const claude = (req: string, phutTruoc: number, doc: number, ghi = 0) =>
     }
   })
 
-async function taoGoc() {
-  const base = await fs.mkdtemp(path.join(os.tmpdir(), 'td-'))
+async function taoGoc(ctx: TestContext) {
+  const base = thuMucTam(ctx, 'td-')
   const goc: Goc = { home: path.join(base, 'home'), appData: path.join(base, 'appdata') }
   const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
   await fs.mkdir(cl, { recursive: true })
@@ -74,8 +73,8 @@ const ag = (agent: string | null, sessionId: string | null, state = 'done', titl
   title
 })
 
-test('ghép đúng ba loại agent, báo đúng các tình trạng, không lộ tiêu đề', async () => {
-  const goc = await taoGoc()
+test('ghép đúng ba loại agent, báo đúng các tình trạng, không lộ tiêu đề', async (ctx) => {
+  const goc = await taoGoc(ctx)
   const host = hostGia(
     {
       w1: [
@@ -118,8 +117,8 @@ test('ghép đúng ba loại agent, báo đúng các tình trạng, không lộ 
   assert.ok(!JSON.stringify(ds).includes('TIEU-DE') && !t.tooltip.includes('TIEU-DE'), 'lộ tiêu đề phiên')
 })
 
-test('đọc tăng dần: lượt mới được thêm; tệp bị ghi lại thì dựng lại', async () => {
-  const goc = await taoGoc()
+test('đọc tăng dần: lượt mới được thêm; tệp bị ghi lại thì dựng lại', async (ctx) => {
+  const goc = await taoGoc(ctx)
   const host = hostGia({ w1: [ag('claude', 'claude-am')] }, [{ id: 'w1', name: 'du-an', hostId: null }])
   const td = new TheoDoi(host, goc, () => NOW)
   await td.lamMoi()
@@ -133,8 +132,8 @@ test('đọc tăng dần: lượt mới được thêm; tệp bị ghi lại th�
   assert.equal(td.tom()[0].soBuoc, 4)
 })
 
-test('phiên biến khỏi danh bạ, hay done quá 2 giờ, thì thôi theo dõi; sự kiện đổi trạng thái ngay', async () => {
-  const goc = await taoGoc()
+test('phiên biến khỏi danh bạ, hay done quá 2 giờ, thì thôi theo dõi; sự kiện đổi trạng thái ngay', async (ctx) => {
+  const goc = await taoGoc(ctx)
   let bay = NOW
   const host = hostGia({ w1: [ag('claude', 'claude-am', 'working'), ag('claude', 'claude-nguoi')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
   const td = new TheoDoi(host, goc, () => bay)
@@ -153,16 +152,20 @@ test('thanh trạng thái khi không có agent', () => {
   assert.equal(thanhTrangThai([]).text, 'Không có agent')
 })
 
-test('worker: cập nhật thanh trạng thái khi khởi động và khi có sự kiện; không gọi quyền ngoài khai báo', async () => {
+test('worker: cập nhật thanh trạng thái khi khởi động và khi có sự kiện; không gọi quyền ngoài khai báo', async (ctx) => {
   const host = mockHost({
     results: {
       'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'du-an', path: 'p', branch: null, hostId: 'local' }], truncated: false },
       'agents.list': { agents: [{ terminalId: null, title: BI_MAT, agent: 'claude', state: 'done', stateStartedAt: Date.now(), sessionId: null }] }
     }
   })
-  // Tệp kiểm dùng chung đường với phép thử worker khác (cùng tiến trình): xóa trước để chỉ tệp CHÍNH
-  // worker này ghi mới làm phép thử đạt (ca cố ý sai «không ghi tệp sắp nguội» lọt 19/12/2026).
-  await fs.rm(TEP_SAP_NGUOI, { force: true })
+  const TEP_SAP_NGUOI = path.join(thuMucTam(ctx, 'pc-worker-'), 'sap-nguoi.json')
+  const cu = process.env.PHIEN_CACHE_SAP_NGUOI
+  ctx.after(() => {
+    if (cu === undefined) delete process.env.PHIEN_CACHE_SAP_NGUOI
+    else process.env.PHIEN_CACHE_SAP_NGUOI = cu
+  })
+  process.env.PHIEN_CACHE_SAP_NGUOI = TEP_SAP_NGUOI
   const w = await mountWorker(main, { host })
   try {
   await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'p', state: 'working', receivedAt: 1 })
@@ -182,8 +185,8 @@ test('worker: cập nhật thanh trạng thái khi khởi động và khi có s�
   }
 })
 
-test('sự kiện đến giữa lúc đang làm mới thì có thêm một lần làm mới sau, không bị danh bạ cũ ghi đè', async () => {
-  const goc = await taoGoc()
+test('sự kiện đến giữa lúc đang làm mới thì có thêm một lần làm mới sau, không bị danh bạ cũ ghi đè', async (ctx) => {
+  const goc = await taoGoc(ctx)
   const host = hostGia({ w1: [ag('claude', 'claude-am', 'working')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
   let mo: () => void = () => {}
   const cham = new Promise<void>((r) => (mo = r))
@@ -211,8 +214,8 @@ test('sự kiện đến giữa lúc đang làm mới thì có thêm một lần
   assert.equal(td.tom()[0].trangThai, 'waiting')
 })
 
-test('agents.list lỗi ở một workspace thì giữ nguyên phiên của workspace đó', async () => {
-  const goc = await taoGoc()
+test('agents.list lỗi ở một workspace thì giữ nguyên phiên của workspace đó', async (ctx) => {
+  const goc = await taoGoc(ctx)
   const host = hostGia({ w1: [ag('claude', 'claude-am')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
   const td = new TheoDoi(host, goc, () => NOW)
   await td.lamMoi()
@@ -226,8 +229,8 @@ test('agents.list lỗi ở một workspace thì giữ nguyên phiên của work
   assert.equal(td.tom()[0].soBuoc, 2)
 })
 
-test('tệp biến mất thì bỏ số cũ; chưa thấy tệp thì không quét lại thư mục mỗi chu kỳ', async () => {
-  const goc = await taoGoc()
+test('tệp biến mất thì bỏ số cũ; chưa thấy tệp thì không quét lại thư mục mỗi chu kỳ', async (ctx) => {
+  const goc = await taoGoc(ctx)
   let bay = NOW
   const host = hostGia({ w1: [ag('claude', 'claude-am'), ag('claude', 'chua-co-tep')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
   const td = new TheoDoi(host, goc, () => bay)
@@ -268,8 +271,8 @@ test('lời nhắc thanh trạng thái không vượt 256 ký tự dù có nhi�
   assert.ok(/phiên nữa/.test(t.tooltip))
 })
 
-test('phiên mới thấy (dưới 3 phút) được tìm tệp ở mọi chu kỳ', async () => {
-  const goc = await taoGoc()
+test('phiên mới thấy (dưới 3 phút) được tìm tệp ở mọi chu kỳ', async (ctx) => {
+  const goc = await taoGoc(ctx)
   let bay = NOW
   const host = hostGia({ w1: [ag('claude', 'moi-mo')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
   const td = new TheoDoi(host, goc, () => bay)
@@ -280,8 +283,8 @@ test('phiên mới thấy (dưới 3 phút) được tìm tệp ở mọi chu k�
   assert.equal(td.tom()[0].tinhTrang, 'theo-doi')
 })
 
-test('Codex/Antigravity: hạn ước lượng 30 phút, sắp nguội khi còn 10 phút, ghi "~" ở lời nhắc', async () => {
-  const goc = await taoGoc()
+test('Codex/Antigravity: hạn ước lượng 30 phút, sắp nguội khi còn 10 phút, ghi "~" ở lời nhắc', async (ctx) => {
+  const goc = await taoGoc(ctx)
   let bay = NOW
   const host = hostGia({ w1: [ag('codex', 'codex-1')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
   const td = new TheoDoi(host, goc, () => bay)
@@ -297,8 +300,8 @@ test('Codex/Antigravity: hạn ước lượng 30 phút, sắp nguội khi còn 
   assert.equal(td.tom()[0].cache?.kind, 'cold')
 })
 
-test('Claude cache 1 giờ: còn 12 phút vẫn là ấm, còn 10 phút là sắp nguội (ngưỡng chung 10 phút)', async () => {
-  const goc = await taoGoc()
+test('Claude cache 1 giờ: còn 12 phút vẫn là ấm, còn 10 phút là sắp nguội (ngưỡng chung 10 phút)', async (ctx) => {
+  const goc = await taoGoc(ctx)
   const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
   await fs.writeFile(path.join(cl, 'claude-12.jsonl'), claude('r1', 48, 900, 100))
   let bay = NOW
@@ -309,8 +312,8 @@ test('Claude cache 1 giờ: còn 12 phút vẫn là ấm, còn 10 phút là sắ
   assert.equal(td.tom()[0].cache?.kind, 'low')
 })
 
-test('phiên giao việc từ lâu (ngoài phần đuôi 2 MiB) vẫn được nhận là điều phối nhờ quét cả tệp (Codex review gd5)', async () => {
-  const goc = await taoGoc()
+test('phiên giao việc từ lâu (ngoài phần đuôi 2 MiB) vẫn được nhận là điều phối nhờ quét cả tệp (Codex review gd5)', async (ctx) => {
+  const goc = await taoGoc(ctx)
   const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
   const giaoViec = j({
     type: 'assistant',
@@ -328,8 +331,8 @@ test('phiên giao việc từ lâu (ngoài phần đuôi 2 MiB) vẫn được n
   assert.equal(td.duLieuLamAm('claude-tuong')?.chuaRoDieuPhoi, false)
 })
 
-test('tệp bị ghi lại cùng đường dẫn, lệnh giao việc nằm ngoài phần đuôi: vẫn quét lại và nhận ra (Codex review gd5 lần 2)', async () => {
-  const goc = await taoGoc()
+test('tệp bị ghi lại cùng đường dẫn, lệnh giao việc nằm ngoài phần đuôi: vẫn quét lại và nhận ra (Codex review gd5 lần 2)', async (ctx) => {
+  const goc = await taoGoc(ctx)
   const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
   const tep = path.join(cl, 'claude-gl.jsonl')
   const dem = j({ type: 'progress', data: 'x'.repeat(3 * 1024 * 1024) })
@@ -351,8 +354,8 @@ test('tệp bị ghi lại cùng đường dẫn, lệnh giao việc nằm ngoà
   assert.equal(td.duLieuLamAm('claude-gl')?.dieuPhoi, true)
 })
 
-test('quét cả tệp lỗi lần đầu, sau đó tệp không có chữ mới: lần sau vẫn quét lại, hết «chưa rõ điều phối»', async () => {
-  const goc = await taoGoc()
+test('quét cả tệp lỗi lần đầu, sau đó tệp không có chữ mới: lần sau vẫn quét lại, hết «chưa rõ điều phối»', async (ctx) => {
+  const goc = await taoGoc(ctx)
   const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
   await fs.writeFile(path.join(cl, 'claude-ql.jsonl'), claude('r1', 5, 900, 100))
   let lanQuet = 0
@@ -370,8 +373,8 @@ test('quét cả tệp lỗi lần đầu, sau đó tệp không có chữ mới
   assert.equal(td.duLieuLamAm('claude-ql')?.chuaRoDieuPhoi, false)
 })
 
-test('quét cả tệp lỗi liên tục: giãn cách quét lại (20 giây, 40 giây, 80 giây…), không quét mỗi chu kỳ', async () => {
-  const goc = await taoGoc()
+test('quét cả tệp lỗi liên tục: giãn cách quét lại (20 giây, 40 giây, 80 giây…), không quét mỗi chu kỳ', async (ctx) => {
+  const goc = await taoGoc(ctx)
   const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
   await fs.writeFile(path.join(cl, 'claude-gc.jsonl'), claude('r1', 5, 900, 100))
   let lanQuet = 0
@@ -394,8 +397,8 @@ test('quét cả tệp lỗi liên tục: giãn cách quét lại (20 giây, 40 
 
 // Anh Dũng 16/12/2026: bảng, thanh trạng thái và lối cho máy không hiện phiên đã nguội quá 1 giờ
 // (tính từ lúc cache hết hạn); phiên có tin mới thì hiện lại như phiên mới.
-test('phiên nguội 59 phút vẫn hiện, 61 phút thì ẩn; có tin mới thì hiện lại', async () => {
-  const goc = await taoGoc()
+test('phiên nguội 59 phút vẫn hiện, 61 phút thì ẩn; có tin mới thì hiện lại', async (ctx) => {
+  const goc = await taoGoc(ctx)
   const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
   const tep = path.join(cl, 'claude-an.jsonl')
   await fs.writeFile(tep, claude('r1', 5, 900, 100)) // cache 1 giờ, hết hạn lúc NOW + 55 phút
@@ -423,8 +426,8 @@ test('phiên nguội 59 phút vẫn hiện, 61 phút thì ẩn; có tin mới th
   assert.equal(td.tomHien()[0].cache?.kind, 'warm')
 })
 
-test('Codex (hạn ước lượng) nguội quá 1 giờ cũng ẩn; trạng thái working (có thể kẹt) không làm hiện lại', async () => {
-  const goc = await taoGoc()
+test('Codex (hạn ước lượng) nguội quá 1 giờ cũng ẩn; trạng thái working (có thể kẹt) không làm hiện lại', async (ctx) => {
+  const goc = await taoGoc(ctx)
   let bay = NOW
   const host = hostGia({ w1: [ag('codex', 'codex-1')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
   const td = new TheoDoi(host, goc, () => bay)
@@ -453,7 +456,7 @@ test('conHien: biên 60 phút, phiên không có số vẫn hiện', () => {
   assert.equal(conHien({ agent: 'khac', sessionId: null, workspace: 'w', trangThai: 'done', tinhTrang: 'khong-ho-tro', soBuoc: 0 }, NOW), true)
 })
 
-test('worker: bảng, thanh trạng thái, lối cho máy, công tắc làm ấm đều dùng danh sách đã lọc', async () => {
+test('worker: bảng, thanh trạng thái, lối cho máy, công tắc làm ấm đều dùng danh sách đã lọc', async (ctx) => {
   const src = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), 'worker.ts'), 'utf8')
   assert.ok(!/td\s*\.\s*tom\(\)/.test(src), 'worker.ts không được dùng td.tom() (chưa lọc phiên nguội lâu)')
   assert.ok(/'phien\.ds'[\s\S]{0,120}td\.tomHien\(\)/.test(src), 'phien.ds phải dùng tomHien')

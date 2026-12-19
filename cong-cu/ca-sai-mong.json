@@ -354,5 +354,386 @@
  ],
  "đổi token không bỏ token cũ": [
   "đổi token: ghi cả Credential Manager (qua hàm cred) và kho; token cũ 401 ngay; thu hồi: 401 mọi yêu cầu"
+ ],
+ "p11-1: nghỉ lỗi key không nhân đôi": [
+  "bậc thời gian nghỉ: 5, 10, 20, 40 phút rồi dừng ở trần 60"
+ ],
+ "p11-2: nghỉ lỗi key không có trần": [
+  "bậc thời gian nghỉ: 5, 10, 20, 40 phút rồi dừng ở trần 60"
+ ],
+ "p11-3: coi 401 như 429": [
+  "401 kèm Retry-After và chữ «rate limit»: vẫn là lỗi key (5 phút), không coi như 429"
+ ],
+ "p11-4: lượt song song cũng nhân đôi": [
+  "nhiều lượt song song cùng nhận 401 chỉ tính MỘT lần lỗi (không nhảy thẳng lên 40 phút)"
+ ],
+ "p11-5: gọi được không đếm lại từ đầu": [
+  "gọi được thì đếm lại từ đầu và xóa «lỗi gần nhất»"
+ ],
+ "p11-6: bộ đếm lỗi không nạp lại": [
+  "bộ đếm lỗi còn sau khi lưu rồi nạp lại; bản nghỉ 24 giờ cũ bị kéo về trần 60 phút"
+ ],
+ "p11-7: «Thử key» bị từ chối không cho key nghỉ": [
+  "«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; kiểm lại ĐẠT thì hết nghỉ"
+ ],
+ "p11-8: bảng không nói giờ dùng lại": [
+  "bảng key: key đang nghỉ vì bị từ chối / cần nạp tiền nói rõ lý do và giờ dùng lại"
+ ],
+ "p11-9: huongDan.chep nhận mục lạ": [
+  "huongDan.chep chỉ nhận đúng hai mục: không chép chữ tùy ý"
+ ],
+ "p11-10: đường dẫn goi_cong ghi cứng ổ D": [
+  "nút «Chép» với worker thật: chép đúng chữ đang hiện; đường dẫn goi_cong.py lấy theo chỗ plugin đang chạy và có thật"
+ ],
+ "p11-11: chép làm hỏng dấu tiếng Việt": [
+  "chữ tới Set-Clipboard đúng nguyên văn (dấu tiếng Việt, ngoặc kép, nháy đơn, nhiều dòng)"
+ ],
+ "p11-12: khoảng ngày lạ vẫn báo hết hạn": [
+  "khoảng LẠ thì để chưa xác định (không báo hết hạn)"
+ ],
+ "p11-13: mẫu cấu hình thành đoạn chữ liền": [
+  "khối mã: opencode.json giữ xuống dòng, lệnh mang đường dẫn do worker báo (không ghi cứng ổ D:)"
+ ],
+ "p11-14: bản nghỉ 24 giờ cũ không kéo về trần": [
+  "bộ đếm lỗi còn sau khi lưu rồi nạp lại; bản nghỉ 24 giờ cũ bị kéo về trần 60 phút"
+ ],
+ "coi 403 như 429": [
+  "403 cấm model: chỉ nghỉ cặp key+model (5 rồi 10 phút), model khác vẫn chạy, bảng thấy model đang nghỉ"
+ ],
+ "lb-3: bảng mở ở thẻ Cổng": [
+  "anh Dũng 18/12: mở bảng → thấy ngay ô dán key và nút «Lưu key» (không phải tìm thẻ)"
+ ],
+ "lb-20: Bước 3 không chỉ lệnh OpenCode": [
+  "Duet 4: cổng chưa chạy → Bước 3 lấy số cổng trong Cài đặt, không ghi cứng 3101"
+ ],
+ "xn-8: mẫu cấu hình OpenCode thiếu npm": [
+  "Sonnet 2: Bước 3 có mẫu cấu hình OpenCode đủ npm, options, models; chạy ở thư mục dự án của người dùng"
+ ],
+ "p11-15: gạch rồi chữ vẫn lấy ngày đầu làm hạn": [
+  "khoảng LẠ thì để chưa xác định (không báo hết hạn)"
+ ],
+ "p11-16: chưa biết cổng vẫn cho chép lệnh": [
+  "chưa hỏi được cổng thì không cho chép lệnh (chữ đang hiện chưa chắc đúng)"
+ ],
+ "p11-17: đường dẫn có $ để nguyên trong nháy kép": [
+  "đường dẫn có ký tự PowerShell thay biến ($, dấu huyền) được bọc nháy đơn; đường dẫn thường giữ nháy kép"
+ ],
+ "p12-1: «Thử key» đạt xóa cả hạn 429": [
+  "429 theo ngày còn hạn, «Thử key» bị từ chối rồi đạt: hạn 429 vẫn giữ"
+ ],
+ "p12-2: «Thử key» đạt xóa cả hạn 402": [
+  "401 rồi 402 trong cùng đợt, «Thử key» đạt: hạn 402 vẫn giữ (qua cả lưu rồi nạp lại)"
+ ],
+ "p12-3: trong phiên chỉ dùng giờ hệ thống": [
+  "cổng chạy thật (không truyền đồng hồ đơn điệu): giờ hệ thống lùi không kéo dài nghỉ"
+ ],
+ "p12-4: đúng mốc vẫn tính đợt cũ": [
+  "đúng mốc hết hạn: trước 1 ms chưa gọi, đúng mốc thì gọi lại và lỗi tiếp nghỉ bậc sau"
+ ],
+ "p12-5: đúng mốc vẫn chặn": [
+  "đúng mốc hết hạn: trước 1 ms chưa gọi, đúng mốc thì gọi lại và lỗi tiếp nghỉ bậc sau"
+ ],
+ "p12-6: khoảng mở sau ngày cuối vẫn lấy làm hạn": [
+  "khoảng LẠ thì để chưa xác định (không báo hết hạn)"
+ ],
+ "p12-7: hứa «Thử key» gỡ nghỉ cho mọi nhà": [
+  "bảng key: chỉ hứa «Thử key» gỡ nghỉ với nhà có điểm kiểm"
+ ],
+ "p12-8: worker báo nhà nào cũng kiểm được": [
+  "bảng biết nhà nào có điểm kiểm key: nhà không có thì «Thử key» báo chưa kiểm được"
+ ],
+ "p12-9: bản lưu kiểu cũ không đọc được": [
+  "bản lưu kiểu cũ (một hạn một mã) vẫn nạp được"
+ ],
+ "p12-10: lưu bỏ chuỗi lỗi đã hết hạn": [
+  "mọi chuỗi ≤ 4 sự kiện (cả «mọi ứng viên nghỉ» và «gọi song song thành công»): cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau"
+ ],
+ "p12-11: nạp khóa nghỉ lạ từ storage": [
+  "storage hỏng có khóa `__proto__`: không ghi vào Object.prototype, hạn 429 của key khác vẫn được ghi"
+ ],
+ "p12-12: nối khoảng bằng chữ không cần ranh giới từ": [
+  "khoảng LẠ thì để chưa xác định (không báo hết hạn)"
+ ],
+ "p13-1: «Thử key» đạt trả về sớm khi không còn hạn key_hong": [
+  "401, qua 301 giây, lưu → nạp, «Thử key» đạt: lỗi 401 kế tiếp nghỉ 300 giây, không phải 600",
+  "mọi chuỗi ≤ 4 sự kiện (cả «mọi ứng viên nghỉ» và «gọi song song thành công»): cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau"
+ ],
+ "p13-2: «Thử key» đạt xóa mọi lỗi gần nhất": [
+  "mọi chuỗi ≤ 4 sự kiện (cả «mọi ứng viên nghỉ» và «gọi song song thành công»): cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau"
+ ],
+ "p13-3: 401 và 402 đếm chung một chuỗi": [
+  "mọi chuỗi ≤ 4 sự kiện (cả «mọi ứng viên nghỉ» và «gọi song song thành công»): cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau"
+ ],
+ "p13-4: gọi được đếm lại cả cặp model khác": [
+  "đối chứng theo yêu cầu: bậc còn nhớ sau hết hạn, gọi được đếm lại, «Thử key» đạt chỉ đụng chuỗi key_hong"
+ ],
+ "p14-1: máy ngủ không tính là thời gian trôi": [
+  "máy ngủ giữa đợt (đơn điệu đứng yên, đồng hồ khởi động và giờ hệ thống trôi): vẫn hết nghỉ đúng giờ, lỗi tiếp nghỉ bậc sau",
+  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi, bị từ chối}: đếm đúng thời lượng và phần nghỉ thật; đồng hồ giây chẵn lệch dưới 1 giây; đồng hồ khởi động xấu thì khớp tham chiếu, không kéo dài nghỉ quá bậc"
+ ],
+ "p14-2: lượt vừa gọi được vẫn báo key sai": [
+  "mọi chuỗi ≤ 4 sự kiện (cả «mọi ứng viên nghỉ» và «gọi song song thành công»): cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau",
+  "401 rồi một lượt song song gọi được: cổng trả 503 vua_duoc (không phải key_hong), không gửi lại trước hạn"
+ ],
+ "p14-3: cấm model ghi như key hỏng": [
+  "mọi chuỗi ≤ 4 sự kiện (cả «mọi ứng viên nghỉ» và «gọi song song thành công»): cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau"
+ ],
+ "p14-4: key bị từ chối báo hết hạn mức": [
+  "mọi key nghỉ vì bị từ chối: cổng trả đúng lý do (502 key_hong, 402 nha_402), còn key hết hạn mức thì vẫn 429"
+ ],
+ "p14-5: còn key hết hạn mức vẫn báo key hỏng": [
+  "mọi key nghỉ vì bị từ chối: cổng trả đúng lý do (502 key_hong, 402 nha_402), còn key hết hạn mức thì vẫn 429"
+ ],
+ "p14-6: bỏ đọc bản lưu chưa tách lý do": [
+  "bản lưu của bản thử trước `{ lan, den }` (chưa tách lý do): giữ bậc"
+ ],
+ "p14-7: bảng báo key sai khi lượt khác vừa gọi được": [
+  "bảng key: bị từ chối nhưng lượt khác vừa gọi được → «đang nghỉ», không báo key sai"
+ ],
+ "p14-8: thêm model lỗi vẫn xóa ô": [
+  "thẻ Chuỗi: thêm model lỗi thì ô giữ chữ để sửa; thêm được thì xóa"
+ ],
+ "p14-9: in nguyên link nguồn dài": [
+  "thẻ Khuyến mại: không có dòng lệnh cho lập trình viên, không in nguyên link dài (tràn ngang khung hẹp)"
+ ],
+ "p14-10: đồng hồ cộng dồn ở mỗi lần đọc": [
+  "gọi dày không làm đồng hồ nghỉ chạy nhanh",
+  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi, bị từ chối}: đếm đúng thời lượng và phần nghỉ thật; đồng hồ giây chẵn lệch dưới 1 giây; đồng hồ khởi động xấu thì khớp tham chiếu, không kéo dài nghỉ quá bậc"
+ ],
+ "p14-11: giờ chỉnh tiến lại rút ngắn nghỉ": [
+  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi, bị từ chối}: đếm đúng thời lượng và phần nghỉ thật; đồng hồ giây chẵn lệch dưới 1 giây; đồng hồ khởi động xấu thì khớp tham chiếu, không kéo dài nghỉ quá bậc",
+  "đồng hồ nghỉ: lùi 2 giờ rồi ngủ 301 giây → hết nghỉ 300 giây; tới 2 giờ rồi lùi 2 giờ → nghỉ không ngắn đi; lùi rồi chỉnh lại ngay → giữ nguyên"
+ ],
+ "p14-12: model bị cấm báo như key hỏng": [
+  "mọi key nghỉ vì bị từ chối: cổng trả đúng lý do (502 key_hong, 402 nha_402), còn key hết hạn mức thì vẫn 429"
+ ],
+ "p14-13: hạn cũ đã hết vẫn giữ bậc": [
+  "bản lưu cũ có hạn đã hết: không giữ bậc"
+ ],
+ "p14-14: lý do chặn link nằm cùng hàng với nút": [
+  "thẻ Khuyến mại: lý do chặn link ở dòng chữ riêng, không nhét vào huy hiệu cạnh nút (tràn ngang khung hẹp)"
+ ],
+ "p15-1: mọi ứng viên nghỉ: giữ ứng viên đầu, không theo hạn sớm nhất": [
+  "Groq 402 lúc T, NVIDIA 401 lúc T+60 s, cả hai thứ tự: trả 402 nha_402 của Groq, hết nghỉ T+300 s, không gọi ra"
+ ],
+ "p15-2: mọi ứng viên nghỉ: nhà lấy từ đầu chuỗi": [
+  "Groq 402 lúc T, NVIDIA 401 lúc T+60 s, cả hai thứ tự: trả 402 nha_402 của Groq, hết nghỉ T+300 s, không gọi ra"
+ ],
+ "p15-3: mọi ứng viên nghỉ: mã chọn riêng theo thứ tự ưu tiên": [
+  "Groq 402 lúc T, NVIDIA 401 lúc T+60 s, cả hai thứ tự: trả 402 nha_402 của Groq, hết nghỉ T+300 s, không gọi ra"
+ ],
+ "p15-4: phân loại nghỉ bỏ kiểm bậc (vua_duoc thành key sai)": [
+  "mọi chuỗi ≤ 4 sự kiện (cả «mọi ứng viên nghỉ» và «gọi song song thành công»): cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau",
+  "401 rồi một lượt song song gọi được: cổng trả 503 vua_duoc (không phải key_hong), không gửi lại trước hạn"
+ ],
+ "p15-5: cổng không dùng phân loại chung với bảng": [
+  "mọi chuỗi ≤ 4 sự kiện (cả «mọi ứng viên nghỉ» và «gọi song song thành công»): cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau",
+  "401 rồi một lượt song song gọi được: cổng trả 503 vua_duoc (không phải key_hong), không gửi lại trước hạn"
+ ],
+ "p15-6: bản thử 06635c7 luôn gán 401": [
+  "bản lưu của bản thử 06635c7: chuỗi chung gắn cho lý do suy được từ `nghi` (chỉ 402 → nha_402); thiếu thông tin → key_hong"
+ ],
+ "p15-7: bản thử 06635c7 có hai lý do không so hạn": [
+  "bản lưu của bản thử 06635c7: chuỗi chung gắn cho lý do suy được từ `nghi` (chỉ 402 → nha_402); thiếu thông tin → key_hong"
+ ],
+ "p15-8: thêm vào chuỗi dùng lại lựa chọn cũ không kiểm danh sách": [
+  "chọn model thứ hai trong ba, thêm vào chuỗi, bấm thêm lần nữa không chọn lại: không gửi trùng model vừa thêm"
+ ],
+ "p15-9: giờ đặt lại lấy từ ứng viên nghỉ khác": [
+  "chuỗi hai nhà: nhà đầu nghỉ 429 dài, nhà sau vừa trả 429: giờ đặt lại là của nhà sau (cùng nguồn với mã và nhà)"
+ ],
+ "p15-10: đồng hồ không so với mức thấp nhất": [
+  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi, bị từ chối}: đếm đúng thời lượng và phần nghỉ thật; đồng hồ giây chẵn lệch dưới 1 giây; đồng hồ khởi động xấu thì khớp tham chiếu, không kéo dài nghỉ quá bậc"
+ ],
+ "p15-11: worker không truyền đồng hồ khởi động giả": [
+  "worker với đồng hồ giả lùi 2 giờ sau «Thử key» bị 401: key vẫn nghỉ đủ 5 phút (đồng hồ khởi động đi cùng đồng hồ giả)"
+ ],
+ "p15-12: Retry-After lấy nhỏ nhất của mọi lần gọi": [
+  "chuỗi hai nhà: nhà đầu nghỉ 429 dài, nhà sau vừa trả 429: giờ đặt lại là của nhà sau (cùng nguồn với mã và nhà)"
+ ],
+ "p15-13: hạn nghỉ không kẹp theo độ dài đợt": [
+  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi, bị từ chối}: đếm đúng thời lượng và phần nghỉ thật; đồng hồ giây chẵn lệch dưới 1 giây; đồng hồ khởi động xấu thì khớp tham chiếu, không kéo dài nghỉ quá bậc"
+ ],
+ "p15-15: ô chọn thêm vào chuỗi hiện lựa chọn cũ": [
+  "chọn model thứ hai trong ba, thêm vào chuỗi, bấm thêm lần nữa không chọn lại: không gửi trùng model vừa thêm"
+ ],
+ "p15-14: đồng hồ khởi động bỏ ngưỡng làm tròn": [
+  "đồng hồ nghỉ: mọi chuỗi ≤ 5 bước {thức, ngủ, chỉnh giờ tới/lùi, bị từ chối}: đếm đúng thời lượng và phần nghỉ thật; đồng hồ giây chẵn lệch dưới 1 giây; đồng hồ khởi động xấu thì khớp tham chiếu, không kéo dài nghỉ quá bậc"
+ ],
+ "b1-1: MA_CHU nói «kho mật khẩu Windows»": [
+  "chữ cấm: không câu mã lỗi nào (MA_CHU) nói «kho mật khẩu»",
+  "chữ cấm: không tệp nào (không phải phép thử) trong plugin/ nói «kho mật khẩu»",
+  "chữ cấm: bảng vẽ ra ở mọi thẻ không nói «kho mật khẩu»"
+ ],
+ "b1-2: chữ Bước 2 nói «kho mật khẩu Windows»": [
+  "chữ cấm: không tệp nào (không phải phép thử) trong plugin/ nói «kho mật khẩu»",
+  "chữ cấm: bảng vẽ ra ở mọi thẻ không nói «kho mật khẩu»"
+ ],
+ "b1-3: CACH-DUNG.md nói «kho mật khẩu Windows»": [
+  "chữ cấm: không tài liệu nào trong docs/ nói «kho mật khẩu»"
+ ],
+ "b1-4: tệp src khác nói «kho mật khẩu»": [
+  "chữ cấm: không tệp nào (không phải phép thử) trong plugin/ nói «kho mật khẩu»"
+ ],
+ "b1-5: goi_cong.py nói «kho mật khẩu Windows»": [
+  "chữ cấm: không script nào trong cong-cu/key-api nói «kho mật khẩu»"
+ ],
+ "b1-6: manifest nói «kho mật khẩu»": [
+  "chữ cấm: không tệp nào (không phải phép thử) trong plugin/ nói «kho mật khẩu»"
+ ],
+ "b1-7: câu tổng xanh khi còn key đỏ": [
+  "câu tổng: chưa key, khóa kho, toàn đỏ, toàn đang nghỉ, trộn xanh+đỏ, cổng chưa chạy, toàn xanh"
+ ],
+ "b1-8: câu tổng xanh khi cổng chưa có token": [
+  "câu tổng: chưa key, khóa kho, toàn đỏ, toàn đang nghỉ, trộn xanh+đỏ, cổng chưa chạy, toàn xanh"
+ ],
+ "b1-9: mã 429 ra mặt chính khung key": [
+  "thẻ Key: câu tổng hiện ở đầu; chi tiết kỹ thuật (mã 429, %) chỉ hiện khi mở «Xem chi tiết»"
+ ],
+ "b1-10: «Xóa» không hỏi xác nhận": [
+  "nút «Xóa» ở mặt chính: hỏi xác nhận, «Thôi» thì không xóa, xóa đúng key được bấm; báo ở đầu bảng"
+ ],
+ "b1-11: xóa nhầm key đầu danh sách": [
+  "nút «Xóa» ở mặt chính: hỏi xác nhận, «Thôi» thì không xóa, xóa đúng key được bấm; báo ở đầu bảng"
+ ],
+ "b1-12: nút mở trang cho nhà tự nhập": [
+  "nút «Mở trang lấy key» ở key đỏ: mở link chính chủ qua moLink; nhà tự nhập không có nút"
+ ],
+ "b1-13: «chờ thử lại» đếm cả key đã tắt / mất / khóa gửi": [
+  "câu tổng: chưa key, khóa kho, toàn đỏ, toàn đang nghỉ, trộn xanh+đỏ, cổng chưa chạy, toàn xanh"
+ ],
+ "b1-14: link bị chặn in mã thô": [
+  "moLink bị chặn: câu báo dùng lời (chu), không in mã thô"
+ ],
+ "b1-15: «Thử key» hiện ở key chờ xóa / mất": [
+  "khung key: «Thử key» ẩn với key chờ xóa và key mất trong kho; key xanh nói số lượt hôm nay; chờ thử lại xét trước gần hết lượt"
+ ],
+ "b1-16: key xanh không nói số lượt hôm nay": [
+  "khung key: «Thử key» ẩn với key chờ xóa và key mất trong kho; key xanh nói số lượt hôm nay; chờ thử lại xét trước gần hết lượt"
+ ],
+ "b1-17: «gần hết lượt» xét trước «chờ thử lại»": [
+  "khung key: «Thử key» ẩn với key chờ xóa và key mất trong kho; key xanh nói số lượt hôm nay; chờ thử lại xét trước gần hết lượt"
+ ],
+ "b1-18: «Đã xóa key» báo trong khung «Lưu key mới»": [
+  "nút «Xóa» ở mặt chính: hỏi xác nhận, «Thôi» thì không xóa, xóa đúng key được bấm; báo ở đầu bảng"
+ ],
+ "lb-27: xóa key mà câu «Đã lưu key (dòng mới…)» còn nguyên": [
+  "NHẸ 4: xóa key → câu «Đã lưu key (dòng mới…)» không còn nói sai"
+ ],
+ "b1-19: mọi key đang nghỉ mà thiếu token: câu tổng không nhắc": [
+  "câu tổng: chưa key, khóa kho, toàn đỏ, toàn đang nghỉ, trộn xanh+đỏ, cổng chưa chạy, toàn xanh"
+ ],
+ "b1-20: nhà tự nhập: khung key đỏ không chỉ đường tới trang lấy key": [
+  "nút «Mở trang lấy key» ở key đỏ: mở link chính chủ qua moLink; nhà tự nhập không có nút"
+ ],
+ "b1-21: bộ dò bỏ mẫu «key … Credential Manager»": [
+  "chữ cấm: bộ dò bắt cả hai trật tự câu và không bắt tên đúng «Credential Manager» (ca cố ý sai của chính bộ dò)"
+ ],
+ "b1-22: tệp lịch sử được miễn mà thiếu dòng đầu": [
+  "chữ cấm: không tài liệu nào trong docs/ nói «kho mật khẩu»"
+ ],
+ "b1-23: bộ dò bỏ chiều «Credential Manager … key»": [
+  "chữ cấm: bộ dò bắt cả hai trật tự câu và không bắt tên đúng «Credential Manager» (ca cố ý sai của chính bộ dò)"
+ ],
+ "b1-24: MA_CHU nói key ở Credential Manager (chiều ngược)": [
+  "chữ cấm: không câu mã lỗi nào (MA_CHU) nói «kho mật khẩu»",
+  "chữ cấm: không tệp nào (không phải phép thử) trong plugin/ nói «kho mật khẩu»",
+  "chữ cấm: bảng vẽ ra ở mọi thẻ không nói «kho mật khẩu»"
+ ],
+ "b1-25: thiet-ke/ nói «kho mật khẩu»": [
+  "chữ cấm: không tệp chữ nào trong thiet-ke/ nói «kho mật khẩu»"
+ ],
+ "b1-26: tệp .json trong docs/ nói «kho mật khẩu»": [
+  "chữ cấm: không tài liệu nào trong docs/ nói «kho mật khẩu»"
+ ],
+ "b1-27: cap_nhat_khuyen_mai.py nói «kho mật khẩu»": [
+  "chữ cấm: script Key API ngoài cong-cu/key-api (cap_nhat_khuyen_mai.py) không nói «kho mật khẩu»"
+ ],
+ "b1-28: «chờ thử lại» đếm key khóa gửi": [
+  "câu tổng: chưa key, khóa kho, toàn đỏ, toàn đang nghỉ, trộn xanh+đỏ, cổng chưa chạy, toàn xanh"
+ ],
+ "p16-1: hạn tự hết nào cũng báo nha_429": [
+  "ứng viên duy nhất nghỉ vì nhà trả 500: cổng trả 502 nha_5xx (không phải nha_429), đúng nhà và giờ; 429 thật vẫn 429 nha_429"
+ ],
+ "p16-2: chỉ trừ giờ hệ thống khi nạp": [
+  "quy tắc thời gian: 401 lúc T, lưu, 60 s, khởi động lại plugin, giờ giữ / tiến 2 h / lùi 2 h → còn 240 s cả ba",
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+ ],
+ "p16-3: máy đã khởi động lại vẫn coi cùng phiên": [
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+ ],
+ "p16-4: dự phòng giờ hệ thống bỏ chặn dưới 0": [
+  "quy tắc thời gian: bản lưu thiếu `con` và thiếu đồng hồ khởi động, giờ lùi 2 h → không dài hơn đợt"
+ ],
+ "p16-7: xuất hạn chưa kẹp": [
+  "quy tắc thời gian: đồng hồ khởi động nhảy theo giờ, đặt 401 rồi đồng hồ lùi lại: xuất thẳng hay sau khi xem bảng đều ≤ 300 s, nạp lại cũng vậy"
+ ],
+ "p16-8: nạp không giữ phần đã trôi lúc lưu": [
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+ ],
+ "p16-9: không lưu số lần lỗi": [
+  "bộ đếm lỗi còn sau khi lưu rồi nạp lại; bản nghỉ 24 giờ cũ bị kéo về trần 60 phút"
+ ],
+ "p16-10: đợt đã hết lưu không kèm con": [
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động",
+  "quy tắc thời gian: đợt đã hết còn bậc, lưu, lùi 2 h, nạp, trộn hạn kiểu cũ: không nghỉ lại"
+ ],
+ "p16-11: hạn kiểu cũ đè chuỗi theo mốc gốc": [
+  "quy tắc thời gian: đợt đã hết còn bậc, lưu, lùi 2 h, nạp, trộn hạn kiểu cũ: không nghỉ lại"
+ ],
+ "p16-12: lý do tự hết xét cả hạn đã cũ": [
+  "5xx đã cũ, key nghỉ vì giới hạn ngày: báo nha_429, không phải nha_5xx"
+ ],
+ "p17-2: lý do tự hết dung sai 1 s": [
+  "lý do tự hết lấy theo hạn THỰC SỰ quyết định: 5xx T+30 s và 429 T+29,5 s (hai thứ tự), hạn bằng nhau; không dung sai 1 s"
+ ],
+ "p17-3: nhận ra khởi động lại mà bỏ giờ hệ thống": [
+  "quy tắc thời gian: khởi động lại máy, số cụ thể — uptime gốc 4000 s, đợt 300 s, tắt 10 s rồi chạy 10 s: giờ đúng 280 s, tiến 120 s còn 160 s, lùi 120 s còn 290 s; chạy 4010 s (mơ hồ) còn 290 s; máy vừa bật 30 s, chạy lại 40 s còn 290 s",
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+ ],
+ "p17-4: nhánh mơ hồ cho hết nghỉ": [
+  "quy tắc thời gian: khởi động lại máy, số cụ thể — uptime gốc 4000 s, đợt 300 s, tắt 10 s rồi chạy 10 s: giờ đúng 280 s, tiến 120 s còn 160 s, lùi 120 s còn 290 s; chạy 4010 s (mơ hồ) còn 290 s; máy vừa bật 30 s, chạy lại 40 s còn 290 s",
+  "quy tắc thời gian: mọi chuỗi ≤ 4 bước {thức, ngủ, giờ ±2 h, bị từ chối, khởi động lại plugin (giờ giữ hay ±2 h giữa lưu và nạp), khởi động lại máy} × 4 kiểu đồng hồ khởi động"
+ ],
+ "p17-5: sàn lúc lưu không trừ dung sai ở nhánh cùng phiên (sai số ngủ dồn qua lưu–nạp)": [
+  "quy tắc thời gian: bất biến — N lần lưu/nạp liên tiếp (chạy và ngủ trong phiên trước khi lưu, plugin tắt giữa lưu và nạp), giờ không đổi → hạn không đổi, hết nghỉ đúng hạn; × 4 kiểu đồng hồ, mọi pha lệch giây"
+ ],
+ "p17-6: đồng hồ khởi động theo giờ, giờ lùi coi là khởi động lại máy": [
+  "quy tắc thời gian: đồng hồ khởi động theo giờ hệ thống, uptime 5 h, giờ lùi 1 h giữa lưu và nạp → còn 300 s (không coi là khởi động lại máy); khởi động lại thật mà giờ lùi vẫn nhận ra"
+ ],
+ "p17-1: đặt mốc gốc mới mỗi lần nạp, sàn chặt (bản vòng 4)": [
+  "quy tắc thời gian: bất biến — N lần lưu/nạp liên tiếp (chạy và ngủ trong phiên trước khi lưu, plugin tắt giữa lưu và nạp), giờ không đổi → hạn không đổi, hết nghỉ đúng hạn; × 4 kiểu đồng hồ, mọi pha lệch giây",
+  "quy tắc thời gian: phản ví dụ Codex — đồng hồ bước 1 s từ 50,4 s, mỗi vòng chạy 0,4 s rồi lưu, nạp ngay: 10 vòng còn 296 s, 500 vòng còn 100 s, 1 s trước hạn vẫn nghỉ"
+ ],
+ "p17-7: miễn sàn cả khi đồng hồ khởi động đã lùi so với lúc lưu (khởi động lại không nhận ra)": [
+  "quy tắc thời gian: khởi động lại máy không nhận ra (máy bật lại, plugin nạp ở cùng uptime 31 s, mỗi phiên chạy 1,5 s rồi lưu) lặp 6 lần → mỗi lần nạp không dài hơn lúc lưu, giảm dần, không ngắn hơn thật"
+ ],
+ "p17-8: nhận ra khởi động lại chỉ theo mốc gốc, bỏ đồng hồ lúc lưu": [
+  "quy tắc thời gian: đặt lúc uptime 31 s, chạy 100 s rồi lưu, khởi động lại máy, nạp lúc uptime 60 s (> mốc gốc, < lúc lưu) → nhận ra khởi động lại: còn 130 s"
+ ],
+ "p17-9: «theo giờ» so với mốc gốc thay vì lúc lưu": [
+  "quy tắc thời gian: đồng hồ khởi động theo giờ hệ thống, uptime 5 h, chạy 100 s rồi lưu, giờ lùi 3 / 50 / 99 s rồi nạp (vẫn sau mốc gốc) → còn 200 s"
+ ],
+ "p17-10: nhận `kl` không chặn trên": [
+  "quy tắc thời gian: bản lưu có `kl` hỏng (lớn bất thường hay thiếu `gl`), cùng phiên máy → vẫn đúng thật, không hết nghỉ ngay"
+ ],
+ "p18-1: giờNay − g0 cho cả đợt (bỏ cận theo lúc lưu)": [
+  "quy tắc thời gian: bảng trạng thái (cong-cu/bang-trang-thai-thoi-gian.md) — {nạp ngay, khởi động lại plugin, khởi động lại máy} × đổi giờ {trước lưu, giữa lưu–nạp, sau nạp} × {0, ±120 s, ±2 h} × 8 kiểu mốc lưu × {uptime đúng, bước 1 s, có/không ngủ, không có uptime, uptime hỏng chỉ lúc nạp}"
+ ],
+ "p18-2: kiểm chéo kl cộng dung sai ε": [
+  "quy tắc thời gian: kl hỏng nằm trong cửa sổ ε khi đồng hồ trong phiên đi trước uptime (ngủ, bước 1 s), nạp 0,5 s sau khi lưu → không coi là khởi động lại, không gửi sớm"
+ ],
+ "p18-3: chỉ dùng cận theo lúc lưu (bỏ min với mốc gốc)": [
+  "quy tắc thời gian: bảng trạng thái (cong-cu/bang-trang-thai-thoi-gian.md) — {nạp ngay, khởi động lại plugin, khởi động lại máy} × đổi giờ {trước lưu, giữa lưu–nạp, sau nạp} × {0, ±120 s, ±2 h} × 8 kiểu mốc lưu × {uptime đúng, bước 1 s, có/không ngủ, không có uptime, uptime hỏng chỉ lúc nạp}",
+  "quy tắc thời gian: B5 — 7 lần khởi động lại máy, mỗi phiên ngủ ~10 s với uptime bước 1 s ở pha xấu: sớm hơn thật dưới 2 s mỗi lần, không dồn"
+ ],
+ "p18-4: không có uptime mà vẫn dùng cận theo lúc lưu": [
+  "quy tắc thời gian: bất biến — N lần lưu/nạp liên tiếp (chạy và ngủ trong phiên trước khi lưu, plugin tắt giữa lưu và nạp), giờ không đổi → hạn không đổi, hết nghỉ đúng hạn; × 4 kiểu đồng hồ, mọi pha lệch giây"
+ ],
+ "p18-5: bỏ nhánh uptime lỗi lúc đặt (ô 31)": [
+  "quy tắc thời gian: ô 23 / 23b / 31 — thiếu kl: mơ hồ có sàn 200 s, miễn sàn 202 s; uptime lỗi lúc đặt, đọc được lúc lưu và nạp, giờ tiến 2 h giữa lưu và nạp → 220 s"
+ ],
+ "p18-6: không có uptime lúc nạp thì chỉ theo mốc gốc (đổi giờ trước lưu làm gửi sớm, ô 28)": [
+  "quy tắc thời gian: bảng trạng thái (cong-cu/bang-trang-thai-thoi-gian.md) — {nạp ngay, khởi động lại plugin, khởi động lại máy} × đổi giờ {trước lưu, giữa lưu–nạp, sau nạp} × {0, ±120 s, ±2 h} × 8 kiểu mốc lưu × {uptime đúng, bước 1 s, có/không ngủ, không có uptime, uptime hỏng chỉ lúc nạp}"
  ]
 }

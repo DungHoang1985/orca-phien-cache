@@ -148,6 +148,13 @@ jobs:
       - name: Không lật kiểu xuống dòng (CRLF/LF) của tệp đã có
         run: python -I cong-cu/kiem_kieu_dong.py
 
+      - name: Thống kê tồn chỉ đọc bỏ qua mục đang bị dọn
+        run: python -I cong-cu/chay_unittest_chat.py cong-cu "test_kiem_don_tam.py"
+
+      - name: Hồi quy dọn tạm (thành công, lỗi setup, lỗi test, song song, junction)
+        shell: bash
+        run: python -I cong-cu/kiem-don-tam.py --bash "$(command -v bash)"
+
       - name: Kiểm nhanh ca cố ý sai Key API
         run: python -I cong-cu/thu-ca-sai-key-api.py --kiem-doan
 
