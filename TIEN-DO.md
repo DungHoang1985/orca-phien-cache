@@ -14,6 +14,7 @@ Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development.
 - Còn mở (công cụ kiểm, không đụng tab): 146 ca cố ý sai chưa gắn tên phép thử (`cong-cu/ca-sai-no.json`); gắn tên cần chạy khoảng 85 phút rồi soát tay, chưa chạy vì anh Dũng cần tab sớm.
 - Ảnh (chỉ ở máy): `D:/orca-phien-cache/plugin/.orca/shots/key-api-pr9-sua-2026-12-19/`.
 - **Bước tiếp:** xác nhận hẹp đúng SHA mới → gộp → nạp vào Orca, anh thêm model và thử key thật.
+- Phiên viết mục này dừng vì ngữ cảnh 405K token (điều phối yêu cầu): việc sau giao phiên mới.
 
 ## BÀN GIAO 19/12/2026 15:13 — PR #9: sửa theo kiểm mù Codex + Duet (task_d9ce233d2f14, nhánh `key-api-giao-dien`)
 Viết 19/12/2026 15:13 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
