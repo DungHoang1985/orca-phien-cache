@@ -141,8 +141,9 @@ type MocGoc = { dai: number; kd: number | null; g: number }
 type ChuoiLoi = { lan: number; den: number; dai?: number; goc?: MocGoc }
 type ChuoiKhoa = Partial<Record<LyDoKey, ChuoiLoi>>
 /** Bản lưu một chuỗi: `den` (giờ hệ thống) để hiển thị; `dai`, `kd`, `g` là mốc gốc khi đợt còn chạy; `con`: phần còn
- *  lại lúc lưu (nạp xong không bao giờ dài hơn). */
-type ChuoiLuu = { lan: number; den: number; dai?: number; kd?: number | null; g?: number; con?: number }
+ *  lại lúc lưu (nạp xong không dài hơn, trừ sai số làm tròn ≤ ε khi chắc cùng phiên máy); `kl`, `gl`: đồng hồ khởi
+ *  động và giờ hệ thống lúc lưu (nhận ra khởi động lại máy cả khi máy chạy lại lâu hơn mốc gốc). */
+type ChuoiLuu = { lan: number; den: number; dai?: number; kd?: number | null; g?: number; con?: number; kl?: number | null; gl?: number }
 /** Dung sai so đồng hồ khởi động giữa hai lần đọc (macOS bước 1 s). */
 const DUNG_SAI_KD_MS = 2000
 
@@ -331,8 +332,8 @@ export class Cong {
     return (this.st.keys[id] ??= { luot: 0, so429: 0, maLoi: null, nghiDen: 0, hanMuc: [] })
   }
   /** Đổi mốc đơn điệu sang giờ hệ thống hiện tại (để hiển thị và lưu). */
-  private gioTu(denMono: number): number {
-    return Math.round(this.now() + (denMono - this.gio()))
+  private gioTu(denMono: number, g = this.gio(), now = this.now()): number {
+    return Math.round(now + (denMono - g))
   }
   /** Giờ hết nghỉ vì một mã bị từ chối ở khóa này (0: không còn). */
   private nghiLoi(k: string, ma: LyDoKey): number {
@@ -342,8 +343,7 @@ export class Cong {
   }
   /** Hạn (mốc trong phiên) của chuỗi, kẹp để phần còn lại không vượt độ dài đợt lúc đặt: đồng hồ trong phiên có lùi
    *  (đồng hồ khởi động suy từ giờ hệ thống trên nền tảng lạ) cũng không kéo dài nghỉ. */
-  private kepHan(c: ChuoiLoi): number {
-    const g = this.gio()
+  private kepHan(c: ChuoiLoi, g = this.gio()): number {
     if (c.dai !== undefined && c.den - g > c.dai) c.den = g + c.dai
     return c.den
   }
@@ -393,8 +393,8 @@ export class Cong {
   }
 
   /** Chuỗi còn gì để nhớ: bậc đã đếm, hay hạn đang chạy. */
-  private conChuoi(c: ChuoiLoi | undefined): c is ChuoiLoi {
-    return !!c && (c.lan > 0 || this.kepHan(c) > this.gio())
+  private conChuoi(c: ChuoiLoi | undefined, g = this.gio()): c is ChuoiLoi {
+    return !!c && (c.lan > 0 || this.kepHan(c, g) > g)
   }
 
   /** Key vừa gọi được: đếm lỗi lại từ đầu, bỏ «lỗi gần nhất». Hạn đang chạy giữ nguyên (lượt song song). */
@@ -448,11 +448,14 @@ export class Cong {
   }
 
   /** Ứng viên nghỉ tự hết (không vì bị từ chối) tới `den` vì gì: lỗi nhà 5xx → `nha_5xx`; còn lại (429, ngưỡng 90%,
-   *  giới hạn ngày) → `nha_429`. Lấy theo hạn đang giữ `den`, cùng ứng viên. */
+   *  giới hạn ngày) → `nha_429`. Chỉ xét hạn THỰC SỰ quyết định `den` (cùng ứng viên): các hạn này là giờ hệ thống tuyệt
+   *  đối, không cần dung sai; hạn 429 hết trước `den` dù chỉ 1 ms không được đổi lý do. Hai hạn bằng nhau → `nha_429`.
+   *  Phạm vi: chỉ so các hạn trong `nghi`; `den` đến từ ngưỡng 90% hay giới hạn ngày mà trùng ĐÚNG mili giây với một hạn
+   *  5xx thì báo `nha_5xx` (giờ thử lại vẫn đúng; chấp nhận, rất hiếm). */
   private maTuHet(u: UngVien, den: number): 'nha_429' | 'nha_5xx' {
     const nhom = this.khoaNhom(u.key)
     const khoa = [`k:${u.key.id}`, `p:${u.key.id}|${u.model}`, ...(nhom ? [nhom, `np:${nhom}|${u.model}`] : [])]
-    const giu = khoa.flatMap((k) => Object.entries(this.st.nghi[k] ?? {})).filter(([, d]) => d >= den - 1000)
+    const giu = khoa.flatMap((k) => Object.entries(this.st.nghi[k] ?? {})).filter(([, d]) => d >= den)
     return giu.length && giu.every(([ma]) => ma === 'nha_5xx') ? 'nha_5xx' : 'nha_429'
   }
 
@@ -1050,16 +1053,20 @@ export class Cong {
   xuat(): TrangThaiLuu {
     const o: TrangThaiLuu = JSON.parse(JSON.stringify(this.st))
     o.lanLoi = {}
+    // MỘT lần đọc đồng hồ cho cả bản lưu: kẹp, đổi sang giờ lưu và phần còn lại cùng một mốc.
+    const g = this.gio()
+    const now = this.now()
+    const kl = this.docKd()
     for (const [k, theoLyDo] of this.dot)
       for (const ma of LY_DO_KEY) {
         const c = theoLyDo[ma]
-        if (!this.conChuoi(c)) continue
+        if (!this.conChuoi(c, g)) continue
         // Kẹp hạn với CÙNG mốc đọc đồng hồ trước khi đổi sang giờ lưu (cả khi lan > 0).
-        const den = this.kepHan(c)
-        const ra: ChuoiLuu = { lan: c.lan, den: this.gioTu(den) }
-        const con = den - this.gio()
+        const den = this.kepHan(c, g)
+        const ra: ChuoiLuu = { lan: c.lan, den: this.gioTu(den, g, now) }
+        const con = den - g
         // Đợt đã hết vẫn ghi `con: 0`: lúc nạp không rơi về cách tính theo giờ hệ thống của bản lưu cũ (giờ lùi sẽ làm sống lại).
-        if (con > 0 && c.goc) Object.assign(ra, { dai: c.goc.dai, kd: c.goc.kd, g: c.goc.g, con: Math.min(con, c.goc.dai) })
+        if (con > 0 && c.goc) Object.assign(ra, { dai: c.goc.dai, kd: c.goc.kd, g: c.goc.g, con: Math.min(con, c.goc.dai), kl, gl: now })
         else if (con <= 0) ra.con = 0
         ;(o.lanLoi[k] ??= {})[ma] = ra
       }
@@ -1110,19 +1117,42 @@ export class Cong {
       const dai = Math.min(so(x.dai), NGHI_LOI_KEY_TRAN_MS)
       const g0 = so(x.g)
       const kd0 = typeof x.kd === 'number' && Number.isFinite(x.kd) && x.kd >= 0 ? x.kd : null
+      // Đồng hồ khởi động và giờ hệ thống lúc lưu `{ kl, gl }`. Cùng phiên máy thì kdNay ≥ kl (đơn điệu, cùng cách làm
+      // tròn); nhỏ hơn quá ε → chắc chắn đã khởi động lại. Chỉ nhận khi hợp lý: lúc lưu đợt còn chạy nên kd0 ≤ kl ≤ kd0 +
+      // dai + ε (bản lưu hỏng có `kl` lớn bất thường sẽ biến cùng phiên thành «khởi động lại»). Không có hay không hợp lý
+      // (bản lưu trước vòng 5) → lấy mốc gốc `{ kd0, g0 }`.
+      const klHop =
+        kd0 !== null && typeof x.kl === 'number' && Number.isFinite(x.kl) && x.kl >= kd0 && x.kl <= kd0 + dai + DUNG_SAI_KD_MS && typeof x.gl === 'number' && Number.isFinite(x.gl)
+      const kl = kd0 === null ? null : klHop ? (x.kl as number) : kd0
+      const gl = klHop ? (x.gl as number) : g0
+      // Đồng hồ khởi động suy từ giờ hệ thống (macOS nếu không chỉnh mốc): giờ lùi SAU LÚC LƯU kéo nó lùi ĐÚNG bằng bước lùi
+      // — không phải khởi động lại máy, không lấy nó làm «thời gian máy đã chạy lại» (giờ lùi sẽ cho hết nghỉ ngay).
+      const theoGio = kl !== null && kdNay !== null && gNay < gl && Math.abs(kdNay - kl - (gNay - gl)) <= DUNG_SAI_KD_MS
+      const khoiDongLai = kl !== null && kdNay !== null && kdNay < kl - DUNG_SAI_KD_MS && !theoGio
       let t: number
       if (kd0 === null || kdNay === null) t = Math.max(0, gNay - g0)
-      else if (kdNay < kd0 - DUNG_SAI_KD_MS) t = Math.max(kdNay, gNay - g0) // chắc chắn đã khởi động lại máy
+      else if (khoiDongLai) t = Math.max(kdNay, gNay - g0) // chắc chắn đã khởi động lại máy
       else {
         // Coi là cùng phiên máy: thời lượng thật, gồm cả ngủ; đổi giờ hệ thống không ảnh hưởng. Khởi động lại máy rồi
         // chạy lâu hơn lúc lưu cũng rơi vào đây: nghỉ dài hơn thật nhưng không quá phần đã lưu (không gửi key sớm).
         t = Math.max(0, kdNay - kd0)
       }
-      // Đã trôi ít nhất bằng lúc lưu: nạp xong không bao giờ còn dài hơn lúc lưu (giờ lùi khi chỉ còn giờ hệ thống).
-      if (typeof x.con === 'number' && Number.isFinite(x.con)) t = Math.max(t, dai - Math.min(dai, Math.max(0, x.con)))
+      // Đã trôi ít nhất bằng lúc lưu: nạp xong không dài hơn lúc lưu (giờ lùi khi chỉ còn giờ hệ thống; khởi động lại máy
+      // mà không nhận ra). Trừ một chỗ: CHẮC cùng phiên máy (đồng hồ khởi động không lùi so với lúc lưu, không «theo giờ»)
+      // mà lúc lưu chỉ trước phép đo từ mốc gốc tới ε — đó là sai số làm tròn (phần ngủ trong phiên đo bằng đồng hồ bước
+      // 1 s nhanh hơn thật tới 2 s mỗi phiên): tin phép đo từ CÙNG mốc, không lấy sàn, để phần sớm đó không dồn qua các
+      // vòng lưu–nạp (nạp xong dài hơn lúc lưu tối đa ε, không dồn).
+      const chacCungPhien = kl !== null && kdNay !== null && kdNay >= kl && !theoGio
+      if (typeof x.con === 'number' && Number.isFinite(x.con)) {
+        const daLuu = dai - Math.min(dai, Math.max(0, x.con))
+        if (!(chacCungPhien && daLuu - t <= DUNG_SAI_KD_MS)) t = Math.max(t, daLuu)
+      }
       const con = Math.max(0, dai - t) // mọi nhánh cho t ≥ 0, nên con ≤ dai
-      // Mốc gốc mới lúc nạp: đồng hồ khởi động (kể cả làm tròn xuống) đơn điệu nên các vòng lưu–nạp cộng lại không dồn sai số.
-      return { con, goc: { dai: con, kd: kdNay, g: gNay } }
+      // Mốc gốc BẤT BIẾN: chỉ lập mốc mới khi có sự kiện — đã khởi động lại máy, hay đồng hồ khởi động lúc lưu không có mà
+      // nay đọc được. Còn lại giữ nguyên `{ dai, kd, g }` cũ: mỗi lần nạp đo lại từ CÙNG mốc nên sai số làm tròn của đồng
+      // hồ khởi động (bước 1 s) không dồn qua nhiều vòng lưu–nạp; `con` chỉ làm sàn (dòng trên).
+      const mocMoi = kdNay !== null && (kd0 === null || khoiDongLai)
+      return { con, goc: mocMoi ? { dai: con, kd: kdNay, g: gNay } : { dai, kd: kd0, g: g0 } }
     }
     /** Chuỗi nạp theo quy tắc mới (có `con`/mốc gốc): hạn kiểu cũ trong `nghi` không được đè. */
     const theoMoc = new Set<ChuoiLoi>()

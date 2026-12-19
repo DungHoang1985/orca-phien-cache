@@ -5,7 +5,17 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
-## BÀN GIAO 19/12/2026 — PR #9 vòng 5 CHƯA LÀM, phiên dừng vì ngữ cảnh (task_b4482710b21f)
+## BÀN GIAO 19/12/2026 20:35 — PR #9 vòng 5 ĐÃ LÀM: mốc gốc bất biến + 2 NHẸ + 4 lượt phản biện (task_eec2bc7e8202)
+Viết 19/12/2026 20:35 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien`, `gh pr view 9`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
+- Đồng hồ bị bắt lần 5 (Codex: bước 1 s + 0,4 s chạy trước mỗi lần lưu → ~500 vòng hết nghỉ sớm). Đã sửa theo hướng đã chốt: mốc gốc `{dai, kd, g}` BẤT BIẾN qua lưu–nạp, chỉ lập mốc mới khi khởi động lại máy hay đồng hồ khởi động vừa đọc được. Bất biến ghi trong «Quy tắc thời gian» (mô tả PR #9) và khóa bằng phép liệt kê 464 chuỗi (có ngủ trong phiên, đồng hồ bước 1 s, tới 500 vòng).
+- Phản biện Opus chỉ đọc 4 lượt (không thấy lập luận): lượt 1 VỪA ngủ trong phiên vẫn dồn qua sàn `con` → miễn sàn khi chênh ≤ ε và chắc cùng phiên; NHẸ đồng hồ «theo giờ» + giờ lùi → `theoGio`. Lượt 2 p17-1 HỞ (với miễn sàn, đặt mốc mới mỗi lần nạp cho cùng kết quả) → p17-1 nay là đúng bản vòng 4; NHẸ khởi động lại không nhận ra → lưu `kl`. Lượt 3 VỪA `kl` mở đường gửi sớm («theo giờ» so với mốc gốc) → lưu `gl`, xét so với lúc lưu; NHẸ `kl` hỏng → chặn `[kd, kd + dai + ε]`. Lượt 4 ĐẠT (chỉ sửa câu chữ).
+- NHẸ Codex: `maTuHet` bỏ dung sai 1 s; liệt kê khởi động lại máy có số cụ thể (280/160/290/290/290 s), «chạy lâu hơn lúc lưu 5 s» phải trừ đúng 5 s.
+- Kiểm: plugin 439/439 (key-api 323), tsc sạch @types/node 22/24/26 (script mới `cong-cu/kiem_tsc.py`), `test_ca_sai_no.py` 10/10, `--kiem-doan` 342 ca (192 có tên, nợ 146); p17-1…10, p16-1…4, 7…12, p12-10, p14-1/10/11 trượt đúng.
+- Lỗi lặp (đồng hồ lần 5) đã chặn bằng máy: phép bất biến N vòng + ca p17-1 (bản vòng 4) + p17-5…10.
+- **Bước tiếp:** Codex xác nhận hẹp đúng SHA mới → gộp → nạp. PR vẫn nháp.
+
+## BÀN GIAO 19/12/2026 — PR #9 vòng 5 (cũ — đã làm, xem mục trên), phiên dừng vì ngữ cảnh (task_b4482710b21f)
 Phiên sau: kiểm lại trạng thái thật (`git log origin/key-api-giao-dien` phải là `f03b3f2` hay mới hơn, `gh pr view 9`) trước khi làm.
 Kỹ năng nên gọi: orchestration, agent-skills:test-driven-development, agent-skills:debugging-and-error-recovery.
 - Việc: Codex xác nhận hẹp 4 tại `f03b3f2` CHƯA ĐẠT, 1 VỪA + 2 NHẸ. Đọc nguyên văn `C:/Users/Admin/AppData/Local/thuy-coi/giao-viec/kq-codex-xac-nhan-hep-4-key-api-pr9.md`.
