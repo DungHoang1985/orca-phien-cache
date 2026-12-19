@@ -452,8 +452,15 @@ CA: list[tuple] = [
     # Phản biện chỉ đọc PR #12.
     ('b1-19: mọi key đang nghỉ mà thiếu token: câu tổng không nhắc', 'plugin', K + 'panel.tsx', 'bạn không cần làm gì.${xuLy}${thieuToken}`', 'bạn không cần làm gì.${xuLy}`'),
     ('b1-20: nhà tự nhập: khung key đỏ không chỉ đường tới trang lấy key', 'plugin', K + 'panel.tsx', '<Text size="sm" muted>{`Trang lấy key (anh tự nhập, tự mở): ${linkNha}`}</Text>', 'null'),
-    ('b1-21: bộ dò bỏ mẫu «key … Credential Manager»', 'plugin', K + 'chu-cam.ts', ', /\\bkeys?\\b(?:(?!token)[^.\\n]){0,60}credential\\s+manager/iu]', ']'),
+    ('b1-21: bộ dò bỏ mẫu «key … Credential Manager»', 'plugin', K + 'chu-cam.ts', ',\n  /\\bkeys?\\b(?:(?!token)[^.\\n]){0,60}credential\\s+manager/iu', ''),
     ('b1-22: tệp lịch sử được miễn mà thiếu dòng đầu', 'plugin', '../docs/key-api/MO-TA-MAN-HINH-PR7.txt', 'BẢN GHI LỊCH SỬ: ', ''),
+    # Xác nhận hẹp Neon PR #12 (4 NHẸ).
+    ('b1-23: bộ dò bỏ chiều «Credential Manager … key»', 'plugin', K + 'chu-cam.ts', ",\n  /credential\\s+manager(?:(?!token)[^.;\\n]){0,60}\\bkeys?\\b/iu\n]", '\n]'),
+    ('b1-24: MA_CHU nói key ở Credential Manager (chiều ngược)', 'plugin', K + 'panel.tsx', 'Kho bí mật của Orca chưa xóa được key', 'Windows Credential Manager chưa xóa được key'),
+    ('b1-25: thiet-ke/ nói «kho mật khẩu»', 'plugin', '../thiet-ke/key-api-ux/anh-that-buoc1/README.md', 'Key nằm trong kho bí mật của Orca;', 'Key nằm trong kho mật khẩu Windows;'),
+    ('b1-26: tệp .json trong docs/ nói «kho mật khẩu»', 'plugin', '../docs/key-api/model-de-xuat-muse-18-12.json', '[', '["key nằm trong kho mật khẩu Windows",'),
+    ('b1-27: cap_nhat_khuyen_mai.py nói «kho mật khẩu»', 'plugin', '../cong-cu/cap_nhat_khuyen_mai.py', '\nimport ', '\n# key nằm trong kho mật khẩu Windows\nimport '),
+    ('b1-28: «chờ thử lại» đếm key khóa gửi', 'plugin', K + 'panel.tsx', '  d.bat && !d.choXoa && !d.matKhoa && !d.khoaGui && !d.nghiDen && (', '  d.bat && !d.choXoa && !d.matKhoa && !d.nghiDen && ('),
 ]
 
 
@@ -795,6 +802,9 @@ def chay(ca: tuple, mong: list[str] | None = None) -> tuple[str, str, set[str]]:
             shutil.copytree(PY, os.path.join(T, 'cong-cu', 'key-api'), ignore=shutil.ignore_patterns('__pycache__'))
             # chu-cam.test.ts quét docs/**/*.md và TRƯỢT khi thiếu docs/ (PR #12): bản sao phải có docs/ cạnh plugin/.
             shutil.copytree(os.path.join(GOC, 'docs'), os.path.join(T, 'docs'))
+            # Xác nhận hẹp Neon PR #12: chu-cam.test.ts quét thêm thiet-ke/ (bỏ ảnh) và cong-cu/cap_nhat_khuyen_mai.py.
+            shutil.copytree(os.path.join(GOC, 'thiet-ke'), os.path.join(T, 'thiet-ke'), ignore=shutil.ignore_patterns('*.png', '*.jpg'))
+            shutil.copy2(os.path.join(GOC, 'cong-cu', 'cap_nhat_khuyen_mai.py'), os.path.join(T, 'cong-cu', 'cap_nhat_khuyen_mai.py'))
         else:
             dich = os.path.join(T, 'key-api')
             shutil.copytree(PY, dich, ignore=shutil.ignore_patterns('__pycache__'))

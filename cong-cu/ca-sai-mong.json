@@ -570,7 +570,7 @@
   "chữ cấm: bảng vẽ ra ở mọi thẻ không nói «kho mật khẩu»"
  ],
  "b1-3: CACH-DUNG.md nói «kho mật khẩu Windows»": [
-  "chữ cấm: không tài liệu nào trong docs/ (.md, .txt) nói «kho mật khẩu»"
+  "chữ cấm: không tài liệu nào trong docs/ nói «kho mật khẩu»"
  ],
  "b1-4: tệp src khác nói «kho mật khẩu»": [
   "chữ cấm: không tệp nào (không phải phép thử) trong plugin/ nói «kho mật khẩu»"
@@ -630,6 +630,26 @@
   "chữ cấm: bộ dò bắt cả hai trật tự câu và không bắt tên đúng «Credential Manager» (ca cố ý sai của chính bộ dò)"
  ],
  "b1-22: tệp lịch sử được miễn mà thiếu dòng đầu": [
-  "chữ cấm: không tài liệu nào trong docs/ (.md, .txt) nói «kho mật khẩu»"
+  "chữ cấm: không tài liệu nào trong docs/ nói «kho mật khẩu»"
+ ],
+ "b1-23: bộ dò bỏ chiều «Credential Manager … key»": [
+  "chữ cấm: bộ dò bắt cả hai trật tự câu và không bắt tên đúng «Credential Manager» (ca cố ý sai của chính bộ dò)"
+ ],
+ "b1-24: MA_CHU nói key ở Credential Manager (chiều ngược)": [
+  "chữ cấm: không câu mã lỗi nào (MA_CHU) nói «kho mật khẩu»",
+  "chữ cấm: không tệp nào (không phải phép thử) trong plugin/ nói «kho mật khẩu»",
+  "chữ cấm: bảng vẽ ra ở mọi thẻ không nói «kho mật khẩu»"
+ ],
+ "b1-25: thiet-ke/ nói «kho mật khẩu»": [
+  "chữ cấm: không tệp chữ nào trong thiet-ke/ nói «kho mật khẩu»"
+ ],
+ "b1-26: tệp .json trong docs/ nói «kho mật khẩu»": [
+  "chữ cấm: không tài liệu nào trong docs/ nói «kho mật khẩu»"
+ ],
+ "b1-27: cap_nhat_khuyen_mai.py nói «kho mật khẩu»": [
+  "chữ cấm: script Key API ngoài cong-cu/key-api (cap_nhat_khuyen_mai.py) không nói «kho mật khẩu»"
+ ],
+ "b1-28: «chờ thử lại» đếm key khóa gửi": [
+  "câu tổng: chưa key, khóa kho, toàn đỏ, toàn đang nghỉ, trộn xanh+đỏ, cổng chưa chạy, toàn xanh"
  ]
 }

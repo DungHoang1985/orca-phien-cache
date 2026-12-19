@@ -486,6 +486,7 @@ test('câu tổng: chưa key, khóa kho, toàn đỏ, toàn đang nghỉ, trộn
   // Kiểm mù PR #12: key đã tắt / mất / khóa gửi mà còn mã lỗi cũ không phải «chờ thử lại» (không hạ Đỏ xuống Vàng).
   assert.equal(tong([k('t1', { bat: false, maLoi: 'key_hong' })])?.tone, 'danger')
   assert.equal(tong([k('t2', { matKhoa: true, maLoi: 'key_hong' })])?.tone, 'danger')
+  assert.equal(tong([k('t4', { khoaGui: 'url_doi', maLoi: 'key_hong' })])?.tone, 'danger', 'key khóa gửi bị tính là chờ thử lại')
   assert.equal(tong([xanh, k('t3', { bat: false, maLoi: 'nha_402' })])?.phu, undefined, 'hứa «plugin tự lo» cho key anh đã tắt')
   // Toàn xanh (kèm một key đang nghỉ tự hồi): xanh, nhắc key nghỉ; key chờ xóa không được đếm.
   const ok = tong([xanh, nghi, k('z', { choXoa: true, bat: false })])

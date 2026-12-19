@@ -5,6 +5,19 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 19/12/2026 20:30 — PR #12: sửa 4 NHẸ của xác nhận hẹp Neon tại 3b0db93 (task_d0f8441afeff)
+Viết 19/12/2026 20:30 (giờ máy). **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3 origin/key-api-ux-buoc1`, `orca plugin test plugin`, `python -I cong-cu/thu-ca-sai-key-api.py --kiem-doan`).
+**Kỹ năng nên gọi:** orchestration (worker), ux-ui-audit (khi chụp lại ảnh).
+
+- Lời giao: `C:/Users/Admin/AppData/Local/thuy-coi/giao-viec/kq-neon-xac-nhan-hep-key-api-pr12.md` (KẾT LUẬN: ĐẠT, 4 NHẸ). Đã sửa 3 điểm ở bộ kiểm; điểm ảnh CHƯA làm (xem dưới).
+- `chu-cam.ts`: thêm mẫu chiều ngược «Credential Manager … key» (dừng ở «;» và ở «token»), kèm ca tự kiểm cả bắt lẫn không bắt nhầm.
+- `chu-cam.test.ts` quét thêm: mọi tệp chữ trong `docs/` (kể cả `.json`), `thiet-ke/`, `cong-cu/cap_nhat_khuyen_mai.py`; tệp miễn so đúng đường dẫn tương đối. `thiet-ke/` của nhánh này chỉ có ảnh nên thêm `thiet-ke/key-api-ux/anh-that-buoc1/README.md` (mô tả bộ ảnh và trạng thái chụp).
+- `panel.test.tsx`: thêm khẳng định key `khoaGui` kèm `key_hong` không bị tính là «chờ thử lại».
+- Công cụ ca cố ý sai: bản sao tạm chép thêm `thiet-ke/` (bỏ ảnh) và `cap_nhat_khuyen_mai.py`; ca mới b1-23…28; neo b1-21 cập nhật. b1-3, b1-21…28 đều trượt đúng.
+- Kiểm: plugin 438/438, tsc mã 0, `--kiem-doan` 350 ca (201 có tên, nợ 145), test_ca_sai_no 10/10.
+- **ẢNH CHƯA CHỤP LẠI (điểm NHẸ thứ 3 của Neon):** 8 ảnh trong `thiet-ke/key-api-ux/anh-that-buoc1/` vẫn là bản ở `19d7a4b`, chưa có chữ mới. Chờ anh Dũng thu nhỏ Orca rồi chụp bằng `orca plugin shot plugin --panel key-api --scenario key|key-xanh|key-rong|key-loi-kho --width 360|720`, xem từng ảnh trước khi commit, rồi sửa dòng «Trạng thái» trong README.md cạnh ảnh.
+- **Bước tiếp:** chụp lại ảnh → xác nhận hẹp đúng SHA mới → gỡ nháp. PR #12 vẫn nháp, không gộp.
+
 ## BÀN GIAO 19/12/2026 19:30 — PR #12 (bước 1 Key API): xanh lại sau kiểm mù Neon (task_f4e7df3a86e4)
 Viết 19/12/2026 19:30 (giờ máy). **Phiên sau: kiểm lại trạng thái thật trước khi làm** (`git log -3 origin/key-api-ux-buoc1`, `orca plugin test plugin`, `python -I cong-cu/thu-ca-sai-key-api.py --kiem-doan`).
 **Kỹ năng nên gọi:** orchestration (worker), ux-ui-audit (khi chụp lại ảnh), claude-security hoặc security-review (chỉ khi tới bước 7: OAuth, Gmail, key).
