@@ -54,6 +54,8 @@ export type PhuThuoc = {
   trangThaiMoi: (workspaceId: string, sessionId: string) => Promise<TrangThai | null>
   gui: (idOrca: string) => Promise<{ ok: boolean; ma?: string }>
   coQuyTac: (duongWs: string | undefined, agent: string) => Promise<boolean>
+  /** Câu lý do khóa khi thiếu dòng quy tắc; phải dựa trên đúng env/home mà `coQuyTac` xét. Mặc định: `lyDoThieuQuyTac`. */
+  lyDoQuyTac?: (agent: string) => Promise<string>
   hen: (fn: () => void, ms: number) => void
   log: (s: string) => void
 }
@@ -87,6 +89,10 @@ type MoiTruong = Record<string, string | undefined>
  *   trống ngoài git): agent chép lại nguyên văn dòng `[phien-cache]` (dòng chỉ có trong
  *   `~/.gemini/GEMINI.md`) và báo nó nằm trong khối quy tắc `user_global`.
  * Đường home lấy từ biến môi trường / `os.homedir()`, không viết cứng.
+ * GIẢ ĐỊNH: agent chạy với cùng `CLAUDE_CONFIG_DIR` / `CODEX_HOME` / home như tiến trình worker
+ * (Orca khởi động cả hai từ cùng môi trường người dùng). Workspace SSH không được theo dõi
+ * (theo-doi.ts bỏ `xa`), nên không có chuyện đọc tệp máy này cho agent chạy máy khác.
+ * Chưa công nhận (thiên về khóa, không mở nhầm): tệp `@`-import trong CLAUDE.md, `~/.claude/rules/*.md`.
  */
 export function tepQuyTacChung(agent: string, env: MoiTruong = process.env, home: string = os.homedir()): string[] {
   if (agent === 'claude') return [path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'CLAUDE.md')]
@@ -113,20 +119,53 @@ export async function coQuyTacChung(agent: string, env: MoiTruong = process.env,
   return false
 }
 
-/** Một trong hai tầng (dự án hoặc hướng dẫn chung) có dòng quy tắc là đủ. */
+/**
+ * Một trong hai tầng (dự án hoặc hướng dẫn chung) có dòng quy tắc là đủ. Không biết đường workspace
+ * (phiên lạ, chưa rõ chạy ở đâu) thì khóa như cũ, không dựa vào hướng dẫn chung.
+ */
 export async function coQuyTac(duongWs: string | undefined, agent = 'claude', env: MoiTruong = process.env, home: string = os.homedir()): Promise<boolean> {
+  if (!duongWs) return false
   return (await coQuyTacClaudeMd(duongWs, agent)) || (await coQuyTacChung(agent, env, home))
 }
 
+/** Tệp có nội dung (không rỗng, không chỉ khoảng trắng) không. */
+async function coNoiDung(tep: string): Promise<boolean> {
+  try {
+    return !!(await fs.readFile(tep, 'utf8')).trim()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Đường để hiện trên bảng mà không lộ tên người dùng: trong home → `~/…`; trong thư mục do biến môi
+ * trường chỉ → `$BIẾN/…`; còn lại chỉ tên tệp. Phải khớp trọn một thành phần đường (`C:\Users\Ad` không khớp `C:\Users\Admin2`).
+ */
+function hienDuong(p: string, goc: Record<string, string | undefined>): string {
+  const win = process.platform === 'win32' || /^[a-z]:[\\/]/i.test(p)
+  const chuan = (x: string) => (win ? x.replace(/\//g, '\\') : x)
+  for (const [nhan, g] of Object.entries(goc)) {
+    if (!g) continue
+    const P = chuan(p)
+    const G = chuan(g).replace(/[\\/]+$/, '')
+    if (P === G || P.startsWith(G + (win ? '\\' : '/'))) return nhan + p.slice(G.length).replace(/\\/g, '/')
+  }
+  return path.basename(p)
+}
+
+
 /** Lý do khóa khi thiếu dòng quy tắc ở cả hai tầng: chỉ đúng tệp cần thêm. */
-export function lyDoThieuQuyTac(agent: string, env: MoiTruong = process.env, home: string = os.homedir()): string {
+export async function lyDoThieuQuyTac(agent: string, env: MoiTruong = process.env, home: string = os.homedir()): Promise<string> {
   const duAn = (TEP_QUY_TAC[agent] ?? []).join(' hoặc ')
-  const hien = (p: string) => (home && p.startsWith(home) ? '~' + p.slice(home.length).replace(/\\/g, '/') : p)
-  const chung = tepQuyTacChung(agent, env, home).map(hien)
+  // Biến môi trường đứng trước home: thư mục cấu hình nằm trong home vẫn hiện theo tên biến.
+  const goc = { $CLAUDE_CONFIG_DIR: env.CLAUDE_CONFIG_DIR, $CODEX_HOME: env.CODEX_HOME, '~': home }
+  const tep = tepQuyTacChung(agent, env, home)
   const dong = 'dòng quy tắc [phien-cache] (có cả [phien-cache] và ".")'
-  if (!chung.length) return `Chưa có ${dong} trong ${duAn} của dự án; hướng dẫn chung của ${agent} chưa được công nhận.`
-  const tenChung = agent === 'codex' ? `${chung[1]}, hoặc ${chung[0]} nếu có tệp này` : chung.join(' hoặc ')
-  return `Chưa có ${dong} ở cả dự án (${duAn}) lẫn hướng dẫn chung (${tenChung}).`
+  if (!tep.length) return `Chưa có ${dong} trong ${duAn} của dự án; hướng dẫn chung của ${agent} chưa được công nhận.`
+  // Codex: có AGENTS.override.md khác rỗng thì Codex chỉ đọc tệp đó; thêm dòng vào AGENTS.md vô ích.
+  let dung = tep
+  if (agent === 'codex') dung = (await coNoiDung(tep[0])) ? [tep[0]] : [tep[1]]
+  return `Chưa có ${dong} ở cả dự án (${duAn}) lẫn hướng dẫn chung (${dung.map((p) => hienDuong(p, goc)).join(' hoặc ')}).`
 }
 
 export class LamAm {
@@ -174,7 +213,7 @@ export class LamAm {
     if (dl.dieuPhoi) return 'Đây là phiên điều phối (đã giao việc cho worker): không làm ấm.'
     if (dl.chuaRoDieuPhoi) return 'Đang kiểm lịch sử phiên (có phải phiên điều phối không): thử lại sau ít phút.'
     if (!(await this.p.coQuyTac(dl.duongWs, dl.agent)))
-      return lyDoThieuQuyTac(dl.agent)
+      return (this.p.lyDoQuyTac ?? ((a: string) => lyDoThieuQuyTac(a)))(dl.agent)
     return null
   }
 

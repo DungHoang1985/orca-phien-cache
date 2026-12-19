@@ -126,19 +126,38 @@ test('hướng dẫn chung: chỉ có dòng ở ~/.claude/CLAUDE.md (dự án kh
   assert.equal(await coQuyTacClaudeMd(ws, 'claude'), false)
   assert.equal(await coQuyTacChung('claude', {}, home), true)
   assert.equal(await coQuyTac(ws, 'claude', {}, home), true)
-  assert.equal(await coQuyTac(undefined, 'claude', {}, home), true)
+  // Không biết đường workspace thì vẫn khóa (phiên lạ), dù hướng dẫn chung có dòng.
+  assert.equal(await coQuyTac(undefined, 'claude', {}, home), false)
 })
 
 test('hướng dẫn chung: không có ở đâu thì khóa; lý do nêu cả tệp dự án lẫn tệp hướng dẫn chung', async () => {
   const { home, ws } = await homeGia()
   assert.equal(await coQuyTac(ws, 'claude', {}, home), false)
-  const ly = lyDoThieuQuyTac('claude', {}, home)
+  const ly = await lyDoThieuQuyTac('claude', {}, home)
   assert.ok(ly.includes('dự án (CLAUDE.md)'), ly)
   assert.ok(ly.includes('~/.claude/CLAUDE.md'), ly)
   assert.ok(!ly.includes(home), 'không lộ đường home thật: ' + ly)
-  const lyCodex = lyDoThieuQuyTac('codex', {}, home)
-  assert.ok(lyCodex.includes('dự án (AGENTS.md)') && lyCodex.includes('~/.codex/AGENTS.md'), lyCodex)
-  assert.ok(lyDoThieuQuyTac('antigravity', {}, home).includes('~/.gemini/GEMINI.md'))
+  const lyCodex = await lyDoThieuQuyTac('codex', {}, home)
+  assert.ok(lyCodex.includes('dự án (AGENTS.md)') && lyCodex.includes('~/.codex/AGENTS.md') && !lyCodex.includes('override'), lyCodex)
+  assert.ok((await lyDoThieuQuyTac('antigravity', {}, home)).includes('~/.gemini/GEMINI.md'))
+  // Codex có AGENTS.override.md khác rỗng: chỉ nêu tệp đó (thêm vào AGENTS.md vô ích).
+  await fs.mkdir(path.join(home, '.codex'), { recursive: true })
+  await fs.writeFile(path.join(home, '.codex', 'AGENTS.override.md'), '# ghi đè\n')
+  const lyOv = await lyDoThieuQuyTac('codex', {}, home)
+  assert.ok(lyOv.includes('~/.codex/AGENTS.override.md') && !lyOv.includes('~/.codex/AGENTS.md'), lyOv)
+})
+
+test('lý do khóa không lộ đường tuyệt đối: hoa thường khác nhau, thư mục ngoài home, home là tiền tố của tên khác', async () => {
+  const home = 'C:\\Users\\Admin'
+  const a = await lyDoThieuQuyTac('claude', { CLAUDE_CONFIG_DIR: 'c:\\users\\admin\\cfg' }, home)
+  assert.ok(a.includes('$CLAUDE_CONFIG_DIR/CLAUDE.md') && !/admin/i.test(a), a)
+  const b = await lyDoThieuQuyTac('codex', { CODEX_HOME: 'D:\\bi-mat\\codex' }, home)
+  assert.ok(b.includes('$CODEX_HOME/AGENTS.md') && !b.includes('bi-mat'), b)
+  const c = await lyDoThieuQuyTac('antigravity', {}, 'C:\\Users\\Ad')
+  assert.ok(c.includes('~/.gemini/GEMINI.md'), c)
+  // Gốc `C:\\Users\\Admin` không được khớp `C:\\Users\\Admin2\\…` (phải trọn thành phần đường).
+  const d = await lyDoThieuQuyTac('codex', { CLAUDE_CONFIG_DIR: 'C:\\Users\\Admin', CODEX_HOME: 'C:\\Users\\Admin2\\x' }, 'D:\\h')
+  assert.ok(d.includes('$CODEX_HOME/AGENTS.md') && !d.includes('2/x'), d)
 })
 
 test('hướng dẫn chung: dòng sai (thiếu ".") hoặc dòng tách hai dòng thì không tính', async () => {
@@ -181,18 +200,19 @@ test('Codex: AGENTS.override.md có nội dung thì thay AGENTS.md; rỗng thì 
 test('lớp 1 xét cả hướng dẫn chung: còn dòng ở hướng dẫn chung thì gửi; mất ở cả hai thì tự tắt, không gửi', async () => {
   const { home, ws } = await homeGia({ '.claude/CLAUDE.md': DONG })
   const qt = (w: string | undefined, a: string) => coQuyTac(w, a, {}, home)
-  const a = dung({ coQuyTac: qt, dl: { duongWs: ws } })
+  const lyQt = (a: string) => lyDoThieuQuyTac(a, {}, home)
+  const a = dung({ coQuyTac: qt, lyDoQuyTac: lyQt, dl: { duongWs: ws } })
   assert.equal((await a.la.dat('s1', true)).ok, true)
   await a.la.xet()
   assert.equal(a.daGui.length, 1)
   await fs.writeFile(path.join(home, '.claude', 'CLAUDE.md'), '# đã xóa dòng\n')
-  const b = dung({ coQuyTac: qt, dl: { duongWs: ws } })
+  const b = dung({ coQuyTac: qt, lyDoQuyTac: lyQt, dl: { duongWs: ws } })
   await b.la.xet()
   assert.equal(b.daGui.length, 0)
   assert.equal((b.du[KHOA_LAM_AM] as any).s1.bat, false)
   assert.ok(/hướng dẫn chung/.test((b.du[KHOA_LAM_AM] as any).s1.tatLyDo))
   const ly = await b.la.lyDoKhoa('s1')
-  assert.ok(!!ly && ly.includes('dự án') && ly.includes('hướng dẫn chung'), String(ly))
+  assert.ok(!!ly && ly.includes('dự án (CLAUDE.md)') && ly.includes('~/.claude/CLAUDE.md'), String(ly))
 })
 
 test('worker nối lớp quy tắc vào coQuyTac (cả hai tầng), không chỉ tệp dự án', async () => {
