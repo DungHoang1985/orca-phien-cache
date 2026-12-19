@@ -445,13 +445,23 @@
  "p12-9: bản lưu kiểu cũ không đọc được": [
   "bản lưu kiểu cũ (một hạn một mã) vẫn nạp được"
  ],
- "p12-10: không lưu hạn bị từ chối": [
-  "đồng hồ lùi 2 giờ giữa đợt: vẫn hết nghỉ theo thời lượng thực, bậc sau 10 phút, nạp lại giữ phần còn lại"
+ "p12-10: lưu bỏ chuỗi lỗi đã hết hạn": [
+  "mọi chuỗi ≤ 4 sự kiện: cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau"
  ],
  "p12-11: nạp khóa nghỉ lạ từ storage": [
   "storage hỏng có khóa `__proto__`: không ghi vào Object.prototype, hạn 429 của key khác vẫn được ghi"
  ],
  "p12-12: nối khoảng bằng chữ không cần ranh giới từ": [
   "khoảng LẠ thì để chưa xác định (không báo hết hạn)"
+ ],
+ "p13-1: «Thử key» đạt trả về sớm khi không còn hạn key_hong": [
+  "401, qua 301 giây, lưu → nạp, «Thử key» đạt: lỗi 401 kế tiếp nghỉ 300 giây, không phải 600",
+  "mọi chuỗi ≤ 4 sự kiện: cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau"
+ ],
+ "p13-2: «Thử key» đạt xóa mọi lỗi gần nhất": [
+  "mọi chuỗi ≤ 4 sự kiện: cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau"
+ ],
+ "p13-3: 401 và 402 đếm chung một chuỗi": [
+  "mọi chuỗi ≤ 4 sự kiện: cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau"
  ]
 }

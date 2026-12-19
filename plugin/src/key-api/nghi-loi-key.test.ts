@@ -137,10 +137,10 @@ test('bộ đếm lỗi còn sau khi lưu rồi nạp lại; bản nghỉ 24 gi�
   }
   const c = moiCong()
   c.nap(JSON.parse(JSON.stringify(luu)))
-  assert.deepEqual(c.xuat().lanLoi, { 'k:k1': { lan: 1, den: T0 + 5 * PHUT } })
+  assert.deepEqual(c.xuat().lanLoi, { 'k:k1': { key_hong: { lan: 1, den: T0 + 5 * PHUT } } })
   const cu = moiCong()
   cu.nap({ ...luu, lanLoi: undefined, nghi: { 'k:k1': { den: T0 + 24 * 60 * PHUT, ma: 'key_hong' }, 'n:groq:du-an': { den: T0 + 24 * 60 * PHUT, ma: 'nha_429' } } })
-  assert.equal(cu.xuat().nghi['k:k1'].key_hong, T0 + 60 * PHUT)
+  assert.deepEqual(cu.xuat().lanLoi?.['k:k1'], { key_hong: { lan: 0, den: T0 + 60 * PHUT } })
   assert.equal(cu.xuat().nghi['n:groq:du-an'].nha_429, T0 + 24 * 60 * PHUT, 'hạn mức ngày 429 giữ nguyên')
 })
 
@@ -204,7 +204,7 @@ test('401 rồi 402 trong cùng đợt, «Thử key» đạt: hạn 402 vẫn gi
   x.b.cong.ghiThuKey(x.key, null)
   assert.equal(tt(x.b, x.key).nghiVi, 'nha_402')
   assert.equal(tt(x.b, x.key).maLoi, 'nha_402')
-  assert.equal(x.b.cong.xuat().lanLoi?.['k:k1']?.lan, 1)
+  assert.deepEqual(Object.keys(x.b.cong.xuat().lanLoi?.['k:k1'] ?? {}), ['nha_402'])
   await conNghiToi(x, T0 + 5 * PHUT)
 })
 
@@ -255,8 +255,7 @@ test('đồng hồ lùi 2 giờ giữa đợt: vẫn hết nghỉ theo thời l�
   troi(4 * PHUT)
   dh.t -= 120 * PHUT
   const luu = JSON.parse(JSON.stringify(b.cong.xuat()))
-  assert.equal(luu.lanLoi['k:k1'].den, dh.t + 6 * PHUT)
-  assert.equal(luu.nghi['k:k1'].key_hong, dh.t + 6 * PHUT)
+  assert.deepEqual(luu.lanLoi['k:k1'], { key_hong: { lan: 2, den: dh.t + 6 * PHUT } })
   const c = congTran(() => dh.t, () => 5)
   c.nap(luu)
   assert.equal(c.tinhTrangKey(key).nghiDen, dh.t + 6 * PHUT)
@@ -286,4 +285,162 @@ test('storage hỏng có khóa `__proto__`: không ghi vào Object.prototype, h�
     delete (Object.prototype as Record<string, unknown>).nha_429
   }
   assert.equal(tt(b, key).maLoi, 'nha_429')
+})
+
+// ---------- mô hình trạng thái của một key (kiểm mù PR #9, xác nhận hẹp) ----------
+// Mỗi phạm vi (`k:<id>`, cặp `p:<id>|<model>`) giữ MỘT chuỗi lỗi cho MỖI lý do xác thực: { lần, hạn }. Hạn mức 429 giữ
+// hạn riêng. `maLoi` là lỗi gần nhất để hiển thị. Mô hình dưới đây viết độc lập với cong.ts.
+type Chuoi = { lan: number; den: number }
+const moHinh = () => ({
+  k401: { lan: 0, den: 0 } as Chuoi,
+  k402: { lan: 0, den: 0 } as Chuoi,
+  cap: { lan: 0, den: 0 } as Chuoi,
+  han429: 0,
+  loi: null as string | null
+})
+type MoHinh = ReturnType<typeof moHinh>
+const loiXacThuc = (c: Chuoi, now: number) => {
+  if (c.lan && c.den > now) return
+  c.lan++
+  c.den = Math.max(c.den, now + Math.min(5 * 2 ** (c.lan - 1), 60) * PHUT)
+}
+const hanKey = (s: MoHinh) => Math.max(s.k401.den, s.k402.den, s.han429)
+const SU_KIEN = ['goi200', 'goi401', 'goi402', 'goi429', 'goi403cap', 'thu401', 'thu402', 'thuDat', 'quaHan', 'qua121s', 'luu'] as const
+type SuKien = (typeof SU_KIEN)[number]
+function buocMoHinh(s: MoHinh, x: SuKien, dh: { t: number }) {
+  const now = dh.t
+  if (x === 'quaHan') dh.t = Math.max(hanKey(s), s.cap.den, now) + 1
+  else if (x === 'qua121s') dh.t += 121_000
+  else if (x === 'thu401' || x === 'thu402') {
+    loiXacThuc(x === 'thu401' ? s.k401 : s.k402, now)
+    s.loi = x === 'thu401' ? 'key_hong' : 'nha_402'
+  } else if (x === 'thuDat') {
+    s.k401 = { lan: 0, den: 0 }
+    if (s.loi === 'key_hong') s.loi = s.k402.lan || s.k402.den > now ? 'nha_402' : null
+  } else if (x !== 'luu' && Math.max(hanKey(s), s.cap.den) <= now) {
+    // Lượt gọi qua cổng: key đang nghỉ thì không gửi.
+    if (x === 'goi200') {
+      s.k401.lan = s.k402.lan = s.cap.lan = 0
+      s.loi = null
+    } else if (x === 'goi429') {
+      s.han429 = now + 2 * PHUT
+      s.loi = 'nha_429'
+    } else {
+      loiXacThuc(x === 'goi401' ? s.k401 : x === 'goi402' ? s.k402 : s.cap, now)
+      s.loi = x === 'goi402' ? 'nha_402' : 'key_hong'
+    }
+  }
+}
+const quanSatMoHinh = (s: MoHinh, now: number) => {
+  const a = s.k401.den > now ? s.k401.den : 0
+  const b = s.k402.den > now ? s.k402.den : 0
+  return {
+    con: Math.max(0, hanKey(s) - now),
+    nghiVi: b > a ? 'nha_402' : a ? 'key_hong' : null,
+    maLoi: s.loi,
+    cap: Math.max(0, s.cap.den - now)
+  }
+}
+
+const NHA_TRA: Record<string, [number, string]> = {
+  goi200: [200, ''],
+  goi401: [401, 'invalid api key'],
+  goi402: [402, 'payment required'],
+  goi429: [429, 'daily quota exceeded'],
+  goi403cap: [403, 'model not allowed for this project']
+}
+/** Chạy một chuỗi sự kiện trên cổng thật (không mở cổng mạng: `goiRa` giả), `luu` = xuat → cổng mới → nap. */
+async function chayChuoi(ds: readonly SuKien[]) {
+  const key = keyCua('groq', 'k1')
+  const dh = { t: T0 }
+  const dhMau = { t: T0 }
+  const mau = moHinh()
+  let tra: [number, string] = [200, '']
+  let lanNap = 0
+  const goiRaGia = (async () =>
+    tra[0] === 200
+      ? new Response(JSON.stringify(choiceOk()), { status: 200 })
+      : new Response(JSON.stringify({ error: tra[1] }), { status: tra[0], headers: tra[0] === 429 ? { 'retry-after': '120' } : {} })) as ReturnType<typeof taoGoiRa>
+  const moi = () => {
+    const goc = lanNap++ * 7_919_000 // cổng mới: mốc đơn điệu khác hẳn, như sau khi khởi động lại
+    const nguon = { token: () => 't'.repeat(40), keys: () => [key], models: () => new Set([M]), chuoi: () => ({}), nganSach: () => ({ key: 1e6, nha: 1e6, tong: 1e6 }) }
+    return new Cong({ ...CAU_HINH_MAC_DINH, cong: 0 }, nguon, goiRaGia, new BoChe(), () => dh.t, () => {}, undefined, () => dh.t - goc)
+  }
+  let c = moi()
+  const res = { headersSent: false, destroyed: false, writeHead() {}, end() {} }
+  const uv = { key, model: 'm', dich: M }
+  const buoc = async (x: SuKien) => {
+    if (x === 'quaHan' || x === 'qua121s') dh.t = (buocMoHinh(mau, x, dhMau), dhMau.t)
+    else {
+      if (x === 'luu') {
+        const luu = JSON.parse(JSON.stringify(c.xuat()))
+        c = moi()
+        c.nap(luu)
+      } else if (x === 'thuDat') c.ghiThuKey(key, null)
+      else if (x === 'thu401' || x === 'thu402') c.ghiThuKey(key, x === 'thu401' ? 'key_hong' : 'nha_402')
+      else {
+        tra = NHA_TRA[x]
+        await (c as any).chayLuot({ messages: [] }, [uv], 'groq', false, M, new AbortController(), () => null, res, undefined).catch((e: { ma?: string }) => {
+          if (!e.ma) throw e
+        })
+      }
+      buocMoHinh(mau, x, dhMau)
+    }
+  }
+  const quanSat = () => {
+    const t = c.tinhTrangKey(key)
+    return { con: t.nghiDen ? t.nghiDen - dh.t : 0, nghiVi: t.nghiVi, maLoi: t.maLoi, cap: t.nghiModel ? t.nghiModel.den - dh.t : 0 }
+  }
+  const ra: { he: unknown; mau: unknown }[] = []
+  for (const x of ds) {
+    await buoc(x)
+    ra.push({ he: quanSat(), mau: quanSatMoHinh(mau, dhMau.t) })
+  }
+  // Dò bậc còn nhớ: cho mọi hạn qua rồi bị từ chối lần nữa (401, rồi 402, rồi 403 cấm model).
+  for (const x of ['quaHan', 'thu401', 'quaHan', 'thu402', 'quaHan', 'goi403cap'] as const) {
+    await buoc(x)
+    ra.push({ he: quanSat(), mau: quanSatMoHinh(mau, dhMau.t) })
+  }
+  return ra
+}
+
+function* moiChuoi(dai: number, dau: SuKien[] = []): Generator<SuKien[]> {
+  for (const x of SU_KIEN) {
+    const ds = [...dau, x]
+    yield ds
+    if (ds.length < dai) yield* moiChuoi(dai, ds)
+  }
+}
+
+test('mọi chuỗi ≤ 4 sự kiện: cổng khớp mô hình, có hay không có bước lưu → nạp đều như nhau', async () => {
+  let so = 0
+  const sai: string[] = []
+  for (const ds of moiChuoi(4)) {
+    so++
+    const ra = await chayChuoi(ds)
+    const lech = ra.findIndex((r) => JSON.stringify(r.he) !== JSON.stringify(r.mau))
+    if (lech >= 0) sai.push(`${ds.join(' → ')} | bước ${lech + 1}: cổng ${JSON.stringify(ra[lech].he)} ≠ mô hình ${JSON.stringify(ra[lech].mau)}`)
+  }
+  assert.equal(so, 11 + 11 ** 2 + 11 ** 3 + 11 ** 4)
+  assert.deepEqual(sai.slice(0, 5), [], `${sai.length} chuỗi lệch`)
+})
+
+test('401, qua 301 giây, lưu → nạp, «Thử key» đạt: lỗi 401 kế tiếp nghỉ 300 giây, không phải 600', async () => {
+  for (const luu of [false, true]) {
+    const ds: SuKien[] = ['goi401', 'quaHan', ...(luu ? (['luu'] as const) : []), 'thuDat', 'goi401']
+    const ra = await chayChuoi(ds)
+    assert.deepEqual(ra[ds.length - 2].he, { con: 0, nghiVi: null, maLoi: null, cap: 0 }, `lưu=${luu}: thử đạt phải xóa lỗi`)
+    assert.equal((ra[ds.length - 1].he as { con: number }).con, 300_000, `lưu=${luu}`)
+  }
+})
+
+test('tới bậc 60 phút, lưu → nạp, «Thử key» đạt: về bậc 5 phút; chỉ 402 thì «Thử key» đạt giữ nguyên bậc', async () => {
+  const leo = (x: SuKien): SuKien[] => [x, 'quaHan', x, 'quaHan', x, 'quaHan', x, 'quaHan', x, 'quaHan']
+  const con = (ra: { he: unknown }[], i: number) => (ra[i].he as { con: number }).con
+  const a = await chayChuoi([...leo('goi401'), 'luu', 'thuDat', 'goi401'])
+  assert.equal(con(a, 8), 60 * PHUT)
+  assert.equal(con(a, 12), 5 * PHUT)
+  const b = await chayChuoi([...leo('goi402'), 'luu', 'thuDat', 'goi402'])
+  assert.deepEqual(b[11].he, { con: 0, nghiVi: null, maLoi: 'nha_402', cap: 0 })
+  assert.equal(con(b, 12), 60 * PHUT)
 })

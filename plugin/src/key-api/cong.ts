@@ -91,9 +91,9 @@ export type TrangThaiLuu = {
   keys: Record<string, TrangThaiKey>
   /** Khóa nghỉ → mã lỗi → giờ hết nghỉ. Mỗi lý do một hạn riêng: gỡ lý do này không làm mất hạn của lý do kia. */
   nghi: Record<string, Record<string, number>>
-  /** Số lần lỗi 401/402/403 LIÊN TIẾP theo khóa nghỉ (`k:<id>` hay `p:<id>|<model>`); `den`: hết đợt nghỉ hiện tại.
-   *  Chỉ id, số và giờ. */
-  lanLoi?: Record<string, { lan: number; den: number }>
+  /** Chuỗi lỗi 401/402/403: khóa nghỉ (`k:<id>` hay `p:<id>|<model>`) → lý do → số lần LIÊN TIẾP và giờ hết nghỉ.
+   *  Lưu cả khi đã hết nghỉ (còn nhớ bậc). Chỉ id, mã, số và giờ. */
+  lanLoi?: Record<string, ChuoiKhoa>
   /** Hạn mức đo được của nhóm key chung dự án (khóa `n:<nhà>:<dự án>`), điểm 10. */
   hanMucNhom?: Record<string, CuaSo[]>
 }
@@ -105,10 +105,24 @@ export const ngayCua = (t: number) => {
 
 type UngVien = { key: KeyCong; model: string; dich: string }
 
-/** Hai mã do key bị từ chối (401/402/403): nghỉ theo bậc, đếm bằng đồng hồ đơn điệu. */
-const laLoiKey = (ma: string): boolean => ma === 'key_hong' || ma === 'nha_402'
-/** `lan`: số lần lỗi liên tiếp; `den`: hết đợt hiện tại; `han`: hạn từng mã. `den` và `han` theo đồng hồ ĐƠN ĐIỆU. */
-type DotLoi = { lan: number; den: number; han: Record<string, number> }
+/**
+ * MÔ HÌNH TRẠNG THÁI của một key (và cặp key/model). Mỗi lý do xác thực (401/403 `key_hong`, 402 `nha_402`) có MỘT
+ * chuỗi riêng `{ lan, den }`: `lan` là số lần lỗi liên tiếp (bậc), `den` là hết nghỉ. Hạn mức (429, 5xx) chỉ có hạn
+ * (`st.nghi`). `maLoi` là lỗi gần nhất để hiển thị, KHÔNG dùng để suy ra lý do.
+ *
+ * | sự kiện                  | chuỗi lý do đó                       | chuỗi khác | hạn 429/5xx | maLoi            |
+ * | 401/403, 402 (gọi, thử)  | đợt mới thì lan+1, den = giờ + bậc   | giữ        | giữ         | = lý do          |
+ * | 429, 5xx                 | giữ                                  | giữ        | đặt         | = mã             |
+ * | gọi được                 | mọi chuỗi: lan = 0, den giữ          |            | giữ         | xóa              |
+ * | «Thử key» đạt            | XÓA chuỗi `key_hong` của key         | giữ        | giữ         | bỏ nếu key_hong  |
+ * | «chưa kiểm được»         | giữ                                  | giữ        | giữ         | giữ              |
+ * | hạn hết; xuat → nap      | giữ (chuỗi còn `lan` hay còn hạn)    | giữ        | giữ         | giữ              |
+ */
+const LY_DO_KEY = ['key_hong', 'nha_402'] as const
+type LyDoKey = (typeof LY_DO_KEY)[number]
+const laLyDoKey = (ma: string): ma is LyDoKey => (LY_DO_KEY as readonly string[]).includes(ma)
+type ChuoiLoi = { lan: number; den: number }
+type ChuoiKhoa = Partial<Record<LyDoKey, ChuoiLoi>>
 
 class LoiLuot extends Error {
   constructor(
@@ -144,9 +158,9 @@ export class Cong {
   private dongThoiTheoKey = new Map<string, number>()
   private hen = new Set<ReturnType<typeof setTimeout>>()
   st: TrangThaiLuu
-  /** Nghỉ vì key bị từ chối, theo khóa nghỉ. Giữ ngoài `st` vì tính theo đồng hồ đơn điệu: giờ hệ thống lùi không
-   *  được kéo dài nghỉ. `xuat`/`nap` đổi sang giờ hệ thống để lưu. */
-  private dot = new Map<string, DotLoi>()
+  /** Chuỗi lỗi xác thực theo khóa nghỉ. Giữ ngoài `st` vì `den` theo đồng hồ ĐƠN ĐIỆU: giờ hệ thống lùi không được
+   *  kéo dài nghỉ. `xuat`/`nap` đổi sang giờ hệ thống để lưu. */
+  private dot = new Map<string, ChuoiKhoa>()
   /** Sự kiện cho phép thử và trạng thái bảng. */
   readonly nhatKy: { ma: string; luc: number }[] = []
   loiNghe: string | null = null
@@ -247,8 +261,8 @@ export class Cong {
     return Math.round(this.now() + (denMono - this.mono()))
   }
   /** Giờ hết nghỉ vì một mã bị từ chối ở khóa này (0: không còn). */
-  private nghiLoi(k: string, ma: string): number {
-    const den = this.dot.get(k)?.han[ma] ?? 0
+  private nghiLoi(k: string, ma: LyDoKey): number {
+    const den = this.dot.get(k)?.[ma]?.den ?? 0
     return den > this.mono() ? this.gioTu(den) : 0
   }
   /** Giờ hết nghỉ của khóa: hạn muộn nhất trong mọi lý do còn hiệu lực. */
@@ -281,44 +295,41 @@ export class Cong {
   }
 
   /** Lỗi 401/402/403: nghỉ theo bậc. Các lượt chạy song song trả về trong cùng đợt nghỉ chỉ tính một lần lỗi. */
-  private nghiLoiKey(key: KeyCong, model: string, phamVi: PhamVi, ma: string): number {
+  private nghiLoiKey(key: KeyCong, model: string, phamVi: PhamVi, ma: LyDoKey): number {
     const khoa = phamVi === 'cap' ? `p:${key.id}|${model}` : `k:${key.id}`
     const m = this.mono()
-    const dot = this.dot.get(khoa) ?? { lan: 0, den: 0, han: {} }
-    if (dot.den <= m) {
-      dot.lan++
-      dot.den = m + thoiNghiLoiKey(dot.lan)
-      for (const [x, d] of Object.entries(dot.han)) if (d <= m) delete dot.han[x]
+    const theoLyDo = this.dot.get(khoa) ?? {}
+    const c = (theoLyDo[ma] ??= { lan: 0, den: 0 })
+    if (c.lan === 0 || c.den <= m) {
+      c.lan++
+      c.den = Math.max(c.den, m + thoiNghiLoiKey(c.lan))
     }
-    dot.han[ma] = Math.max(dot.han[ma] ?? 0, dot.den)
-    this.dot.set(khoa, dot)
-    return this.gioTu(dot.den)
+    this.dot.set(khoa, theoLyDo)
+    return this.gioTu(c.den)
+  }
+
+  /** Chuỗi còn gì để nhớ: bậc đã đếm, hay hạn đang chạy. */
+  private conChuoi(c: ChuoiLoi | undefined): c is ChuoiLoi {
+    return !!c && (c.lan > 0 || c.den > this.mono())
   }
 
   /** Key vừa gọi được: đếm lỗi lại từ đầu, bỏ «lỗi gần nhất». Hạn đang chạy giữ nguyên (lượt song song). */
   private quenLoi(id: string, model: string): void {
-    for (const k of [`k:${id}`, `p:${id}|${model}`]) {
-      const d = this.dot.get(k)
-      if (d) d.lan = d.den = 0
-    }
+    for (const k of [`k:${id}`, `p:${id}|${model}`]) for (const c of Object.values(this.dot.get(k) ?? {})) c.lan = 0
     this.tk(id).maLoi = null
   }
 
-  /** Kết quả «Thử key» trên bảng: bị từ chối thì key nghỉ như khi gọi thật; kiểm đạt thì chỉ bỏ hạn «key bị từ chối»
-   *  (giữ hạn 402: điểm kiểm key không chứng minh được đã thanh toán, và giữ hạn 429). */
-  ghiThuKey(key: KeyCong, ma: 'key_hong' | 'nha_402' | null): void {
-    const khoa = `k:${key.id}`
+  /** Kết quả «Thử key» trên bảng: bị từ chối thì key nghỉ như khi gọi thật; kiểm đạt thì xóa trọn chuỗi «key bị từ
+   *  chối», còn hạn hay đã hết (giữ 402: điểm kiểm key không chứng minh được đã thanh toán; giữ 429 và cặp key/model). */
+  ghiThuKey(key: KeyCong, ma: LyDoKey | null): void {
     if (ma) {
       this.nghiLoiKey(key, '', 'key', ma)
       this.tk(key.id).maLoi = ma
     } else {
-      const d = this.dot.get(khoa)
-      if (!d?.han.key_hong) return
-      delete d.han.key_hong
-      // Còn nợ 402 thì giữ bộ đếm và báo đúng lỗi còn lại.
-      const con402 = (d.han.nha_402 ?? 0) > this.mono()
-      if (!con402) this.dot.delete(khoa)
-      this.tk(key.id).maLoi = con402 ? 'nha_402' : null
+      const theoLyDo = this.dot.get(`k:${key.id}`)
+      delete theoLyDo?.key_hong
+      const t = this.tk(key.id)
+      if (t.maLoi === 'key_hong') t.maLoi = this.conChuoi(theoLyDo?.nha_402) ? 'nha_402' : null
     }
     this.doiTrangThai()
   }
@@ -719,7 +730,8 @@ export class Cong {
     const qd = quyetDinhNghi({ status: r.status, message, retryAfterMs }, this.now(), !!nha.ngayPacific)
     if (r.status === 429) this.tk(u.key.id).so429++
     if (!qd) return { ma: r.status >= 400 && r.status < 500 ? 'yeu_cau_sai' : 'nha_5xx', status: r.status, retryAfterMs, thuTiep: false }
-    if (qd.luyThua) this.nghiLoiKey(u.key, u.model, qd.phamVi, qd.ma)
+    // `luyThua` chỉ đi với hai lý do xác thực (loi.ts `quyetDinhNghi`).
+    if (qd.luyThua) this.nghiLoiKey(u.key, u.model, qd.phamVi, qd.ma as LyDoKey)
     else this.nghiPhamVi(u.key, u.model, qd.phamVi, qd.denLuc, qd.ma)
     this.log(`[cong] ${u.key.nha} ${qd.ma} ${r.status}`)
     // Quyền thử tiếp chỉ theo mã HTTP, tách khỏi việc phân loại nội dung lỗi (điểm 11).
@@ -905,12 +917,12 @@ export class Cong {
   /** Bản lưu theo lô vào storage: chỉ số, mã và giờ. */
   xuat(): TrangThaiLuu {
     const o: TrangThaiLuu = JSON.parse(JSON.stringify(this.st))
-    const m = this.mono()
     o.lanLoi = {}
-    for (const [k, d] of this.dot) {
-      if (d.lan > 0) o.lanLoi[k] = { lan: d.lan, den: this.gioTu(d.den) }
-      for (const [ma, den] of Object.entries(d.han)) if (den > m) (o.nghi[k] ??= {})[ma] = this.gioTu(den)
-    }
+    for (const [k, theoLyDo] of this.dot)
+      for (const ma of LY_DO_KEY) {
+        const c = theoLyDo[ma]
+        if (this.conChuoi(c)) (o.lanLoi[k] ??= {})[ma] = { lan: c.lan, den: this.gioTu(c.den) }
+      }
     return o
   }
 
@@ -945,14 +957,19 @@ export class Cong {
     const sangMono = (den: unknown) => this.mono() + Math.min(so(den) - this.now(), NGHI_LOI_KEY_TRAN_MS)
     // Chỉ nhận khóa đúng dạng khóa nghỉ: khóa lạ như `__proto__` từ storage hỏng sẽ ghi thẳng vào `Object.prototype`.
     const laKhoaNghi = (k: string) => /^(k|p|n|np):/.test(k)
-    const dot = new Map<string, DotLoi>()
-    const cuaDot = (k: string): DotLoi => {
-      let d = dot.get(k)
-      if (!d) dot.set(k, (d = { lan: 0, den: 0, han: {} }))
-      return d
+    const dot = new Map<string, ChuoiKhoa>()
+    const chuoiCua = (k: string, ma: LyDoKey): ChuoiLoi => {
+      let theoLyDo = dot.get(k)
+      if (!theoLyDo) dot.set(k, (theoLyDo = {}))
+      return (theoLyDo[ma] ??= { lan: 0, den: 0 })
     }
-    for (const [k, d] of Object.entries(o.lanLoi ?? {}))
-      if (laKhoaNghi(k) && d && typeof d === 'object' && so(d.lan) > 0) Object.assign(cuaDot(k), { lan: Math.floor(so(d.lan)), den: sangMono(d.den) })
+    for (const [k, theoLyDo] of Object.entries(o.lanLoi ?? {})) {
+      if (!laKhoaNghi(k) || !theoLyDo || typeof theoLyDo !== 'object') continue
+      for (const ma of LY_DO_KEY) {
+        const c = theoLyDo[ma]
+        if (c && typeof c === 'object') Object.assign(chuoiCua(k, ma), { lan: Math.floor(so(c.lan)), den: sangMono(c.den) })
+      }
+    }
     for (const [k, n] of Object.entries((o.nghi ?? {}) as Record<string, unknown>)) {
       if (!laKhoaNghi(k) || !n || typeof n !== 'object') continue
       const cu = n as { den?: unknown; ma?: unknown }
@@ -960,8 +977,11 @@ export class Cong {
       const ds: [string, unknown][] = typeof cu.ma === 'string' ? [[cu.ma, cu.den]] : Object.entries(n)
       for (const [ma, den] of ds) {
         if (!/^[a-z0-9_]{1,32}$/.test(ma) || !so(den)) continue
-        if (laLoiKey(ma)) cuaDot(k).han[ma] = sangMono(den)
-        else (st.nghi[k] ??= {})[ma] = so(den)
+        // Bản lưu cũ để hạn «bị từ chối» trong `nghi` (chưa đếm bậc).
+        if (laLyDoKey(ma)) {
+          const c = chuoiCua(k, ma)
+          c.den = Math.max(c.den, sangMono(den))
+        } else (st.nghi[k] ??= {})[ma] = so(den)
       }
     }
     this.st = st
