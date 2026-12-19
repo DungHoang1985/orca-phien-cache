@@ -26,7 +26,7 @@ test('câu làm ấm trùng từng ký tự với câu đã duyệt (19/12/2026)
   for (const y of ['không phải lời anh Dũng', 'không phải duyệt', 'Chỉ trả lời "." rồi dừng', 'không gọi công cụ']) assert.ok(TIN_LAM_AM.includes(y), y)
 })
 
-test('khóa tổng: đã mở sau khi anh Dũng duyệt, nhưng lần đầu chỉ cho Claude', async () => {
+test('khóa tổng: đã mở sau khi anh Dũng duyệt, cho cả 3 hãng (19/12/2026: tin làm ấm tự mang lời dặn)', async () => {
   const { LOAI_DUOC_MO } = await import('./lam-am')
   assert.equal(LAM_AM_MO, true)
   assert.deepEqual(LOAI_DUOC_MO, ['claude', 'codex', 'antigravity'])

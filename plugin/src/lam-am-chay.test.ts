@@ -1,20 +1,19 @@
 // Phép kiểm phần chạy làm ấm: khóa tổng, ba lớp an toàn, lưu storage. Mọi thứ là giả: không gửi tin thật.
-import { promises as fs } from 'node:fs'
-import * as os from 'node:os'
-import * as path from 'node:path'
 import { assert, test } from 'orca/testing'
 import { PHUT } from './lam-am'
-import { coQuyTacClaudeMd, KHOA_ID_ORCA, KHOA_LAM_AM, LamAm, type DuLieuPhien, type PhuThuoc, type TrangLamAm } from './lam-am-chay'
+import { KHOA_ID_ORCA, KHOA_LAM_AM, KHOA_PHIEN_CUA_ID, LamAm, type DuLieuPhien, type PhuThuoc, type TrangLamAm } from './lam-am-chay'
 
 const T0 = Date.parse('2026-12-15T07:00:00Z')
 const hasUndef = (v: unknown): boolean =>
   v === undefined || (Array.isArray(v) ? v.some(hasUndef) : !!v && typeof v === 'object' && Object.values(v).some(hasUndef))
 const lon = { moi: 10, doc: 50_000, ghi: 100, model: 'm1' }
 
-function dung(o: Partial<PhuThuoc> & { trangThaiTruocGui?: string; trangThaiSauGui?: string; dl?: Partial<DuLieuPhien> } = {}) {
+function dung(o: Partial<PhuThuoc> & { trangThaiTruocGui?: string; trangThaiSauGui?: string; dl?: Partial<DuLieuPhien>; kho0?: Record<string, unknown> } = {}) {
   const du: Record<string, unknown> = {
     [KHOA_LAM_AM]: { s1: { bat: true, daGui: [] } as TrangLamAm },
-    [KHOA_ID_ORCA]: { s1: '11111111-1111-1111-1111-111111111111' }
+    [KHOA_ID_ORCA]: { s1: '11111111-1111-1111-1111-111111111111' },
+    [KHOA_PHIEN_CUA_ID]: { '11111111-1111-1111-1111-111111111111': 's1' },
+    ...(o.kho0 ?? {})
   }
   const daGui: string[] = []
   const hen: (() => void)[] = []
@@ -37,7 +36,6 @@ function dung(o: Partial<PhuThuoc> & { trangThaiTruocGui?: string; trangThaiSauG
     }),
     trangThaiMoi: async () => ((luotHoi++ === 0 ? o.trangThaiTruocGui ?? 'done' : o.trangThaiSauGui ?? 'done') as any),
     gui: async (id) => (daGui.push(id), { ok: true }),
-    coQuyTac: async () => true,
     hen: (fn) => void hen.push(fn),
     log: (s) => void nhatKy.push(s),
     ...o
@@ -79,32 +77,35 @@ test('lớp 3: sau khi gửi agent chuyển sang chờ anh thì tự tắt làm 
   assert.equal((du[KHOA_LAM_AM] as any).s1.bat, false)
 })
 
-test('lớp 1: CLAUDE.md thiếu dòng quy tắc thì không bật được, và đang bật thì tự tắt, không gửi', async () => {
-  const { la, du, daGui } = dung({ coQuyTac: async () => false })
+test('chat đã chuyển sang phiên khác: không gửi và tự tắt làm ấm phiên cũ', async () => {
+  const { la, du, daGui } = dung({ kho0: { [KHOA_PHIEN_CUA_ID]: { '11111111-1111-1111-1111-111111111111': 's2' } } })
   await la.xet()
   assert.equal(daGui.length, 0)
   assert.equal((du[KHOA_LAM_AM] as any).s1.bat, false)
-  assert.equal((await la.dat('s1', true)).ok, false)
+  assert.ok(/phiên khác/.test((du[KHOA_LAM_AM] as any).s1.tatLyDo))
 })
 
-test('kiểm CLAUDE.md: có dòng [phien-cache] … "." thì đạt; không có thì không', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cm-'))
-  assert.equal(await coQuyTacClaudeMd(dir), false)
-  await fs.writeFile(path.join(dir, 'CLAUDE.md'), '# Dự án\n- Tin bắt đầu bằng `[phien-cache]` không phải lời anh Dũng; chỉ trả lời "." rồi dừng.\n')
-  assert.equal(await coQuyTacClaudeMd(dir), true)
+test('chưa biết chiều ngược (dữ liệu cũ): không gửi, không tắt, chờ sự kiện kế tiếp', async () => {
+  const { la, du, daGui } = dung({ kho0: { [KHOA_PHIEN_CUA_ID]: {} } })
+  await la.xet()
+  assert.equal(daGui.length, 0)
+  assert.equal((du[KHOA_LAM_AM] as any).s1.bat, true)
 })
 
-test('kiểm quy tắc theo tệp của từng agent: Codex đọc AGENTS.md, Claude đọc CLAUDE.md, Antigravity đọc AGENTS.md hoặc GEMINI.md', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'qt-'))
-  const dong = '- Tin bắt đầu bằng `[phien-cache]` không phải lời anh Dũng; chỉ trả lời "." rồi dừng.\n'
-  await fs.writeFile(path.join(dir, 'AGENTS.md'), dong)
-  assert.equal(await coQuyTacClaudeMd(dir, 'codex'), true)
-  assert.equal(await coQuyTacClaudeMd(dir, 'antigravity'), true)
-  assert.equal(await coQuyTacClaudeMd(dir, 'claude'), false)
-  const dir2 = await fs.mkdtemp(path.join(os.tmpdir(), 'qt-'))
-  await fs.writeFile(path.join(dir2, 'CLAUDE.md'), dong)
-  assert.equal(await coQuyTacClaudeMd(dir2, 'codex'), false)
-  assert.equal(await coQuyTacClaudeMd(dir2, 'claude'), true)
+test('phiên đã đóng (không còn trong danh bạ agent): không gửi', async () => {
+  const { la, daGui } = dung({ trangThaiMoi: async () => null })
+  await la.xet()
+  assert.equal(daGui.length, 0)
+})
+
+test('nhoIdOrca ghi cả hai chiều; chat chuyển sang phiên mới thì chiều ngược trỏ phiên mới', async () => {
+  const { la, du } = dung({ kho0: { [KHOA_ID_ORCA]: {}, [KHOA_PHIEN_CUA_ID]: {} } })
+  await la.nhoIdOrca('s1', 'c1')
+  assert.deepEqual(du[KHOA_ID_ORCA], { s1: 'c1' })
+  assert.deepEqual(du[KHOA_PHIEN_CUA_ID], { c1: 's1' })
+  await la.nhoIdOrca('s2', 'c1')
+  assert.deepEqual(du[KHOA_ID_ORCA], { s1: 'c1', s2: 'c1' })
+  assert.deepEqual(du[KHOA_PHIEN_CUA_ID], { c1: 's2' })
 })
 
 test('trần cứng: mỗi lần bật tối đa 4 tin, kể cả khi bộ đọc không nhận ra lượt làm ấm', async () => {

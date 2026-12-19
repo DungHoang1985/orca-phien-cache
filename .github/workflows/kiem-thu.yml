@@ -142,6 +142,12 @@ jobs:
       - name: Tự kiểm trình chạy unittest chặt
         run: python -I cong-cu/chay_unittest_chat.py cong-cu "test_chay_unittest_chat.py"
 
+      - name: Tự kiểm phép kiểm kiểu xuống dòng
+        run: python -I cong-cu/chay_unittest_chat.py cong-cu "test_kiem_kieu_dong.py"
+
+      - name: Không lật kiểu xuống dòng (CRLF/LF) của tệp đã có
+        run: python -I cong-cu/kiem_kieu_dong.py
+
       - name: Kiểm nhanh ca cố ý sai Key API
         run: python -I cong-cu/thu-ca-sai-key-api.py --kiem-doan
 

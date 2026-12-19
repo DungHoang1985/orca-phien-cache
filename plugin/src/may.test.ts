@@ -62,9 +62,9 @@ test('dòng cho máy: đủ trường, đúng phút còn lại, làm ấm, khóa
     khoa: false,
     khoaLyDo: null
   })
-  const khoa = dongMay(d({ cache: { kind: 'warm', conLaiMs: 40 * PHUT, hetLuc: NOW + 40 * PHUT } }), NOW, ct({ khoaLyDo: 'Dự án chưa có dòng quy tắc [phien-cache] trong CLAUDE.md.' }), undefined)
+  const khoa = dongMay(d({ cache: { kind: 'warm', conLaiMs: 40 * PHUT, hetLuc: NOW + 40 * PHUT } }), NOW, ct({ khoaLyDo: 'Đang kiểm lịch sử phiên (có phải phiên điều phối không): thử lại sau ít phút.' }), undefined)
   assert.equal(khoa.khoa, true)
-  assert.ok(/dòng quy tắc/.test(khoa.khoaLyDo!))
+  assert.ok(/lịch sử phiên/.test(khoa.khoaLyDo!))
   assert.equal(khoa.idOrca, null)
   const nguoi = dongMay(d({ cache: { kind: 'cold', conLaiMs: 0, hetLuc: NOW - PHUT } }), NOW, ct({}), 'o')
   assert.equal(nguoi.phutCon, 0)

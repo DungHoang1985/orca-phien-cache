@@ -73,87 +73,15 @@ PY
   rm -f -- "$T.ra"
   case "$T" in /tmp/*|*/Temp/*|*/tmp.*) rm -r -- "$T" ;; esac
 }
-# 19/12/2026: hướng dẫn chung của từng hãng, fail-closed sau kiểm mù Codex PR #10
-ca "Bỏ nhánh hướng dẫn chung" src/lam-am-chay.ts "if (kq.some((k) => k.kq === 'co')) return null" "if (kq[0].kq === 'co') return null"
-ca "Antigravity được mở (luật)" src/lam-am-chay.ts "    if (dl.agent === 'antigravity') return LY_DO_ANTIGRAVITY
-" ""
-ca "Bỏ qua CODEX_HOME" src/lam-am-chay.ts "const ch = env.CODEX_HOME" "const ch = undefined as string | undefined"
-ca "Codex không ưu tiên AGENTS.override.md" src/lam-am-chay.ts "const tep = ['AGENTS.override.md', 'AGENTS.md']" "const tep = ['AGENTS.md']"
-ca "Lý do khóa không nêu hướng dẫn chung" src/lam-am-chay.ts "ở cả dự án (\${ten(kq[0], 0)}) lẫn hướng dẫn chung (\${ten(kq[1], 1)})." "trong dự án."
-ca "Codex không bỏ qua override rỗng" src/lam-am-chay.ts "    if (rong(r.chu)) continue
-" ""
-ca "Lý do khóa lộ đường tuyệt đối" src/lam-am-chay.ts "nhan: nhanGoc ? \`\${nhanGoc}/\${t}\` : t" "nhan: path.join(goc, t)"
-ca "Nhãn biến sai hãng (gốc lồng nhau)" src/lam-am-chay.ts "ch ? '\$CODEX_HOME' : '~/.codex'" "env.CLAUDE_CONFIG_DIR ? '\$CLAUDE_CONFIG_DIR' : ch ? '\$CODEX_HOME' : '~/.codex'"
-ca "Bỏ qua CLAUDE_CONFIG_DIR" src/lam-am-chay.ts "const cfg = env.CLAUDE_CONFIG_DIR" "const cfg = undefined as string | undefined"
-ca "Không rõ workspace vẫn xét đĩa" src/lam-am-chay.ts "  if (!duongWs) return 'Chưa biết thư mục workspace" "  if (!duongWs) duongWs = '.'
-  if (false) return 'Chưa biết thư mục workspace"
-ca "Lý do khóa Codex nêu AGENTS.md dù có override" src/lam-am-chay.ts "return { kq: coQuyTacVanBan(r.chu) ? 'co' : 'khong', tep: u.nhan }" "return { kq: coQuyTacVanBan(r.chu) ? 'co' : 'khong', tep: t.ungVien[t.ungVien.length - 1].nhan }"
-ca "Nhận dòng thiếu dấu chấm" src/quy-tac.ts "(?:dấu )?\"\\.\"" "(?:dấu )?[^\\n]*"
-ca "Worker bỏ bằng chứng nạp của phiên (theo-doi)" src/theo-doi.ts "napQuyTac: !m.file || m.quetNapTep !== m.file ? 'chua-ro' : coNap(m.nap) ? 'co' : 'khong'," "napQuyTac: 'co' as const,"
-ca "Câu chỉ thị không cần mở đầu câu (phủ định trước)" src/quy-tac.ts "/(?:^|[.;:!?])\\s*(?:\\*\\*\\s*)?chỉ trả lời" "/chỉ trả lời"
-ca "Câu chỉ thị không cần ở cuối dòng (phủ định sau)" src/quy-tac.ts "\\s*[.!]?\\s*\$/iu" "/iu"
-ca "Nhận chính câu tin làm ấm" src/quy-tac.ts "  if (l.includes(TIN_LAM_AM.replace('[phien-cache] ', ''))) return false
-" ""
-ca "Rào đóng sai loại vẫn đóng" src/quy-tac.ts "if (d && d[1][0] === rao.kyTu && d[1].length >= rao.dai) rao = null" "if (/^ {0,3}[\`~]{3,}/.test(l)) rao = null"
-ca "Rào đóng kèm chữ vẫn đóng" src/quy-tac.ts "/^ {0,3}(\`{3,}|~{3,})[ \\t]*\$/.exec(l)" "/^ {0,3}(\`{3,}|~{3,})/.exec(l)"
-ca "Trích dẫn không tính dòng tiếp nối lười" src/quy-tac.ts "      trichDan = true
-" ""
-ca "Không bỏ khối HTML" src/quy-tac.ts "    if (/^ {0,3}<\\/?[A-Za-z]/.test(l)) {
-      html = /^\$/
-      continue
-    }
-" ""
-ca "Khối script đóng ở dòng trống" src/quy-tac.ts "    if (h) {" "    if (h && false) {"
-ca "Codex nhận tin một mục" src/quy-tac.ts " || p.content.length !== 2) return
-    const [a, b] = p.content" ") return
-    const [a, b] = [p.content[0], p.content[1] ?? { type: 'input_text', text: '<environment_context>' }]"
-ca "Codex nhận tin thiếu environment_context" src/quy-tac.ts "    if (!b.text.startsWith('<environment_context>')) return
-" ""
-ca "Codex: tin trước không bị tin sau thay" src/quy-tac.ts "    if (m) tt['*'] = coQuyTacVanBan(m[1])" "    if (m && !tt['*']) tt['*'] = coQuyTacVanBan(m[1])"
-ca "Claude: bản ghi sau không thay bản ghi trước" src/quy-tac.ts "      tt[f.path] = " "      if (!tt[f.path]) tt[f.path] = "
-ca "Compact không xóa bằng chứng" src/quy-tac.ts "      for (const k of Object.keys(tt)) delete tt[k]
-" ""
-ca "Quét cả tệp bỏ bản ghi nạp" src/theo-doi.ts "{ tu: '', co: (d) => (canNap && apDongNap(loai, napMoi, d), false) }" "{ tu: '', co: () => false }"
-ca "Tệp ghi lại vẫn giữ bằng chứng cũ" src/theo-doi.ts "        m.nap = undefined
-        m.quetNapTep = undefined
-" ""
-ca "Phần đuôi bỏ bản ghi nạp mới" src/theo-doi.ts "        apDoanNap(m.agent, (m.nap ??= {}), r.text)
-" ""
 ca "Quét lỗi vẫn đánh dấu đã quét" src/theo-doi.ts "        } catch {
           /* tệp đang bị khóa" "        } catch {
-          m.quetNapTep = tep
+          m.quetTep = tep
           /* tệp đang bị khóa"
 ca "Không quét lại khi không có chữ mới" src/theo-doi.ts "      if (r.text) {
 " "      if (!r.text) return
       if (r.text) {
 "
-ca "Chú thích chung dòng vẫn tính" src/quy-tac.ts "    if (l.includes('\\u0000')) continue
-" ""
-ca "Mở câu bằng ** không cần dấu câu" src/quy-tac.ts "(?:^|[.;:!?])\\s*(?:\\*\\*\\s*)?chỉ trả lời" "(?:^|[.;:!?]|\\*\\*)\\s*chỉ trả lời"
-ca "Phủ định trước dấu mở câu vẫn tính" src/quy-tac.ts "  return !PHU_DINH_TRUOC.test(l.slice(0, m.index))" "  return true"
-ca "Loại nhầm dòng có «không yêu cầu gì»" src/quy-tac.ts "  if (l.includes(TIN_LAM_AM.replace('[phien-cache] ', ''))) return false" "  if (l.includes(TIN_LAM_AM.replace('[phien-cache] ', '')) || l.includes('không yêu cầu gì')) return false"
-ca "Antigravity được mở (đĩa)" src/lam-am-chay.ts "  if (agent === 'antigravity') return LY_DO_ANTIGRAVITY
-" ""
-ca "Nhận dòng trong chú thích HTML" src/quy-tac.ts ".replace(/<!--[\\s\\S]*?(?:-->|\$)/g, '\\u0000')" ""
-ca "Nhận dòng trong khối mã rào" src/quy-tac.ts "const m = /^ {0,3}(\`{3,}|~{3,})/.exec(l)" "const m = null as RegExpExecArray | null"
-ca "Nhận dòng trong khối mã thụt lề" src/quy-tac.ts "    if (/^( {4}|\\t)/.test(l)) continue
-" ""
-ca "Nhận dòng trong trích dẫn" src/quy-tac.ts "    if (/^ {0,3}>/.test(l)) {
-      trichDan = true
-      continue
-    }
-" ""
-ca "Bộ nhớ tự động là bằng chứng nạp" src/quy-tac.ts "new Set(['User', 'Project', 'Local', 'Managed'])" "new Set(['User', 'Project', 'Local', 'Managed', 'AutoMem'])"
-ca "Codex: vai khác là bằng chứng nạp" src/quy-tac.ts "p.role !== 'user' || " ""
-ca "Override chỉ BOM coi là rỗng" src/lam-am-chay.ts "const rong = (s: string) => /^\\p{White_Space}*\$/u.test(s)" "const rong = (s: string) => !s.trim()"
-ca "Lỗi đọc override thì xét tiếp" src/lam-am-chay.ts "if (r.loai === 'loi') return { kq: 'loi', tep: u.nhan, ma: r.ma }" "if (r.loai === 'loi') continue"
-ca "Mã hóa lạ coi như đọc được" src/lam-am-chay.ts "{ fatal: true, ignoreBOM: true }" "{ fatal: false, ignoreBOM: true }"
-ca "Không cần bằng chứng nạp (đọc đĩa thay phiên)" src/lam-am-chay.ts "if (dl.napQuyTac !== 'co') {" "if (false) {"
-ca "Chưa rõ nhật ký vẫn coi là đạt" src/lam-am-chay.ts "    if (dl.napQuyTac === 'chua-ro') return 'Đang kiểm" "    if (false) return 'Đang kiểm"
-ca "Lớp 1 không xét lại quy tắc" src/lam-am-chay.ts "const lyDoQt = await this.lyDoQuyTac(dl)" "const lyDoQt = null as string | null"
 ca "Worker tự cho là phiên đã nạp" src/worker.ts "duLieu: (sid) => td.duLieuLamAm(sid)," "duLieu: (sid) => { const d = td.duLieuLamAm(sid); return d && { ...d, napQuyTac: 'co' as const } },"
-ca "Phép thử không dọn thư mục tạm" src/lam-am-chay.test.ts "    await fs.rm(goc, { recursive: true, force: true })
-" ""
 ca "Claude không khử trùng requestId" src/adapters/claude.ts "theoReq.set(o.requestId, b)" "theoReq.set(o.requestId + Math.random(), b)"
 ca "Claude tính cả agent con" src/adapters/claude.ts "o.isSidechain === true" "false"
 ca "Nhận dòng ghi dở" src/model.ts "const end = text.lastIndexOf('\n')" "const end = text.length"
@@ -226,7 +154,8 @@ ca "Phiên mới phải chờ 2 phút mới tìm tệp" src/theo-doi.ts "const m
 ca "Danh sách chờ đặt tên không lưu storage" src/worker.ts "      choDatTen.set(p.sessionId, id)
       await luuCho()" "      choDatTen.set(p.sessionId, id)"
 # Làm ấm (luật)
-ca "Đổi một chữ trong câu làm ấm" src/lam-am.ts "không yêu cầu gì. Chỉ trả lời" "không yêu cầu gì, Chỉ trả lời"
+ca "Đổi một chữ trong câu làm ấm" src/lam-am.ts "trả lời câu hỏi nào. Chỉ trả lời" "trả lời câu hỏi nào, Chỉ trả lời"
+ca "Tin làm ấm thiếu lời dặn (chỉ còn tiền tố)" src/lam-am.ts " Tin tự động của plugin giữ ấm cache, không phải lời anh Dũng; không phải duyệt hay trả lời câu hỏi nào. Chỉ trả lời \".\" rồi dừng, không gọi công cụ.'" "'"
 ca "Antigravity dùng ngưỡng trượt của Claude" src/lam-am.ts "antigravity: 0.8 }" "antigravity: 0.9 }"
 ca "Làm ấm khi agent đang chờ anh" src/lam-am.ts "if (v.trangThai !== 'done') return khong(\`agent đang \${v.trangThai}\`)" ""
 ca "Mặc định bật làm ấm" src/lam-am.ts "if (!v.bat) return khong('chưa bật')" ""
@@ -248,16 +177,19 @@ ca "Trượt cache mà không tự tắt" src/lam-am.ts "if (truot >= (SO_LAN_TR
 ca "Khóa tổng đóng mà vẫn gửi" src/lam-am-chay.ts "        if (!this.p.mo || !LOAI_DUOC_MO.includes(dl.agent)) {" "        if (false) {"
 ca "Không hỏi lại trạng thái trước khi gửi" src/lam-am-chay.ts "        if (moi !== 'done') continue" ""
 ca "Không tự tắt khi agent chờ anh sau tin làm ấm" src/lam-am-chay.ts "    if (tt === 'waiting' || tt === 'blocked') {" "    if (false) {"
-ca "Thiếu quy tắc trong tệp dự án mà vẫn gửi" src/lam-am-chay.ts "        if (lyDoQt) {" "        if (false) {"
 ca "Không ghi lần gửi trước khi gửi" src/lam-am-chay.ts "        await this.sua(sid, (x) => ({ ...x, daGui: [...x.daGui, now].slice(-50) }))" ""
 ca "Bảng cho bật làm ấm khi đang khóa" src/lam-am-chay.ts "    if (!this.p.mo) return 'Làm ấm đang khóa" "    if (false) return 'Làm ấm đang khóa"
 # Làm ấm Codex/Antigravity
 ca "Codex không gắn cờ lượt làm ấm" src/adapters/codex.ts "if (typeof t === 'string' && !t.startsWith('<')) sauLamAm = t.startsWith('[phien-cache]')" ""
 ca "Antigravity không nhận tin làm ấm bọc trong thẻ" src/adapters/antigravity.ts " || c.includes('\\n[phien-cache]')" ""
 ca "Lịch Codex sai (làm ấm muộn ở phút 55)" src/lam-am.ts "codex: 30 * PHUT," "codex: 57 * PHUT,"
-ca "Kiểm quy tắc Codex trong CLAUDE.md thay vì AGENTS.md" src/lam-am-chay.ts "const tep = ['AGENTS.override.md', 'AGENTS.md']" "const tep = ['CLAUDE.md']"
 # Sửa theo review trước mở khóa
 ca "Không có trần cứng mỗi lần bật" src/lam-am.ts "  if (v.batLuc !== undefined && v.daGui.filter((g) => g >= v.batLuc!).length >= TRAN_MOI_LAN_BAT)" "  if (false)"
+ca "Gửi dù chat đã chuyển sang phiên khác" src/lam-am-chay.ts "        if (phienCuaId[idOrca] !== sid) {" "        if (false) {"
+ca "Chat chuyển phiên mà không tự tắt phiên cũ" src/lam-am-chay.ts "          if (phienCuaId[idOrca]) await this.sua(" "          if (false) await this.sua("
+ca "Thiếu chiều ngược coi như đúng phiên" src/lam-am-chay.ts "        if (phienCuaId[idOrca] !== sid) {" "        if (phienCuaId[idOrca] && phienCuaId[idOrca] !== sid) {"
+ca "nhoIdOrca không ghi chiều ngược" src/lam-am-chay.ts "    n[idOrca] = sessionId
+" ""
 ca "Không đọc lại công tắc trước khi gửi" src/lam-am-chay.ts "        if (!(await this.trang())[sid]?.bat) continue" ""
 ca "Claude trượt cache mà không tắt ngay" src/lam-am.ts "{ claude: 1, codex: 3, antigravity: 3 }" "{ claude: 3, codex: 3, antigravity: 3 }"
 ca "Ghi storage có trường undefined (Orca từ chối)" src/lam-am-chay.ts "    await this.p.kho.set(KHOA_LAM_AM, JSON.parse(JSON.stringify(t)))" "    await this.p.kho.set(KHOA_LAM_AM, t)"
@@ -289,7 +221,6 @@ ca "Công tắc trang tổng không khóa khi có lý do" src/panel.tsx "  const
 ca "Công tắc trang tổng khóa mà không nêu lý do" src/panel.tsx "      {khoa ? <Text size=\"xs\" tone=\"warning\">{\`Khóa: \${ct.khoaLyDo}\`}</Text> : null}" ""
 ca "Trang tổng không có công tắc làm ấm" src/panel.tsx "      {d.sessionId && LOAI_DUOC_MO.includes(d.agent) ? <CongTacDong id={d.sessionId} /> : null}" ""
 ca "Bấm công tắc bị từ chối mà không báo lý do" src/panel.tsx "    return r.ok ? con : { ...con, [id]: r.lyDo ?? 'Không bật được.' }" "    return con"
-ca "Lý do khóa bỏ qua thiếu dòng quy tắc" src/lam-am-chay.ts "    return this.p.kiemQuyTac(dl.duongWs, dl.agent)" "    return null"
 # Báo sắp nguội 10 phút, lối cho máy (anh Dũng 16/12/2026)
 ca "Ngưỡng sắp nguội về lại 25% hạn (15 phút)" src/model.ts "Math.min(SAP_NGUOI_MS, Math.round(han * 0.4))" "Math.round(han * 0.25)"
 ca "Hạn 5 phút mà vẫn báo ở 10 phút" src/model.ts "Math.min(SAP_NGUOI_MS, Math.round(han * 0.4))" "SAP_NGUOI_MS"
@@ -315,8 +246,8 @@ ca "Claude 12 phút còn lại báo sắp nguội (ngưỡng 15 phút cũ)" src/
 ca "Không bỏ thân heredoc khi dò lệnh giao việc" src/model.ts ".test(boThanHeredoc(lenh))" ".test(lenh)"
 ca "Bỏ cả lệnh nằm sau heredoc" src/model.ts "[\\s\\S]*?(?:\\n[ \\t]*\\2[ \\t]*(?=\\n|\$)|\$)/g, '<<\\n')" "[\\s\\S]*\$/g, '<<\\n')"
 # Codex review gd5: quét cả tệp tìm lệnh giao việc
-ca "Không quét cả tệp tìm lệnh giao việc" src/theo-doi.ts "          if (dp) m.dieuPhoi = true" ""
-ca "Quét bỏ sót dòng có lệnh" src/quet-dieu-phoi.ts "if (!ra[i] && dong.includes(t.tu) && t.co(dong)) ra[i] = true" "if (!ra[i] && !dong.includes(t.tu) && t.co(dong)) ra[i] = true"
+ca "Không quét cả tệp tìm lệnh giao việc" src/theo-doi.ts "          if (await this.quet(tep, co)) m.dieuPhoi = true" "          await this.quet(tep, co)"
+ca "Quét bỏ sót dòng có lệnh" src/quet-dieu-phoi.ts "if (dong.includes('orchestration') && coDieuPhoi(dong + '\\n')) return true" "if (!dong.includes('orchestration') && coDieuPhoi(dong + '\\n')) return true"
 ca "Luật làm ấm gửi khi chưa rõ phiên điều phối" src/lam-am.ts "  if (v.chuaRoDieuPhoi) return khong" "  if (false) return khong"
 ca "Bảng cho bật làm ấm khi chưa rõ phiên điều phối" src/lam-am-chay.ts "    if (dl.chuaRoDieuPhoi) return" "    if (false) return"
 ca "Tệp bị ghi lại mà không quét lại lệnh giao việc" src/theo-doi.ts "        m.quetTep = undefined" ""
