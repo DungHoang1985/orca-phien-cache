@@ -1,8 +1,9 @@
+import { test } from 'node:test'
+import { thuMucTam } from './thu-muc-tam'
 // Phép kiểm báo sắp nguội 10 phút và lối cho máy (anh Dũng 16/12/2026). Dữ liệu tự dựng.
 import { promises as fs } from 'node:fs'
-import * as os from 'node:os'
 import * as path from 'node:path'
-import { assert, test } from 'orca/testing'
+import { assert } from 'orca/testing'
 import { dongMay, duongSapNguoi, ghiNguyenTu, noiDungSapNguoi, phutCon, TepSapNguoi } from './may'
 import { loaiCache, nguongSapNguoi } from './model'
 import type { CongTac } from './protocol'
@@ -90,7 +91,7 @@ test('tệp sap-nguoi.json: chỉ phiên sắp nguội, nguội sớm nhất lê
   assert.equal(nd.sapNguoi[0].uocLuong, true)
 })
 
-test('tệp ghi lại mỗi phút và ngay khi danh sách đổi; ghi trọn (tệp tạm rồi đổi tên)', async () => {
+test('tệp ghi lại mỗi phút và ngay khi danh sách đổi; ghi trọn (tệp tạm rồi đổi tên)', async (ctx) => {
   const ghi: number[] = []
   const t = new TepSapNguoi('x', async (_d, nd: any) => void ghi.push(nd.soSapNguoi))
   const mot = [dongMay(d({ sessionId: 'a', cache: { kind: 'low', conLaiMs: 9 * PHUT, hetLuc: NOW + 9 * PHUT + 30_000 } }), NOW, ct({}), 'oa')]
@@ -99,14 +100,14 @@ test('tệp ghi lại mỗi phút và ngay khi danh sách đổi; ghi trọn (t�
   assert.equal(await t.capNhat([], NOW + 25_000), true) // danh sách đổi: ghi ngay
   assert.equal(await t.capNhat([], NOW + 85_000 + 1), true) // đủ 1 phút: ghi lại
   assert.deepEqual(ghi, [1, 0, 0])
-  const thu = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'pc-may-')), 'con', 'sap-nguoi.json')
+  const thu = path.join(thuMucTam(ctx, 'pc-may-'), 'con', 'sap-nguoi.json')
   await ghiNguyenTu(thu, { a: 1 })
   assert.deepEqual(JSON.parse(await fs.readFile(thu, 'utf8')), { a: 1 })
   assert.deepEqual((await fs.readdir(path.dirname(thu))).filter((f) => f.endsWith('.tam')), [])
 })
 
-test('ghi đồng thời nhiều lần cùng một tệp (capNhat chạy chồng): không lỗi ENOENT, tệp cuối đọc được, không sót tệp tạm', async () => {
-  const thu = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'pc-may-')), 'sap-nguoi.json')
+test('ghi đồng thời nhiều lần cùng một tệp (capNhat chạy chồng): không lỗi ENOENT, tệp cuối đọc được, không sót tệp tạm', async (ctx) => {
+  const thu = path.join(thuMucTam(ctx, 'pc-may-'), 'sap-nguoi.json')
   const t = new TepSapNguoi(thu, ghiNguyenTu, 0)
   const kq = await Promise.allSettled(Array.from({ length: 20 }, (_, i) => t.capNhat([], NOW + i)))
   assert.deepEqual(kq.filter((x) => x.status === 'rejected').map((x) => String((x as PromiseRejectedResult).reason?.code)), [])
@@ -116,7 +117,7 @@ test('ghi đồng thời nhiều lần cùng một tệp (capNhat chạy chồng
   assert.deepEqual((await fs.readdir(path.dirname(thu))).filter((f) => f.endsWith('.tam')), [])
 })
 
-test('TepSapNguoi: lần ghi đầu lỗi → lỗi về đúng bên gọi; hai lần sau vẫn chạy, đúng thứ tự, không chồng', async () => {
+test('TepSapNguoi: lần ghi đầu lỗi → lỗi về đúng bên gọi; hai lần sau vẫn chạy, đúng thứ tự, không chồng', async (ctx) => {
   const thuTu: number[] = []
   let dangGhi = 0
   let chong = 0
@@ -136,7 +137,7 @@ test('TepSapNguoi: lần ghi đầu lỗi → lỗi về đúng bên gọi; hai 
   assert.equal(chong, 0)
 })
 
-test('TepSapNguoi: hai capNhat gọi chồng nhau thì ghi lần lượt, không chồng lên nhau', async () => {
+test('TepSapNguoi: hai capNhat gọi chồng nhau thì ghi lần lượt, không chồng lên nhau', async (ctx) => {
   let dangGhi = 0
   let chong = 0
   const t = new TepSapNguoi('x', async () => {
@@ -166,7 +167,7 @@ test('thanh trạng thái báo động: sắp nguội mà agent không chạy th
   assert.ok(thanhTrangThai([d({ cache: { kind: 'cold', conLaiMs: 0 } })]).tooltip.includes('đã nguội'))
 })
 
-test('mọi tệp kiểm có dựng worker đều chỉ tệp sap-nguoi.json vào thư mục tạm (không ghi đè tệp thật)', async () => {
+test('mọi tệp kiểm có dựng worker đều chỉ tệp sap-nguoi.json vào thư mục tạm (không ghi đè tệp thật)', async (ctx) => {
   const src = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
   const sai: string[] = []
   for (const f of await fs.readdir(src)) {

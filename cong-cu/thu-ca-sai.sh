@@ -16,8 +16,14 @@ hong=0
 so_ca=0
 khop=0
 if [ "$KIEM_DOAN" = 0 ]; then
+# Một vùng riêng mỗi lượt; bẫy được đăng ký trước mkdir/cp/chạy bộ thử.
+LUOT=$(mktemp -d) || exit 1
+trap 'rm -rf -- "$LUOT"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 # Đối chứng: bản sao KHÔNG sửa gì phải đạt; trượt thì mọi «TRƯỢT đúng» bên dưới vô nghĩa (thêm 17/12/2026).
-DC=$(mktemp -d); cp -r "$GOC/." "$DC/"
+DC="$LUOT/doi-chung"
+mkdir -- "$DC" && cp -r "$GOC/." "$DC/" || exit 1
 if ! orca plugin test "$DC" --json >/dev/null 2>&1; then echo "ĐỐI CHỨNG HỎNG: bản sao không sửa vẫn trượt"; rm -r -- "$DC"; exit 1; fi
 rm -r -- "$DC"; echo "đối chứng đạt"
 fi
@@ -39,8 +45,8 @@ ca() { # ca <tên> <tệp> <python-replace: cũ> <mới>
     if khop_doan "$GOC/$tep" "$cu"; then khop=$((khop + 1)); else echo "CA HỎNG: $ten (không thấy đoạn cần đổi)"; hong=1; fi
     return
   fi
-  T=$(mktemp -d)
-  cp -r "$GOC/." "$T/"
+  T=$(mktemp -d "$LUOT/ca-XXXXXX") || exit 1
+  cp -r "$GOC/." "$T/" || exit 1
   if ! python -I - "$T/$tep" "$cu" "$moi" <<'PY'
 import sys
 p, cu, moi = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -66,7 +72,7 @@ PY
     echo "TRƯỢT đúng: $ten"
   fi
   rm -f -- "$T.ra"
-  case "$T" in /tmp/*|*/Temp/*|*/tmp.*) rm -r -- "$T" ;; esac
+  rm -r -- "$T"
 }
 ca "Claude không khử trùng requestId" src/adapters/claude.ts "theoReq.set(o.requestId, b)" "theoReq.set(o.requestId + Math.random(), b)"
 ca "Claude tính cả agent con" src/adapters/claude.ts "o.isSidechain === true" "false"

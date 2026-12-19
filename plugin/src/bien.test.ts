@@ -1,9 +1,10 @@
+import { test } from 'node:test'
+import { thuMucTam } from './thu-muc-tam'
 // Phép kiểm các ca biên (GĐ1, sau phản biện và Codex review 15/12/2026). Dữ liệu tự dựng, không
 // lấy từ nhật ký thật.
 import { promises as fs } from 'node:fs'
-import * as os from 'node:os'
 import * as path from 'node:path'
-import { assert, test } from 'orca/testing'
+import { assert } from 'orca/testing'
 import { docAntigravity } from './adapters/antigravity'
 import { docClaude } from './adapters/claude'
 import { docCodex } from './adapters/codex'
@@ -93,8 +94,8 @@ test('Antigravity và Codex: đọc lại cùng đoạn rồi gộp không nhân
   assert.equal(gopBuoc(docCodex(cx).buoc, docCodex(cx).buoc).length, 1)
 })
 
-test('đọc tăng dần: cắt giữa ký tự UTF-8 nhiều byte không làm lệch vị trí', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pc-'))
+test('đọc tăng dần: cắt giữa ký tự UTF-8 nhiều byte không làm lệch vị trí', async (ctx) => {
+  const dir = thuMucTam(ctx, 'pc-')
   const f = path.join(dir, 'u.jsonl')
   const dong1 = j({ ghi: 'ữữữữữữữữữữ' }) // mỗi "ữ" 3 byte
   const dong2 = j({ a: 1 })
@@ -110,8 +111,8 @@ test('đọc tăng dần: cắt giữa ký tự UTF-8 nhiều byte không làm l
   }
 })
 
-test('đọc tăng dần: tệp bị ghi lại cùng cỡ hoặc lớn hơn thì đọc lại', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pc-'))
+test('đọc tăng dần: tệp bị ghi lại cùng cỡ hoặc lớn hơn thì đọc lại', async (ctx) => {
+  const dir = thuMucTam(ctx, 'pc-')
   const f = path.join(dir, 'w.jsonl')
   await fs.writeFile(f, j({ a: 1 }) + j({ a: 2 }))
   const r1 = await docTang(f, undefined)

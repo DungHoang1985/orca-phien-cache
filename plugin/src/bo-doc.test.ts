@@ -1,11 +1,12 @@
+import { test } from 'node:test'
+import { thuMucTam } from './thu-muc-tam'
 // Phép kiểm GĐ1: bộ đọc ba agent và lõi tính toán, trên mẫu nhật ký thật đã làm sạch
 // (mau/*.jsonl, làm bằng cong-cu/lam-sach-mau.py) và đáp án tính độc lập bằng Python
 // (mau/dap-an.json, làm bằng cong-cu/dap-an.py).
 import { promises as fs, readFileSync } from 'node:fs'
-import * as os from 'node:os'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assert, test } from 'orca/testing'
+import { assert } from 'orca/testing'
 import { docAntigravity } from './adapters/antigravity'
 import { docClaude } from './adapters/claude'
 import { docCodex, type NhoCodex } from './adapters/codex'
@@ -113,8 +114,8 @@ test('máy kiểm riêng tư bắt được mẫu còn sót nội dung (ca cố 
   assert.ok(loi.some((e) => e.includes('ghiChu')))
 })
 
-test('đọc tăng dần: dòng ghi dở để lần sau, tệp bị cắt ngắn thì đọc lại', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pc-'))
+test('đọc tăng dần: dòng ghi dở để lần sau, tệp bị cắt ngắn thì đọc lại', async (ctx) => {
+  const dir = thuMucTam(ctx, 'pc-')
   const f = path.join(dir, 'a.jsonl')
   await fs.writeFile(f, '{"a":1}\n{"a":2}\n{"a":')
   const l1 = await docTang(f, undefined)

@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import goi_cong as g  # noqa: E402
@@ -58,7 +59,9 @@ def con_song(pid: int) -> bool:
 @unittest.skipUnless(WIN, 'cần Windows và node')
 class Diem4(unittest.TestCase):
     def test_gan_job_loi_thi_tien_trinh_con_khong_chay_va_bao_loi(self):
-        dau = tempfile.mktemp(prefix='da-chay-')
+        tam = tempfile.TemporaryDirectory(prefix='da-chay-')
+        self.addCleanup(tam.cleanup)
+        dau = os.path.join(tam.name, 'dau')
         con = f"open({dau!r}, 'w').write('chay')"
         goc = getattr(g, '_gan_vao_job', None)
         # Gán chậm 0,5 s rồi lỗi: nếu tiến trình con không ở trạng thái tạm dừng thì nó kịp chạy trong lúc chờ.
@@ -114,7 +117,9 @@ class Diem4(unittest.TestCase):
 class Diem12(unittest.TestCase):
     def setUp(self):
         self.port = t.cong_trong()
-        self.tep = tempfile.mktemp(prefix='may-cham-')
+        tam = tempfile.TemporaryDirectory(prefix='may-cham-')
+        self.addCleanup(tam.cleanup)
+        self.tep = os.path.join(tam.name, 'nhan')
         open(self.tep, 'w').close()
         self.may = None
 
@@ -199,8 +204,44 @@ class TramLoiSom(unittest.TestCase):
 
 @unittest.skipUnless(WIN, 'cần Windows và node')
 class Diem15(unittest.TestCase):
+    def test_setup_loi_van_don_thu_muc_va_dung_may(self):
+        for cho_loi in ('Popen', 'cho_nghe'):
+            with self.subTest(cho_loi=cho_loi):
+                tao = tempfile.TemporaryDirectory
+                da_tao = []
+
+                def ghi_nhan(*a, **kw):
+                    tam = tao(*a, **kw)
+                    da_tao.append(tam)
+                    self.addCleanup(tam.cleanup)
+                    return tam
+
+                class MayGia:
+                    pid = 123
+                    da_dung = False
+
+                    def poll(self):
+                        return None
+
+                    def kill(self):
+                        self.da_dung = True
+
+                    def wait(self):
+                        return 0
+
+                may = MayGia()
+                with patch.object(t.tempfile, 'TemporaryDirectory', ghi_nhan), \
+                     patch.object(t.subprocess, 'Popen', side_effect=OSError('setup') if cho_loi == 'Popen' else None, return_value=may), \
+                     patch.object(t, 'cho_nghe', side_effect=OSError('setup')):
+                    with self.assertRaisesRegex(OSError, 'setup'):
+                        t.May('py', 1)
+                self.assertEqual(len(da_tao), 1)
+                self.assertFalse(os.path.exists(da_tao[0].name))
+                self.assertEqual(may.da_dung, cho_loi == 'cho_nghe')
+
     def test_may_gia_don_tep_sau_khi_tat(self):
         m = t.May('py', t.cong_trong())
+        self.addCleanup(m.tat)
         tep = m.tep
         self.assertTrue(os.path.exists(tep))
         m.tat()
