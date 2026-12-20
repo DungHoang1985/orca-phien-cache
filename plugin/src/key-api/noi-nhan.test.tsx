@@ -240,7 +240,8 @@ test('NẶNG (xác nhận hẹp lần 3): key Cloudflare cũ cùng nhà — mộ
   // Bảng gửi cả key thiếu Account ID (bảng lỗi / bị sửa): worker tự xét lại bằng cùng luật → bỏ qua, ghim nguyên vẹn.
   assert.deepEqual(await xn([I2]), { ok: true, so: 0, boQua: 1, loiGhi: 0, ma: 'xac_nhan_bo_qua' })
   assert.deepEqual(ghim(I2), { nha: 'cloudflare' }, 'key đang bị chặn vì thiếu Account ID bị ghim')
-  assert.deepEqual(await rq('key.xacNhanNoiNhan', { nha: 'cloudflare', noiNhan: 'https://api.cloudflare.com' } as any), { ok: false, ma: 'khong_co' })
+  // Thiếu danh sách id: lệnh sai hình dạng, không làm gì (PR #17 lần 7: mọi lệnh đổi trạng thái key kiểm hình dạng).
+  assert.deepEqual(await rq('key.xacNhanNoiNhan', { nha: 'cloudflare', noiNhan: 'https://api.cloudflare.com' } as any), { ok: false, ma: 'lenh_sai' })
   // Khôi phục Account ID rồi nạp lại: key đó VẪN phải được xác nhận riêng.
   await tatKeyApi()
   const host2 = hostMoi({ 'keyApi.keys': meta(true) }, { ...(host.data().secrets as Record<string, string>) })
@@ -721,7 +722,7 @@ test('VỪA (phản biện Opus lần 5): lượt CỔNG đã gửi, key bị t�
     }
 })
 
-test('NẶNG (xác nhận hẹp lần 5): 401 — kể cả về muộn sau một lần thử thành công hay sau khi tải lại plugin — KHÔNG xóa, KHÔNG tắt key; key.xoa không còn đường «tự xin» (trường thừa bị bỏ qua, chỉ nút của anh)', async () => {
+test('NẶNG (xác nhận hẹp lần 5): 401 — kể cả về muộn sau một lần thử thành công hay sau khi tải lại plugin — KHÔNG xóa, KHÔNG tắt key', async () => {
   // (a) 401 rồi 200: key còn, đã kiểm.
   const G = await mayDieuKhien((l) => (l === 0 ? '401' : 'ok'))
   const host = hostMoi()
@@ -744,9 +745,42 @@ test('NẶNG (xác nhận hẹp lần 5): 401 — kể cả về muộn sau mộ
   assert.equal((await coHan(pCu, 'lần thử cũ không xong')).ma, 'da_tat')
   const d = (await w3.rq('key.ds')).keys.find((x: any) => x.id === id)
   assert.ok(d && d.bat && !d.choXoa && d.daKiem && d.nghiDen === null, `401 về muộn làm mất / tắt / cho nghỉ key: ${JSON.stringify(d)}`)
-  // (c) key.xoa chỉ có MỘT dạng (nút «Xóa key» của anh): trường thừa của đường tự xin cũ không đổi gì.
-  assert.equal((await w3.rq('key.xoa', { id, theHe: 0, tuDong: true })).ok, true)
-  assert.ok(!(await w3.rq('key.ds')).keys.some((x: any) => x.id === id))
+})
+
+test('NẶNG (xác nhận hẹp Codex lần 6): lệnh tự xin xóa của bản cũ { id, tuDong, theHe } — kể cả thế hệ trùng, sau tải lại plugin — bị từ chối lenh_sai, key đã kiểm ĐẠT còn nguyên; mọi lệnh đổi trạng thái chỉ nhận ĐÚNG hình dạng; đối chứng: bấm «Xóa key» → «Xác nhận xóa» vẫn xóa', async () => {
+  // 401 rồi 200 (đạt), như tái hiện của Codex; lần thử thứ ba 401 để khung key đỏ, nút «Xóa key» nằm ngoài.
+  const G = await mayDieuKhien((l) => (l === 1 ? 'ok' : '401'))
+  const tc = { baseThu: { groq: G.url }, dichThem: [G.url] }
+  const host = hostMoi()
+  const w1 = await dungWorker(host, tc)
+  const { id } = await themGroq(w1.rq)
+  assert.deepEqual(await w1.rq('key.thu', { id }), { ok: false, ma: 'key_hong' })
+  assert.deepEqual(await w1.rq('key.thu', { id }), { ok: true })
+  // Tải lại worker cùng kho (thế hệ trong bộ nhớ về 0: `theHe: 0` của lệnh cũ «trùng»).
+  await tatKeyApi()
+  const { w, rq } = await dungWorker(host, tc)
+  const LENH_SAI = { ok: false, ma: 'lenh_sai' }
+  for (const yc of [{ id, tuDong: true, theHe: 0 }, { id, tuDong: true }, { id, theHe: 0 }, { id, chacSai: true }, { id, x: 1 }, {}, { id: 5 }, [id], null])
+    assert.deepEqual(await rq('key.xoa', yc), LENH_SAI, `key.xoa nhận ${JSON.stringify(yc)}`)
+  for (const yc of [{ id, bat: false, tuDong: true }, { id, bat: 'false' }, { id }])
+    assert.deepEqual(await rq('key.bat', yc), LENH_SAI, `key.bat nhận ${JSON.stringify(yc)}`)
+  assert.deepEqual(await rq('key.thu', { id, tuDong: true }), LENH_SAI)
+  assert.deepEqual(await rq('key.gioiHan', { id }), LENH_SAI)
+  assert.deepEqual(await rq('key.xacNhanNoiNhan', { nha: 'groq', noiNhan: 'https://api.groq.com', ids: [id], tuDong: true }), LENH_SAI)
+  assert.equal(G.soModels(), 2, '«Thử key» sai hình dạng vẫn gửi key')
+  const d = (await rq('key.ds')).keys.find((x: any) => x.id === id)
+  assert.ok(d && d.bat && !d.choXoa && d.daKiem, `lệnh sai hình dạng làm mất / tắt key: ${JSON.stringify(d)}`)
+  assert.ok(w.logs.some((l) => l.includes('key.xoa lenh_sai')), 'worker không ghi mã lenh_sai vào nhật ký')
+  // Đối chứng: bảng (hình dạng đúng) — «Xóa key» → «Xác nhận xóa» vẫn xóa.
+  const requests = Object.fromEntries(TEN_LENH.map((t) => [t, (i: unknown) => rq(t, i)]))
+  const p = await mount(panelModule, { host: mockHost({ requests: requests as any }) })
+  panel = p
+  await panelModule.thuKey(id)
+  await p.settled()
+  await p.press({ type: 'Button', text: 'Xóa key' })
+  await p.press({ type: 'Button', text: 'Xác nhận xóa' })
+  await p.settled()
+  assert.ok(!(await rq('key.ds')).keys.some((x: any) => x.id === id), 'đối chứng: nút «Xóa key» của bảng không xóa được')
 })
 
 test('VỪA: 200 với JSON hỏng hay luồng thiếu kết thúc → KHÔNG ghi «đã xác thực»; đối chứng hợp lệ thì ghi và báo worker', async () => {
@@ -790,4 +824,120 @@ test('VỪA: lượt gọi thành công lúc bảng đóng → «đã xác thự
   const w2 = await dungWorker(host, tc)
   const d = (await w2.rq('key.ds')).keys.find((x: any) => x.id === id)
   assert.equal(d.daKiem, true, 'khởi động lại làm mất bằng chứng lượt thành công đầu tiên')
+})
+
+// ——— PR #17 lần 7: kiểm mù Duet lượt cuối + lỗ hổng Antigravity ———
+
+/** Máy giả hai đường: `/models` («Thử key») và `/chat/completions` (cổng), mỗi đường một hàng kịch bản; `giu` giữ tiêu đề tới
+ *  khi thả (`giu.models` / `giu.chat`: hàm thả theo thứ tự tới). */
+async function mayHaiDuong(models: { st: number; giu?: boolean }[], chat: { st: number; giu?: boolean }[]) {
+  const giu: { models: (() => void)[]; chat: (() => void)[] } = { models: [], chat: [] }
+  let lm = 0
+  let lc = 0
+  const M = await mayGia((q, r) => {
+    const laModels = !!q.url?.endsWith('/models')
+    const k = laModels ? models[Math.min(lm++, models.length - 1)] : chat[Math.min(lc++, chat.length - 1)]
+    const tra = () => (k.st === 200 ? traJson(r, 200, laModels ? { data: [] } : choiceOk()) : traJson(r, k.st, { error: { message: k.st === 401 ? 'invalid api key' : 'x' } }))
+    if (!k.giu) return tra()
+    giu[laModels ? 'models' : 'chat'].push(tra)
+  })
+  const cho = async (duong: 'models' | 'chat') => {
+    for (let i = 0; i < 750 && giu[duong].length === 0; i++) await ngu(20)
+    if (giu[duong].length === 0) throw new Error(`không có lượt ${duong} nào tới máy giả`)
+  }
+  return Object.assign(M, { giu, cho })
+}
+
+test('VỪA (kiểm mù Duet lượt cuối): «Thử key» ĐẠT về chậm, giữa chừng lượt cổng bị 401 → key VẪN nghỉ «bị từ chối» (lượt thử bắt đầu trước lần từ chối không xóa nó); đối chứng: thử bắt đầu SAU lần từ chối thì hết nghỉ', async () => {
+  const M = await mayHaiDuong([{ st: 200, giu: true }, { st: 200 }], [{ st: 401 }])
+  const host = hostMoi()
+  const { rq } = await dungWorker(host, { baseThu: { groq: M.url }, dichThem: [M.url] })
+  const { id } = await themGroq(rq)
+  await rq('model.dat', { dich: 'groq/m', bat: true })
+  const pThu = rq('key.thu', { id })
+  await M.cho('models')
+  await goiQuaCong(rq, host, 'groq/m')
+  const d1 = (await rq('key.ds')).keys[0]
+  assert.ok(d1.nghiDen !== null && d1.maLoi === 'key_hong', `phép thử suông: lượt cổng 401 không cho key nghỉ: ${JSON.stringify(d1)}`)
+  M.giu.models.shift()!()
+  assert.deepEqual(await coHan(pThu, 'lượt thử không xong'), { ok: false, ma: 'vua_bi_tu_choi' }, 'thử đạt cũ báo «ĐẠT» trong khi key vẫn nghỉ')
+  const d2 = (await rq('key.ds')).keys[0]
+  assert.ok(d2.nghiDen !== null && d2.maLoi === 'key_hong', `thử ĐẠT bắt đầu trước lần bị từ chối đã xóa nghỉ, key dùng lại trước hạn: ${JSON.stringify(d2)}`)
+  // Đối chứng: lần thử bắt đầu SAU lần bị từ chối → đạt thì hết nghỉ.
+  assert.deepEqual(await rq('key.thu', { id }), { ok: true })
+  const d3 = (await rq('key.ds')).keys[0]
+  assert.ok(d3.nghiDen === null && d3.maLoi === null, `đối chứng: thử mới ĐẠT không gỡ nghỉ: ${JSON.stringify(d3)}`)
+})
+
+test('VỪA (Antigravity, PR #17 lần 7): «Thử key» nhận 200 mà thân đứt giữa chừng → không có kết quả (khong_ket_noi), KHÔNG ghi «đã xác thực»; đối chứng thân trọn vẹn → đạt', async () => {
+  let dut = true
+  const M = await mayGia((_q, r) => {
+    if (!dut) return traJson(r, 200, { data: [] })
+    r.writeHead(200, { 'content-type': 'application/json', 'content-length': '1000' })
+    r.write('{"data":[')
+    setTimeout(() => r.destroy(), 20)
+  })
+  const { rq } = await dungWorker(hostMoi(), { baseThu: { groq: M.url }, dichThem: [M.url] })
+  const { id } = await themGroq(rq)
+  assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'khong_ket_noi' }, 'thân đứt giữa chừng vẫn coi là ĐẠT')
+  assert.equal((await rq('key.ds')).keys[0].daKiem, false, 'thân đứt mà vẫn ghi «đã xác thực»')
+  dut = false
+  assert.deepEqual(await rq('key.thu', { id }), { ok: true })
+  assert.equal((await rq('key.ds')).keys[0].daKiem, true)
+})
+
+test('VỪA (Antigravity, PR #17 lần 7): «Thử key» đang chờ thì cổng khởi động lại (đổi cổng trong Cài đặt) → kết quả cũ KHÔNG áp (luot_het, không «đã xác thực»); đối chứng không khởi động lại thì áp', async () => {
+  for (const doi of [false, true]) {
+    const G = await mayDieuKhien((l) => (l === 0 ? { giu: 'tieuDe', st: 200 } : 'ok'))
+    let orca: any
+    let cho: Promise<void> = Promise.resolve()
+    const w = await mountWorker(
+      { default: (o: any) => void ((orca = o), (cho = kichHoatKeyApi(o, { cong: 0, ghiCred: async () => true, baseThu: { groq: G.url }, dichThem: [G.url] }))), deactivate: tatKeyApi } as any,
+      { host: hostMoi() }
+    )
+    await cho
+    const rq = (t: string, i?: unknown) => (w.request as any)(t, i, KP)
+    const { id } = await themGroq(rq)
+    const p = rq('key.thu', { id })
+    await coHan(G.giu.vao, 'lượt thử không tới máy giả')
+    if (doi) {
+      const cu = congHienTai()
+      await orca.settings.set('congKeyApi', 3200)
+      for (let i = 0; i < 100 && (congHienTai() === cu || !congHienTai()?.diaChi); i++) await ngu(20)
+      assert.ok(congHienTai() !== cu, 'phép thử suông: cổng không khởi động lại')
+    }
+    G.giu.tha!()
+    assert.deepEqual(await coHan(p, 'lượt thử không xong'), doi ? { ok: false, ma: 'luot_het' } : { ok: true }, doi ? 'kết quả gửi từ cổng cũ được áp lên cổng mới' : 'đối chứng không áp')
+    assert.equal((await rq('key.ds')).keys[0].daKiem, !doi)
+    await tatKeyApi()
+    await donDep()
+  }
+})
+
+test('VỪA (Antigravity, PR #17 lần 7): đổi giới hạn ngày hay xác nhận nơi nhận khi «Thử key» đang chờ → thế hệ mới, kết quả cũ không áp (luot_het); đối chứng không đổi thì áp', async () => {
+  for (const doi of [false, 'gioiHan', 'noiNhan'] as const) {
+    const G = await mayDieuKhien((l) => (l === 0 ? { giu: 'tieuDe', st: 200 } : 'ok'))
+    const { rq } = await dungWorker(hostMoi(), { baseThu: { groq: G.url }, dichThem: [G.url] })
+    const { id } = await themGroq(rq)
+    const p = rq('key.thu', { id })
+    await coHan(G.giu.vao, 'lượt thử không tới máy giả')
+    if (doi === 'gioiHan') assert.equal((await rq('key.gioiHan', { id, gioiHanNgay: 10 })).ok, true)
+    // Xác nhận nơi nhận cho đúng key này (key đã có nơi nhận nên kho bỏ qua, nhưng lệnh vẫn là một lần đổi trạng thái của key).
+    if (doi === 'noiNhan') assert.equal((await rq('key.xacNhanNoiNhan', { nha: 'groq', noiNhan: 'https://api.groq.com', ids: [id] })).ok, true)
+    G.giu.tha!()
+    assert.deepEqual(await coHan(p, 'lượt thử không xong'), doi ? { ok: false, ma: 'luot_het' } : { ok: true }, `${doi}`)
+    assert.equal((await rq('key.ds')).keys[0].daKiem, !doi)
+    await tatKeyApi()
+    await donDep()
+  }
+})
+
+test('NHẸ (phản biện PR #17 lần 7): «Thử key» phân loại theo CÙNG thứ tự với cổng — 401 kèm lời «insufficient balance» là cần nạp tiền (nha_402), không phải key sai; đối chứng 401 thường → key_hong', async () => {
+  let than: unknown = { error: { message: 'Insufficient balance, please top up' } }
+  const M = await mayGia((_q, r) => traJson(r, 401, than))
+  const { rq } = await dungWorker(hostMoi(), { baseThu: { groq: M.url }, dichThem: [M.url] })
+  const { id } = await themGroq(rq)
+  assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'nha_402' })
+  than = { error: 'x' }
+  assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'key_hong' })
 })

@@ -5,6 +5,18 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 20/12/2026 ~22:00 — PR #17 lần 7: sửa gộp Codex lần 6 + Antigravity + Duet (task_c2cc7beb8722)
+Viết 20/12/2026 ~22:00. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review, phản biện Opus chỉ đọc.
+- Lời giao `%LOCALAPPDATA%/thuy-coi/giao-viec/sua-pr17-lan7-gop.md`; đầu vào `kq-codex-xac-nhan-hep-6-pr17.md`, `goi-y-ngoai/kq-antigravity-key-api.md`, `goi-y-ngoai/kq-duet-key-api.md`, tin Thủy Còi (Duet lượt cuối: 1 VỪA + 2 NHẸ).
+- Sửa theo LOẠI (docs/PHUONG-AN-NOI-NHAN-KEY.md §10 mục 4): hình dạng lệnh kiểm lúc chạy (`xu(..., hinh)`, `lenh_sai`); `doiTrangThai(ids, f)` cho tắt/bật/xóa/giới hạn ngày/xác nhận nơi nhận (phép kiểm tĩnh); một điều kiện `lyDoHet` (có so đối tượng cổng); «Thử key» chụp và bắt đầu gửi trong cùng lượt hàng đợi; cổng đánh số lần gửi (`moc`, `tuChoiSo`, `moiHon`) để thử đạt cũ không xóa lần từ chối mới hơn; đọc trọn thân mới xét; phân loại từ chối cùng hàm với cổng (`nha_chan` cho 403/400 chưa rõ); bảng gắn id vào kết quả bước 3, `tai()` đánh số; `hanGio` cho mọi `this.secrets.*` (phép kiểm tĩnh).
+- Đã thử rồi bỏ: cho lượt cổng thành công cũ KHÔNG đếm lại bậc sau lần từ chối mới hơn — trái thiết kế `vua_duoc` (PR #9), làm trượt 2 phép thử mô hình ở nghi-loi-key.test.ts; hoàn lại.
+- Ca cố ý sai: neo lại 17 ca (xh-9j, lb-14, p11-5, p11-7, nn-38, nn-55..57, nn-70, nn-72, nn-76..81, nn-84); thêm nn-85..88, nn-90..98.
+- Lỗi gặp: sửa tệp bằng Python trên Windows ghi CRLF — phép kiểm LF có sẵn đã bắt (không cần chặn thêm); từ nay ghi với `newline=''`.
+- security-review (tác tử Opus chỉ đọc): không lỗ hổng đạt ngưỡng 8/10. Phản biện Opus chỉ đọc: SỬA, 0 NẶNG/VỪA, 9 NHẸ — đã sửa hết: câu `luot_het` nêu đủ lý do; `CAU_NHA_CHAN` bỏ «vẫn bật»; thử đạt cũ trả `vua_bi_tu_choi` (không nói ĐẠT); `key.xacNhanNoiNhan` có hình dạng (trường tùy chọn `tuyChon`) + phép kiểm tĩnh «xu có doiTrangThai phải có hình dạng»; phân loại cùng thứ tự với cổng (402 trước); `doiToken` lỗi ghi thì xóa token ghi muộn; phép thử khóa nút «Thử key»; chú thích. Ca nn-99..103.
+- Phép kiểm tĩnh «kho.* chỉ trong doiTrangThai» từng HỞ (nn-98: đếm cộng dồn ngoặc của `xu(` bao ngoài) — đã sửa và thêm ca tự kiểm dạng đó.
+- Chạy nhanh qua cho_may (bản sao tạm, 11 tệp thử key-api): 395/395; tsc sạch 22/24/26; ca cố ý sai đã chạy trên máy: 27 + 12 TRƯỢT đúng. Lưu ý: phép thử bảng KHÔNG gọi `settled()`/`rerender()` khi còn yêu cầu treo (treo cả lượt chạy; đã gặp ở lần này).
+- Còn lại: CI xanh đúng SHA; Duet/Codex xác nhận hẹp; không gộp PR.
+
 ## BÀN GIAO 20/12/2026 ~19:30 — PR #17: CẮT PHẠM VI sau xác nhận hẹp Codex lần 5 (task_e42d71fee87e)
 Viết 20/12/2026 ~19:30. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review, phản biện Opus chỉ đọc.
 - Lời giao: Thủy Còi theo anh Dũng — cắt phạm vi, không vá tiếp. Báo cáo Codex: `%LOCALAPPDATA%/thuy-coi/giao-viec/kq-codex-xac-nhan-hep-5-pr17.md` (1 NẶNG, 3 VỪA, 2 NHẸ).

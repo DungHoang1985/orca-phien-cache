@@ -343,3 +343,75 @@ test('xác nhận hẹp PR #8 (phản biện): worker áp xác nhận vào danh 
   const ham = /const apXacNhan = async[\s\S]*?\n  \}\n/.exec(w)?.[0] ?? ''
   assert.ok(ham.includes('nhaKhacLoi = loi') && ham.includes('datNhaKhac('), 'apXacNhan phải đặt nhaKhacLoi và là nơi gọi datNhaKhac')
 })
+
+/** Mọi lời gọi kho bí mật của kho key (`this.secrets.get/set/delete`) có hạn giờ `hanGio` (Antigravity, PR #17 lần 7: `doiToken`
+ *  từng gọi `secrets.set` không hạn giờ trong khóa ghi — kho treo là khóa cả worker; lần hai cùng loại sau PR #9). */
+export function goiBiMatKhongHan(nguon: string): string[] {
+  const s = boChuThich(nguon)
+  return [...s.matchAll(/this\.secrets\.(?:get|set|delete)\(/g)].filter((m) => !s.slice(Math.max(0, m.index! - 7), m.index).endsWith('hanGio(')).map((m) => s.slice(m.index!, m.index! + 40))
+}
+test('kho bí mật: mọi this.secrets.get/set/delete trong kho-key.ts bọc hanGio (ca cố ý sai: bản thiếu hạn giờ bị bắt)', () => {
+  assert.deepEqual(goiBiMatKhongHan(docTep(path.join(KEY, 'kho-key.ts'))), [])
+  assert.equal(goiBiMatKhongHan('await this.secrets.set(BM_TOKEN, t)').length, 1, 'phép kiểm không bắt được lời gọi thiếu hạn giờ')
+  assert.equal(goiBiMatKhongHan('await hanGio(this.secrets.set(BM_TOKEN, t))').length, 0)
+})
+
+/** Lệnh đổi dữ liệu của key đã có (`kho.xoa`, `kho.bat`, `kho.gioiHan`, `kho.xacNhanNoiNhan`) chỉ gọi bên trong
+ *  `doiTrangThai(...)` của worker (PR #17 lần 7: đổi giới hạn / ghim từng không tăng thế hệ). */
+export function doiKhoNgoaiHang(nguon: string): string[] {
+  const s = boChuThich(nguon)
+  return [...s.matchAll(/\bkho\.(xoa|bat|gioiHan|xacNhanNoiNhan)\(/g)]
+    .filter((m) => {
+      const truoc = s.slice(0, m.index)
+      const i = truoc.lastIndexOf('doiTrangThai(')
+      // Trong cùng lời gọi: từ `doiTrangThai(` tới chỗ gọi kho, ngoặc tròn chưa đóng hết.
+      if (i < 0) return true
+      // Ngoặc của CHÍNH lời gọi `doiTrangThai(` đã đóng trước chỗ gọi kho → ở ngoài (không cộng dồn ngoặc mở của lời gọi bao
+      // ngoài như `xu(`: ca nn-98 từng HỞ vì vậy).
+      let sau = 0
+      for (const c of truoc.slice(i + 'doiTrangThai'.length)) {
+        sau += c === '(' ? 1 : c === ')' ? -1 : 0
+        if (sau === 0) return true
+      }
+      return false
+    })
+    .map((m) => m[0])
+}
+test('worker: kho.xoa/bat/gioiHan/xacNhanNoiNhan chỉ gọi trong doiTrangThai (ca cố ý sai: gọi thẳng bị bắt)', () => {
+  assert.deepEqual(doiKhoNgoaiHang(docTep(path.join(KEY, 'worker-key.ts'))), [])
+  assert.deepEqual(doiKhoNgoaiHang('const kq = await kho.gioiHan(id, n)'), ['kho.gioiHan('])
+  assert.deepEqual(doiKhoNgoaiHang('await doiTrangThai(id, () => kho.bat(id, b))\nawait kho.xoa(id)'), ['kho.xoa('])
+  assert.deepEqual(doiKhoNgoaiHang('await doiTrangThai(id, async () => {\n const r = await kho.xoa(id)\n})'), [])
+  // Lời gọi doiTrangThai khác đã đóng, chỗ gọi kho nằm trong một lời gọi bao ngoài còn mở (dạng ca nn-98): phải bị bắt.
+  assert.deepEqual(doiKhoNgoaiHang("xu('a', async () => { await doiTrangThai(id, () => kho.bat(id, b)) })\nxu('b', async () => { await f(ids, () => kho.xacNhanNoiNhan(i)) })"), ['kho.xacNhanNoiNhan('])
+})
+
+/** Lệnh của bảng (`xu('ten', ...)`) có gọi `doiTrangThai` (đổi trạng thái key) mà không khai báo hình dạng (đối số thứ ba của
+ *  `xu`): phản biện PR #17 lần 7 — «một hình dạng lệnh» phải phủ MỌI lệnh đổi trạng thái key. */
+export function lenhDoiKhongHinh(nguon: string): string[] {
+  const s = boChuThich(nguon)
+  const ra: string[] = []
+  for (const m of s.matchAll(/\bxu\(\s*'([^']+)'/g)) {
+    // Tìm ngoặc đóng của lời gọi xu(...), đếm đối số cấp một.
+    let sau = 0
+    let doiSo = 1
+    let j = m.index! + m[0].indexOf('(')
+    for (; j < s.length; j++) {
+      const c = s[j]
+      if (c === '(' || c === '{' || c === '[') sau++
+      else if (c === ')' || c === '}' || c === ']') {
+        sau--
+        if (sau === 0) break
+      } else if (c === ',' && sau === 1) doiSo++
+    }
+    const than = s.slice(m.index!, j)
+    if (/\bdoiTrangThai\(/.test(than) && doiSo < 3) ra.push(m[1])
+  }
+  return ra
+}
+test('worker: mọi lệnh xu có doiTrangThai đều khai báo hình dạng (ca cố ý sai: thiếu hình dạng bị bắt)', () => {
+  assert.deepEqual(lenhDoiKhongHinh(docTep(path.join(KEY, 'worker-key.ts'))), [])
+  assert.deepEqual(lenhDoiKhongHinh("xu('key.a', async (i) => { await doiTrangThai(i.id, () => f(i, { x: 1 })) })"), ['key.a'])
+  assert.deepEqual(lenhDoiKhongHinh("xu('key.a', async (i) => { await doiTrangThai(i.id, () => f(i)) }, { id: laId })"), [])
+  assert.deepEqual(lenhDoiKhongHinh("xu('key.b', async () => ({ ok: true }))"), [])
+})

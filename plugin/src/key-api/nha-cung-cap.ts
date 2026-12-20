@@ -38,8 +38,6 @@ export type Nha = {
    *  Đo 18/12/2026 bằng key bịa và không key: OpenRouter /models 200 cả hai (không dùng được), /key 401;
    *  NVIDIA /models 200 cả hai; Groq, Mistral /models 401; Cerebras 401/403; Google 400/404. */
   diemThu: string | null
-  /** Nhà trả 400 (không phải 401) khi key sai: Google («API key not valid», đo 18/12/2026). */
-  ma400LaKeyHong?: boolean
   /** Ghi chú hiện trên bảng (vd. không còn gói miễn phí). */
   ghiChu?: string
   /** Nhà anh tự nhập (không viết cứng trong mã). */
@@ -67,8 +65,8 @@ export const NHA: Record<IdNhaCo, Nha> = {
     linkKey: 'https://aistudio.google.com/apikey',
     trungGian: false,
     ngayPacific: true,
-    diemThu: '/models',
-    ma400LaKeyHong: true
+    // Key sai: 400 «API key not valid» (đo 18/12/2026) — «Thử key» nhận ra qua lời của nhà, cùng hàm với cổng (loi.ts).
+    diemThu: '/models'
   },
   groq: { id: 'groq', ten: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', linkKey: 'https://console.groq.com/keys', trungGian: false, diemThu: '/models' },
   nvidia: {

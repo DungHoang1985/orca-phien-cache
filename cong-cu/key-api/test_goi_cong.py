@@ -413,8 +413,9 @@ class TestInTiengViet(unittest.TestCase):
         self.assertEqual(b.getvalue().decode('utf-8'), 'Dùng: «Đường nội bộ»')
 
     def test_chay_voi_co_I_qua_ong_in_huong_dan_khong_chet(self):
+        # `creationflags` (không mở cửa sổ console) chỉ có trên Windows: nơi khác ValueError (kiểm mù Duet lượt cuối, NHẸ).
         # Ống (pipe) dưới `-I`: Python dùng mã trang của hệ (cp1252 trên máy CI Windows), không đọc PYTHONIOENCODING.
-        r = subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'goi_cong.py'), '--help'], capture_output=True, timeout=60, creationflags=0x08000000)
+        r = subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'goi_cong.py'), '--help'], capture_output=True, timeout=60, **({'creationflags': 0x08000000} if sys.platform == 'win32' else {}))
         self.assertEqual(r.returncode, 2, r.stderr.decode('utf-8', 'replace')[-300:])
         self.assertIn('Dùng: goi_cong.py', r.stdout.decode('utf-8'))
         self.assertNotIn(b'UnicodeEncodeError', r.stderr)

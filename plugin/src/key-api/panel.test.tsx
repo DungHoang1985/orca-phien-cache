@@ -1,5 +1,5 @@
 // Phép thử bảng «Key API» (THIET-KE.md §5.2, §7, §8.2). Dữ liệu tự dựng qua `requests`, key giả.
-import { read, storage } from 'orca'
+import { read, set, storage } from 'orca'
 import { afterEach, assert, mockHost, mount, test, type TestPanel } from 'orca/testing'
 import { apBlocklist, trangThaiLocRong, type TrangThaiLoc } from './km-loc'
 import * as panelModule from './panel'
@@ -1183,7 +1183,7 @@ test('VỪA (cắt phạm vi lần 5): «Kiểm và lưu» gặp 401 (kể cả 
   assert.ok(cho.chu.includes('đợi 1–2 phút rồi bấm «Thử key»') && cho.chu.includes('«Xóa key»') && cho.xong, cho.chu)
   assert.equal(cho.chu.includes('tự kiểm lại'), false)
   const het = panelModule.cauKiemVaLuu(them, { ok: false, ma: 'luot_het' }, 'Google')
-  assert.ok(het.chu.startsWith('Đã lưu. Key vừa được tạm tắt'), het.chu)
+  assert.ok(het.chu.startsWith('Đã lưu. Key hay cổng nội bộ vừa đổi trong lúc đang thử (tạm tắt, bật lại, xóa, đổi giới hạn, xác nhận nơi nhận, khởi động lại cổng)'), het.chu)
 })
 
 test('NHẸ (xác nhận hẹp lần 4): kết quả «Thử key» của lượt CŨ về sau lượt mới → không ghi đè nhãn của lượt mới', async () => {
@@ -1278,4 +1278,53 @@ test('VỪA: đang lưu và kiểm (yêu cầu kiểm còn treo) mà gõ key m�
   const s = JSON.stringify(panel.tree())
   assert.equal(s.includes('Đang lưu và kiểm'), false, 'câu chờ của lượt cũ còn sau khi xong')
   assert.ok(s.includes('Key bạn bấm «Kiểm và lưu» trước đó:'), 'kết quả lượt cũ bị mất')
+})
+
+test('NHẸ (kiểm mù Duet): hai lượt tải chồng nhau, lượt gửi TRƯỚC về SAU → bảng giữ danh sách của lượt gửi sau (key vừa xóa không hiện lại)', async () => {
+  let lan = 0
+  let thaCu: (() => void) | null = null
+  panel = await mount(panelModule, {
+    host: host({
+      'key.ds': () => {
+        const n = lan++
+        // Lượt 1 (gửi trước) còn thấy key cũ và về muộn; lượt 0 và lượt 2 thấy danh sách đã xóa key.
+        if (n === 1) return new Promise((r) => (thaCu = () => r({ khoa: null, keys: [DONG({ daKiem: true })] })))
+        return { khoa: null, keys: [] }
+      },
+      'chuoi.ds': { models: [], chuoi: {}, nha: [NHA_BANG('groq', 'Groq')] }
+    })
+  })
+  await panel.settled()
+  void panel.post('keyApi.doi', { luc: 1 })
+  for (let i = 0; i < 100 && !thaCu; i++) await new Promise((r) => setTimeout(r, 5))
+  assert.ok(thaCu, 'phép thử suông: lượt tải thứ hai không gọi key.ds')
+  void panel.post('keyApi.doi', { luc: 2 })
+  for (let i = 0; i < 100 && lan < 3; i++) await new Promise((r) => setTimeout(r, 5))
+  await new Promise((r) => setTimeout(r, 20))
+  assert.equal(read(panelModule.keysAtom)?.keys.length, 0, 'phép thử suông: lượt gửi sau chưa vẽ')
+  thaCu!()
+  await new Promise((r) => setTimeout(r, 30))
+  assert.equal(read(panelModule.keysAtom)?.keys.length, 0, 'danh sách của lượt tải cũ (về muộn) đè danh sách mới: key vừa xóa hiện lại')
+})
+
+test('NHẸ (gợi ý Duet): đang thử key thì nút «Thử key» của key đó bị khóa (không gửi lặp); thử xong thì mở lại', async () => {
+  let soGoi = 0
+  panel = await mount(panelModule, {
+    host: host({
+      'key.ds': { khoa: null, keys: [DONG({ daKiem: true }), DONG({ id: 'b', nhan: 'groq 2', che: '…efgh', daKiem: true })] },
+      'chuoi.ds': { models: [], chuoi: {}, nha: [NHA_BANG('groq', 'Groq')] },
+      'key.thu': () => (soGoi++, { ok: true })
+    })
+  })
+  await panel.select({ type: 'Tabs' }, 'key')
+  const nut = () => panel!.findAll({ type: 'Button', text: 'Thử key' }).map((b) => b.props.disabled === true)
+  assert.deepEqual(nut(), [false, false], 'phép thử suông: nút «Thử key» khóa sẵn')
+  // Trạng thái «đang thử» của key a (đúng như thuKey đặt lúc gửi; settled() không dùng được khi key.thu còn treo).
+  set(panelModule.thuKq, { a: { ok: false, chu: 'đang thử…', dang: true } })
+  await panel.rerender()
+  assert.deepEqual(nut(), [true, false], 'đang thử mà nút «Thử key» của key đó vẫn bấm được (hay khóa nhầm key khác)')
+  await panelModule.thuKey('a')
+  await panel.settled()
+  assert.deepEqual(nut(), [false, false], 'thử xong mà nút vẫn khóa')
+  assert.equal(soGoi, 1)
 })

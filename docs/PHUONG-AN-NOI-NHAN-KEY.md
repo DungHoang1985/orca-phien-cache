@@ -221,3 +221,22 @@ dưới đây.)*
 | Không đường tắt | `key.ds` chỉ đọc «đã xác thực» từ kho (`kiemDat`), không suy hay ghi từ cờ `daDuoc` trong bộ nhớ của cổng. Không đường nào tự xóa / tự tắt key (mục 3). Cổng lọc trạng thái của key đã xóa khi lưu (`xuat`): lượt còn bay về sau không dựng lại mục đó. |
 | Cổng | Phản hồi của nhà gây trạng thái RIÊNG của key (nghỉ vì bị từ chối 401/402/403 hay cấm model, «lỗi gần nhất», quên chuỗi lỗi khi gọi được) chỉ áp khi `phienConDung` còn đúng NGAY LÚC ÁP (phản biện Opus lần 5); `phienConDung` cũng sai khi key đang đổi trạng thái (`dangDoi`). Ngoài điểm áp, có chủ ý: hạn mức là sự thật phía nhà (429, 5xx, nghỉ theo nhóm/dự án, đếm 429, hạn mức đọc từ tiêu đề) — bỏ thì cổng dồn gọi vào nhà; và cờ `daDuoc` (cổng đã thấy một lượt hoàn tất hợp lệ), không hiện, không ai được suy «đã xác thực» từ nó (ca cố ý sai nn-63, nn-64). |
 | Bảng | Nhãn «Thử key» theo lượt bấm của từng id: kết quả của lượt cũ về sau không ghi đè nhãn của lượt mới. |
+
+**4. Lần 7 (xác nhận hẹp Codex lần 6, lỗ hổng Antigravity, kiểm mù Duet lượt cuối; Thủy Còi theo anh Dũng, 20/12/2026).** Sửa theo
+LOẠI lỗi, không theo ca:
+
+| Loại | Một chỗ duy nhất | Thay cho |
+|---|---|---|
+| Hình dạng lệnh | `xu(ten, fn, hinh)` kiểm lúc chạy: lệnh đổi trạng thái key (`key.xoa {id}`, `key.bat {id,bat}`, `key.thu {id}`, `key.gioiHan {id,gioiHanNgay}`, `key.xacNhanNoiNhan {nha,noiNhan,urlNhan?,ids}`) nhận ĐÚNG các trường khai báo; phép kiểm tĩnh: mọi `xu` có `doiTrangThai` phải khai báo hình dạng; thừa (`tuDong`, `theHe`, `chacSai`…) hay thiếu → `lenh_sai`, không làm gì | Kiểu TypeScript (không có lúc chạy): lệnh tự xin xóa cũ `{ id, tuDong, theHe }` từng xóa key đã kiểm đạt (Codex lần 6, NẶNG) |
+| Đổi trạng thái key | `doiTrangThai(ids, f)` cho tắt, bật, xóa, giới hạn ngày, xác nhận nơi nhận (nhiều id: xếp hàng mọi id đồng bộ, không khóa chéo); phép kiểm tĩnh: `kho.xoa/bat/gioiHan/xacNhanNoiNhan` chỉ gọi trong đó | Giới hạn ngày và xác nhận nơi nhận đổi key mà không tăng thế hệ (Antigravity) |
+| Ảnh chụp còn đúng | `lyDoHet(id, phien)`: phiên plugin, thế hệ, đang đổi, key còn, không chờ xóa, VÀ cùng đối tượng cổng (`phien.cong`); dùng ngay trước khi «Thử key» gửi, trong `apKetQua`, và qua `phienConDung` của cổng | Ba bản điều kiện chép tay; khởi động lại cổng (đổi cổng trong Cài đặt) từng để kết quả cũ áp lên cổng mới (Antigravity) |
+| Chụp và gửi | «Thử key» chụp phiên VÀ bắt đầu gửi trong CÙNG một lượt hàng đợi của key (phần đồng bộ tới lúc gọi `goiRa`) | Khe giữa lúc chụp và lúc gửi (Antigravity) |
+| Thứ tự kết quả | Cổng đánh số mọi lần gửi (`moc()`, lượt cổng và «Thử key»); lời từ chối cả key ghi số của nó (`tuChoiSo`); «Thử key» ĐẠT của lần gửi BẮT ĐẦU TRƯỚC lần bị từ chối gần nhất không xóa chuỗi lỗi (`moiHon`); lần thử đó trả `vua_bi_tu_choi` (bảng không nói «ĐẠT»); lượt cổng song song gọi được vẫn chỉ đếm lại bậc, giữ hạn (`vua_duoc`, thiết kế PR #9) | Thử đạt về chậm xóa lần 401 mới hơn, key dùng lại trước hạn (Duet lượt cuối, VỪA) |
+| Đọc thân | «Thử key» chỉ xét kết quả khi đọc TRỌN thân; đứt luồng / quá 4 MB → `khong_ket_noi`, không áp | Lỗi đọc thân rơi xuống nhánh ĐẠT (Antigravity) |
+| Phân loại từ chối | «Thử key» dùng CÙNG hàm và CÙNG thứ tự với cổng (`isPaymentRequiredError` rồi `isKeyAuthError`, loi.ts): cần thanh toán → `nha_402`; 401, hay 400/403 nhà nói rõ key sai → `key_hong` (câu chung); 403/400 khác → `nha_chan` (kiểm quyền/vùng trước khi xóa, không cho nghỉ). Bỏ `ma400LaKeyHong` | Mọi 403 và 400 Google đều «key sai, bấm Xóa key» (Codex lần 6, VỪA) |
+| Bảng | Kết quả bước 3 mang `id` của key vừa lưu; «Thử key» trên CHÍNH key đó tính lại câu bằng `cauKiemVaLuu`; lượt tải (`tai`) đánh số, lượt cũ về muộn bị bỏ; nút «Thử key» khóa khi đang thử (đã có) | Thử lại đạt mà bước 3 vẫn bảo «Xóa key» (Codex lần 6, VỪA); danh sách cũ đè mới (Duet) |
+| Kho bí mật | Mọi `this.secrets.*` trong kho-key.ts bọc `hanGio` (phép kiểm tĩnh); đổi token ghi lỗi/quá hạn thì xóa luôn token có thể đã ghi muộn (không còn token lệch với tệp cred) | `doiToken` ghi token không hạn giờ trong khóa ghi (Antigravity) |
+
+Không đổi: thế hệ chỉ trong bộ nhớ (Antigravity nêu «về 0 sau tải lại»): kết quả của phiên plugin trước bị chặn bởi so
+`phien.st` (đối tượng phiên mới), không phải bởi số thế hệ — phép thử «401 về MUỘN sau khi tải lại plugin» giữ điều này. Bậc
+nghỉ 401 lưu qua lần tải lại là chủ ý (cổng không dồn gọi vào key bị từ chối); «Thử key» đạt thì hết nghỉ.

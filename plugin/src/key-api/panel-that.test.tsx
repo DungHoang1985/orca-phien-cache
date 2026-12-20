@@ -3,6 +3,7 @@
 // 3 bước (bước 3 của DE-XUAT.md §6: chọn nhà → lấy key → dán, «Kiểm và lưu»), nhãn không bắt buộc, kết quả hiện ngay
 // cạnh nút, dòng key vừa lưu (che key) hiện ra, «Thử key» báo ĐẠT/LỖI kèm lý do, worker ghi log mã kết quả của lệnh.
 // Mặc định mọi nhà trỏ về một máy chủ giả trả 200 (không phép thử nào gửi key giả ra mạng thật khi «Kiểm và lưu»).
+import { read } from 'orca'
 import { afterEach, assert, mockHost, mount, mountWorker, test, type TestPanel, type TestWorker } from 'orca/testing'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -269,13 +270,32 @@ test('NHẸ 1: Google trả 400 khi key sai → «… từ chối key này», kh
   assert.equal(s.includes('Nhà cung cấp lỗi'), false)
 })
 
-test('bước 3: nhà trả 403 (có thể chặn vùng, key vẫn tốt) → GIỮ key, cùng câu «bị từ chối» như 401', async () => {
-  const A = await mayGia((_q, r) => traJson(r, 403, { error: 'forbidden' }))
-  const { w, p } = await dung({ baseThu: { groq: A.url }, dichThem: [A.url] })
+test('VỪA (xác nhận hẹp Codex lần 6): 403/400 mà nhà KHÔNG nói key sai (chặn vùng, thiếu quyền) → GIỮ key, vẫn bật, câu bảo kiểm quyền/vùng trước khi xóa, không câu «key sai… bấm «Xóa key»»; đối chứng 403 «invalid api key» → bị từ chối', async () => {
+  for (const [st, than, ten] of [
+    [403, { error: { message: 'User location is not supported for the API use.' } }, 'Groq'],
+    [400, { error: { message: 'User location is not supported for the API use.', status: 'FAILED_PRECONDITION' } }, 'Google AI Studio (Gemini)'],
+    [403, { error: 'forbidden' }, 'Groq']
+  ] as const) {
+    const A = await mayGia((_q, r) => traJson(r, st, than))
+    const nha = ten === 'Groq' ? 'groq' : 'google'
+    const { w, p } = await dung({ baseThu: { [nha]: A.url }, dichThem: [A.url] })
+    await danVaLuu(p, (nha === 'groq' ? 'gsk_' : 'AIza') + keyGia(), ten)
+    const s = chuCua(p)
+    assert.ok(s.includes(`Đã lưu, nhưng ${ten} chặn yêu cầu kiểm key.`) && s.includes('kiểm quyền của key và vùng của tài khoản'), `${st}: không hướng dẫn kiểm quyền/vùng: ${s.slice(0, 300)}`)
+    assert.equal(s.includes('key sai hoặc đã bị thu hồi'), false, `${st} chưa rõ mà bảng kết luận key sai, bảo xóa`)
+    assert.ok(!p.find({ type: 'Badge', text: 'Bị từ chối' }), `${st} chưa rõ mà khung key ghi «Bị từ chối»`)
+    const ds = (await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any
+    assert.ok(ds.keys.length === 1 && ds.keys[0].bat === true, `${st}: key bị xóa hay bị tắt`)
+    panel?.unmount()
+    panel = undefined
+    await tatKeyApi()
+    await donDep()
+  }
+  // Đối chứng: 403 mà nhà nói rõ key sai → cùng câu «bị từ chối» như 401 (cùng phân loại với cổng, loi.ts).
+  const B = await mayGia((_q, r) => traJson(r, 403, { error: { message: 'Invalid API key provided' } }))
+  const { p } = await dung({ baseThu: { groq: B.url }, dichThem: [B.url] })
   await danVaLuu(p, 'gsk_' + keyGia(), 'Groq')
-  assert.ok(chuCua(p).includes('Đã lưu, nhưng Groq từ chối key này. Key bị từ chối.'), 'không nói key bị từ chối')
-  const ds = (await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any
-  assert.equal(ds.keys.length, 1, '403 mà bảng đã xóa key (key tốt bị chặn vùng sẽ mất)')
+  assert.ok(chuCua(p).includes('Đã lưu, nhưng Groq từ chối key này. Key bị từ chối.'), '403 «invalid api key» không nói bị từ chối')
 })
 
 test('bước 3: key mới bị 401 → không xóa key nào: cả key vừa lưu lẫn key tốt cùng nhà đã có vẫn còn', async () => {
@@ -593,6 +613,38 @@ test('VỪA (cắt phạm vi lần 5): key Google vừa tạo trả 401 khi «Ki
   await p.settled()
   assert.ok(chuCua(p).includes('ĐẠT: key dùng được'))
   assert.equal(G.nhan.length, 2)
+  // Bước 3 không còn cảnh báo đỏ bảo xóa chính key vừa đạt (xác nhận hẹp Codex lần 6, VỪA).
+  const s = chuCua(p)
+  assert.equal(s.includes('từ chối key này'), false, 'thử lại ĐẠT mà bước 3 vẫn hiện «… từ chối key này»')
+  assert.equal(s.includes('key sai hoặc đã bị thu hồi'), false, 'thử lại ĐẠT mà bảng vẫn bảo xóa key')
+  assert.ok(s.includes('Dùng được. Đã lưu vào kho bí mật'), 'bước 3 không nói key đã dùng được')
+})
+
+test('VỪA (xác nhận hẹp Codex lần 6): kết quả bước 3 gắn với ĐÚNG key vừa lưu — thử key KHÁC (đạt) không xóa cảnh báo của key đang xem; thử lại chính key bị 401 vẫn giữ cảnh báo', async () => {
+  let traGoogle = 200
+  const { tc } = await haiMay(() => traGoogle)
+  const { w, p } = await dung(tc)
+  // Key A (Groq) tốt, lưu trước; key B (Google) 401 lúc «Kiểm và lưu».
+  await danVaLuu(p, 'gsk_' + keyGia(), 'Groq')
+  await p.press({ type: 'Button', text: 'Thêm key khác' })
+  traGoogle = 401
+  await danVaLuu(p, 'AIza' + keyGia(), 'Google AI Studio (Gemini)')
+  const kl = read(panelModule.ketQuaLuu)
+  assert.ok(kl?.tone === 'danger' && kl.chu.includes('từ chối key này'), `phép thử suông: bước 3 không có cảnh báo 401: ${JSON.stringify(kl)}`)
+  const ds = ((await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any).keys
+  const idA = ds.find((x: any) => x.nha === 'groq').id
+  const idB = ds.find((x: any) => x.nha === 'google').id
+  assert.equal(kl.id, idB)
+  await panelModule.thuKey(idA)
+  await p.settled()
+  assert.deepEqual(read(panelModule.ketQuaLuu), kl, 'thử key khác làm đổi / mất cảnh báo của key đang xem')
+  await panelModule.thuKey(idB)
+  await p.settled()
+  assert.equal(read(panelModule.ketQuaLuu)?.tone, 'danger', 'thử lại vẫn 401 mà cảnh báo mất')
+  traGoogle = 200
+  await panelModule.thuKey(idB)
+  await p.settled()
+  assert.equal(read(panelModule.ketQuaLuu)?.dungDuoc, true, 'thử lại ĐẠT mà bước 3 không đổi')
 })
 
 test('VỪA (cắt phạm vi lần 5): key Google 401 cả lần «Thử key» sau → cùng câu bị từ chối, không trạng thái «lần đầu»; key GIỮ lại để anh tự xóa', async () => {

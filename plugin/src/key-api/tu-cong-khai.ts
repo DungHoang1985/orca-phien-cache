@@ -41,7 +41,7 @@ const MA = [
   'tai_khoan_sai', 'tai_khoan_giong_key', 'nha_chua_xac_nhan', 'ten_nha_sai', 'url_sai', 'url_khong_https',
   'url_ten_mien_sai', 'url_khong_v1', 'link_sai', 'nha_trung', 'qua_nhieu_nha', 'nha_con_key', 'thu_khong_ho_tro',
   'ghim_hong', 'cho_xac_minh', 'cau_hinh_doc_loi', 'pb', 'can_xac_nhan_noi_nhan', 'tien_to_lech', 'daDuoc',
-  'noi_nhan_lech', 'noi_nhan_doi', 'chua_xac_nhan_noi_nhan', 'xac_nhan_bo_qua', 'nha_khong_co', 'thieu_tai_khoan', 'xac_nhan_ghi_loi', 'xac_nhan_mot_phan', 'luot_het'
+  'noi_nhan_lech', 'noi_nhan_doi', 'chua_xac_nhan_noi_nhan', 'xac_nhan_bo_qua', 'nha_khong_co', 'thieu_tai_khoan', 'xac_nhan_ghi_loi', 'xac_nhan_mot_phan', 'luot_het', 'nha_chan', 'lenh_sai', 'vua_bi_tu_choi'
 ]
 
 /** Tiền tố công khai, giống nhau ở mọi key của một nhà. */

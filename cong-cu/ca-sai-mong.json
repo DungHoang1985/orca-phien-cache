@@ -1089,7 +1089,7 @@
  ],
  "nn-76: worker tự tắt key sau 401": [
   "VỪA (cắt phạm vi lần 5): mọi 401 như nhau — key Google vừa tạo trả 401 ở giây 0, 59, 60, 61 đều «bị từ chối», không trạng thái «lần đầu»; 200 sau đó → đạt; không ai tự gửi lại, không xóa, không tắt key",
-  "NẶNG (xác nhận hẹp lần 5): 401 — kể cả về muộn sau một lần thử thành công hay sau khi tải lại plugin — KHÔNG xóa, KHÔNG tắt key; key.xoa không còn đường «tự xin» (trường thừa bị bỏ qua, chỉ nút của anh)"
+  "NẶNG (xác nhận hẹp lần 5): 401 — kể cả về muộn sau một lần thử thành công hay sau khi tải lại plugin — KHÔNG xóa, KHÔNG tắt key"
  ],
  "nn-77: key Google vừa tạo 401 có trạng thái «lần đầu» riêng": [
   "VỪA (cắt phạm vi lần 5): mọi 401 như nhau — key Google vừa tạo trả 401 ở giây 0, 59, 60, 61 đều «bị từ chối», không trạng thái «lần đầu»; 200 sau đó → đạt; không ai tự gửi lại, không xóa, không tắt key",
@@ -1115,5 +1115,63 @@
  ],
  "nn-84: «Thử key» gửi key dù lúc chụp còn lệnh đổi trạng thái chưa ghi": [
   "NHẸ (phản biện Opus lần 6): «Thử key» xếp hàng sau lệnh tắt đang ghi, rồi anh bấm «Xóa key» → lần thử KHÔNG gửi key (luot_het), máy nhận 0; key bị xóa"
+ ],
+ "nn-86: key.xoa không kiểm hình dạng lệnh": [
+  "NẶNG (xác nhận hẹp Codex lần 6): lệnh tự xin xóa của bản cũ { id, tuDong, theHe } — kể cả thế hệ trùng, sau tải lại plugin — bị từ chối lenh_sai, key đã kiểm ĐẠT còn nguyên; mọi lệnh đổi trạng thái chỉ nhận ĐÚNG hình dạng; đối chứng: bấm «Xóa key» → «Xác nhận xóa» vẫn xóa"
+ ],
+ "nn-87: «Thử key» đạt bắt đầu trước lần bị từ chối vẫn xóa nghỉ": [
+  "VỪA (kiểm mù Duet lượt cuối): «Thử key» ĐẠT về chậm, giữa chừng lượt cổng bị 401 → key VẪN nghỉ «bị từ chối» (lượt thử bắt đầu trước lần từ chối không xóa nó); đối chứng: thử bắt đầu SAU lần từ chối thì hết nghỉ"
+ ],
+ "nn-88: cổng không ghi số lần gửi bị từ chối": [
+  "VỪA (kiểm mù Duet lượt cuối): «Thử key» ĐẠT về chậm, giữa chừng lượt cổng bị 401 → key VẪN nghỉ «bị từ chối» (lượt thử bắt đầu trước lần từ chối không xóa nó); đối chứng: thử bắt đầu SAU lần từ chối thì hết nghỉ"
+ ],
+ "nn-90: «Thử key» đọc thân lỗi vẫn xét kết quả": [
+  "VỪA (Antigravity, PR #17 lần 7): «Thử key» nhận 200 mà thân đứt giữa chừng → không có kết quả (khong_ket_noi), KHÔNG ghi «đã xác thực»; đối chứng thân trọn vẹn → đạt"
+ ],
+ "nn-91: kết quả gửi từ cổng cũ áp lên cổng mới (bỏ so đối tượng cổng)": [
+  "VỪA (Antigravity, PR #17 lần 7): «Thử key» đang chờ thì cổng khởi động lại (đổi cổng trong Cài đặt) → kết quả cũ KHÔNG áp (luot_het, không «đã xác thực»); đối chứng không khởi động lại thì áp"
+ ],
+ "nn-92: «Thử key» coi mọi 403/400 là key bị từ chối": [
+  "VỪA (xác nhận hẹp Codex lần 6): 403/400 mà nhà KHÔNG nói key sai (chặn vùng, thiếu quyền) → GIỮ key, vẫn bật, câu bảo kiểm quyền/vùng trước khi xóa, không câu «key sai… bấm «Xóa key»»; đối chứng 403 «invalid api key» → bị từ chối"
+ ],
+ "nn-93: bảng không thay kết quả bước 3 sau «Thử key» của chính key đó": [
+  "VỪA (cắt phạm vi lần 5): key Google vừa tạo trả 401 khi «Kiểm và lưu» → GIỮ key, câu chung «đợi 1–2 phút rồi bấm «Thử key»»; bấm sau đó được 200 → ĐẠT",
+  "VỪA (xác nhận hẹp Codex lần 6): kết quả bước 3 gắn với ĐÚNG key vừa lưu — thử key KHÁC (đạt) không xóa cảnh báo của key đang xem; thử lại chính key bị 401 vẫn giữ cảnh báo"
+ ],
+ "nn-94: «Thử key» key khác ghi đè kết quả bước 3": [
+  "VỪA (xác nhận hẹp Codex lần 6): kết quả bước 3 gắn với ĐÚNG key vừa lưu — thử key KHÁC (đạt) không xóa cảnh báo của key đang xem; thử lại chính key bị 401 vẫn giữ cảnh báo"
+ ],
+ "nn-95: bảng nhận lượt tải cũ về muộn": [
+  "NHẸ (kiểm mù Duet): hai lượt tải chồng nhau, lượt gửi TRƯỚC về SAU → bảng giữ danh sách của lượt gửi sau (key vừa xóa không hiện lại)"
+ ],
+ "nn-96: đổi giới hạn ngày ngoài hàng đợi của key": [
+  "worker: kho.xoa/bat/gioiHan/xacNhanNoiNhan chỉ gọi trong doiTrangThai (ca cố ý sai: gọi thẳng bị bắt)",
+  "VỪA (Antigravity, PR #17 lần 7): đổi giới hạn ngày hay xác nhận nơi nhận khi «Thử key» đang chờ → thế hệ mới, kết quả cũ không áp (luot_het); đối chứng không đổi thì áp"
+ ],
+ "nn-97: đổi token gọi kho bí mật không hạn giờ": [
+  "kho bí mật: mọi this.secrets.get/set/delete trong kho-key.ts bọc hanGio (ca cố ý sai: bản thiếu hạn giờ bị bắt)"
+ ],
+ "nn-98: xác nhận nơi nhận ngoài hàng đợi của key": [
+  "worker: kho.xoa/bat/gioiHan/xacNhanNoiNhan chỉ gọi trong doiTrangThai (ca cố ý sai: gọi thẳng bị bắt)",
+  "VỪA (Antigravity, PR #17 lần 7): đổi giới hạn ngày hay xác nhận nơi nhận khi «Thử key» đang chờ → thế hệ mới, kết quả cũ không áp (luot_het); đối chứng không đổi thì áp"
+ ],
+ "nn-85: lệnh đổi trạng thái nhận trường thừa (hình dạng không xét trường lạ)": [
+  "NẶNG (xác nhận hẹp Codex lần 6): lệnh tự xin xóa của bản cũ { id, tuDong, theHe } — kể cả thế hệ trùng, sau tải lại plugin — bị từ chối lenh_sai, key đã kiểm ĐẠT còn nguyên; mọi lệnh đổi trạng thái chỉ nhận ĐÚNG hình dạng; đối chứng: bấm «Xóa key» → «Xác nhận xóa» vẫn xóa"
+ ],
+ "nn-99: nút «Thử key» không khóa khi đang thử": [
+  "NHẸ (gợi ý Duet): đang thử key thì nút «Thử key» của key đó bị khóa (không gửi lặp); thử xong thì mở lại"
+ ],
+ "nn-100: xác nhận nơi nhận không kiểm hình dạng lệnh": [
+  "NẶNG (xác nhận hẹp Codex lần 6): lệnh tự xin xóa của bản cũ { id, tuDong, theHe } — kể cả thế hệ trùng, sau tải lại plugin — bị từ chối lenh_sai, key đã kiểm ĐẠT còn nguyên; mọi lệnh đổi trạng thái chỉ nhận ĐÚNG hình dạng; đối chứng: bấm «Xóa key» → «Xác nhận xóa» vẫn xóa",
+  "worker: mọi lệnh xu có doiTrangThai đều khai báo hình dạng (ca cố ý sai: thiếu hình dạng bị bắt)"
+ ],
+ "nn-101: «Thử key» đạt cũ báo ĐẠT dù key vẫn nghỉ": [
+  "VỪA (kiểm mù Duet lượt cuối): «Thử key» ĐẠT về chậm, giữa chừng lượt cổng bị 401 → key VẪN nghỉ «bị từ chối» (lượt thử bắt đầu trước lần từ chối không xóa nó); đối chứng: thử bắt đầu SAU lần từ chối thì hết nghỉ"
+ ],
+ "nn-102: «Thử key» xét key sai trước cần thanh toán (khác cổng)": [
+  "NHẸ (phản biện PR #17 lần 7): «Thử key» phân loại theo CÙNG thứ tự với cổng — 401 kèm lời «insufficient balance» là cần nạp tiền (nha_402), không phải key sai; đối chứng 401 thường → key_hong"
+ ],
+ "nn-103: đổi token lỗi ghi không xóa token ghi muộn trong kho bí mật": [
+  "PR #17 lần 7 (phản biện): đổi token mà kho bí mật ghi lỗi (kể cả đã ghi rồi mới báo lỗi / quá hạn) → không còn token nào lệch: kho bí mật và tệp cred đều không có token"
  ]
 }

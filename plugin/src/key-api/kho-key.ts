@@ -403,8 +403,8 @@ export class KhoKey {
       await hanGio(this.secrets.set(BM_KEY(id), khoa))
     } catch {
       // Quá hạn mà sau đó vẫn ghi được: key mồ côi trong kho bí mật (không trong danh mục, không được dùng).
-      await this.secrets.delete(BM_KEY(id)).catch(() => {})
-      await this.secrets.delete(BM_GHIM(id)).catch(() => {})
+      await hanGio(this.secrets.delete(BM_KEY(id))).catch(() => {})
+      await hanGio(this.secrets.delete(BM_GHIM(id))).catch(() => {})
       return { ok: false, ma: 'luu_loi' }
     }
     // Vào bộ che TRƯỚC lần ghi danh mục: lần ghi được kiểm với cả key mới.
@@ -424,8 +424,8 @@ export class KhoKey {
       this.khoa.delete(id)
       this.ghim.delete(id)
       this.che.bo(khoa)
-      await this.secrets.delete(BM_KEY(id)).catch(() => {})
-      await this.secrets.delete(BM_GHIM(id)).catch(() => {})
+      await hanGio(this.secrets.delete(BM_KEY(id))).catch(() => {})
+      await hanGio(this.secrets.delete(BM_GHIM(id))).catch(() => {})
       return { ok: false, ma: e instanceof LoiGhi ? e.ma : 'luu_loi' }
     }
     return { ok: true, id }
@@ -603,7 +603,7 @@ export class KhoKey {
       await hanGio(this.secrets.set(BM_XN(idNha), url))
       return { ok: true }
     } catch {
-      await this.secrets.delete(BM_XN(idNha)).catch(() => {})
+      await hanGio(this.secrets.delete(BM_XN(idNha))).catch(() => {})
       return { ok: false, ma: 'luu_loi' }
     }
   }
@@ -647,8 +647,11 @@ export class KhoKey {
         if (!t) return { ok: false, ma: 'key_trung_du_lieu' }
         if (!(await this.ghiCred('ghi', t))) return { ok: false, ma: 'cred_loi' }
         try {
-          await this.secrets.set(BM_TOKEN, t)
+          // Có hạn giờ như mọi lời gọi kho bí mật trong khóa ghi: kho treo thì không khóa cả worker (Antigravity, PR #17 lần 7).
+          await hanGio(this.secrets.set(BM_TOKEN, t))
         } catch {
+          // Quá hạn mà kho bí mật ghi muộn: xóa luôn để không còn token nào lệch với tệp cred (cả hai nơi đều không có token).
+          await hanGio(this.secrets.delete(BM_TOKEN)).catch(() => {})
           await this.ghiCred('xoa').catch(() => false)
           if (theHe === this.theHe) this.tk = null
           return { ok: false, ma: 'luu_loi' }
@@ -676,7 +679,7 @@ export class KhoKey {
       this.tk = null
       let ok = true
       try {
-        await this.secrets.delete(BM_TOKEN)
+        await hanGio(this.secrets.delete(BM_TOKEN))
       } catch {
         ok = false
       }

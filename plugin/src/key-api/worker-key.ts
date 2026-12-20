@@ -13,6 +13,7 @@ import { lenhOpencode, MAU_OPENCODE } from './huong-dan'
 import { Cong, CAU_HINH_MAC_DINH, type CauHinhCong, type Chuoi } from './cong'
 import { taoGhiCred } from './cred'
 import { docThan, LoiGoiRa, taoGoiRa, type GoiRa, type TuyChonGoiRa } from './goi-ra'
+import { isKeyAuthError, isPaymentRequiredError } from './loi'
 import { giongBiMat, KhoKey, type GhiCred } from './kho-key'
 import { KhuyenMai, KM_DICH } from './khuyen-mai'
 import { MAU_TEN_MIEN } from './km-loc'
@@ -40,12 +41,25 @@ import {
   nhaCua,
   phieuGui,
   tachDich,
+  TOI_DA_ID_XAC_NHAN,
   TOI_DA_NHA_KHAC,
   type IdNha,
   type NhaKhacLuu
 } from './nha-cung-cap'
 
 export const PANEL_KEY = 'key-api'
+/** Hình dạng một lệnh của bảng: CHỈ các trường này, mỗi trường qua phép kiểm của nó; trường thừa hay thiếu trường bắt buộc →
+ *  `lenh_sai`. Trường tùy chọn: bọc `tuyChon(...)` (vắng được; có thì phải qua phép kiểm). */
+type KiemTruong = ((v: unknown) => boolean) & { tuyChon?: true }
+type Hinh = Record<string, KiemTruong>
+const tuyChon = (f: (v: unknown) => boolean): KiemTruong => Object.assign((v: unknown) => f(v), { tuyChon: true as const })
+export const dungHinh = (i: unknown, h: Hinh): boolean =>
+  !!i &&
+  typeof i === 'object' &&
+  !Array.isArray(i) &&
+  Object.keys(i).every((k) => Object.prototype.hasOwnProperty.call(h, k)) &&
+  Object.entries(h).every(([k, f]) => (Object.prototype.hasOwnProperty.call(i, k) ? f((i as Record<string, unknown>)[k]) : f.tuyChon === true))
+const laIdLenh = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length <= 64
 const KHOA_MODEL = 'keyApi.models'
 const KHOA_CHUOI = 'keyApi.chuoi'
 /** Dấu phiên bản chuỗi RỜI của định dạng lượt 1 (c3f9407): chỉ ĐỌC để nhận diện (không ghi nữa); lần ghi chuỗi hợp lệ kế
@@ -124,10 +138,12 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
    *  quả cũ được áp sau khi trạng thái đã đổi). */
   const theHe = new Map<string, number>()
   const theHeCua = (id: string) => theHe.get(id) ?? 0
-  type PhienGui = { st: The; theHe: number }
-  /** HÀNG ĐỢI THEO KEY (§10; xác nhận hẹp Codex lần 5, VỪA): mọi thay đổi trạng thái của một key (tắt, bật, xóa) và mọi lần
-   *  áp kết quả cho key đó chạy NỐI TIẾP. `dangDoi`: số thay đổi trạng thái đang chờ / đang ghi theo id — trong lúc đó không
-   *  chụp được phiên hợp lệ (cổng bỏ ứng viên; «Thử key» chờ ghi xong rồi mới chụp). */
+  /** Ảnh chụp lúc gửi: phiên plugin, thế hệ của key, và ĐỐI TƯỢNG cổng lúc đó (khởi động lại cổng — đổi cổng trong Cài đặt —
+   *  thì kết quả của lần gửi trước không được áp lên cổng mới; Antigravity, PR #17 lần 7). */
+  type PhienGui = { st: The; theHe: number; cong: Cong | null }
+  /** HÀNG ĐỢI THEO KEY (§10; xác nhận hẹp Codex lần 5, VỪA): mọi thay đổi trạng thái của một key (tắt, bật, xóa, giới hạn ngày,
+   *  xác nhận nơi nhận) và mọi lần áp kết quả cho key đó chạy NỐI TIẾP. `dangDoi`: số thay đổi trạng thái đang chờ / đang ghi
+   *  theo id — trong lúc đó không chụp được phiên hợp lệ (cổng bỏ ứng viên; «Thử key» chờ ghi xong rồi mới chụp). */
   const hangKey = new Map<string, Promise<void>>()
   const dangDoi = new Map<string, number>()
   const theoKey = <T>(id: string, f: () => Promise<T> | T): Promise<T> => {
@@ -142,25 +158,49 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     })
     return p
   }
-  /** Một thay đổi trạng thái của key: đánh dấu NGAY lúc nhận lệnh, tăng thế hệ trong hàng đợi, rồi ghi; gỡ dấu khi xong. */
-  const doiTrangThai = <T>(id: string, f: () => Promise<T>): Promise<T> => {
-    dangDoi.set(id, (dangDoi.get(id) ?? 0) + 1)
-    // Gỡ dấu NGAY TRONG việc đã xếp hàng (không phụ thuộc thứ tự chạy promise ngoài hàng; phản biện Opus lần 6, NHẸ).
-    return theoKey(id, async () => {
+  /** MỘT thay đổi trạng thái của một hay nhiều key — đường DUY NHẤT để lệnh của bảng đổi dữ liệu của key đã có (phép kiểm
+   *  tĩnh giữ luật: `kho.xoa`, `kho.bat`, `kho.gioiHan`, `kho.xacNhanNoiNhan` chỉ gọi bên trong). Đánh dấu `dangDoi` NGAY lúc
+   *  nhận lệnh; trong hàng đợi của TỪNG key: tăng thế hệ rồi giữ hàng tới khi `f` ghi xong; gỡ dấu trong chính việc đã xếp
+   *  hàng (phản biện Opus lần 6, NHẸ). Xếp hàng mọi id ĐỒNG BỘ trong một lượt nên hai lệnh nhiều id không khóa chéo nhau. */
+  const doiTrangThai = <T>(ids: string | readonly string[], f: () => Promise<T>): Promise<T> => {
+    const ds = [...new Set(typeof ids === 'string' ? [ids] : ids)]
+    let tha: () => void = () => {}
+    const xong = new Promise<void>((r) => (tha = r))
+    const vao = ds.map((id) => {
+      dangDoi.set(id, (dangDoi.get(id) ?? 0) + 1)
+      return new Promise<void>((daVao) => {
+        void theoKey(id, async () => {
+          try {
+            theHe.set(id, theHeCua(id) + 1)
+            daVao()
+            await xong
+          } finally {
+            const n = (dangDoi.get(id) ?? 1) - 1
+            if (n > 0) dangDoi.set(id, n)
+            else dangDoi.delete(id)
+          }
+        })
+      })
+    })
+    return (async () => {
       try {
-        theHe.set(id, theHeCua(id) + 1)
+        await Promise.all(vao)
         return await f()
       } finally {
-        const n = (dangDoi.get(id) ?? 1) - 1
-        if (n > 0) dangDoi.set(id, n)
-        else dangDoi.delete(id)
+        tha()
       }
-    })
+    })()
   }
   /** Chụp phiên ĐỒNG BỘ (cổng): đang đổi trạng thái thì trả phiên không bao giờ khớp (thế hệ -1). */
-  const phienGui = (id: string): PhienGui => ({ st, theHe: dangDoi.has(id) ? -1 : theHeCua(id) })
-  /** Chụp phiên cho «Thử key»: chờ mọi thay đổi trạng thái đã nhận của key ghi xong rồi mới chụp. */
-  const chupPhien = (id: string): Promise<PhienGui> => theoKey(id, () => phienGui(id))
+  const phienGui = (id: string): PhienGui => ({ st, theHe: dangDoi.has(id) ? -1 : theHeCua(id), cong: st.cong })
+  /** ĐIỀU KIỆN DUY NHẤT «ảnh chụp còn đúng» (PR #17 lần 7: một hàm cho mọi chỗ — ngay trước khi «Thử key» gửi, lúc áp kết quả
+   *  trong `apKetQua`, và cổng qua `phienConDung` trước khi gửi / lúc áp). null: còn đúng. */
+  const lyDoHet = (id: string, phien: PhienGui | undefined): 'da_tat' | 'luot_het' | null => {
+    if (!phien || the !== phien.st || !phien.st.dangChay || phien.st.song.signal.aborted) return 'da_tat'
+    const m = kho.ds().find((x) => x.id === id)
+    if (dangDoi.has(id) || theHeCua(id) !== phien.theHe || phien.cong !== st.cong || !m || m.choXoa) return 'luot_het'
+    return null
+  }
   /** Lần gửi thường đang chạy theo id: lời gọi trùng chỉ dùng chung khi CÙNG phiên và CÙNG thế hệ. */
   const dangThu = new Map<string, { phien: PhienGui; p: Promise<KqThu> }>()
   the = st
@@ -335,11 +375,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
         // Cổng chụp phiên lúc bắt đầu gửi; lượt gọi hoàn tất hợp lệ ghi «đã xác thực» QUA điểm áp duy nhất (§10).
         phienGui,
         // Ngay trước khi gửi: phiên còn chạy, thế hệ chưa đổi từ lúc chọn ứng viên, key còn, đang bật, không chờ xóa.
-        phienConDung: (id: string, phien?: unknown) => {
-          const p = phien as PhienGui | undefined
-          const m = kho.ds().find((x) => x.id === id)
-          return !!p && the === p.st && p.st.dangChay && !dangDoi.has(id) && theHeCua(id) === p.theHe && !!m && m.bat && !m.choXoa
-        },
+        // Cùng điều kiện `lyDoHet` với «Thử key», thêm «đang bật» (lệnh của bảng có thể thử key đang tắt; cổng thì không gửi).
+        phienConDung: (id: string, phien?: unknown) => lyDoHet(id, phien as PhienGui | undefined) === null && !!kho.ds().find((x) => x.id === id)?.bat,
         daXacThuc: (id: string, phien?: unknown) =>
           void apKetQua(id, phien as PhienGui, async () => {
             if (kho.ds().find((m) => m.id === id)?.kiemDat === false && (await kho.danhDauKiem(id).catch(() => false))) baoDoi()
@@ -421,9 +458,14 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
 
   /** Chỉ nhận từ panel `key-api`; lỗi chỉ thành mã (lần ghi bị KhoGhi từ chối: đúng mã của nó). Không lọc
    *  phản hồi: dữ liệu bảng lấy từ storage và bộ nhớ đã qua cửa vào (lọc ở đây từng làm mất `nganSach`). */
-  const xu = <I, O>(ten: string, fn: (input: I) => Promise<O>) =>
+  const xu = <I, O>(ten: string, fn: (input: I) => Promise<O>, hinh?: Hinh) =>
     orca.panels.handle(ten as any, async (input: unknown, ctx: { panel: { contributionId: string } }) => {
       if (ctx?.panel?.contributionId !== PANEL_KEY) throw new LoiQuyen()
+      // Lệnh đổi trạng thái key: ĐÚNG hình dạng khai báo, kiểm lúc chạy, trước mọi việc khác (xác nhận hẹp Codex lần 6, NẶNG).
+      if (hinh && !dungHinh(input, hinh)) {
+        log(`[key] ${ten} lenh_sai`)
+        return jsonThuan({ ok: false, ma: 'lenh_sai' })
+      }
       let ra: O
       try {
         await sanSang
@@ -493,38 +535,52 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   })
   // Xóa key: CHỈ khi anh bấm «Xóa key» trên bảng. Không đường nào tự xóa / tự tắt key theo phản hồi của nhà (§10, cắt phạm
   // vi sau xác nhận hẹp Codex lần 5: yêu cầu tự xóa theo 401 cũ từng xóa được key đã kiểm thành công).
-  xu('key.xoa', async (i: { id: string }) => {
-    const id = String(i.id)
-    // Thế hệ mới trong hàng đợi của key: kết quả của mọi lần gửi trước không được áp.
-    const kq = await doiTrangThai(id, async () => {
-      const r = await kho.xoa(id)
-      if (r.ok) st.cong?.boKey(id)
-      return r
-    })
-    baoDoi()
-    return kq
-  })
-  xu('key.gioiHan', async (i: { id: string; gioiHanNgay: number | null }) => {
-    const kq = await kho.gioiHan(String(i.id), i.gioiHanNgay ?? null)
-    baoDoi()
-    return kq
-  })
-  xu('key.bat', async (i: { id: string; bat: boolean }) => {
-    // Tắt hay bật: thế hệ mới trong hàng đợi của key (bật lại không làm sống kết quả của lần gửi trước khi tắt).
-    const ok = await doiTrangThai(String(i.id), () => kho.bat(String(i.id), i.bat === true))
-    baoDoi()
-    return ok ? { ok } : { ok, ma: 'khong_co' }
-  })
+  // Lệnh xóa chỉ ĐÚNG `{ id }` (kiểm lúc chạy ở `xu`): yêu cầu mang `tuDong`, `theHe` (đường tự xin của bản trước) hay bất kỳ
+  // trường thừa nào bị từ chối `lenh_sai`, key giữ nguyên (xác nhận hẹp Codex lần 6, NẶNG: worker từng bỏ qua trường thừa
+  // và xóa key vừa kiểm đạt).
+  xu(
+    'key.xoa',
+    async (i: { id: string }) => {
+      const id = i.id
+      // Thế hệ mới trong hàng đợi của key: kết quả của mọi lần gửi trước không được áp.
+      const kq = await doiTrangThai(id, async () => {
+        const r = await kho.xoa(id)
+        if (r.ok) st.cong?.boKey(id)
+        return r
+      })
+      baoDoi()
+      return kq
+    },
+    { id: laIdLenh }
+  )
+  xu(
+    'key.gioiHan',
+    async (i: { id: string; gioiHanNgay: number | null }) => {
+      // Đổi giới hạn ngày cũng là đổi trạng thái key: qua hàng đợi, tăng thế hệ (Antigravity, PR #17 lần 7).
+      const kq = await doiTrangThai(i.id, () => kho.gioiHan(i.id, i.gioiHanNgay))
+      baoDoi()
+      return kq
+    },
+    { id: laIdLenh, gioiHanNgay: (v) => v === null || typeof v === 'number' }
+  )
+  xu(
+    'key.bat',
+    async (i: { id: string; bat: boolean }) => {
+      // Tắt hay bật: thế hệ mới trong hàng đợi của key (bật lại không làm sống kết quả của lần gửi trước khi tắt).
+      const ok = await doiTrangThai(i.id, () => kho.bat(i.id, i.bat))
+      baoDoi()
+      return ok ? { ok } : { ok, ma: 'khong_co' }
+    },
+    { id: laIdLenh, bat: (v) => typeof v === 'boolean' }
+  )
   type KqThu = { ok: boolean; ma?: string }
   /** ĐIỂM ÁP DUY NHẤT của kết quả một lần gửi (§10): TRONG hàng đợi của key (sau mọi thay đổi trạng thái đã nhận), phiên
    *  plugin còn chạy và là phiên lúc gửi, thế hệ key chưa đổi, key còn và không chờ xóa — mới chạy `ap` (ghi đã kiểm, cho
    *  nghỉ / hết nghỉ). Sai thì không áp gì. Lần ghi trong `ap` cũng nằm trong hàng đợi: lệnh tắt tới sau phải chờ. */
   const apKetQua = (id: string, phien: PhienGui | undefined, ap: () => Promise<KqThu> | KqThu): Promise<KqThu> =>
     theoKey(id, () => {
-      if (!phien || the !== phien.st || !phien.st.dangChay || phien.st.song.signal.aborted) return { ok: false, ma: 'da_tat' }
-      const m = kho.ds().find((x) => x.id === id)
-      if (dangDoi.has(id) || theHeCua(id) !== phien.theHe || !m || m.choXoa) return { ok: false, ma: 'luot_het' }
-      return ap()
+      const het = lyDoHet(id, phien)
+      return het ? { ok: false, ma: het } : ap()
     })
   /** «Thử key» (và lượt kiểm sau «Kiểm và lưu»): MỘT lần gửi tới điểm kiểm của nhà; kết quả áp qua `apKetQua`. */
   const thuMot = async (id: string, phien: PhienGui): Promise<KqThu> => {
@@ -544,32 +600,57 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     const tat = () => ctl.abort()
     st.song.signal.addEventListener('abort', tat, { once: true })
     try {
-      if (st.song.signal.aborted) return { ok: false, ma: 'da_tat' }
+      // Xét lại ảnh chụp NGAY trước khi gửi, đồng bộ (cùng hàm với lúc áp): lệnh tắt / xóa chen vào giữa lúc chụp và lúc gửi thì
+      // KHÔNG gửi key (Antigravity, PR #17 lần 7).
+      const het = lyDoHet(id, phien)
+      if (het) return { ok: false, ma: het }
+      // Số thứ tự lần gửi của cổng hiện hành (cùng cổng với `phien.cong`): thử đạt về chậm không xóa lần bị từ chối mới hơn.
+      const so = st.cong?.moc()
       const r = await goiRa(pg.phieu.url, { phieu: pg.phieu, signal: ctl.signal })
-      // Đọc rồi bỏ thân (không trả cho bảng). Đọc bị HỦY (tắt plugin, quá giờ) → dừng, không áp gì.
+      // Đọc TRỌN thân rồi mới xét (không trả thân cho bảng). Đọc bị hủy (tắt plugin, quá giờ) hay lỗi giữa chừng (đứt luồng,
+      // quá 4 MB) → không có kết quả, không áp gì (Antigravity: lỗi đọc thân từng rơi xuống nhánh ĐẠT).
+      let than: Uint8Array
       try {
-        await docThan(r, 4 * 1024 * 1024)
+        than = await docThan(r, 4 * 1024 * 1024)
       } catch {
-        if (ctl.signal.aborted) return { ok: false, ma: st.song.signal.aborted ? 'da_tat' : 'khong_ket_noi' }
+        if (ctl.signal.aborted && st.song.signal.aborted) return { ok: false, ma: 'da_tat' }
+        return { ok: false, ma: 'khong_ket_noi' }
       }
+      // Phân loại lời từ chối bằng CÙNG hàm với cổng (loi.ts): 401, hay 400/403 mà nhà nói rõ key sai → «bị từ chối»; 403/400
+      // khác (thiếu quyền, chặn vùng, yêu cầu sai) → `nha_chan`, chưa đủ căn cứ để bảo xóa key (xác nhận hẹp Codex lần 6, VỪA).
+      const loi = r.ok ? null : { status: r.status, message: new TextDecoder().decode(than.subarray(0, 64 * 1024)).toLowerCase() }
+      // Thứ tự xét như `quyetDinhNghi` của cổng (loi.ts): cần thanh toán trước, rồi key sai.
+      const ma = !loi
+        ? null
+        : r.status === 402 || isPaymentRequiredError(loi)
+          ? 'nha_402'
+          : isKeyAuthError(loi)
+            ? 'key_hong'
+            : r.status === 403 || r.status === 400
+              ? 'nha_chan'
+              : r.status === 429
+                ? 'nha_429'
+                : r.status === 404 || r.status === 405
+                  ? 'thu_khong_ho_tro'
+                  : 'nha_5xx'
       const keyThu = { id, nha: k.nha, khoa: '', bat: true }
       return await apKetQua(id, phien, async (): Promise<KqThu> => {
-        // Bảng nói đúng tình trạng ngay sau «Thử key»: bị từ chối thì nghỉ, đạt thì hết nghỉ vì bị từ chối.
-        if (r.ok) {
-          st.cong?.ghiThuKey(keyThu, null)
+        // Bảng nói đúng tình trạng ngay sau «Thử key»: bị từ chối thì nghỉ, đạt thì hết nghỉ vì bị từ chối (trừ khi có lần bị
+        // từ chối BẮT ĐẦU SAU lần thử này: lời từ chối mới hơn giữ nguyên).
+        if (!ma) {
+          // Có lượt bắt đầu SAU lần thử này bị nhà từ chối: cổng vẫn nghỉ key; báo đúng, không nói «ĐẠT: key dùng được».
+          const daGo = st.cong ? st.cong.ghiThuKey(keyThu, null, so) : true
           await kho.danhDauKiem(id).catch(() => false)
           baoDoi()
-          return { ok: true }
+          return daGo ? { ok: true } : { ok: false, ma: 'vua_bi_tu_choi' }
         }
-        // MỌI 401 (kể cả key Google vừa tạo, có thể cần 1–2 phút để kích hoạt) như nhau: key «Bị từ chối», bảng nói cùng một
-        // câu; KHÔNG giữ trạng thái «lần đầu», KHÔNG tự xóa / tự tắt key — chỉ anh bấm «Xóa key» (§10, cắt phạm vi lần 5).
-        const keyHong = r.status === 401 || r.status === 403 || (r.status === 400 && nha?.ma400LaKeyHong === true)
-        // 404/405: nhà không có điểm kiểm đó: không kết luận key hỏng.
-        if (keyHong || r.status === 402) {
-          st.cong?.ghiThuKey(keyThu, keyHong ? 'key_hong' : 'nha_402')
+        // MỌI 401 như nhau: key «Bị từ chối», một câu; KHÔNG giữ trạng thái «lần đầu», KHÔNG tự xóa / tự tắt key — chỉ anh bấm
+        // «Xóa key» (§10, cắt phạm vi lần 5). `nha_chan` không cho nghỉ (lượt gọi thật tự phân loại theo model).
+        if (ma === 'key_hong' || ma === 'nha_402') {
+          st.cong?.ghiThuKey(keyThu, ma, so)
           baoDoi()
         }
-        return { ok: false, ma: keyHong ? 'key_hong' : r.status === 429 ? 'nha_429' : r.status === 402 ? 'nha_402' : r.status === 404 || r.status === 405 ? 'thu_khong_ho_tro' : 'nha_5xx' }
+        return { ok: false, ma }
       })
     } catch (e) {
       if (ctl.signal.aborted && st.song.signal.aborted) return { ok: false, ma: 'da_tat' }
@@ -579,33 +660,46 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       st.song.signal.removeEventListener('abort', tat)
     }
   }
-  xu('key.thu', async (i: { id: string }) => {
-    const id = String(i.id)
-    // Chụp phiên SAU khi mọi lệnh tắt / bật / xóa đã nhận của key ghi xong (hàng đợi theo key, §10).
-    const phien = await chupPhien(id)
-    // Lúc chụp còn lệnh tắt / bật / xóa khác đã nhận mà chưa ghi (vd. anh vừa bấm «Xóa key»): KHÔNG gửi key đi (phản biện
-    // Opus lần 6, NHẸ: trước đây vẫn gửi rồi bỏ kết quả).
-    if (phien.theHe === -1) return { ok: false, ma: 'luot_het' }
-    // Lần gửi đang chạy cho cùng id, CÙNG phiên và CÙNG thế hệ: dùng chung, không gửi thêm. Khác thế hệ (đã tắt/bật/xóa
-    // từ lúc đó): gửi mới; kết quả lần cũ không được áp (apKetQua).
-    const dang = dangThu.get(id)
-    if (dang && dang.phien.st === phien.st && dang.phien.theHe === phien.theHe) return await dang.p
-    const p = thuMot(id, phien)
-    const muc = { phien, p }
-    dangThu.set(id, muc)
-    try {
-      return await p
-    } finally {
-      if (dangThu.get(id) === muc) dangThu.delete(id)
-    }
-  })
+  xu(
+    'key.thu',
+    async (i: { id: string }) => {
+      const id = i.id
+      // Chụp phiên VÀ bắt đầu gửi trong CÙNG một lượt của hàng đợi theo key (sau mọi lệnh tắt / bật / xóa đã nhận ghi xong):
+      // không còn khe giữa lúc chụp và lúc gửi cho lệnh tắt chen vào (Antigravity, PR #17 lần 7). Chỉ phần đồng bộ (tới lúc gọi
+      // goiRa) chạy trong lượt hàng đợi; chờ mạng thì ở ngoài (trả hộp `{ kq }`, không xâu chuỗi lời hứa vào hàng).
+      const { kq } = await theoKey(id, (): { kq: Promise<KqThu> } => {
+        // Lúc chụp còn lệnh tắt / bật / xóa khác đã nhận mà chưa ghi (vd. anh vừa bấm «Xóa key»): phiên mang thế hệ -1, `thuMot`
+        // xét `lyDoHet` trước khi gửi nên KHÔNG gửi key đi (luot_het; phản biện Opus lần 6, NHẸ).
+        const phien = phienGui(id)
+        // Lần gửi đang chạy cho cùng id, CÙNG phiên và CÙNG thế hệ: dùng chung, không gửi thêm. Khác thế hệ (đã tắt/bật/xóa
+        // từ lúc đó): gửi mới; kết quả lần cũ không được áp (apKetQua).
+        const dang = dangThu.get(id)
+        if (dang && dang.phien.st === phien.st && dang.phien.theHe === phien.theHe && dang.phien.cong === phien.cong) return { kq: dang.p }
+        const p = thuMot(id, phien)
+        const muc = { phien, p }
+        dangThu.set(id, muc)
+        void p.then(
+          () => dangThu.get(id) === muc && dangThu.delete(id),
+          () => dangThu.get(id) === muc && dangThu.delete(id)
+        )
+        return { kq: p }
+      })
+      return await kq
+    },
+    { id: laIdLenh }
+  )
 
   // Xác nhận nơi nhận cho key từ bản cũ (ghim chưa có `goc`), theo nhà (docs/PHUONG-AN-NOI-NHAN-KEY.md §4).
   xu('key.xacNhanNoiNhan', async (i: { nha: string; noiNhan: string; urlNhan?: string; ids: string[] }) => {
-    const kq = await kho.xacNhanNoiNhan(i, gocCuaNha, (nha) => {
-      const n = nhaCua(nha)
-      return n?.tuNhap && n.daXacNhan ? n.baseUrl : null
-    })
+    // Đổi ghim (nơi nhận) của các key được nêu: một lần đổi trạng thái qua hàng đợi của từng key, tăng thế hệ (Antigravity, PR
+    // #17 lần 7). Danh sách id hỏng thì không xếp hàng gì; kho tự từ chối.
+    const ids = Array.isArray(i.ids) && i.ids.length <= TOI_DA_ID_XAC_NHAN && i.ids.every((x) => typeof x === 'string') ? i.ids : []
+    const kq = await doiTrangThai(ids, () =>
+      kho.xacNhanNoiNhan(i, gocCuaNha, (nha) => {
+        const n = nhaCua(nha)
+        return n?.tuNhap && n.daXacNhan ? n.baseUrl : null
+      })
+    )
     baoDoi()
     if (!kq.ok) return kq
     // Không ghi được key nào: CHƯA xác nhận (mời bấm lại, không bảo xóa key). Ghi được một phần, hay có key không xác nhận được
@@ -613,7 +707,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     if (kq.so === 0 && kq.loiGhi > 0) return { ok: false, ma: 'xac_nhan_ghi_loi', so: 0, boQua: kq.boQua, loiGhi: kq.loiGhi }
     if (kq.loiGhi > 0) return { ...kq, ma: 'xac_nhan_mot_phan' }
     return kq.boQua ? { ...kq, ma: 'xac_nhan_bo_qua' } : kq
-  })
+  }, { nha: (v) => typeof v === 'string', noiNhan: (v) => typeof v === 'string', urlNhan: tuyChon((v) => typeof v === 'string'), ids: (v) => Array.isArray(v) })
 
   xu('chuoi.ds', async () => ({
     models: Object.entries(models).map(([dich, bat]) => ({ dich, bat })),

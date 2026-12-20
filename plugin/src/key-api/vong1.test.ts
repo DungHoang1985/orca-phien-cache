@@ -532,3 +532,30 @@ test('phản biện Opus 2, PR #17: lượt gửi bị 503 không tính là đã
   assert.equal((await goiCong(b2, { body: chat() })).status, 200)
   assert.equal(b2.cong.tinhTrangKey(k2).daDuoc, true, 'gọi được mà chưa tính là xác thực')
 })
+
+test('PR #17 lần 7 (phản biện): đổi token mà kho bí mật ghi lỗi (kể cả đã ghi rồi mới báo lỗi / quá hạn) → không còn token nào lệch: kho bí mật và tệp cred đều không có token', async () => {
+  const bm = new Map<string, string>([['cong.token', 'token-cu-' + keyGia()]])
+  const lenh: string[] = []
+  const kho = khoKeyThu(
+    {
+      host: { has: () => true, call: async () => ({ status: 'os-keyring' }) },
+      secrets: {
+        get: async (k) => bm.get(k) ?? null,
+        // Ghi được rồi mới báo lỗi (như quá hạn mà kho vẫn ghi muộn).
+        set: async (k, v) => {
+          bm.set(k, v)
+          if (k === 'cong.token') throw new Error('qua_gio')
+        },
+        delete: async (k) => void bm.delete(k)
+      },
+      storage: { get: async () => null, set: async () => {} }
+    },
+    new BoChe(),
+    async (viec: string) => (lenh.push(viec), true)
+  )
+  await kho.nap()
+  assert.deepEqual(await kho.doiToken(), { ok: false, ma: 'luu_loi' })
+  assert.equal(bm.has('cong.token'), false, 'kho bí mật còn token mà tệp cred đã xóa: OpenCode sẽ bị 401')
+  assert.equal(lenh.at(-1), 'xoa')
+  assert.equal(kho.token, null)
+})
