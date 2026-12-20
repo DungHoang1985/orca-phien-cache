@@ -635,6 +635,14 @@ CA: list[tuple] = [
     ('nn-60: cổng chụp thế hệ lúc áp thay vì lúc gửi', 'plugin', K + 'worker-key.ts', '          void apKetQua(id, phien as PhienGui, async () => {', '          void apKetQua(id, phienGui(id), async () => {'),
     ('nn-61: nhãn «Thử key» lượt cũ ghi đè lượt mới', 'plugin', K + 'panel.tsx', '  if (luotThu.get(id) !== luot) return\n', ''),
     ('nn-62: nút xác nhận không chia lô theo giới hạn worker', 'plugin', K + 'panel.tsx', '    const lo = ids.slice(i, i + TOI_DA_ID_XAC_NHAN)', '    const lo = ids'),
+    # Phản biện Opus lần 4 (tại 9f581b1): đường áp / đường gửi không qua thế hệ.
+    ('nn-63: key.ds suy «đã kiểm» từ cờ trong bộ nhớ của cổng', 'plugin', K + 'worker-key.ts', '      return { ...m, daKiem: m.kiemDat !== false, khoaGui:', '      return { ...m, daKiem: m.kiemDat !== false || !!tt?.daDuoc, khoaGui:'),
+    ('nn-64: key.ds ghi «đã xác thực» từ cờ của cổng (không qua điểm áp)', 'plugin', K + 'worker-key.ts', "      const tt = st.cong?.tinhTrangKey({ id: m.id, nha: m.nha, khoa: '', bat: m.bat, duAn: m.duAn, gioiHanNgay: m.gioiHanNgay })\n", "      const tt = st.cong?.tinhTrangKey({ id: m.id, nha: m.nha, khoa: '', bat: m.bat, duAn: m.duAn, gioiHanNgay: m.gioiHanNgay })\n      if (tt?.daDuoc && m.kiemDat === false) void kho.danhDauKiem(m.id).catch(() => {})\n"),
+    ('nn-65: cổng không xét lại phiên / thế hệ ngay trước khi gửi ứng viên kế', 'plugin', K + 'cong.ts', '      if (this.nguon.phienConDung && !this.nguon.phienConDung(u.key.id, u.phien)) continue\n', ''),
+    ('nn-66: cổng chụp phiên lúc gửi thay vì lúc chọn ứng viên', 'plugin', K + 'cong.ts', [('        ds.push({ key, model: d.model, dich: x, phien: this.nguon.phienGui?.(key.id) })', '        ds.push({ key, model: d.model, dich: x })'), ('      if (this.nguon.phienConDung && !this.nguon.phienConDung(u.key.id, u.phien)) continue\n', '      u.phien = this.nguon.phienGui?.(u.key.id)\n      if (this.nguon.phienConDung && !this.nguon.phienConDung(u.key.id, u.phien)) continue\n')], ''),
+    ('nn-67: bản lưu dựng lại trạng thái của key đã xóa', 'plugin', K + 'cong.ts', '    for (const id of this.daBo) delete o.keys[id]\n    for (const k of Object.keys(o.nghi)) if (cuaKeyBo(k)) delete o.nghi[k]\n', ''),
+    ('nn-68: key.xoa tự xin không so thế hệ', 'plugin', K + 'worker-key.ts', "    if (typeof i.theHe === 'number' && i.theHe !== theHeCua(String(i.id))) return { ok: false, ma: 'luot_het' }\n", ''),
+    ('nn-69: tắt / bật không tăng thế hệ SAU khi ghi', 'plugin', K + 'worker-key.ts', '    const ok = await kho.bat(String(i.id), i.bat === true)\n    tangTheHe(String(i.id))\n', '    const ok = await kho.bat(String(i.id), i.bat === true)\n'),
     # Phản biện Opus trước khi báo xong (lần 3).
 ]
 

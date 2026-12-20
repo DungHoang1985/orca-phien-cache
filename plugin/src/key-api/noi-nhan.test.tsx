@@ -328,11 +328,14 @@ async function mayDieuKhien(kich: (lan: number) => Kich) {
   const M = await mayGia((q, r) => {
     const k = kich(lan++)
     if (typeof k === 'object') {
-      if (k.giu === 'tieuDe') giu.tha = () => traJson(r, k.st, q.url?.endsWith('/models') ? { data: [] } : choiceOk())
+      const than = q.url?.endsWith('/models') ? { data: [] } : choiceOk()
+      if (k.giu === 'tieuDe') giu.tha = () => traJson(r, k.st, than)
       else {
+        // Thân HỢP LỆ cắt đôi (lượt chat phải là phản hồi chat thật, không thì cổng không coi là thành công: phép thử suông).
+        const s = JSON.stringify(than)
         r.writeHead(k.st, { 'content-type': 'application/json' })
-        r.write('{"data":')
-        giu.tha = () => r.end('[]}')
+        r.write(s.slice(0, 8))
+        giu.tha = () => r.end(s.slice(8))
       }
       return void giu.bao()
     }
@@ -444,21 +447,183 @@ test('VỪA (phản biện Opus): hai «Thử key» đồng thời cùng phiên,
 })
 
 test('VỪA (xác nhận hẹp lần 4): lượt gọi của CỔNG hoàn tất sau khi key bị tắt → «đã xác thực» không được ghi (cổng cũng áp qua điểm áp duy nhất)', async () => {
-  const N = await mayDieuKhien(() => ({ giu: 'than', st: 200 }))
-  const host = hostMoi()
-  const { rq } = await dungWorker(host, { baseThu: { nvidia: N.url }, dichThem: [N.url] })
-  await rq('key.them', { nha: 'nvidia', nhan: '', khoa: 'nvapi-' + keyGia(), noiNhan: 'https://integrate.api.nvidia.com' })
-  await rq('model.dat', { dich: 'nvidia/m', bat: true })
-  await rq('cong.doiToken')
-  const token = { gia: host.data().secrets['cong.token'] as string }
-  const id = (await rq('key.ds')).keys[0].id
-  const p = goiCong({ port: congHienTai()!.diaChi!.port, token }, { body: { model: 'nvidia/m', messages: [{ role: 'user', content: 'x' }] } })
-  await coHan(N.giu.vao, 'lượt gọi không tới máy giả')
+  // Đối chứng (không tắt): cùng lượt gọi đó ghi «đã xác thực» — phép thử không đạt suông vì lượt gọi chưa từng thành công.
+  for (const tat of [false, true]) {
+    const N = await mayDieuKhien(() => ({ giu: 'than', st: 200 }))
+    const host = hostMoi()
+    const { rq } = await dungWorker(host, { baseThu: { nvidia: N.url }, dichThem: [N.url] })
+    await rq('key.them', { nha: 'nvidia', nhan: '', khoa: 'nvapi-' + keyGia(), noiNhan: 'https://integrate.api.nvidia.com' })
+    await rq('model.dat', { dich: 'nvidia/m', bat: true })
+    await rq('cong.doiToken')
+    const token = { gia: host.data().secrets['cong.token'] as string }
+    const id = (await rq('key.ds')).keys[0].id
+    const p = goiCong({ port: congHienTai()!.diaChi!.port, token }, { body: { model: 'nvidia/m', messages: [{ role: 'user', content: 'x' }] } })
+    await coHan(N.giu.vao, 'lượt gọi không tới máy giả')
+    if (tat) await rq('key.bat', { id, bat: false })
+    N.giu.tha!()
+    assert.equal((await coHan(p, 'lượt gọi không xong')).status, 200, `${tat}: lượt gọi không hoàn tất`)
+    assert.equal(congHienTai()!.tinhTrangKey({ id, nha: 'nvidia', khoa: '', bat: !tat } as any).daDuoc, true, `${tat}: cổng không coi lượt là thành công (phép thử suông)`)
+    await ngu(200)
+    assert.equal((host.data().storage['keyApi.keys'] as any[])[0].kiemDat, !tat, tat ? 'lượt gọi của cổng ghi «đã xác thực» sau khi key bị tắt' : 'đối chứng: lượt thành công không ghi «đã xác thực»')
+    // Phản biện Opus lần 4 (VỪA): bảng đọc danh sách cũng không suy / ghi «đã xác thực» từ cờ trong bộ nhớ của cổng.
+    assert.equal((await rq('key.ds')).keys[0].daKiem, !tat, 'key.ds suy «đã kiểm» từ lượt cổng về sau khi tắt')
+    await ngu(150)
+    assert.equal((host.data().storage['keyApi.keys'] as any[])[0].kiemDat, !tat, 'key.ds ghi «đã xác thực» từ lượt cổng về sau khi tắt')
+    await tatKeyApi()
+    await donDep()
+  }
+})
+
+// ——— Phản biện Opus lần 4 (tại 9f581b1): đường áp / đường gửi không qua thế hệ ———
+
+/** Worker mà lần ghi `keyApi.keys` kế tiếp (sau khi gọi `giu()`) bị GIỮ tới khi `tha()`: xen lệnh vào giữa lúc đang ghi. */
+async function dungWorkerGiuGhi(host: ReturnType<typeof hostMoi>, tc: TuyChonKeyApi = {}) {
+  let cho: Promise<void> = Promise.resolve()
+  let canGiu = false
+  let tha: (() => void) | null = null
+  let baoVao = () => {}
+  let vao = Promise.resolve()
+  const w = await mountWorker(
+    {
+      default: (orca: any) => {
+        const storage = {
+          get: (k: string) => orca.storage.get(k),
+          set: async (k: string, v: unknown) => {
+            if (canGiu && k === 'keyApi.keys') {
+              canGiu = false
+              const c = new Promise<void>((r) => (tha = r))
+              baoVao()
+              await c
+            }
+            await orca.storage.set(k, v)
+          },
+          delete: (k: string) => orca.storage.delete(k),
+          keys: () => orca.storage.keys(),
+          onDidChange: (f: any) => orca.storage.onDidChange(f)
+        }
+        cho = kichHoatKeyApi({ host: orca.host, settings: orca.settings, panels: orca.panels, log: (s: string) => orca.log(s), storage, secrets: orca.secrets } as any, { cong: 0, ghiCred: async () => true, ...tc })
+      },
+      deactivate: tatKeyApi
+    } as any,
+    { host }
+  )
+  await cho
+  const giu = () => {
+    canGiu = true
+    vao = new Promise<void>((r) => (baoVao = r))
+  }
+  return { rq: (t: string, i?: unknown) => (w.request as any)(t, i, KP), giu, cho: () => vao, tha: () => tha!() }
+}
+
+test('VỪA (phản biện Opus lần 4): «Thử key» xen vào lúc đang ghi lệnh tắt (bắt đầu hay phản hồi về trong lúc ghi) → kết quả không được áp (thế hệ tăng TRƯỚC và SAU khi ghi)', async () => {
+  const G = await mayDieuKhien(() => ({ giu: 'tieuDe', st: 200 }))
+  const W = await dungWorkerGiuGhi(hostMoi(), { baseThu: { groq: G.url }, dichThem: [G.url] })
+  const { id } = await themGroq(W.rq)
+  W.giu()
+  const pTat = W.rq('key.bat', { id, bat: false })
+  await coHan(W.cho(), 'lệnh tắt không tới bước ghi')
+  // Lúc này kho chưa ghi xong lệnh tắt: lần thử chụp thế hệ giữa hai lần tăng.
+  const pThu = W.rq('key.thu', { id })
+  await coHan(G.giu.vao, 'lần thử không tới máy giả')
+  W.tha()
+  await coHan(pTat, 'lệnh tắt không xong')
+  G.giu.tha!()
+  assert.deepEqual(await coHan(pThu, 'lần thử không xong'), { ok: false, ma: 'luot_het' }, 'kết quả của lần thử chụp thế hệ lúc đang ghi vẫn được áp')
+  assert.equal((await W.rq('key.ds')).keys[0].daKiem, false)
+  // Đối chứng: thử SAU khi ghi xong (cùng key đang tắt) thì kết quả được áp.
+  G.moiVao()
+  const pSau = W.rq('key.thu', { id })
+  await coHan(G.giu.vao, 'lần thử đối chứng không tới máy giả')
+  G.giu.tha!()
+  assert.deepEqual(await coHan(pSau, 'lần thử đối chứng không xong'), { ok: true })
+  // Phản hồi của lần thử bắt đầu TRƯỚC lệnh tắt về TRONG LÚC đang ghi: thế hệ đã tăng trước khi ghi → không áp.
+  const { id: id2 } = await themGroq(W.rq)
+  G.moiVao()
+  const pThu2 = W.rq('key.thu', { id: id2 })
+  await coHan(G.giu.vao, 'lần thử 2 không tới máy giả')
+  W.giu()
+  const pTat2 = W.rq('key.bat', { id: id2, bat: false })
+  await coHan(W.cho(), 'lệnh tắt 2 không tới bước ghi')
+  G.giu.tha!()
+  await ngu(300)
+  W.tha()
+  await coHan(pTat2, 'lệnh tắt 2 không xong')
+  assert.deepEqual(await coHan(pThu2, 'lần thử 2 không xong'), { ok: false, ma: 'luot_het' }, 'phản hồi về lúc đang ghi lệnh tắt vẫn được áp')
+  assert.equal((await W.rq('key.ds')).keys.find((x: any) => x.id === id2).daKiem, false)
+})
+
+/** Máy giả cho cổng: lượt `/chat/completions` đầu tiên giữ tiêu đề tới khi thả rồi trả 429; các lượt sau trả 200. */
+async function mayGiu429() {
+  let baoVao = () => {}
+  const vao = new Promise<void>((r) => (baoVao = r))
+  let tha: (() => void) | null = null
+  let lan = 0
+  const M = await mayGia((q, r) => {
+    if (q.url?.endsWith('/models')) return traJson(r, 200, { data: [] })
+    if (lan++ > 0) return traJson(r, 200, choiceOk())
+    tha = () => traJson(r, 429, { error: 'rate limit' })
+    baoVao()
+  })
+  return Object.assign(M, { vao, tha: () => tha!(), soChat: () => M.nhan.filter((n) => n.url.endsWith('/chat/completions')).length })
+}
+
+test('VỪA (phản biện Opus lần 4): chuỗi 2 ứng viên — key 2 bị tắt (hay tắt rồi bật) trong lúc key 1 đang gọi, key 1 trả 429 → cổng KHÔNG gửi key 2 theo ảnh chụp lúc chọn ứng viên; đối chứng không đổi thì gửi', async () => {
+  for (const loai of ['khong', 'tat', 'tatBat'] as const) {
+    const tat = loai !== 'khong'
+    const N = await mayGiu429()
+    const host = hostMoi()
+    const { rq } = await dungWorker(host, { baseThu: { nvidia: N.url }, dichThem: [N.url] })
+    const khoa = ['nvapi-' + keyGia(), 'nvapi-' + keyGia()]
+    const ids: string[] = []
+    for (const k of khoa) ids.push((await rq('key.them', { nha: 'nvidia', nhan: '', khoa: k, noiNhan: 'https://integrate.api.nvidia.com', xacNhanKey: 'https://integrate.api.nvidia.com' })).id)
+    await rq('model.dat', { dich: 'nvidia/m', bat: true })
+    const p = goiQuaCong(rq, host, 'nvidia/m')
+    await coHan(N.vao, 'lượt gọi không tới máy giả')
+    const dau = N.nhan.find((n) => n.url.endsWith('/chat/completions'))!
+    const thu2 = String(dau.headers.authorization ?? '').includes(khoa[0]) ? 1 : 0
+    if (tat) await rq('key.bat', { id: ids[thu2], bat: false })
+    if (loai === 'tatBat') await rq('key.bat', { id: ids[thu2], bat: true })
+    N.tha()
+    await coHan(p, 'lượt gọi không xong').catch(() => null)
+    assert.equal(N.soChat(), tat ? 1 : 2, tat ? `${loai}: cổng gửi key đã đổi trạng thái trong lúc chuỗi đang chạy` : 'đối chứng: cổng không thử ứng viên thứ hai')
+    if (tat) assert.ok(!N.nhan.slice(1).some((n) => String(n.headers.authorization ?? '').includes(khoa[thu2])), 'key bị tắt tới máy nhận')
+    await tatKeyApi()
+    await donDep()
+  }
+})
+
+test('NHẸ (phản biện Opus lần 4): xóa key khi lượt cổng đang bay, lượt về sau (429) → bản lưu trạng thái KHÔNG dựng lại mục của key đã xóa; đối chứng không xóa thì có', async () => {
+  for (const xoa of [false, true]) {
+    const N = await mayGiu429()
+    const host = hostMoi()
+    const { rq } = await dungWorker(host, { baseThu: { nvidia: N.url }, dichThem: [N.url] })
+    const { id } = await rq('key.them', { nha: 'nvidia', nhan: '', khoa: 'nvapi-' + keyGia(), noiNhan: 'https://integrate.api.nvidia.com', xacNhanKey: 'https://integrate.api.nvidia.com' })
+    await rq('model.dat', { dich: 'nvidia/m', bat: true })
+    const p = goiQuaCong(rq, host, 'nvidia/m')
+    await coHan(N.vao, 'lượt gọi không tới máy giả')
+    if (xoa) assert.equal((await rq('key.xoa', { id })).ok, true)
+    N.tha()
+    await coHan(p, 'lượt gọi không xong').catch(() => null)
+    await tatKeyApi()
+    const luu = JSON.stringify(host.data().storage['keyApi.trangThai'] ?? null)
+    assert.equal(luu.includes(id), !xoa, xoa ? `bản lưu còn trạng thái của key đã xóa: ${luu}` : `đối chứng: bản lưu không có trạng thái của key: ${luu}`)
+    await donDep()
+  }
+})
+
+test('VỪA (phản biện Opus lần 4): bảng tự xin xóa sau 401 mang thế hệ CŨ (key đã đổi trạng thái từ lần thử đó) → luot_het, key còn; đúng thế hệ thì xóa', async () => {
+  const G = await mayDieuKhien(() => '401')
+  const { rq } = await dungWorker(hostMoi(), { baseThu: { groq: G.url }, dichThem: [G.url] })
+  const { id } = await themGroq(rq)
+  const k1 = await rq('key.thu', { id })
+  assert.equal(k1.chacSai, true)
+  assert.equal(typeof k1.theHe, 'number')
   await rq('key.bat', { id, bat: false })
-  N.giu.tha!()
-  await coHan(p, 'lượt gọi không xong').catch(() => null)
-  await ngu(200)
-  assert.equal((host.data().storage['keyApi.keys'] as any[])[0].kiemDat, false, 'lượt gọi của cổng ghi «đã xác thực» sau khi key bị tắt')
+  assert.deepEqual(await rq('key.xoa', { id, theHe: k1.theHe }), { ok: false, ma: 'luot_het' }, 'xóa theo lần thử cũ dù key đã đổi trạng thái')
+  assert.ok((await rq('key.ds')).keys.some((x: any) => x.id === id), 'key bị xóa theo thế hệ cũ')
+  const k2 = await rq('key.thu', { id })
+  assert.equal((await rq('key.xoa', { id, theHe: k2.theHe })).ok, true)
+  assert.ok(!(await rq('key.ds')).keys.some((x: any) => x.id === id))
 })
 
 test('VỪA: 200 với JSON hỏng hay luồng thiếu kết thúc → KHÔNG ghi «đã xác thực»; đối chứng hợp lệ thì ghi và báo worker', async () => {

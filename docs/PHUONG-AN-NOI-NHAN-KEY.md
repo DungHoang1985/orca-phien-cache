@@ -195,9 +195,10 @@ key khác), còn toàn bộ trạng thái bất đồng bộ dễ sai biến m�
 
 | | |
 |---|---|
-| Thế hệ | `theHe[id]` tăng ở MỌI thay đổi trạng thái của key: tắt, bật, xóa. Phiên plugin: đối tượng `st` của lần kích hoạt (tắt/tải lại plugin = phiên mới; phiên cũ có `dangChay = false` và tín hiệu hủy). Key mới có id mới. |
-| Chụp | Mọi lần gửi (Thử key, «Kiểm và lưu», lượt gọi của cổng) chụp `{ st, theHe }` LÚC BẮT ĐẦU (`phienGui(id)`). |
+| Thế hệ | `theHe[id]` tăng ở MỌI thay đổi trạng thái của key: tắt, bật, xóa — cả TRƯỚC và SAU khi ghi kho (lần gửi chụp thế hệ hay phản hồi về trong lúc đang ghi đều không được áp). Phiên plugin: đối tượng `st` của lần kích hoạt (tắt/tải lại plugin = phiên mới; phiên cũ có `dangChay = false` và tín hiệu hủy). Key mới có id mới. |
+| Chụp | Mọi lần gửi (Thử key, «Kiểm và lưu», lượt gọi của cổng) chụp `{ st, theHe }` LÚC BẮT ĐẦU (`phienGui(id)`). Cổng chụp lúc CHỌN ứng viên (cùng lúc xét `key.bat`), và ngay trước khi gửi từng ứng viên xét `phienConDung` (phiên còn chạy, thế hệ chưa đổi, key còn, đang bật, không chờ xóa): key bị tắt/xóa trong lúc chuỗi đang chạy thì không gửi. |
 | Điểm áp duy nhất | `apKetQua(id, phien, ap)`: ngay lúc áp xét phiên còn chạy (`the === phien.st`, `dangChay`, chưa hủy) và thế hệ chưa đổi, key còn và không chờ xóa; sai thì KHÔNG chạy `ap` (không ghi đã kiểm, không cho nghỉ, không đặt dấu 401) và trả `da_tat` / `luot_het`. Ghi `kiemDat`, cho nghỉ / hết nghỉ (`ghiThuKey`), dấu 401 đầu: CHỈ bên trong `ap`. |
 | Đọc thân | Đọc thân phản hồi bị hủy (tắt plugin, quá giờ) → dừng, không áp. |
 | Dùng chung lần gửi | «Thử key» trùng id dùng chung lần đang gửi CHỈ khi cùng phiên và cùng thế hệ. |
+| Không đường tắt | `key.ds` chỉ đọc «đã xác thực» từ kho (`kiemDat`), không suy hay ghi từ cờ `daDuoc` trong bộ nhớ của cổng. Bảng tự xin xóa key sau 401 chắc sai («Kiểm và lưu») gửi kèm `theHe` của lần thử; thế hệ đã đổi thì `key.xoa` trả `luot_het`, key còn. Cổng lọc trạng thái của key đã xóa khi lưu (`xuat`): lượt còn bay về sau không dựng lại mục đó. |
 | Bảng | Nhãn «Thử key» theo lượt bấm của từng id: kết quả của lượt cũ về sau không ghi đè nhãn của lượt mới. |

@@ -1065,7 +1065,8 @@
  ],
  "nn-58: tắt / bật key không tăng thế hệ": [
   "VỪA (xác nhận hẹp lần 4): liệt kê xen kẽ — mỗi lối ra (tắt, tắt→bật, xóa, tắt plugin) × mỗi thời điểm (chờ tiêu đề, đang đọc thân) × 200/401: kết quả cũ KHÔNG được áp",
-  "VỪA (xác nhận hẹp lần 4): tắt → bật → bấm thử TRƯỚC khi phản hồi cũ về → lần thử mới gửi riêng, không dùng chung lần cũ; phản hồi cũ (200 hay 401) không được áp"
+  "VỪA (xác nhận hẹp lần 4): tắt → bật → bấm thử TRƯỚC khi phản hồi cũ về → lần thử mới gửi riêng, không dùng chung lần cũ; phản hồi cũ (200 hay 401) không được áp",
+  "VỪA (phản biện Opus lần 4): «Thử key» xen vào lúc đang ghi lệnh tắt (bắt đầu hay phản hồi về trong lúc ghi) → kết quả không được áp (thế hệ tăng TRƯỚC và SAU khi ghi)"
  ],
  "nn-59: 401 lại trong phút đầu bị kết luận key sai": [
   "VỪA (xác nhận hẹp lần 4, cắt phạm vi): key Google mới 401 lần đầu → GIỮ key, «chưa kích hoạt», không cho nghỉ, không ai tự gửi lại; 401 lại trong 1 phút vẫn chờ; sau ≥ 1 phút 401 → hỏng chắc; 200 → đạt"
@@ -1081,5 +1082,26 @@
  ],
  "nn-56: bỏ mọi chặn tắt plugin (điểm áp, đọc thân bị hủy, bắt lỗi khi đã tắt)": [
   "VỪA (xác nhận hẹp lần 4): liệt kê xen kẽ — mỗi lối ra (tắt, tắt→bật, xóa, tắt plugin) × mỗi thời điểm (chờ tiêu đề, đang đọc thân) × 200/401: kết quả cũ KHÔNG được áp"
+ ],
+ "nn-63: key.ds suy «đã kiểm» từ cờ trong bộ nhớ của cổng": [
+  "VỪA (xác nhận hẹp lần 4): lượt gọi của CỔNG hoàn tất sau khi key bị tắt → «đã xác thực» không được ghi (cổng cũng áp qua điểm áp duy nhất)"
+ ],
+ "nn-64: key.ds ghi «đã xác thực» từ cờ của cổng (không qua điểm áp)": [
+  "VỪA (xác nhận hẹp lần 4): lượt gọi của CỔNG hoàn tất sau khi key bị tắt → «đã xác thực» không được ghi (cổng cũng áp qua điểm áp duy nhất)"
+ ],
+ "nn-65: cổng không xét lại phiên / thế hệ ngay trước khi gửi ứng viên kế": [
+  "VỪA (phản biện Opus lần 4): chuỗi 2 ứng viên — key 2 bị tắt (hay tắt rồi bật) trong lúc key 1 đang gọi, key 1 trả 429 → cổng KHÔNG gửi key 2 theo ảnh chụp lúc chọn ứng viên; đối chứng không đổi thì gửi"
+ ],
+ "nn-66: cổng chụp phiên lúc gửi thay vì lúc chọn ứng viên": [
+  "VỪA (phản biện Opus lần 4): chuỗi 2 ứng viên — key 2 bị tắt (hay tắt rồi bật) trong lúc key 1 đang gọi, key 1 trả 429 → cổng KHÔNG gửi key 2 theo ảnh chụp lúc chọn ứng viên; đối chứng không đổi thì gửi"
+ ],
+ "nn-67: bản lưu dựng lại trạng thái của key đã xóa": [
+  "NHẸ (phản biện Opus lần 4): xóa key khi lượt cổng đang bay, lượt về sau (429) → bản lưu trạng thái KHÔNG dựng lại mục của key đã xóa; đối chứng không xóa thì có"
+ ],
+ "nn-68: key.xoa tự xin không so thế hệ": [
+  "VỪA (phản biện Opus lần 4): bảng tự xin xóa sau 401 mang thế hệ CŨ (key đã đổi trạng thái từ lần thử đó) → luot_het, key còn; đúng thế hệ thì xóa"
+ ],
+ "nn-69: tắt / bật không tăng thế hệ SAU khi ghi": [
+  "VỪA (phản biện Opus lần 4): «Thử key» xen vào lúc đang ghi lệnh tắt (bắt đầu hay phản hồi về trong lúc ghi) → kết quả không được áp (thế hệ tăng TRƯỚC và SAU khi ghi)"
  ]
 }
