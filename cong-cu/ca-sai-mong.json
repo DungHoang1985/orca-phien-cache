@@ -1173,5 +1173,8 @@
  ],
  "nn-103: đổi token lỗi ghi không xóa token ghi muộn trong kho bí mật": [
   "PR #17 lần 7 (phản biện): đổi token mà kho bí mật ghi lỗi (kể cả đã ghi rồi mới báo lỗi / quá hạn) → không còn token nào lệch: kho bí mật và tệp cred đều không có token"
+ ],
+ "xh-6: Thử key đang chờ xóa": [
+  "điểm 6: secrets.delete lỗi: xóa trả mã lỗi, key bị tắt và chờ xóa, thử lại được"
  ]
 }

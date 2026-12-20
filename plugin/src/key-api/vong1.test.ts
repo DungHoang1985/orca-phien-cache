@@ -319,6 +319,8 @@ test('điểm 6: secrets.delete lỗi: xóa trả mã lỗi, key bị tắt và 
   assert.notEqual(kq1, true)
   assert.equal((kq1 as { ok?: boolean }).ok, false)
   assert.equal(kho.keyCong().length, 0, 'key chờ xóa không được dùng')
+  // Lớp kho: key chờ xóa không còn đưa ra cho «Thử key» (lớp thứ hai là `lyDoHet` ở worker; ca xh-6 bỏ lớp này).
+  assert.equal(kho.khoaCua(id), null, 'kho vẫn đưa key chờ xóa cho «Thử key»')
   assert.equal(kho.ds().length, 1)
   loi = false
   assert.equal(((await kho.xoa(id)) as { ok?: boolean }).ok, true)

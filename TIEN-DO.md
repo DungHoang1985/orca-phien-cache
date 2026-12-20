@@ -15,6 +15,7 @@ Viết 20/12/2026 ~22:00. Phiên sau: kiểm lại trạng thái thật (`git lo
 - security-review (tác tử Opus chỉ đọc): không lỗ hổng đạt ngưỡng 8/10. Phản biện Opus chỉ đọc: SỬA, 0 NẶNG/VỪA, 9 NHẸ — đã sửa hết: câu `luot_het` nêu đủ lý do; `CAU_NHA_CHAN` bỏ «vẫn bật»; thử đạt cũ trả `vua_bi_tu_choi` (không nói ĐẠT); `key.xacNhanNoiNhan` có hình dạng (trường tùy chọn `tuyChon`) + phép kiểm tĩnh «xu có doiTrangThai phải có hình dạng»; phân loại cùng thứ tự với cổng (402 trước); `doiToken` lỗi ghi thì xóa token ghi muộn; phép thử khóa nút «Thử key»; chú thích. Ca nn-99..103.
 - Phép kiểm tĩnh «kho.* chỉ trong doiTrangThai» từng HỞ (nn-98: đếm cộng dồn ngoặc của `xu(` bao ngoài) — đã sửa và thêm ca tự kiểm dạng đó.
 - Chạy nhanh qua cho_may (bản sao tạm, 11 tệp thử key-api): 395/395; tsc sạch 22/24/26; ca cố ý sai đã chạy trên máy: 27 + 12 TRƯỢT đúng. Lưu ý: phép thử bảng KHÔNG gọi `settled()`/`rerender()` khi còn yêu cầu treo (treo cả lượt chạy; đã gặp ở lần này).
+- CI aaa9bbe: 19/20 xanh, nhóm 3 ca cố ý sai Key API HỞ 2 ca: xh-6 (lớp `lyDoHet` mới che lớp kho «chờ xóa»: thêm khẳng định `kho.khoaCua` trong phép thử điểm 6, gắn tên, nợ 136 → 135) và ca py RST (lần HỞ thứ hai, chập chờn theo thời điểm: phép thử nay kiểm theo THỨ TỰ — gửi nửa thân, trạm đúng chưa được trả lời; 12/12 lần trên máy trượt đúng sau 2 lần «lỗi công cụ» đầu không tái hiện được — CI xác nhận).
 - Còn lại: CI xanh đúng SHA; Duet/Codex xác nhận hẹp; không gộp PR.
 
 ## BÀN GIAO 20/12/2026 ~19:30 — PR #17: CẮT PHẠM VI sau xác nhận hẹp Codex lần 5 (task_e42d71fee87e)
