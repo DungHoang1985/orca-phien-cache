@@ -548,7 +548,7 @@ CA: list[tuple] = [
      't = glHop && klSo !== null ? theoLuu(0) : Math.max(0, gNay - g0, coCon ? daLuu : 0)', 't = Math.max(0, gNay - g0, coCon ? daLuu : 0)'),
     # Bước 3 (20/12/2026): trình hướng dẫn thêm key 3 bước, «Kiểm và lưu», hỏi lại khi key của nhà khác.
     ('b3-1: không hỏi lại khi key trông như của nhà khác', 'plugin', K + 'panel.tsx', '  const lech = nhaLech(o, n.id, dsNha)', '  const lech = null as NhaBang | null'),
-    ('b3-2: «Kiểm và lưu» không gọi key.thu', 'plugin', K + 'panel.tsx', "      thu = kq.id ? await yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : { ok: false, ma: 'loi_noi_bo' }", "      thu = { ok: false, ma: 'thu_chua_kiem_duoc' }"),
+    ('b3-2: «Kiểm và lưu» không gọi key.thu', 'plugin', K + 'panel.tsx', "      thu = await thuKey()\n      if (thu.chacSai", "      thu = { ok: false, ma: 'thu_chua_kiem_duoc' }\n      if (thu.chacSai"),
     ('b3-3: key bị nhà từ chối vẫn nằm trong kho', 'plugin', K + 'panel.tsx', "      if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))\n", ''),
     ('b3-4: worker không trả id key vừa lưu', 'plugin', K + 'worker-key.ts', '    return maToken ? { ok: true, id: kq.id, maToken } : { ok: true, id: kq.id }', '    return maToken ? { ok: true, maToken } : { ok: true }'),
     ('b3-5: nhà không cho kiểm trước mà báo «Dùng được»', 'plugin', K + 'panel.tsx', "  if (thu?.ok) return { tone: token ? 'warning' : 'success'", "  if (thu?.ok || thu?.ma === 'thu_chua_kiem_duoc') return { tone: token ? 'warning' : 'success'"),
@@ -572,6 +572,19 @@ CA: list[tuple] = [
     ('b3-20: worker coi 403 là chắc sai', 'plugin', K + 'worker-key.ts', "      if (keyHong && r.status === 401) return { ok: false, ma: 'key_hong', chacSai: true }", "      if (keyHong) return { ok: false, ma: 'key_hong', chacSai: true }"),
     ('b3-21: bỏ nhầm key đầu tiên của nhà thay key vừa lưu', 'plugin', K + 'panel.tsx', "xoa = await yeuCau('key.xoa', { id: kq.id })", "xoa = await yeuCau('key.xoa', { id: read(keysAtom)?.keys.find((x) => x.nha === read(nhaNhap))?.id ?? '' })"),
     ('b3-22: nhà tự nhập mất xác nhận vẫn mở bước 3', 'plugin', K + 'panel.tsx', '  const nha = nhaChonDuoc(dsNha).find((x) => x.id === read(nhaNhap)) ?? null', '  const nha = dsNha.find((x) => x.id === read(nhaNhap)) ?? null'),
+    # Kiểm mù Codex PR #17 (20/12/2026).
+    ('b4-1: bỏ tiền tố Google dạng mới AQ.', 'plugin', K + 'tien-to-key.ts', "google: ['AIza', 'AQ.']", "google: ['AIza']"),
+    ('b4-2: worker bỏ cổng fail-closed', 'plugin', K + 'kho-key.ts', "if (!khopTienTo(o.khoa, o.nha) && urlGhim === undefined) {", "if (false) {"),
+    ('b4-3: bảng không đòi xác nhận tên máy nhận', 'plugin', K + 'panel.tsx', "const chuaXacNhan = canXacNhan && read(noiNhanXacNhan) !== n.host", "const chuaXacNhan = false"),
+    ('b4-4: quay lại không xóa key nháp', 'plugin', K + 'panel.tsx', "  luotNhap++\n  set(khoaNhap, '')\n", "  luotNhap++\n"),
+    ('b4-5: 401 đầu của key Google xóa ngay', 'plugin', K + 'panel.tsx', "if (thu.chacSai && nha && KICH_HOAT_CHAM.has(nha.id)) {", "if (false) {"),
+    ('b4-6: kết quả lượt cũ đè biểu mẫu mới', 'plugin', K + 'panel.tsx', "    if (cungLuot()) {\n      set(thongBao, null)", "    if (true) {\n      set(thongBao, null)"),
+    ('b4-7: key chưa kiểm vào số dùng được', 'plugin', K + 'panel.tsx', "const dungNgay = (d: DongKey, m = mauKey(d)) => d.daKiem !== false && (", "const dungNgay = (d: DongKey, m = mauKey(d)) => true && ("),
+    ('b4-8: câu Mistral khẳng định tuyệt đối', 'plugin', K + 'them-key.ts', "loiIch: 'Có thể phải nạp tiền mới dùng được API, tùy tài khoản và gói.'", "loiIch: 'Không còn miễn phí: phải nạp tiền mới dùng được.'"),
+    ('b4-9: host ảnh mẫu đổi đuôi tên miền', 'plugin', K + 'nha-cung-cap.ts', "hostCuaBase(NHA[id as IdNhaCo].baseUrl) :", "hostCuaBase(NHA[id as IdNhaCo].baseUrl).replace(/\\.com$/, '.ai') :"),
+    ('b4-10: câu sau lỗi nối lại câu chung', 'plugin', K + 'panel.tsx', "  if (ma === 'key_trung') return 'Ô «Key» đã được xóa.'\n", ''),
+    ('b4-11: worker không ghi đã xác thực khi Thử key đạt', 'plugin', K + 'worker-key.ts', "        await kho.danhDauKiem(String(i.id)).catch(() => false)\n", ''),
+    ('b4-12: câu bước 3 nói gửi đi kiểm cả khi nhà không có điểm kiểm', 'plugin', K + 'panel.tsx', "          {n.coDiemKiem === false\n", "          {false\n"),
 ]
 
 
@@ -806,32 +819,37 @@ def kiem_no_dong_bang(no: list[str], no_goc: list[str] | None, nguon: str) -> li
             for t in sorted(set(no) - set(no_goc))]
 
 
-def ten_thu_co_that(goc: str = GOC) -> tuple[str, list[re.Pattern[str]], set[str]]:
-    """(nguồn mọi tệp thử plugin, mẫu của tên phép thử viết bằng template `${…}`, tên hàm thử Python)."""
+def ten_thu_co_that(goc: str = GOC) -> tuple[set[str], list[re.Pattern[str]], set[str]]:
+    """(tên phép thử khai báo nguyên văn `test('…')`/`test("…")`, mẫu của tên khai báo bằng template `test(`…${…}…`)`, tên hàm thử
+    Python). Chỉ đọc KHAI BÁO phép thử, không nhận chữ bất kỳ trong nháy (kiểm mù Codex PR #17, NHẸ: «Kiểm và lưu» từng lọt)."""
     nguon = ''
     for thu_muc, _, tep in os.walk(os.path.join(goc, 'plugin', 'src')):
         for f in tep:
             if re.search(r'\.test\.tsx?$', f):
                 nguon += doc_tep(os.path.join(thu_muc, f))
+    khai = r'\b(?:test|it|testNode)\(\s*'
+    ten = {m.group(2).replace("\\'", "'").replace('\\"', '"') for m in re.finditer(khai + r"(['\"])((?:\\.|(?!\1)[^\\\n])*)\1", nguon)}
     # Template quá chung (`${a} ${b}`) khớp mọi tên: chỉ dùng template có ≥ 12 ký tự chữ cố định.
     mau = [re.compile('^' + '.+'.join(re.escape(x) for x in phan) + '$')
-           for m in re.finditer(r'test\(`((?:[^`\\]|\\.)*)`', nguon)
+           for m in re.finditer(khai + r'`((?:[^`\\]|\\.)*)`', nguon)
            if len(''.join(phan := re.split(r'\$\{[^}]*\}', m.group(1)))) >= 12]
+    for m in re.finditer(khai + r'`((?:[^`\\$]|\\.)*)`', nguon):
+        ten.add(m.group(1))
     py = set()
     for f in os.listdir(os.path.join(goc, 'cong-cu', 'key-api')):
         if f.startswith('test_') and f.endswith('.py'):
             py |= set(re.findall(r'^\s*def (test_\w+)\(', doc_tep(os.path.join(goc, 'cong-cu', 'key-api', f)), re.M))
-    return nguon, mau, py
+    return ten, mau, py
 
 
-def kiem_ten_mong_co_that(mong: dict[str, list[str]], co_that: tuple[str, list[re.Pattern[str]], set[str]]) -> list[str]:
-    """Tên mong đợi phải là một phép thử có thật: nguyên văn trong tệp thử, khớp tên template, hoặc hàm thử Python.
+def kiem_ten_mong_co_that(mong: dict[str, list[str]], co_that: tuple[set[str], list[re.Pattern[str]], set[str]]) -> list[str]:
+    """Tên mong đợi phải là một phép thử có thật: tên khai báo, khớp tên template, hoặc hàm thử Python.
     Vì sao (CI 20/12/2026): đổi tên phép thử mà quên tệp mong đợi thì ca âm thầm HỞ (`lb-3` trỏ tên cũ)."""
-    nguon, mau, py = co_that
+    ten, mau, py = co_that
     loi = []
     for ca, ds in mong.items():
         for t in ds:
-            if t in py or any(f'{q}{t}{q}' in nguon for q in ("'", '"', '`')) or any(m.match(t) for m in mau):
+            if t in py or t in ten or any(m.match(t) for m in mau):
                 continue
             loi.append(f'tên mong đợi không còn phép thử nào (đổi tên phép thử thì sửa {os.path.basename(TEP_MONG)}): {ca} → {t[:120]}')
     return loi
@@ -932,7 +950,7 @@ def tu_kiem() -> list[str]:
     co_that = ten_thu_co_that()
     loi += kiem_ten_mong_co_that(mong, co_that)
     # Ca cố ý sai CỦA CHÍNH phép kiểm tên: tên bịa phải bị bắt; tên template có thật thì không.
-    if len(kiem_ten_mong_co_that({'mẫu': ['tên phép thử không có ở đâu cả, có khoảng trắng'], 'mẫu 2': ['anh Dũng 18/12: mở bảng → thấy ngay ô dán key và nút «Lưu key» (không phải tìm thẻ)']}, co_that)) != 2:
+    if len(kiem_ten_mong_co_that({'mẫu': ['tên phép thử không có ở đâu cả, có khoảng trắng'], 'mẫu 2': ['anh Dũng 18/12: mở bảng → thấy ngay ô dán key và nút «Lưu key» (không phải tìm thẻ)'], 'mẫu 3': ['Kiểm và lưu'], 'mẫu 4': ['Key']}, co_that)) != 4:
         loi.append('kiểm tên mong đợi BỎ SÓT tên không có')
     if kiem_ten_mong_co_that({'mẫu': ['phản hồi thành công (SSE): key trong id, model, fingerprint, usage lồng, trường lạ, tool id, header: không lọt', 'test_may_gia_tat_thi_don_thu_muc_tam']}, co_that):
         loi.append('kiểm tên mong đợi bắt NHẦM tên template hay tên hàm Python có thật')
@@ -955,37 +973,16 @@ def tu_kiem() -> list[str]:
         loi.append('kiểm độ phủ BỎ SÓT ca mới chưa có tên')
     if not kiem_do_phu(ten_ca, mong, doc_no() + [f'x{i}' for i in range(NO_TOI_DA + 1)]):
         loi.append('kiểm độ phủ BỎ SÓT danh sách nợ tăng')
-    # Ca cố ý sai CỦA CHÍNH bước chọn tệp thử: tên có thật phải ra đúng tệp chứa nó; tên lạ hay rỗng → chạy cả bộ.
-    thu_muc = os.path.join(PLUGIN, 'src', 'key-api')
-    if tep_thu_cua(thu_muc, ['điểm 10: key đầu nhận 401: key thứ hai cùng dự án vẫn được dùng']) != {'vong1.test.ts'}:
-        loi.append('chọn tệp thử SAI: tên có thật không ra đúng vong1.test.ts')
-    if tep_thu_cua(thu_muc, ['điểm 10: key đầu nhận 401: key thứ hai cùng dự án vẫn được dùng', 'TÊN-KHÔNG-CÓ']) is not None or tep_thu_cua(thu_muc, []) is not None:
-        loi.append('chọn tệp thử SAI: có tên không tìm thấy mà không chạy cả bộ')
     loi += [f'CA_LOI_LA_BAT có tên không thuộc CA: {t}' for t in CA_LOI_LA_BAT if t not in {c[0] for c in CA}]
     ten_ca = {c[0] for c in CA}
     loi += [f'CA_CHO_TREO có tên không thuộc CA: {t}' for t in CA_CHO_TREO if t not in ten_ca]
     return loi + kiem_doan(CA)
 
 
-def tep_thu_cua(thu_muc: str, ten_ds: list[str] | None) -> set[str] | None:
-    """Các tệp `*.test.ts(x)` trong `thu_muc` có NGUYÊN VĂN tên phép thử (trong nháy đơn, kép hay huyền). None khi không
-    có tên, hoặc có một tên không tìm thấy nguyên văn (tên ghép bằng biến…): lúc đó chạy cả bộ.
-    Vì sao (CI 20/12/2026): chạy cả bộ key-api mất ~35 giây mỗi ca (panel-that 35 s, nghi-loi-key 26 s, cong 18 s, còn lại
-    dưới 8 s), 400 ca quá 60 phút. Ca chỉ «bắt đúng» khi một phép thử MONG ĐỢI trượt, nên chạy đúng các tệp chứa phép thử
-    đó cho cùng kết luận. Bỏ được: lỗi dựng ở tệp KHÁC không còn bị thấy (đối chứng vẫn chạy cả bộ)."""
-    if not ten_ds:
-        return None
-    tep = {f: doc_tep(os.path.join(thu_muc, f)) for f in sorted(os.listdir(thu_muc)) if re.search(r'\.test\.tsx?$', f)}
-    chon: set[str] = set()
-    for t in ten_ds:
-        co = {f for f, s in tep.items() if any(f'{q}{t}{q}' in s for q in ("'", '"', '`'))}
-        if not co:
-            return None
-        chon |= co
-    return chon
-
-
-def chay(ca: tuple, mong: list[str] | None = None) -> tuple[str, str, set[str]]:
+def chay(ca: tuple, mong: list[str] | None = None, them_doi: list[tuple[str, str, str]] | None = None, bo_tep: list[str] | None = None) -> tuple[str, str, set[str]]:
+    """Chạy một ca trên bản sao ĐỦ mọi tệp thử (không xóa tệp nào: kiểm mù Codex PR #17, NẶNG — xóa tệp thử khiến lỗi nạp
+    do chính bản đổi gây ra ở tệp khác không bị thấy). `them_doi`: (tệp trong bản sao, đoạn cũ, đoạn mới) đổi thêm, chỉ cho
+    phép kiểm xuyên suốt."""
     ten, loai, tep, cu, moi = ca
     with tempfile.TemporaryDirectory(prefix='ca-sai-') as T:
         if loai == 'plugin':
@@ -1011,17 +1008,19 @@ def chay(ca: tuple, mong: list[str] | None = None) -> tuple[str, str, set[str]]:
             s = s.replace(c, m, 1)
         if doi:
             open(p, 'w', encoding='utf-8', newline='').write(s)
+        for tep_k, c, m in them_doi or []:
+            pk = os.path.join(dich, tep_k)
+            sk = doc_tep(pk)
+            if c not in sk:
+                return LOI_CONG_CU, f'CA HỎNG: {ten} (đổi thêm không thấy đoạn trong {tep_k})', set()
+            open(pk, 'w', encoding='utf-8', newline='').write(sk.replace(c, m, 1))
+        for tep_b in bo_tep or []:  # chỉ cho ca cố ý sai của phép kiểm xuyên suốt (mô phỏng bộ chạy bỏ tệp thử)
+            os.remove(os.path.join(dich, tep_b))
         if loai == 'plugin':
             orca = shutil.which('orca') or 'orca'
             thu = os.path.join(dich, 'src', 'key-api')
             if 'node:fs' in moi:  # ca đồ thị nhập: cả phép kiểm cũ ở src/
                 thu = dich
-            else:
-                chon = tep_thu_cua(thu, mong)
-                if chon:
-                    for f in os.listdir(thu):
-                        if re.search(r'\.test\.tsx?$', f) and f not in chon:
-                            os.remove(os.path.join(thu, f))
             lenh = [orca, 'plugin', 'test', thu, '--json']
         else:
             lenh = None
@@ -1061,6 +1060,30 @@ def chay(ca: tuple, mong: list[str] | None = None) -> tuple[str, str, set[str]]:
         }[kq], truot
 
 
+# Phép kiểm XUYÊN SUỐT (kiểm mù Codex PR #17, NẶNG): đúng phép thử mong đợi trượt (ca b3-12) và CÙNG LÚC một tệp thử khác lỗi
+# nạp chỉ trên bản đổi → phải ra LỖI CÔNG CỤ. Đối chứng: chỉ ca b3-12 → phải ra TRƯỢT đúng. Bộ chạy mà xóa hay bỏ qua tệp
+# thử khác (bỏ sót lỗi nạp) thì phép kiểm này trượt.
+XUYEN_SUOT_CA = 'b3-12: nhaLech không cắt khoảng trắng'
+XUYEN_SUOT_DOI = [(os.path.join('src', 'key-api', 'vong2.test.ts'), "import { boId,", "throw new Error('xuyên suốt: lỗi nạp cố ý')\nimport { boId,")]
+
+
+def kiem_xuyen_suot() -> list[str]:
+    ca = next(c for c in CA if c[0] == XUYEN_SUOT_CA)
+    mong = doc_mong().get(XUYEN_SUOT_CA)
+    loi = []
+    kq, chu, _ = chay(ca, mong, XUYEN_SUOT_DOI)
+    if kq != LOI_CONG_CU:
+        loi.append(f'xuyên suốt: phép thử đúng trượt + tệp khác lỗi nạp mà KHÔNG ra lỗi công cụ ({kq}): {chu[:200]}')
+    kq, chu, _ = chay(ca, mong)
+    if kq != BAT_DUNG:
+        loi.append(f'xuyên suốt (đối chứng): chỉ ca {XUYEN_SUOT_CA} mà không TRƯỢT đúng ({kq}): {chu[:200]}')
+    # Ca cố ý sai của chính phép kiểm: bộ chạy bỏ tệp lỗi nạp (cách cũ) thì lỗi bị giấu, ra TRƯỢT đúng — phép kiểm phân biệt được.
+    kq, chu, _ = chay(ca, mong, XUYEN_SUOT_DOI, [XUYEN_SUOT_DOI[0][0]])
+    if kq != BAT_DUNG:
+        loi.append(f'xuyên suốt (ca cố ý sai): bỏ tệp lỗi nạp mà không ra TRƯỢT đúng ({kq}): phép kiểm không phân biệt được')
+    return loi
+
+
 DOI_CHUNG = [('ĐỐI CHỨNG plugin (không đổi gì)', 'plugin', K + 'cong.ts', '', ''), ('ĐỐI CHỨNG py (không đổi gì)', 'py', 'goi_cong.py', '', '')]
 
 
@@ -1071,6 +1094,7 @@ def main() -> int:
     ts.add_argument('--kiem-doan', action='store_true', help='chỉ kiểm nhanh: mọi ca tìm thấy đoạn cần đổi (vài giây, không chạy phép thử)')
     ts.add_argument('--nhom', default='', help='i/n: chạy nhóm thứ i (1..n) trong n nhóm nhỏ (chạy dần qua cho_may.py --nhe)')
     ts.add_argument('--liet-ke', action='store_true', help='in tên các ca sẽ chạy rồi thôi')
+    ts.add_argument('--xuyen-suot', action='store_true', help='chỉ chạy phép kiểm xuyên suốt (lỗi nạp tệp khác phải ra lỗi công cụ)')
     ts.add_argument('--ghi-nhan', action='store_true', help='ca CHƯA gắn tên mong đợi: ghi tên phép thử đã trượt vào tệp CHỜ DUYỆT trong thư mục tạm (soát bằng mắt rồi mới chuyển sang ca-sai-mong.json)')
     a = ts.parse_args()
     # Luôn kiểm nhanh TRƯỚC: một ca hỏng thì dừng, không tốn lượt chạy nặng nào.
@@ -1084,6 +1108,12 @@ def main() -> int:
           f'NỢ {len(doc_no())} ca chưa gắn (trần {NO_TOI_DA}, chỉ được giảm)', flush=True)
     if a.kiem_doan:
         return 0
+    if a.xuyen_suot:
+        loi = kiem_xuyen_suot()
+        for x in loi:
+            print(x, flush=True)
+        print('xuyên suốt: ' + ('HỎNG' if loi else 'đạt (lỗi nạp tệp khác → lỗi công cụ; đối chứng → trượt đúng)'), flush=True)
+        return 1 if loi else 0
     loc = a.loc
     # Nhiều mẫu ngăn bằng «|» (chạy vài ca rời trong một lượt, một lần đối chứng).
     ds = [c for c in CA if not loc or any(x in c[0] for x in loc.split('|'))]

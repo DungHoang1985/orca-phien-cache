@@ -81,7 +81,8 @@ export const NHA: Record<IdNhaCo, Nha> = {
     trungGian: false,
     diemThu: '/models',
     // docs.mistral.ai/admin/billing-usage/usage-limits (kiểm 18/12/2026): «Free mode … but no API usage», gọi model trả 402.
-    ghiChu: 'Không còn miễn phí: gói Free không gồm API (gọi model trả 402), cần nạp tiền trước.'
+    // Nêu theo điều kiện (kiểm mù Codex PR #17, VỪA): trợ giúp Mistral vẫn mô tả Free mode thử nghiệm có giới hạn.
+    ghiChu: 'Gói miễn phí của Mistral có thể không gồm gọi API (đo 18/12/2026: gọi model trả 402), tùy tài khoản và gói; nhà báo cần thanh toán thì phải nạp tiền.'
   },
   // docs.z.ai/guides/develop/openai/python; GLM-4.5-Flash ghi «Free» ở docs.z.ai/guides/llm/glm-4.5.
   zai: { id: 'zai', ten: 'Z.ai (GLM)', baseUrl: 'https://api.z.ai/api/paas/v4', linkKey: 'https://z.ai/manage-apikey/apikey-list', trungGian: false, diemThu: '/models', ghiChu: 'glm-4.5-flash miễn phí.' },
@@ -133,6 +134,9 @@ export const NHA: Record<IdNhaCo, Nha> = {
 
 /** Nhà viết cứng trong mã. */
 export const DS_NHA = Object.keys(NHA) as IdNhaCo[]
+/** Tên máy nhận key theo cấu hình của nhà (bảng hiện, anh xác nhận, ảnh mẫu dùng đúng chuỗi này). */
+export const hostCuaBase = (baseUrl: string) => new URL(baseUrl.replace('{taiKhoan}', 'x')).hostname
+export const hostMau = (id: string) => (id in NHA ? hostCuaBase(NHA[id as IdNhaCo].baseUrl) : `api.${id}.example`)
 const laNhaCo = (x: unknown): x is IdNhaCo => typeof x === 'string' && Object.prototype.hasOwnProperty.call(NHA, x)
 
 /** Nhà anh tự nhập đang có (worker nạp từ storage; bảng không dùng). */
@@ -251,7 +255,7 @@ const TEN_DOAN_BI_MAT = /^(?:access[_-]?token|refresh[_-]?token|auth[_-]?token|t
  *  quản lý VÀ là đoạn cuối. Các tên bí mật khác không có ngoại lệ. */
 const TRANG_SAU_KEY = /^(?:create|new|list|manage|settings)$/i
 /** Tiền tố công khai của key (các nhà trong danh mục và dịch vụ không hỗ trợ): đoạn đường dẫn mở đầu bằng nó là key dán nhầm. */
-const TIEN_TO_KEY = /^(?:sk-|gsk_|nvapi-|AIza|csk-|ghp_|gho_|github_pat_|hf_|xai-)/
+const TIEN_TO_KEY = /^(?:sk-|gsk_|nvapi-|AIza|AQ\.|csk-|ghp_|gho_|github_pat_|hf_|xai-)/
 /** Đường dẫn của link lấy key có mang bí mật (xác nhận hẹp PR #8, B4: `/token/demo-only-value` từng được lưu nguyên):
  *  giải mã HẾT rồi mới tách đoạn (`/key%2F<giá trị>` từng lọt — phản biện lượt 3), tách ở `/ \\ ; ? # &`, bỏ ký tự
  *  không phải chữ/số ở hai đầu đoạn (`key.`, `%20key`); trên các đoạn đó, (1) đoạn tên bí mật có đoạn khác theo sau; (2) đoạn `tên=giá trị` / `tên:giá trị` với tên bí mật;

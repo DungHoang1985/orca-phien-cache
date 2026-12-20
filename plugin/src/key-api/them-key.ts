@@ -82,8 +82,8 @@ export const HUONG_DAN_NHA: Record<IdNhaCo, HuongDanNha> = {
     buoc: ['Đăng nhập.', 'Mở trang «API Keys», bấm tạo key mới.', CHEP_NGAY]
   },
   mistral: {
-    loiIch: 'Không còn miễn phí: phải nạp tiền mới dùng được.',
-    the: 'can',
+    loiIch: 'Có thể phải nạp tiền mới dùng được API, tùy tài khoản và gói.',
+    the: 'chua_ro',
     buoc: ['Đăng nhập.', 'Mở trang «API Keys», bấm tạo key mới.', CHEP_NGAY]
   }
 }

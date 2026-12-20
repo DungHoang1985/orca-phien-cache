@@ -14,14 +14,15 @@ Cập nhật 20/12/2026 theo trình hướng dẫn 3 bước (bước 3 của DE
 3. **Lấy key trên trang của họ.** Khung bước 2 ghi 3–4 việc cần làm trên trang của nhà đó. Bấm **Mở trang lấy key**, đăng nhập, tạo key, bấm nút chép key. Xong thì bấm **Đã chép key, sang bước dán**.
 4. **Dán key, bấm «Kiểm và lưu».** Dán thừa khoảng trắng hay xuống dòng ở hai đầu cũng không sao: plugin tự cắt. Plugin lưu key rồi kiểm ngay với nhà cung cấp. Ngay dưới nút hiện một câu:
    - **«Dùng được. Đã lưu vào kho bí mật mã hóa của Orca…»**: xong. Đầu thẻ Key có thêm khung key mới, key hiện dạng `…abcd`.
-   - **«Đã lưu. Nhà này không cho thử key trước…»**: nhà không có cách kiểm key mà không tốn lượt; chỉ biết key tốt hay không ở lần dùng đầu tiên.
-   - **«Chưa lưu: … từ chối key này»** (nhà trả 401): key sai hay chép thiếu. Plugin đã bỏ key đó. Bấm **Quay lại bước 2**, tạo một key mới trên trang của nhà, chép rồi dán lại (nhiều trang chỉ hiện key một lần).
+   - **«Đã lưu. Nhà này không cho thử key trước…»**: nhà không có cách kiểm key mà không tốn lượt; chỉ biết key tốt hay không ở lần dùng đầu tiên. Khung key hiện **Chưa kiểm** (chưa tính vào số key dùng được) cho tới khi nhà xác thực key.
+   - **«Chưa lưu: … từ chối key này»** (nhà trả 401): key sai hay chép thiếu. Plugin đã bỏ key đó. Riêng Google: key mới tạo có thể cần khoảng một phút để kích hoạt, nên 401 lần đầu thì plugin chờ rồi kiểm lại, chỉ bỏ key khi vẫn 401. Bấm **Quay lại bước 2**, tạo một key mới trên trang của nhà, chép rồi dán lại (nhiều trang chỉ hiện key một lần).
    - **«Đã lưu, nhưng … từ chối key này: có thể key sai, hoặc nhà chặn…»** (403, hay 400 của Google): plugin giữ key vì key tốt cũng có thể bị chặn vùng. Kiểm lại trên trang của nhà; key sai thì bấm **Xóa** ở khung key rồi thêm key mới.
    - **«Đã lưu, nhưng chưa kiểm được: …»**: lỗi mạng hay nhà đang bận. Bấm **Thử key** ở khung key sau ít phút.
    - **«Chưa lưu: …»** (lỗi khác): đọc lý do rồi làm theo. Mã lỗi để báo khi nhờ hỗ trợ nằm trong «Xem chi tiết».
-5. Key trông như của nhà khác (ví dụ chọn Groq mà dán key bắt đầu `sk-or-`): bảng hỏi **«Key này của OpenRouter. Lưu vào OpenRouter?»** và chưa gửi key đi đâu. Bấm **Lưu vào OpenRouter**, hoặc **Xóa ô key** để dán key khác.
-6. Tên gợi nhớ (để trống thì plugin tự đặt, ví dụ `openrouter 1`) và «Dự án chung hạn mức» nằm trong «Tùy chọn thêm». Cloudflare có thêm ô Account ID (32 ký tự); nút «Kiểm và lưu» chỉ bật khi ô này đủ.
-7. Thêm key nhà khác: bấm **Thêm key khác**.
+5. Key không có phần đầu quen của nhà đã chọn (hay nhà không có dạng key riêng): bảng hỏi **«Gửi key tới <tên máy>?»** và nút «Kiểm và lưu» chỉ bật sau khi anh đánh dấu **Tôi chắc: gửi key tới <tên máy>**. Chưa xác nhận thì key không được gửi đi đâu (worker cũng từ chối).
+6. Key trông như của nhà khác (ví dụ chọn Groq mà dán key bắt đầu `sk-or-`): bảng hỏi **«Key này của OpenRouter. Lưu vào OpenRouter?»** và chưa gửi key đi đâu. Bấm **Lưu vào OpenRouter**, hoặc **Xóa ô key** để dán key khác.
+7. Tên gợi nhớ (để trống thì plugin tự đặt, ví dụ `openrouter 1`) và «Dự án chung hạn mức» nằm trong «Tùy chọn thêm». Cloudflare có thêm ô Account ID (32 ký tự); nút «Kiểm và lưu» chỉ bật khi ô này đủ.
+8. Thêm key nhà khác: bấm **Thêm key khác**.
 
 ## Dùng với OpenCode
 

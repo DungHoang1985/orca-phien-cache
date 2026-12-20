@@ -5,6 +5,13 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 20/12/2026 — PR #17 sửa theo kiểm mù Codex (task_3c778579817f)
+Phiên sau: kiểm lại trạng thái thật (`gh pr checks 17`, `git log -1`). Kỹ năng nên gọi: orchestration, security-review.
+- Lời giao `%LOCALAPPDATA%/thuy-coi/giao-viec/sua-pr17-sau-kiem-mu-codex.md`; báo cáo Codex `kq-codex-kiem-mu-key-api-pr17.md` (2 NẶNG, 5 VỪA, 3 NHẸ).
+- NẶNG key gửi nhầm nhà: chuyển sang FAIL-CLOSED. Key không khớp dương tiền tố của nhà (`khopTienTo`) thì phải xác nhận tên máy nhận (`noiNhan`), kiểm ở `kho.themThat` trước khi ghi; nhà tự nhập đã xác nhận URL thì đủ. Thêm `AQ.` cho Google ở `tien-to-key.ts` và bộ lọc link.
+- NẶNG bộ ca cố ý sai: bỏ hẳn việc xóa tệp thử (mỗi ca chạy cả bộ), CI 12 nhóm; phép kiểm `--xuyen-suot` (lỗi nạp tệp khác → lỗi công cụ, có đối chứng và ca cố ý sai).
+- VỪA/NHẸ: `roiBuocNhap` + lượt nhập; Google 401 lần đầu chờ ~1 phút rồi kiểm lại (`choKichHoat`); `kiemDat`/`daKiem` («Chưa kiểm»); câu Mistral theo điều kiện; `hostMau` theo cấu hình; `viecTiep` theo mã; kiểm tên đọc khai báo `test(...)`. Ca cố ý sai b4-1…12.
+
 ## BÀN GIAO 20/12/2026 — Key API bước 3: trình hướng dẫn thêm key 3 bước + trả nợ ca cố ý sai (task_da3a65a3f14b)
 Viết 20/12/2026 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log -3 origin/DungHoang1985/key-api-buoc3`, `gh pr checks <số PR>`) trước khi làm tiếp.
 Kỹ năng nên gọi: orchestration (worker), ux-ui-audit (khi chụp được ảnh), security-review.

@@ -27,6 +27,7 @@ import {
   dsNhaDayDu,
   gocGuiKey,
   idTuHost,
+  hostCuaBase,
   kiemBaseKhac,
   kiemLinkKhac,
   laNha,
@@ -89,6 +90,9 @@ type The = {
   dongVaLuu: () => Promise<void>
 }
 let the: The | null = null
+
+/** Tên máy sẽ nhận key của một nhà (bảng hiện và anh xác nhận đúng chuỗi này). */
+const hostCuaNha = (n: { baseUrl: string }) => hostCuaBase(n.baseUrl)
 
 class LoiQuyen extends Error {
   code = 'not_permitted'
@@ -380,17 +384,27 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   const dongKey = (): DongKey[] =>
     kho.ds().map((m) => {
       const tt = st.cong?.tinhTrangKey({ id: m.id, nha: m.nha, khoa: '', bat: m.bat, duAn: m.duAn, gioiHanNgay: m.gioiHanNgay })
-      return { ...m, khoaGui: kho.ghimHongCua(m.id) ? 'ghim_hong' : lyDoKhoaGui({ nha: m.nha, ghim: kho.ghimCua(m.id) }), phanTram: tt?.phanTram ?? null, so429: tt?.so429 ?? 0, luot: tt?.luot ?? 0, maLoi: tt?.maLoi ?? null, nghiDen: tt?.nghiDen ?? null, cham90: tt?.cham90 ?? false, nghiVi: tt?.nghiVi ?? null, nghiModel: tt?.nghiModel ?? null, thuDuoc: !!nhaCua(m.nha)?.diemThu }
+      // Đã gọi được hôm nay mà chưa ghi «đã xác thực»: ghi một lần (không chờ).
+      if ((tt?.luot ?? 0) > 0 && !m.kiemDat) void kho.danhDauKiem(m.id).catch(() => {})
+      return { ...m, daKiem: !!m.kiemDat || (tt?.luot ?? 0) > 0, khoaGui: kho.ghimHongCua(m.id) ? 'ghim_hong' : lyDoKhoaGui({ nha: m.nha, ghim: kho.ghimCua(m.id) }), phanTram: tt?.phanTram ?? null, so429: tt?.so429 ?? 0, luot: tt?.luot ?? 0, maLoi: tt?.maLoi ?? null, nghiDen: tt?.nghiDen ?? null, cham90: tt?.cham90 ?? false, nghiVi: tt?.nghiVi ?? null, nghiModel: tt?.nghiModel ?? null, thuDuoc: !!nhaCua(m.nha)?.diemThu }
     })
 
   xu('key.ds', async () => ({ khoa: kho.baoVe.ok ? null : (kho.baoVe as { lyDo: string }).lyDo, keys: dongKey() }))
-  xu('key.them', async (i: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number; taiKhoan?: string }) => {
+  xu('key.them', async (i: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number; taiKhoan?: string; noiNhan?: string }) => {
     // Trọn gói dưới khóa ghi: dữ liệu đã lưu có mảnh của key mới thì không nhận key (không dọn gì sau đó).
     // Nhà tự nhập: URL đã xác nhận (theo kho bí mật) tính trong khóa ghi của kho; chưa xác nhận → không nhận key.
-    const kq = await kho.them(i, (nha) => {
-      const n = nhaCua(nha)
-      return n?.tuNhap && n.daXacNhan ? n.baseUrl : null
-    })
+    const kq = await kho.them(
+      i,
+      (nha) => {
+        const n = nhaCua(nha)
+        return n?.tuNhap && n.daXacNhan ? n.baseUrl : null
+      },
+      // Tên máy nhận key, cùng cách tính với `host` trên bảng (chuoi.ds): anh xác nhận đúng chuỗi này.
+      (nha) => {
+        const n = nhaCua(nha)
+        return n ? hostCuaNha(n) : null
+      }
+    )
     if (!kq.ok) {
       baoDoi()
       return { ok: false, ma: kq.ma }
@@ -447,6 +461,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       const keyThu = { id: String(i.id), nha: k.nha, khoa: '', bat: true }
       if (r.ok) {
         st.cong?.ghiThuKey(keyThu, null)
+        await kho.danhDauKiem(String(i.id)).catch(() => false)
         baoDoi()
         return { ok: true }
       }
@@ -480,10 +495,11 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       tuNhap: !!n.tuNhap,
       daXacNhan: !n.tuNhap || !!n.daXacNhan,
       // Tên máy và URL đầy đủ sẽ nhận key (hiện rõ trên bảng trước khi anh xác nhận; bảng gửi lại đúng URL này).
-      host: new URL(n.baseUrl.replace('{taiKhoan}', 'x')).hostname,
+      host: hostCuaNha(n),
       baseUrl: n.tuNhap ? n.baseUrl : null,
       urlDaXacNhan: n.tuNhap ? (n.urlDaXacNhan ?? null) : null,
-      canTaiKhoan: canTaiKhoan(n.id)
+      canTaiKhoan: canTaiKhoan(n.id),
+      coDiemKiem: !!n.diemThu
     })),
     loiNhaKhac: nhaKhacLoi
   }))

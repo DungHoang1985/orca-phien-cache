@@ -912,5 +912,43 @@
  ],
  "lb-24: lỗi Đặt giới hạn hiện ở đầu bảng": [
   "VỪA 4: lỗi «Đặt giới hạn» hiện ngay ở dòng key, không ở đầu bảng"
+ ],
+ "b4-1: bỏ tiền tố Google dạng mới AQ.": [
+  "NẶNG fail-closed: chọn Groq, dán key Google dạng mới «AQ.» → hỏi lại, Groq nhận 0; «Lưu vào Google…» thì chỉ Google nhận",
+  "NẶNG fail-closed: gọi thẳng worker sai nhà bị từ chối (không dựa vào bảng)"
+ ],
+ "b4-2: worker bỏ cổng fail-closed": [
+  "NẶNG fail-closed: gọi thẳng worker sai nhà bị từ chối (không dựa vào bảng)"
+ ],
+ "b4-3: bảng không đòi xác nhận tên máy nhận": [
+  "NẶNG fail-closed: key không rõ tiền tố dưới Groq → phải đánh dấu «Tôi chắc: gửi key tới api.groq.com» mới bấm được; trước đó Groq nhận 0"
+ ],
+ "b4-4: quay lại không xóa key nháp": [
+  "VỪA: dán key ở bước 3, quay lại bước 2 rồi tiến tới → ô key trống, nút tắt, key không còn trong cây bảng"
+ ],
+ "b4-5: 401 đầu của key Google xóa ngay": [
+  "VỪA: key Google mới trả 401 lần đầu rồi 200 (đang kích hoạt) → chờ, kiểm lại, GIỮ key"
+ ],
+ "b4-6: kết quả lượt cũ đè biểu mẫu mới": [
+  "Codex PR #17: kết quả lưu của lượt cũ không đè biểu mẫu mới (anh rời bước trong lúc đang lưu)"
+ ],
+ "b4-7: key chưa kiểm vào số dùng được": [
+  "Codex PR #17: key chưa được nhà xác thực → «Chưa kiểm», không tính dùng được ở câu tổng và thẻ OpenCode",
+  "VỪA: nhà không có điểm kiểm (NVIDIA) → câu bước 3 nói chỉ gửi khi dùng; key mới «Chưa kiểm», không tính vào key dùng được"
+ ],
+ "b4-8: câu Mistral khẳng định tuyệt đối": [
+  "Codex PR #17: câu Mistral nêu theo điều kiện, không khẳng định mọi tài khoản phải nạp tiền"
+ ],
+ "b4-9: host ảnh mẫu đổi đuôi tên miền": [
+  "Codex PR #17: tên máy trong dữ liệu ảnh mẫu khớp cấu hình thật của từng nhà"
+ ],
+ "b4-10: câu sau lỗi nối lại câu chung": [
+  "Codex PR #17: việc tiếp theo tách theo mã (key trùng không bảo dán lại; sai nhà chỉ «Quay lại bước 2»; 404 chỉ cách thử thật)"
+ ],
+ "b4-11: worker không ghi đã xác thực khi Thử key đạt": [
+  "«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; kiểm lại ĐẠT thì hết nghỉ"
+ ],
+ "b4-12: câu bước 3 nói gửi đi kiểm cả khi nhà không có điểm kiểm": [
+  "VỪA: nhà không có điểm kiểm (NVIDIA) → câu bước 3 nói chỉ gửi khi dùng; key mới «Chưa kiểm», không tính vào key dùng được"
  ]
 }

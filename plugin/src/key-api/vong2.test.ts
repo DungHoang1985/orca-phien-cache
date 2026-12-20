@@ -151,7 +151,7 @@ test('SambaNova: /models trả 200 cả khi không key (đo 18/12/2026) → «Th
   const A = await mayGia((_q, r) => traJson(r, 200, { data: [] }))
   const host = hostMoi()
   const w = await dungWorker(host, { cfg: { baseUrl: { sambanova: A.url } }, dichThem: [A.url] })
-  assert.deepEqual(boId(await w.request('key.them', { nha: 'sambanova', nhan: 's', khoa: keyThuong() }, KEY_PANEL)), { ok: true })
+  assert.deepEqual(boId(await w.request('key.them', { nha: 'sambanova', noiNhan: 'api.sambanova.ai', nhan: 's', khoa: keyThuong() }, KEY_PANEL)), { ok: true })
   const id = ((await w.request('key.ds', undefined, KEY_PANEL)) as any).keys[0].id
   assert.deepEqual(await w.request('key.thu', { id }, KEY_PANEL), { ok: false, ma: 'thu_chua_kiem_duoc' })
   assert.equal(A.nhan.length, 0)
@@ -176,7 +176,7 @@ test('5b: tên nhà / URL chứa mảnh key đã lưu bị từ chối', async (
   const host = hostMoi()
   const w = await dungWorker(host)
   const K = keyThuong()
-  await w.request('key.them', { nha: 'groq', nhan: 'a', khoa: K }, KEY_PANEL)
+  await w.request('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'a', khoa: K }, KEY_PANEL)
   assert.deepEqual(await w.request('nha.them', { ten: K.slice(0, 12), baseUrl: 'https://api.vidu.com/v1' }, KEY_PANEL), { ok: false, ma: 'giong_key' })
   assert.deepEqual(await w.request('nha.them', { ten: 'Vidu', baseUrl: `https://api.vidu.com/${K.slice(0, 12)}/v1` }, KEY_PANEL), { ok: false, ma: 'giong_key' })
   assert.equal(JSON.stringify(host.data().storage).includes(K.slice(0, 12)), false)
@@ -188,22 +188,24 @@ test('5a: Cloudflare cần Account ID 32 hex; URL gửi có đúng mã đó; key
   const host = hostMoi()
   const w = await dungWorker(host)
   const K = keyThuong()
-  assert.deepEqual(await w.request('key.them', { nha: 'cloudflare', nhan: 'cf', khoa: K }, KEY_PANEL), { ok: false, ma: 'tai_khoan_sai' })
-  assert.deepEqual(await w.request('key.them', { nha: 'groq', nhan: 'g', khoa: K, taiKhoan: 'a'.repeat(32) }, KEY_PANEL), { ok: false, ma: 'tai_khoan_sai' })
+  assert.deepEqual(await w.request('key.them', { nha: 'cloudflare', noiNhan: 'api.cloudflare.com', nhan: 'cf', khoa: K }, KEY_PANEL), { ok: false, ma: 'tai_khoan_sai' })
+  assert.deepEqual(await w.request('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'g', khoa: K, taiKhoan: 'a'.repeat(32) }, KEY_PANEL), { ok: false, ma: 'tai_khoan_sai' })
   const tk = '0123456789abcdef0123456789abcdef'
-  assert.deepEqual(boId(await w.request('key.them', { nha: 'cloudflare', nhan: 'cf', khoa: K, taiKhoan: tk.toUpperCase() }, KEY_PANEL)), { ok: true })
+  assert.deepEqual(boId(await w.request('key.them', { nha: 'cloudflare', noiNhan: 'api.cloudflare.com', nhan: 'cf', khoa: K, taiKhoan: tk.toUpperCase() }, KEY_PANEL)), { ok: true })
   assert.equal(baseCua('cloudflare', tk), `https://api.cloudflare.com/client/v4/accounts/${tk}/ai/v1`)
   assert.equal(baseCua('cloudflare'), null)
   const hex = '00112233445566778899aabbccddeeff'
-  assert.deepEqual(await w.request('key.them', { nha: 'cloudflare', nhan: 'cf2', khoa: hex + 'ZZ', taiKhoan: hex }, KEY_PANEL), { ok: false, ma: 'tai_khoan_giong_key' })
-  assert.equal(NHA.mistral.ghiChu?.includes('Không còn miễn phí'), true)
+  assert.deepEqual(await w.request('key.them', { nha: 'cloudflare', noiNhan: 'api.cloudflare.com', nhan: 'cf2', khoa: hex + 'ZZ', taiKhoan: hex }, KEY_PANEL), { ok: false, ma: 'tai_khoan_giong_key' })
+  // Nêu theo điều kiện, không khẳng định mọi tài khoản đều phải nạp tiền (kiểm mù Codex PR #17, VỪA).
+  assert.ok(NHA.mistral.ghiChu?.includes('402') && /tùy tài khoản/.test(NHA.mistral.ghiChu ?? ''))
+  assert.equal(/Không còn miễn phí/.test(NHA.mistral.ghiChu ?? ''), false)
 })
 
 test('«Thử» trên nhà trả 404 cho /models → thu_khong_ho_tro (không kết luận key hỏng)', async () => {
   const A = await mayGia((_q, r) => traJson(r, 404, { error: 'not found' }))
   const host = hostMoi()
   const w = await dungWorker(host, { cfg: { baseUrl: { cohere: A.url } }, dichThem: [A.url] })
-  await w.request('key.them', { nha: 'cohere', nhan: 'c', khoa: keyThuong() }, KEY_PANEL)
+  await w.request('key.them', { nha: 'cohere', noiNhan: 'api.cohere.ai', nhan: 'c', khoa: keyThuong() }, KEY_PANEL)
   const id = ((await w.request('key.ds', undefined, KEY_PANEL)) as any).keys[0].id
   assert.deepEqual(await w.request('key.thu', { id }, KEY_PANEL), { ok: false, ma: 'thu_khong_ho_tro' })
 })
@@ -212,8 +214,8 @@ test('Alibaba (DashScope) dùng key sk-…: lưu được; cùng key đó dướ
   const host = hostMoi()
   const w = await dungWorker(host)
   const k = 'sk-' + keyThuong()
-  assert.deepEqual(await w.request('key.them', { nha: 'groq', nhan: 'g', khoa: k }, KEY_PANEL), { ok: false, ma: 'key_sk_tron' })
-  assert.deepEqual(boId(await w.request('key.them', { nha: 'alibaba', nhan: 'a', khoa: k }, KEY_PANEL)), { ok: true })
+  assert.deepEqual(await w.request('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'g', khoa: k }, KEY_PANEL), { ok: false, ma: 'key_sk_tron' })
+  assert.deepEqual(boId(await w.request('key.them', { nha: 'alibaba', noiNhan: 'dashscope-intl.aliyuncs.com', nhan: 'a', khoa: k }, KEY_PANEL)), { ok: true })
 })
 
 test('5a: baseCua chỉ nhận Account ID đúng mẫu 32 hex (sai mẫu → không gửi key)', () => {

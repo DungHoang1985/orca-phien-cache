@@ -7,7 +7,7 @@ import { afterEach, assert, mockHost, mount, mountWorker, test, type TestPanel, 
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import * as panelModule from './panel'
-import { boId, choiceOk, danVaLuu, denBuocDan, donDep, keyGia, mayGia, traJson } from './thu-chung'
+import { boId, choiceOk, danVaLuu, denBuocDan, donDep, keyGia, mayGia, traJson, xacNhanNeuCan } from './thu-chung'
 import { DS_NHA } from './nha-cung-cap'
 import { kichHoatKeyApi, tatKeyApi, type TuyChonKeyApi } from './worker-key'
 import { dichMacDinh } from './model-de-xuat'
@@ -17,6 +17,7 @@ let panel: TestPanel | undefined
 const daChep: string[] = []
 afterEach(async () => {
   panelModule.dongHoBang.now = () => Date.now()
+  panelModule.choKichHoat.ms = 60_000
   panel?.unmount()
   panel = undefined
   await tatKeyApi()
@@ -148,7 +149,7 @@ test('bước 3: hỏi lại rồi bấm «Xóa ô key» → ô key trống, kh�
 
 test('worker vẫn chặn key của nhà khác (lớp chặn thứ hai, không dựa vào câu hỏi của bảng): key.them trả key_khac_nha', async () => {
   const { w } = await dung()
-  const kq = await (w.request as any)('key.them', { nha: 'groq', nhan: '', khoa: 'sk-or-v1-' + keyGia() }, { panel: 'key-api' })
+  const kq = await (w.request as any)('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: '', khoa: 'sk-or-v1-' + keyGia() }, { panel: 'key-api' })
   assert.deepEqual(kq, { ok: false, ma: 'key_khac_nha' })
 })
 
@@ -311,6 +312,7 @@ test('VỪA 3: chặn key Cerebras (csk-) dưới OpenRouter, dạng TÊN_BIẾN
       await p.press({ type: 'Button', text: 'Xóa ô key' })
       continue
     }
+    await xacNhanNeuCan(p)
     await p.press({ type: 'Button', text: 'Kiểm và lưu' })
     await p.settled()
     const s = chuCua(p)
@@ -362,7 +364,8 @@ test('NHẸ 7: nút «Kiểm và lưu» tắt khi ô key trống, bật khi có 
   const nut = () => p.find({ type: 'Button', text: 'Kiểm và lưu' })
   assert.ok(nut(), 'không có nút «Kiểm và lưu»')
   assert.equal(nut()?.disabled, true)
-  await p.type({ label: 'Key' }, 'x')
+  // Key có tiền tố đúng của nhà (không cần xác nhận tên máy nhận).
+  await p.type({ label: 'Key' }, 'sk-or-x')
   assert.equal(nut()?.disabled, false)
 })
 
@@ -409,10 +412,10 @@ test('NHẸ 7: bước 2 có nút «Mở trang lấy key» cho nhà đang chọn
 test('Duet 2: nhãn tự đặt không trùng sau khi xóa key giữa chừng (số lớn nhất + 1)', async () => {
   const { w } = await dung()
   const rq = (t: string, i?: unknown) => (w.request as any)(t, i, { panel: 'key-api' })
-  for (let i = 0; i < 2; i++) assert.deepEqual(boId(await rq('key.them', { nha: 'groq', nhan: '', khoa: 'gsk_' + keyGia() })), { ok: true })
+  for (let i = 0; i < 2; i++) assert.deepEqual(boId(await rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: '', khoa: 'gsk_' + keyGia() })), { ok: true })
   const ds1 = (await rq('key.ds')).keys
   await rq('key.xoa', { id: ds1.find((k: any) => k.nhan === 'groq 1').id })
-  assert.deepEqual(boId(await rq('key.them', { nha: 'groq', nhan: '', khoa: 'gsk_' + keyGia() })), { ok: true })
+  assert.deepEqual(boId(await rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: '', khoa: 'gsk_' + keyGia() })), { ok: true })
   const nhan = (await rq('key.ds')).keys.map((k: any) => k.nhan).sort()
   assert.deepEqual(nhan, ['groq 2', 'groq 3'])
 })
@@ -498,4 +501,103 @@ test('bước 2: worker mới cài, mở «Nâng cao» → mọi chuỗi gợi �
   const sw = p.findAll({ type: 'Switch', label: 'Cho sang nhà khác khi lỗi' })
   assert.ok(sw.length >= 4, `chỉ thấy ${sw.length} công tắc chuyển nhà (4 chuỗi gợi ý)`)
   assert.deepEqual(sw.map((x: any) => x.props.checked), sw.map(() => false), 'có chuỗi gợi ý bật sẵn chuyển nhà')
+})
+
+// ——— Kiểm mù Codex PR #17 (20/12/2026) ———
+
+/** Hai máy giả: Google và Groq, mỗi máy đếm yêu cầu nhận được. */
+async function haiMay(traGoogle: () => number = () => 200) {
+  const G = await mayGia((_q, r) => traJson(r, traGoogle(), { data: [] }))
+  const Q = await mayGia((_q, r) => traJson(r, 200, { data: [] }))
+  return { G, Q, tc: { cfg: { baseUrl: { google: G.url, groq: Q.url } }, dichThem: [G.url, Q.url] } }
+}
+
+test('NẶNG fail-closed: chọn Groq, dán key Google dạng mới «AQ.» → hỏi lại, Groq nhận 0; «Lưu vào Google…» thì chỉ Google nhận', async () => {
+  const { G, Q, tc } = await haiMay()
+  const { w, p } = await dung(tc)
+  await denBuocDan(p, 'Groq')
+  const k = 'AQ.' + 'Z'.repeat(50)
+  await p.type({ label: 'Key' }, k)
+  assert.ok(chuCua(p).includes('Key này của Google AI Studio (Gemini). Lưu vào Google AI Studio (Gemini)?'), 'không hỏi lại key Google dạng AQ.')
+  assert.equal(p.find({ type: 'Button', text: 'Kiểm và lưu' })?.disabled, true)
+  assert.equal(Q.nhan.length, 0, 'Groq đã nhận yêu cầu')
+  await p.press({ type: 'Button', text: 'Lưu vào Google AI Studio (Gemini)' })
+  await p.settled()
+  assert.equal(Q.nhan.length, 0, 'Groq nhận key Google')
+  assert.ok(G.nhan.length >= 1, 'Google không nhận lượt kiểm')
+  const ds = (await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any
+  assert.deepEqual(ds.keys.map((x: any) => x.nha), ['google'])
+})
+
+test('NẶNG fail-closed: key không rõ tiền tố dưới Groq → phải đánh dấu «Tôi chắc: gửi key tới api.groq.com» mới bấm được; trước đó Groq nhận 0', async () => {
+  const { Q, tc } = await haiMay()
+  const { p } = await dung(tc)
+  await denBuocDan(p, 'Groq')
+  await p.type({ label: 'Key' }, keyGia())
+  assert.ok(chuCua(p).includes('Gửi key tới api.groq.com?'), 'không hỏi xác nhận tên máy nhận')
+  assert.equal(p.find({ type: 'Button', text: 'Kiểm và lưu' })?.disabled, true, 'chưa xác nhận mà nút đã bật')
+  assert.equal(Q.nhan.length, 0)
+  await p.toggle({ type: 'Checkbox', label: 'Tôi chắc: gửi key tới api.groq.com' })
+  await p.press({ type: 'Button', text: 'Kiểm và lưu' })
+  await p.settled()
+  assert.ok(chuCua(p).includes('Dùng được'))
+  assert.equal(Q.nhan.length, 1)
+})
+
+test('NẶNG fail-closed: gọi thẳng worker sai nhà bị từ chối (không dựa vào bảng)', async () => {
+  const { w } = await dung()
+  const rq = (i: unknown) => (w.request as any)('key.them', i, { panel: 'key-api' })
+  assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: 'AQ.' + 'Z'.repeat(50) }), { ok: false, ma: 'key_khac_nha' })
+  assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: keyGia() }), { ok: false, ma: 'can_xac_nhan_noi_nhan' })
+  assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: keyGia(), noiNhan: 'api.google.com' }), { ok: false, ma: 'can_xac_nhan_noi_nhan' })
+  assert.deepEqual(boId(await rq({ nha: 'groq', nhan: '', khoa: keyGia(), noiNhan: 'api.groq.com' })), { ok: true })
+  assert.deepEqual(boId(await rq({ nha: 'groq', nhan: '', khoa: 'gsk_' + keyGia() })), { ok: true })
+})
+
+test('VỪA: dán key ở bước 3, quay lại bước 2 rồi tiến tới → ô key trống, nút tắt, key không còn trong cây bảng', async () => {
+  const { p } = await dung()
+  await denBuocDan(p, 'Groq')
+  const k = 'gsk_' + keyGia()
+  await p.type({ label: 'Key' }, k)
+  await p.press({ type: 'Button', text: 'Quay lại bước 2' })
+  await p.press({ type: 'Button', text: 'Đã chép key, sang bước dán' })
+  assert.equal(p.valueOf({ label: 'Key' }), '')
+  assert.equal(p.find({ type: 'Button', text: 'Kiểm và lưu' })?.disabled, true)
+  assert.equal(chuCua(p).includes(k), false)
+})
+
+test('VỪA: key Google mới trả 401 lần đầu rồi 200 (đang kích hoạt) → chờ, kiểm lại, GIỮ key', async () => {
+  panelModule.choKichHoat.ms = 0
+  let lan = 0
+  const { G, tc } = await haiMay(() => (lan++ === 0 ? 401 : 200))
+  const { w, p } = await dung(tc)
+  await danVaLuu(p, 'AIza' + keyGia(), 'Google AI Studio (Gemini)')
+  assert.ok(chuCua(p).includes('Dùng được'), '401 lần đầu của key Google mới mà không chờ kiểm lại')
+  assert.equal(G.nhan.length, 2, 'không kiểm lại sau khi chờ')
+  const ds = (await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any
+  assert.equal(ds.keys.length, 1)
+})
+
+test('VỪA: key Google trả 401 cả sau khi chờ → bỏ key, nói «Chưa lưu»', async () => {
+  panelModule.choKichHoat.ms = 0
+  const { G, tc } = await haiMay(() => 401)
+  const { w, p } = await dung(tc)
+  await danVaLuu(p, 'AIza' + keyGia(), 'Google AI Studio (Gemini)')
+  assert.ok(chuCua(p).includes('Chưa lưu: Google AI Studio (Gemini) từ chối key này'))
+  assert.equal(G.nhan.length, 2)
+  const ds = (await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any
+  assert.equal(ds.keys.length, 0)
+})
+
+test('VỪA: nhà không có điểm kiểm (NVIDIA) → câu bước 3 nói chỉ gửi khi dùng; key mới «Chưa kiểm», không tính vào key dùng được', async () => {
+  const { p } = await dung()
+  await denBuocDan(p, 'NVIDIA NIM')
+  assert.ok(chuCua(p).includes('Nhà này không có cách kiểm key trước: key chỉ được gửi tới'), 'câu bước 3 nói sẽ gửi đi kiểm')
+  await danVaLuu(p, 'nvapi-' + keyGia())
+  assert.equal(p.findAll({ type: 'Badge' })[0].text, 'Chưa kiểm')
+  const tong = chuCua(p)
+  assert.equal(tong.includes('1 key đang dùng được'), false, 'key chưa kiểm tính vào số dùng được')
+  await p.select({ type: 'Tabs' }, 'opencode')
+  assert.equal(chuCua(p).includes('Có 1 key dùng được'), false, 'thẻ OpenCode đếm key chưa kiểm là dùng được')
+  assert.ok(chuCua(p).includes('Có key chưa kiểm được'))
 })

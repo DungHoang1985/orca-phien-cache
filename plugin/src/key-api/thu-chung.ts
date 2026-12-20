@@ -30,10 +30,18 @@ export async function denBuocDan(p: TestPanel, ten: string): Promise<void> {
   await p.press({ type: 'Button', text: 'Đã chép key, sang bước dán' })
 }
 
-/** Dán key rồi bấm «Kiểm và lưu» (bước 3), chờ bảng vẽ xong. `ten`: đi tới bước 3 của nhà này trước. */
-export async function danVaLuu(p: TestPanel, khoa: string, ten?: string): Promise<void> {
+/** Key không khớp tiền tố của nhà: đánh dấu ô «Tôi chắc: gửi key tới …» (anh xác nhận tên máy nhận) nếu bảng đang hỏi. */
+export async function xacNhanNeuCan(p: TestPanel): Promise<void> {
+  const o = p.find({ type: 'Checkbox', label: /^Tôi chắc: gửi key tới / })
+  if (o && !(o as any).props.checked) await p.toggle(o)
+}
+
+/** Dán key rồi bấm «Kiểm và lưu» (bước 3), chờ bảng vẽ xong. `ten`: đi tới bước 3 của nhà này trước. `xacNhan`: tự đánh
+ *  dấu xác nhận tên máy nhận khi bảng hỏi (mặc định có). */
+export async function danVaLuu(p: TestPanel, khoa: string, ten?: string, xacNhan = true): Promise<void> {
   if (ten) await denBuocDan(p, ten)
   await p.type({ label: 'Key' }, khoa)
+  if (xacNhan) await xacNhanNeuCan(p)
   await p.press({ type: 'Button', text: 'Kiểm và lưu' })
   await p.settled()
 }

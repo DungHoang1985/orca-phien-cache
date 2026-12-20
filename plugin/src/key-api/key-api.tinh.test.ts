@@ -183,7 +183,7 @@ export function viPhamGhiSach(tep: Record<string, string>): string[] {
     }
     if (ten === 'kho-key.ts') {
       const them = s.slice(s.indexOf('private async themThat('), s.indexOf('async xoa('))
-      if (!s.includes('return this.luuTru.doc((w) => this.themThat(o, w, urlNha))')) sai.push(`${ten}: them không trong khóa ghi`)
+      if (!s.includes('return this.luuTru.doc((w) => this.themThat(o, w, urlNha, hostNha))')) sai.push(`${ten}: them không trong khóa ghi`)
       const iQuet = them.indexOf('w.coManhTrongKho(')
       const iSet = them.indexOf('this.secrets.set(')
       if (iQuet < 0 || iSet < 0 || iQuet > iSet) sai.push(`${ten}: them không quét trước khi nhận key`)
@@ -231,7 +231,7 @@ test('mọi đường ghi storage của worker Key API qua MỘT KhoGhi; nhận 
   assert.deepEqual(doi(w, 'new KhoKey(orca, luuTru,', 'new KhoKey(orca, khac as any,'), ['worker-key.ts: KhoKey không ghi qua luuTru'])
   assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + "\norca.panels.handle('x', async () => 1)\n" }), ['worker-key.ts: hơn một chỗ đăng ký lệnh bảng'])
   assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + '\nconst f = (x: unknown) => locRa(x)\n' }), ['worker-key.ts: còn đường lọc sửa dữ liệu đã lưu'])
-  assert.deepEqual(doi(kk, 'return this.luuTru.doc((w) => this.themThat(o, w, urlNha))', 'return this.themThat(o, null as any, urlNha)'), ['kho-key.ts: them không trong khóa ghi'])
+  assert.deepEqual(doi(kk, 'return this.luuTru.doc((w) => this.themThat(o, w, urlNha, hostNha))', 'return this.themThat(o, null as any, urlNha, hostNha)'), ['kho-key.ts: them không trong khóa ghi'])
   assert.deepEqual(doi(kk, 'if (await w.coManhTrongKho((s) => coManhTrong(s, manh))) return', 'if (manh.size < 0) return'), ['kho-key.ts: them không quét trước khi nhận key'])
   assert.deepEqual(doi(kk, 'if (!(await w.coManhTrongKho((s) => coManhTrong(s, manh)))) t = thu', 't = thu'), ['kho-key.ts: doiToken không quét trong khóa ghi'])
   assert.deepEqual(doi(kk, 'if (daXoa.size) await this.luuTrong(w,', 'if (daXoa.size) await this.luuTru.doc((w) => this.luuTrong(w,'), ['kho-key.ts: gọi lại khóa ghi bên trong khóa'])

@@ -15,7 +15,7 @@ const TRUONG = [
   // phản hồi bảng
   'khoa', 'che', 'phanTram', 'cham90', 'dangNghe', 'diaChi', 'loi', 'coToken', 'luotHomNay', 'nganSach', 'conTong',
   'models', 'chuoi', 'tin', 'loc', 'soTinMoi', 'trungGian', 'linkKey', 'matKhoa',
-  'ghiChu', 'tuNhap', 'host', 'canTaiKhoan',
+  'ghiChu', 'tuNhap', 'host', 'canTaiKhoan', 'kiemDat', 'daKiem', 'coDiemKiem', 'noiNhan', 'chacSai', 'thuDuoc',
   // phản hồi HTTP
   'object', 'created', 'model', 'choices', 'index', 'message', 'delta', 'role', 'content', 'tool_calls', 'type',
   'function', 'name', 'arguments', 'finish_reason', 'usage', 'prompt_tokens', 'completion_tokens', 'total_tokens',
@@ -40,7 +40,7 @@ const MA = [
   'not_permitted', 'os-keyring', 'da-che', 'mac-dinh', 'chuoi:', 'ten_da_che', 'key_khac_nha',
   'tai_khoan_sai', 'tai_khoan_giong_key', 'nha_chua_xac_nhan', 'ten_nha_sai', 'url_sai', 'url_khong_https',
   'url_ten_mien_sai', 'url_khong_v1', 'link_sai', 'nha_trung', 'qua_nhieu_nha', 'nha_con_key', 'thu_khong_ho_tro',
-  'ghim_hong', 'cho_xac_minh', 'cau_hinh_doc_loi', 'pb'
+  'ghim_hong', 'cho_xac_minh', 'cau_hinh_doc_loi', 'pb', 'can_xac_nhan_noi_nhan'
 ]
 
 /** Tiền tố công khai, giống nhau ở mọi key của một nhà. */

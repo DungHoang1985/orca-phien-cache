@@ -186,16 +186,16 @@ jobs:
         run: bash cong-cu/thu-ca-sai.sh plugin --phan ${{ matrix.phan }}/6
 
   ca-sai-key-api:
-    # Trọn bộ ca cố ý sai Key API (thu-ca-sai-key-api.py, ~420 ca). Một máy chạy quá 60 phút (đo 20/12/2026: cả bộ
-    # key-api ~35 giây mỗi ca); nay mỗi ca có tên mong đợi chỉ chạy các tệp thử chứa tên đó, và chia 6 máy (`--nhom i/6`).
-    # Mỗi máy chạy lại đối chứng (bản không đổi phải ĐẠT) trước các ca của mình.
-    name: Ca cố ý sai Key API (nhóm ${{ matrix.nhom }}/6)
+    # Trọn bộ ca cố ý sai Key API (thu-ca-sai-key-api.py, ~430 ca). Mỗi ca chạy CẢ BỘ tệp thử trên bản đổi (không bỏ tệp
+    # nào: kiểm mù Codex PR #17, NẶNG — bỏ tệp thì lỗi nạp do bản đổi gây ra ở tệp khác không bị thấy). ~40 giây mỗi ca nên
+    # chia 12 máy (`--nhom i/12`). Mỗi máy chạy lại đối chứng trước các ca của mình; nhóm 1 chạy thêm phép kiểm xuyên suốt.
+    name: Ca cố ý sai Key API (nhóm ${{ matrix.nhom }}/12)
     runs-on: windows-latest
     timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        nhom: [1, 2, 3, 4, 5, 6]
+        nhom: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     env:
       ORCA_BAN: "1.4.313"
       ORCA_SHA256: 89aada1949331179d74fc3ad12d678a83a1003ca631596b4266770e351654ca5
@@ -258,8 +258,12 @@ jobs:
       - name: Sinh kiểu TypeScript (plugin)
         run: orca plugin types plugin
 
+      - name: Phép kiểm xuyên suốt (đúng phép thử trượt + tệp khác lỗi nạp → lỗi công cụ)
+        if: matrix.nhom == 1
+        run: python -I cong-cu/thu-ca-sai-key-api.py --xuyen-suot
+
       - name: Ca cố ý sai Key API nhóm ${{ matrix.nhom }}
-        run: python -I cong-cu/thu-ca-sai-key-api.py --nhom ${{ matrix.nhom }}/6
+        run: python -I cong-cu/thu-ca-sai-key-api.py --nhom ${{ matrix.nhom }}/12
 
   python:
     name: Python (công cụ Key API, nợ ca cố ý sai)

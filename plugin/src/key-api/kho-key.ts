@@ -6,7 +6,7 @@ import { BoChe, coManhTrong, manhCua, maskKey } from './che'
 import type { KeyCong } from './cong'
 import { canTaiKhoan, DS_NHA, laNha, MAU_ID_KHAC, MAU_TAI_KHOAN, type GhimKey, type IdNha } from './nha-cung-cap'
 import { donCu, LoiGhi, type KhoGhi, type Viet } from './json-thuan'
-import { nhaCuaTienTo } from './tien-to-key'
+import { khopTienTo, nhaCuaTienTo } from './tien-to-key'
 
 export type HostKho = { has(method: string): boolean; call(method: string, params?: unknown): Promise<unknown> }
 export type BiMat = { get(k: string): Promise<string | null>; set(k: string, v: string): Promise<void>; delete(k: string): Promise<void> }
@@ -26,6 +26,9 @@ export type KeyMeta = {
   choXoa?: boolean
   /** Mã tài khoản (Cloudflare: 32 hex) thay vào `{taiKhoan}` của baseUrl. Không bí mật. */
   taiKhoan?: string
+  /** Key đã được nhà cung cấp xác thực ít nhất một lần («Thử key» đạt hay một lượt gọi thành công). Chưa có: bảng nói «chưa
+   *  kiểm», không tính vào key dùng được (kiểm mù Codex PR #17, VỪA). */
+  kiemDat?: boolean
 }
 
 export type BaoVe = { ok: true } | { ok: false; lyDo: 'thieu_api' | 'loi_goi' | 'khong_bao_ve' }
@@ -69,7 +72,7 @@ export const MAU_KHOA = /^[\x21-\x7E]{12,512}$/
 export const MAU_DU_AN = /^[A-Za-z0-9_.-]{1,32}$/
 
 /** Tiền tố công khai của key một số nhà: nay ở `tien-to-key.ts` (bảng cũng dùng để hỏi lại trước khi gửi). */
-export { TIEN_TO_NHA, nhaCuaTienTo } from './tien-to-key'
+export { TIEN_TO_NHA, nhaCuaTienTo, khopTienTo } from './tien-to-key'
 /** Tiền tố key của dịch vụ plugin KHÔNG hỗ trợ (OpenAI, Anthropic, GitHub, Hugging Face, xAI): nhận dưới nhà nào cũng là
  *  gửi nhầm key sang máy chủ khác (kiểm mù PR #7, VỪA 3). */
 export const TIEN_TO_LA: readonly string[] = ['sk-proj-', 'sk-svcacct-', 'sk-admin-', 'sk-ant-', 'ghp_', 'gho_', 'github_pat_', 'hf_', 'xai-']
@@ -328,17 +331,21 @@ export class KhoKey {
   /** Thêm key, trọn gói dưới khóa ghi (NGUYEN-NHAN-GOC.md §3 mục 3): kiểm mọi dữ liệu đã lưu không chứa mảnh của
    *  key mới, rồi mới ghi kho bí mật; ghi danh mục lỗi thì hoàn tác (xóa khỏi kho bí mật, bỏ khỏi bộ che). */
   /** `urlNha`: (nhà tự nhập) URL đã xác nhận, worker tính TRONG cùng khóa ghi (gọi lúc đã giữ khóa); thiếu → không nhận key. */
+  /** `hostNha`: tên máy sẽ nhận key của nhà (null: không rõ → không nhận key chưa khớp tiền tố). `o.noiNhan`: tên máy anh đã
+   *  xác nhận trên bảng cho key không khớp dương tiền tố của nhà (fail-closed, kiểm mù Codex PR #17, NẶNG). */
   them(
-    o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown; taiKhoan?: unknown },
-    urlNha: (nha: string) => string | null = () => null
+    o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown; taiKhoan?: unknown; noiNhan?: unknown },
+    urlNha: (nha: string) => string | null = () => null,
+    hostNha: (nha: string) => string | null = () => null
   ): Promise<{ ok: true; id: string } | { ok: false; ma: string }> {
-    return this.luuTru.doc((w) => this.themThat(o, w, urlNha))
+    return this.luuTru.doc((w) => this.themThat(o, w, urlNha, hostNha))
   }
 
   private async themThat(
-    o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown; taiKhoan?: unknown },
+    o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown; taiKhoan?: unknown; noiNhan?: unknown },
     w: Viet,
-    urlNha: (nha: string) => string | null
+    urlNha: (nha: string) => string | null,
+    hostNha: (nha: string) => string | null
   ): Promise<{ ok: true; id: string } | { ok: false; ma: string }> {
     if (!(await this.kiemBaoVe()).ok) return { ok: false, ma: 'kho_khoa' }
     if (!this.napDu) return { ok: false, ma: 'nap_thieu' }
@@ -377,6 +384,12 @@ export class KhoKey {
       taiKhoan = t
     } else if (o.taiKhoan !== undefined && o.taiKhoan !== '') return { ok: false, ma: 'tai_khoan_sai' }
     if ([...this.khoa.values()].includes(o.khoa)) return { ok: false, ma: 'key_trung' }
+    // Fail-closed: key không khớp dương tiền tố của nhà đã chọn chỉ được nhận khi anh đã xác nhận đúng tên máy nhận. Nhà tự
+    // nhập: địa chỉ đã được anh xác nhận ở «Nhà khác (tự nhập)» (urlGhim) — chính là bước xác nhận tên máy.
+    if (!khopTienTo(o.khoa, o.nha) && urlGhim === undefined) {
+      const host = hostNha(o.nha)
+      if (!host || o.noiNhan !== host) return { ok: false, ma: 'can_xac_nhan_noi_nhan' }
+    }
     const khoa = o.khoa
     // Dữ liệu đã lưu có chữ chứa mảnh của key mới: không nhận key (không sửa dữ liệu). Đọc lỗi: không nhận.
     const manh = manhCua(khoa)
@@ -471,6 +484,15 @@ export class KhoKey {
       const m = meta.find((x) => x.id === id)
       if (!m || m.choXoa) return { kq: false }
       return { kq: true, meta: meta.map((x) => (x.id === id ? { ...x, bat: !!bat } : x)) }
+    })
+  }
+
+  /** Ghi nhận key đã được nhà xác thực (một lần, rồi giữ). */
+  async danhDauKiem(id: string): Promise<boolean> {
+    return this.sua((meta) => {
+      const m = meta.find((x) => x.id === id)
+      if (!m || m.choXoa || m.kiemDat) return { kq: false }
+      return { kq: true, meta: meta.map((x) => (x.id === id ? { ...x, kiemDat: true } : x)) }
     })
   }
 

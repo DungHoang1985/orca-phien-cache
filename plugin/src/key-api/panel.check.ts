@@ -3,6 +3,7 @@
 import { defineCheck } from 'orca/testing'
 import type { DongKey, NhaBang, TrangThaiCong } from './giao-thuc'
 import { trangThaiLocRong } from './km-loc'
+import { hostMau, NHA } from './nha-cung-cap'
 
 const now = Date.now()
 
@@ -47,8 +48,10 @@ const keys: DongKey[] = [
   key('d', { nha: 'nvidia', nhan: 'nvidia 1', che: '…p4Lw', maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: now + 5 * 60_000, thuDuoc: false })
 ]
 
+// Tên máy nhận key lấy từ cấu hình thật của nhà (`hostMau`; kiểm mù Codex PR #17, NHẸ: ảnh từng ghi `api.groq.ai`).
+
 const nha = (id: string, ten: string, them: Partial<NhaBang> = {}): NhaBang =>
-  ({ id, ten, trungGian: false, linkKey: `https://${id}.ai/keys`, ghiChu: null, tuNhap: false, daXacNhan: true, host: `api.${id}.ai`, baseUrl: null, urlDaXacNhan: null, canTaiKhoan: false, ...them }) as NhaBang
+  ({ id, ten, trungGian: false, linkKey: `https://${id}.ai/keys`, ghiChu: null, tuNhap: false, daXacNhan: true, host: hostMau(id), baseUrl: null, urlDaXacNhan: null, canTaiKhoan: false, ...them }) as NhaBang
 
 const chuoiDs = {
   models: [
@@ -59,12 +62,12 @@ const chuoiDs = {
   chuoi: { 'mac-dinh': { dich: ['openrouter/z-ai/glm-5.3:free', 'groq/llama-3.3-70b-versatile'], nhomDuPhong: ['openrouter', 'groq'] } },
   // Đủ 12 nhà có sẵn (tên như nha-cung-cap.ts) để ảnh bước 1 của trình hướng dẫn thêm key giống bảng thật.
   nha: [
-    nha('google', 'Google AI Studio (Gemini)', { host: 'generativelanguage.googleapis.com' }),
+    nha('google', 'Google AI Studio (Gemini)'),
     nha('groq', 'Groq'),
     nha('nvidia', 'NVIDIA NIM'),
-    nha('openrouter', 'OpenRouter', { trungGian: true, host: 'openrouter.ai' }),
+    nha('openrouter', 'OpenRouter', { trungGian: true }),
     nha('cerebras', 'Cerebras'),
-    nha('mistral', 'Mistral', { ghiChu: 'Không còn miễn phí: gói Free không gồm API (gọi model trả 402), cần nạp tiền trước.' }),
+    nha('mistral', 'Mistral', { ghiChu: NHA.mistral.ghiChu }),
     nha('zai', 'Z.ai (GLM)'),
     nha('cloudflare', 'Cloudflare Workers AI', { canTaiKhoan: true }),
     nha('sambanova', 'SambaNova Cloud'),

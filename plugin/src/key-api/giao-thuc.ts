@@ -28,6 +28,9 @@ export type DongKey = {
   nghiVi: string | null
   /** Model riêng đang nghỉ vì bị cấm với key này: số lượng và giờ dùng lại sớm nhất. */
   nghiModel: { so: number; den: number } | null
+  /** Nhà đã xác thực key này ít nhất một lần («Thử key» đạt hay một lượt gọi thành công). Không có trường (dữ liệu cũ, bảng
+   *  thử): coi như đã kiểm. */
+  daKiem?: boolean
   /** Nhà có điểm kiểm key: chỉ khi đó «Thử key» mới gỡ được nghỉ vì bị từ chối. */
   thuDuoc: boolean
   /** Vì sao key KHÔNG được gửi đi (ghim trong kho bí mật lệch cấu hình); null: không bị khóa vì ghim. */
@@ -54,6 +57,8 @@ export type NhaBang = {
   urlDaXacNhan: string | null
   /** Mỗi key cần mã tài khoản (Cloudflare). */
   canTaiKhoan: boolean
+  /** Nhà có điểm kiểm key cần xác thực: «Kiểm và lưu» gửi key đi kiểm ngay. Không: key chỉ được gửi khi dùng. */
+  coDiemKiem?: boolean
 }
 export type ChuoiBang = { dich: string[]; nhomDuPhong: IdNha[] | null }
 export type TrangThaiCong = {
@@ -75,7 +80,7 @@ export type TrangThaiCong = {
 declare module 'orca' {
   interface PluginRequests {
     'key.ds': { output: { khoa: string | null; keys: DongKey[] } }
-    'key.them': { input: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number; taiKhoan?: string }; output: KetQua }
+    'key.them': { input: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number; taiKhoan?: string; noiNhan?: string }; output: KetQua }
     'key.xoa': { input: { id: string }; output: KetQua }
     'key.gioiHan': { input: { id: string; gioiHanNgay: number | null }; output: KetQua }
     'key.bat': { input: { id: string; bat: boolean }; output: KetQua }

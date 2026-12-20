@@ -4,7 +4,9 @@ import { afterEach, assert, mockHost, mount, test, type TestPanel } from 'orca/t
 import { apBlocklist, trangThaiLocRong, type TrangThaiLoc } from './km-loc'
 import * as panelModule from './panel'
 import { lenhOpencode } from './huong-dan'
-import { denBuocDan, keyGia } from './thu-chung'
+import { denBuocDan, keyGia, xacNhanNeuCan } from './thu-chung'
+import { HUONG_DAN_NHA } from './them-key'
+import { hostMau, NHA } from './nha-cung-cap'
 import { xepNha } from './them-key'
 import { coChuCam } from './chu-cam'
 
@@ -80,6 +82,7 @@ test('thêm key thất bại: ô key bị xóa, thông báo chỉ là chữ theo
   await panel.type({ label: 'Key' }, k)
   await panel.toggle({ type: 'Collapsible', label: 'Tùy chọn thêm' })
   await panel.type({ label: 'Tên gợi nhớ (tùy chọn)' }, 'nhãn')
+  await xacNhanNeuCan(panel)
   await panel.press({ type: 'Button', text: 'Kiểm và lưu' })
   assert.equal((nhan as { khoa: string }).khoa, k)
   assert.equal(panel.valueOf({ label: 'Key' }), '')
@@ -995,6 +998,7 @@ test('bước 3: «Kiểm và lưu» gọi key.them rồi key.thu đúng id vừ
   })
   await denBuocDan(panel, 'OpenRouter')
   await panel.type({ label: 'Key' }, k)
+  await xacNhanNeuCan(panel)
   await panel.press({ type: 'Button', text: 'Kiểm và lưu' })
   await panel.settled()
   assert.deepEqual(goi.map((g) => g[0]), ['key.them', 'key.thu'], 'thứ tự gọi sai')
@@ -1015,6 +1019,7 @@ test('bước 3: Cloudflare thiếu Account ID (32 ký tự hex) thì nút «Ki�
   await panel.type({ label: 'Account ID (32 ký tự hex)' }, 'zz'.repeat(16))
   assert.equal(nut()?.disabled, true, 'Account ID không phải hex mà nút vẫn bật')
   await panel.type({ label: 'Account ID (32 ký tự hex)' }, 'ab12'.repeat(8), { replace: true })
+  await xacNhanNeuCan(panel)
   assert.equal(nut()?.disabled, false)
 })
 
@@ -1023,4 +1028,60 @@ test('bước 3: nhà đã lưu ở bước 3 mà là nhà tự nhập CHƯA xá
   panel = await mount(panelModule, { host: h, persisted: { plugin: { 'keyApi.themBuoc': 3, 'keyApi.themNha': 'khac-b' } } } as any)
   assert.ok(JSON.stringify(panel.tree()).includes('bước 1/3: chọn nơi lấy key'), 'vẫn mở bước 3 của nhà chưa xác nhận')
   assert.equal(panel.find({ type: 'Button', text: 'Kiểm và lưu' }), null)
+})
+
+// ---------- Kiểm mù Codex PR #17 (20/12/2026) ----------
+
+test('Codex PR #17: việc tiếp theo tách theo mã (key trùng không bảo dán lại; sai nhà chỉ «Quay lại bước 2»; 404 chỉ cách thử thật)', () => {
+  assert.equal(panelModule.viecTiep('key_trung').includes('dán lại'), false, 'key trùng mà vẫn bảo dán lại')
+  assert.ok(panelModule.viecTiep('key_khac_nha').includes('«Quay lại bước 2» rồi «Chọn nhà khác»'))
+  assert.equal(panelModule.MA_CHU.key_khac_nha.includes('ô trên'), false, 'còn chỉ tới ô chọn nhà đã bỏ')
+  assert.equal(panelModule.MA_CHU.key_sk_tron.includes('ô trên'), false)
+  assert.ok(panelModule.viecTiep('key_sai_dinh_dang').includes('dán lại key'))
+  const c404 = panelModule.cauKiemVaLuu({ ok: true, id: 'x' }, { ok: false, ma: 'thu_khong_ho_tro' }, null, 'Nhà A')
+  assert.ok(c404.chu.includes('Dùng thử một lượt qua OpenCode') && !c404.chu.includes('Sau ít phút'))
+})
+
+test('Codex PR #17: câu Mistral nêu theo điều kiện, không khẳng định mọi tài khoản phải nạp tiền', () => {
+  assert.equal(/Không còn miễn phí|phải nạp tiền mới dùng được\./.test(HUONG_DAN_NHA.mistral.loiIch), false)
+  assert.ok(/tùy tài khoản/.test(HUONG_DAN_NHA.mistral.loiIch))
+  assert.equal(HUONG_DAN_NHA.mistral.the, 'chua_ro')
+})
+
+test('Codex PR #17: tên máy trong dữ liệu ảnh mẫu khớp cấu hình thật của từng nhà', () => {
+  for (const [id, n] of Object.entries(NHA)) assert.equal(hostMau(id), new URL(n.baseUrl.replace('{taiKhoan}', 'x')).hostname, id)
+})
+
+test('Codex PR #17: kết quả lưu của lượt cũ không đè biểu mẫu mới (anh rời bước trong lúc đang lưu)', async () => {
+  panel = await mount(panelModule, {
+    host: host({
+      'key.them': () => {
+        // Anh rời bước nhập (quay lại / chọn nhà khác) trong lúc worker đang lưu.
+        panelModule.roiBuocNhap()
+        return { ok: true, id: 'id-cu' }
+      },
+      'key.thu': () => ({ ok: true })
+    })
+  })
+  await denBuocDan(panel, 'OpenRouter')
+  await panel.type({ label: 'Key' }, 'sk-or-v1-' + keyGia())
+  await panel.toggle({ type: 'Collapsible', label: 'Tùy chọn thêm' })
+  await panel.type({ label: 'Tên gợi nhớ (tùy chọn)' }, 'nhan-moi')
+  await panel.press({ type: 'Button', text: 'Kiểm và lưu' })
+  await panel.settled()
+  assert.equal(JSON.stringify(panel.tree()).includes('Dùng được. Đã lưu'), false, 'kết quả lượt cũ ghi lên biểu mẫu mới')
+  assert.equal(panel.valueOf({ label: 'Tên gợi nhớ (tùy chọn)' }), 'nhan-moi', 'lượt cũ xóa ô của biểu mẫu mới')
+})
+
+test('Codex PR #17: key chưa được nhà xác thực → «Chưa kiểm», không tính dùng được ở câu tổng và thẻ OpenCode', () => {
+  const k = { id: 'a', nha: 'nvidia', nhan: 'n', che: '…abcd', bat: true, them: NOW, matKhoa: false, phanTram: null, so429: 0, luot: 0, maLoi: null, nghiDen: null, cham90: false, nghiVi: null, nghiModel: null, thuDuoc: false, khoaGui: null, daKiem: false } as any
+  assert.equal(panelModule.mauKey(k).chu, 'Chưa kiểm')
+  const c = { khoa: null, dangNghe: true, diaChi: '127.0.0.1:3101', loi: null, coToken: true } as any
+  const t = panelModule.cauTong({ khoa: null, keys: [k] }, c)!
+  assert.equal(t.tone === 'success', false)
+  assert.equal(t.cau.includes('đang dùng được'), false)
+  const dong = panelModule.kiemNhanh({ khoa: null, keys: [k] }, c)[0]
+  assert.equal(dong.ok, null)
+  // Đối chứng: đã xác thực thì dùng được.
+  assert.equal(panelModule.mauKey({ ...k, daKiem: true }).chu, 'Dùng được')
 })
