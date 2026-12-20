@@ -13,6 +13,7 @@ Viết 20/12/2026 (đêm). Phiên sau: kiểm lại trạng thái thật (`git l
 - NHẸ Duet: phép thử đơn vị `ghiTuChoi` ở nhánh thử bị từ chối (nghi-loi-key.test.ts), ca nn-107.
 - Chạy nhanh: 398/398; tsc sạch; 5 ca mới trượt đúng. Lưu ý: đừng sửa tệp khi công cụ ca cố ý sai đang chạy (đối chứng từng QUÁ GIỜ lúc đó).
 - CI 113e48b: nhóm 3, 4 hỏng — xh-9h, lb-4 QUÁ GIỜ (bản đổi làm `key.thu`/`key.them` hỏng thì các phép thử mới chờ máy giả 15 giây mỗi lần, cộng lại quá 180 giây: thêm `themGroqChac` trượt ngay, rút chờ của `mayHaiDuong`); ca py RST «lỗi công cụ» lần ba — gốc ở công cụ: chỉ chạy test_vong1.py khi test_goi_cong.py đạt, nên phép thử RST tất định không được chạy khi tệp đầu có ngoại lệ RST theo thời điểm; nay luôn chạy cả hai tệp, gộp đầu ra (14 ca py chạy lại: không HỞ, không lỗi công cụ).
+- CI 3590c45: nhóm 5 đối chứng hỏng ở phép thử mô hình nghi-loi-key (1 chuỗi lệch, máy đạt): `keyGia()` ngẫu nhiên đôi khi bắt đầu bằng `AIza` (tiền tố Google), cổng chặn key Groq — lần hai cùng loại (lb-17). Chặn: key giả luôn bắt đầu bằng `q`; phép kiểm tĩnh + ca nn-109.
 - Còn lại: CI xanh đúng SHA; không gộp PR.
 
 ## BÀN GIAO 20/12/2026 ~22:00 — PR #17 lần 7: sửa gộp Codex lần 6 + Antigravity + Duet (task_c2cc7beb8722)

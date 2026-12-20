@@ -12,7 +12,10 @@ import { KhoGhi } from './json-thuan'
 import type { TestPanel } from 'orca/testing'
 
 /** Key giả KHÔNG có tiền tố quen: 40 ký tự ngẫu nhiên. */
-export const keyGia = () => randomBytes(30).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 40).padEnd(40, 'q')
+/** Key giả 40 ký tự. Luôn bắt đầu bằng `q` (không nhà nào dùng tiền tố này): phần ngẫu nhiên từng thỉnh thoảng bắt đầu bằng
+ *  `AIza` (tiền tố Google), cổng chặn key «mang tiền tố nhà khác» và phép thử chập chờn (lb-17; lần hai ở CI 3590c45, phép thử
+ *  mô hình nghi-loi-key). Phép kiểm `key giả không mang tiền tố nhà nào` giữ luật này. */
+export const keyGia = () => ('q' + randomBytes(30).toString('base64').replace(/[^A-Za-z0-9]/g, '')).slice(0, 40).padEnd(40, 'q')
 export const tokenGia = () => randomBytes(32).toString('base64url')
 
 /** Bỏ `id` (mã ngẫu nhiên của dòng key vừa lưu) khỏi kết quả `key.them` để so phần còn lại. */

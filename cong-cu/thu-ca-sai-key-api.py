@@ -674,6 +674,7 @@ CA: list[tuple] = [
     ('nn-106: «Thử key» gửi khi không có cổng (đang khởi động lại)', 'plugin', K + 'worker-key.ts', ' || !phien.cong || phien.cong !== st.cong', ' || phien.cong !== st.cong'),
     ('nn-107: «Thử key» bị từ chối không ghi là lần từ chối mới nhất', 'plugin', K + 'cong.ts', '      this.ghiTuChoi(key.id, so)\n', ''),
     ('nn-108: thử đạt cũ về sau lần thử 401 mới hơn vẫn báo đạt', 'plugin', K + 'cong.ts', 'return !ma && truoc.dat && this.moiHon(key.id, truoc.so)', 'return !ma && this.moiHon(key.id, truoc.so)'),
+    ('nn-109: key giả của phép thử có thể mang tiền tố nhà khác', 'plugin', K + 'thu-chung.ts', "export const keyGia = () => ('q' + randomBytes(30)", 'export const keyGia = () => (randomBytes(30)'),
     ('nn-82: lô xác nhận bị từ chối quy thành lỗi ghi kho', 'plugin', K + 'panel.tsx', "{ ...tong, maLo: kq.ma ?? 'loi_noi_bo', chuaChay: ids.length - i }", "{ ...tong, ok: true, ma: 'xac_nhan_mot_phan', loiGhi: (tong.loiGhi ?? 0) + ids.length - i }"),
     ('nn-83: lô xác nhận bị từ chối mà vẫn gọi lô sau', 'plugin', K + 'panel.tsx', "chuaChay: ids.length - i } : kq\n      break\n", "chuaChay: ids.length - i } : kq\n"),
     # Phản biện Opus trước khi báo xong (lần 3).

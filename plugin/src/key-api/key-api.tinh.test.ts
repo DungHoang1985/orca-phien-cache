@@ -415,3 +415,13 @@ test('worker: mọi lệnh xu có doiTrangThai đều khai báo hình dạng (ca
   assert.deepEqual(lenhDoiKhongHinh("xu('key.a', async (i) => { await doiTrangThai(i.id, () => f(i)) }, { id: laId })"), [])
   assert.deepEqual(lenhDoiKhongHinh("xu('key.b', async () => ({ ok: true }))"), [])
 })
+
+test('key giả của phép thử (keyGia) luôn bắt đầu bằng «q» và không mang tiền tố nhà nào (ca cố ý sai: bỏ «q» đầu bị bắt)', async () => {
+  const { keyGia } = await import('./thu-chung')
+  const { nhaCuaTienTo, TIEN_TO_NHA } = await import('./tien-to-key')
+  assert.ok(Object.values(TIEN_TO_NHA).flat().every((t) => !t.startsWith('q')), 'có nhà dùng tiền tố bắt đầu bằng «q»: đổi ký tự đầu của keyGia')
+  for (let i = 0; i < 200; i++) {
+    const k = keyGia()
+    assert.ok(k.length === 40 && k.startsWith('q') && nhaCuaTienTo(k) === null, `key giả có thể mang tiền tố nhà khác: ${k.slice(0, 6)}…`)
+  }
+})

@@ -1192,5 +1192,8 @@
  ],
  "nn-108: thử đạt cũ về sau lần thử 401 mới hơn vẫn báo đạt": [
   "«Thử key» bị từ chối ghi số lần gửi của nó là lần từ chối mới nhất (moiHon); kết quả thử cũ hơn lần thử đã áp không đổi gì — thử đạt cũ về sau một lần thử 401 mới hơn không gỡ nghỉ, không báo đạt (kiểm mù Duet + Antigravity tại 86ad746)"
+ ],
+ "nn-109: key giả của phép thử có thể mang tiền tố nhà khác": [
+  "key giả của phép thử (keyGia) luôn bắt đầu bằng «q» và không mang tiền tố nhà nào (ca cố ý sai: bỏ «q» đầu bị bắt)"
  ]
 }
