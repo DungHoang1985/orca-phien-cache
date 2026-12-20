@@ -594,6 +594,25 @@ test('VỪA (xác nhận hẹp lần 5): cổng chọn key lúc đang ghi lệnh
   await coHan(pTat, 'lệnh tắt không xong')
 })
 
+test('NHẸ (phản biện Opus lần 6): «Thử key» xếp hàng sau lệnh tắt đang ghi, rồi anh bấm «Xóa key» → lần thử KHÔNG gửi key (luot_het), máy nhận 0; key bị xóa', async () => {
+  const G = await mayDieuKhien(() => 'ok')
+  const W = await dungWorkerGiuGhi(hostMoi(), { baseThu: { groq: G.url }, dichThem: [G.url] })
+  const { id } = await themGroq(W.rq)
+  W.giu()
+  const pTat = W.rq('key.bat', { id, bat: false })
+  await coHan(W.cho(), 'lệnh tắt không tới bước ghi')
+  const pThu = W.rq('key.thu', { id })
+  await ngu(50)
+  const pXoa = W.rq('key.xoa', { id })
+  await ngu(50)
+  W.tha()
+  await coHan(pTat, 'lệnh tắt không xong')
+  assert.deepEqual(await coHan(pThu, 'lần thử không xong'), { ok: false, ma: 'luot_het' })
+  assert.equal(((await coHan(pXoa, 'lệnh xóa không xong')) as any).ok, true)
+  assert.equal(G.nhan.length, 0, 'key tới máy nhận dù anh đã bấm xóa ngay sau')
+  assert.ok(!(await W.rq('key.ds')).keys.some((x: any) => x.id === id))
+})
+
 /** Máy giả cho cổng: lượt `/chat/completions` đầu tiên giữ tiêu đề tới khi thả rồi trả `st` (mặc định 429); các lượt sau trả 200. */
 async function mayGiu429(st = 429) {
   let baoVao = () => {}

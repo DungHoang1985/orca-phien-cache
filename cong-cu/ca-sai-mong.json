@@ -1112,5 +1112,8 @@
  ],
  "nn-83: lô xác nhận bị từ chối mà vẫn gọi lô sau": [
   "NHẸ (xác nhận hẹp lần 5): lô thứ hai bị từ chối vì địa chỉ nhận đổi (501 và 1001 key) → dừng, không gọi tiếp; báo đúng số đã xác nhận, số chưa chạy và nguyên nhân thật, không quy thành lỗi ghi kho"
+ ],
+ "nn-84: «Thử key» gửi key dù lúc chụp còn lệnh đổi trạng thái chưa ghi": [
+  "NHẸ (phản biện Opus lần 6): «Thử key» xếp hàng sau lệnh tắt đang ghi, rồi anh bấm «Xóa key» → lần thử KHÔNG gửi key (luot_het), máy nhận 0; key bị xóa"
  ]
 }

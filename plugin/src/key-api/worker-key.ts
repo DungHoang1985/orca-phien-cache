@@ -143,18 +143,19 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     return p
   }
   /** Một thay đổi trạng thái của key: đánh dấu NGAY lúc nhận lệnh, tăng thế hệ trong hàng đợi, rồi ghi; gỡ dấu khi xong. */
-  const doiTrangThai = async <T>(id: string, f: () => Promise<T>): Promise<T> => {
+  const doiTrangThai = <T>(id: string, f: () => Promise<T>): Promise<T> => {
     dangDoi.set(id, (dangDoi.get(id) ?? 0) + 1)
-    try {
-      return await theoKey(id, () => {
+    // Gỡ dấu NGAY TRONG việc đã xếp hàng (không phụ thuộc thứ tự chạy promise ngoài hàng; phản biện Opus lần 6, NHẸ).
+    return theoKey(id, async () => {
+      try {
         theHe.set(id, theHeCua(id) + 1)
-        return f()
-      })
-    } finally {
-      const n = (dangDoi.get(id) ?? 1) - 1
-      if (n > 0) dangDoi.set(id, n)
-      else dangDoi.delete(id)
-    }
+        return await f()
+      } finally {
+        const n = (dangDoi.get(id) ?? 1) - 1
+        if (n > 0) dangDoi.set(id, n)
+        else dangDoi.delete(id)
+      }
+    })
   }
   /** Chụp phiên ĐỒNG BỘ (cổng): đang đổi trạng thái thì trả phiên không bao giờ khớp (thế hệ -1). */
   const phienGui = (id: string): PhienGui => ({ st, theHe: dangDoi.has(id) ? -1 : theHeCua(id) })
@@ -582,6 +583,9 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     const id = String(i.id)
     // Chụp phiên SAU khi mọi lệnh tắt / bật / xóa đã nhận của key ghi xong (hàng đợi theo key, §10).
     const phien = await chupPhien(id)
+    // Lúc chụp còn lệnh tắt / bật / xóa khác đã nhận mà chưa ghi (vd. anh vừa bấm «Xóa key»): KHÔNG gửi key đi (phản biện
+    // Opus lần 6, NHẸ: trước đây vẫn gửi rồi bỏ kết quả).
+    if (phien.theHe === -1) return { ok: false, ma: 'luot_het' }
     // Lần gửi đang chạy cho cùng id, CÙNG phiên và CÙNG thế hệ: dùng chung, không gửi thêm. Khác thế hệ (đã tắt/bật/xóa
     // từ lúc đó): gửi mới; kết quả lần cũ không được áp (apKetQua).
     const dang = dangThu.get(id)

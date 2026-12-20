@@ -299,7 +299,7 @@ export function cauKiemVaLuu(
     return { tone: 'warning', chu: `Đã lưu. Key vừa được tạm tắt, bật lại hay xóa trong lúc đang thử nên kết quả lần thử bị bỏ: cần thì bấm «Thử key».${token}`, ma, xong: true }
   // 401/403 (hay 400 của Google): GIỮ key (key tốt mà xóa thì không lấy lại được: nhiều trang chỉ hiện key một lần), nhãn
   // «Bị từ chối» ở khung của key, cùng một câu cho mọi lần; chỉ anh bấm «Xóa key» (§10, cắt phạm vi lần 5).
-  if (thu?.ma === 'key_hong') return { tone: 'danger', chu: `Đã lưu, nhưng ${tenNha} từ chối key này. ${CAU_TU_CHOI} Nút «Xóa key» ở khung của key này phía trên.${token}`, ma, xong: true }
+  if (thu?.ma === 'key_hong') return { tone: 'danger', chu: `Đã lưu, nhưng ${tenNha} từ chối key này. ${CAU_TU_CHOI} Nút «Xóa key» ở khung của key này phía trên (hết giờ nghỉ thì nút nằm trong «Xem chi tiết» của khung).${token}`, ma, xong: true }
   if (thu?.ma === 'nha_402') return { tone: 'warning', chu: `Đã lưu, nhưng ${tenNha} báo cần nạp tiền mới dùng được key này. Nạp tiền trên trang của họ, rồi bấm «Thử key» ở khung của key này phía trên.${token}`, ma, xong: true }
   const sau = thu?.ma === 'thu_khong_ho_tro' ? 'Dùng thử một lượt qua OpenCode (thẻ «OpenCode») để biết key tốt hay không.' : 'Sau ít phút, bấm «Thử key» ở khung của key này phía trên để kiểm lại.'
   return { tone: 'warning', chu: `Đã lưu, nhưng chưa kiểm được: ${chu(thu?.ma ?? 'loi_noi_bo')} ${sau}${token}`, ma, xong: true }

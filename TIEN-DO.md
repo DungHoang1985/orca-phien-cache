@@ -5,6 +5,15 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 20/12/2026 ~19:30 — PR #17: CẮT PHẠM VI sau xác nhận hẹp Codex lần 5 (task_e42d71fee87e)
+Viết 20/12/2026 ~19:30. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review, phản biện Opus chỉ đọc.
+- Lời giao: Thủy Còi theo anh Dũng — cắt phạm vi, không vá tiếp. Báo cáo Codex: `%LOCALAPPDATA%/thuy-coi/giao-viec/kq-codex-xac-nhan-hep-5-pr17.md` (1 NẶNG, 3 VỪA, 2 NHẸ).
+- Đã làm: (1) gỡ hẳn tự xóa/tự tắt key theo phản hồi; 401/403 → nhãn «Bị từ chối» + nút «Xóa key»; `key.xoa` chỉ `{ id }`; bỏ `theHe`/`tuDong`/`chacSai` khỏi giao thức. (2) bỏ `cho_kich_hoat`, `lan401`, `KICH_HOAT_*`; mọi 401 một câu `CAU_TU_CHOI` (panel.tsx). (3) hàng đợi theo key `theoKey` + `doiTrangThai` + `dangDoi` (worker-key.ts); `apKetQua` trong hàng; `chupPhien` cho «Thử key»; lúc chụp còn lệnh đổi chưa ghi thì không gửi. (4) mẫu tự kiểm đoạn trùng dựng trong bộ nhớ (`kiem_mau_trung`, test_ca_sai_no.py); câu báo lô xác nhận dừng giữa chừng; đổi tên phép thử, đánh dấu 2 dòng lịch sử docs. docs §10 mục 3, CACH-DUNG.md.
+- Ca cố ý sai: thêm nn-75..84; đổi nn-55, nn-58, nn-80, lb-6, p11-8, b3-2; xóa 11 ca của cơ chế đã gỡ (lý do ghi trong tool).
+- Phản biện Opus chỉ đọc (tại 1c53a8e): ĐẠT, 2 NHẸ đã sửa (gỡ `dangDoi` trong việc đã xếp hàng; «Thử key» không gửi khi chụp ra thế hệ -1, ca nn-84) + câu CACH-DUNG về nhãn sau hết giờ nghỉ.
+- Lỗi gặp khi chạy nhanh: phép thử giữ khóa ghi mà trượt giữa chừng làm treo cả bộ. Đã chặn: nhả ghi trước khi so sánh, try/finally, và chốt tự nhả sau 10 giây trong `dungWorkerGiuGhi`.
+- Còn lại: chờ CI xanh đúng SHA đầu nhánh; không gộp PR.
+
 ## BÀN GIAO 20/12/2026 ~17:00 — PR #17: phép thử cho phản biện Opus lần 4 + phản biện cuối (lần 5) (task_16d9d98d9591)
 Viết 20/12/2026 ~17:00. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review.
 - b88da4c: phép thử + ca cố ý sai nn-63..69 cho 5 điểm phản biện lần 4. Phát hiện phép thử «lượt cổng về sau khi tắt» đạt SUÔNG (máy giả trả `{"data":[]}` cho chat nên cổng không bao giờ coi là thành công; nn-60 HỞ ở CI 1a33ae6 nhóm 12): máy giả nay trả thân chat hợp lệ cắt đôi, thêm đối chứng. nn-58 bị lần tăng thế hệ SAU khi ghi che: thêm kịch bản phản hồi về trong lúc đang ghi lệnh tắt (`dungWorkerGiuGhi`).
