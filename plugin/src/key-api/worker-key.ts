@@ -198,11 +198,13 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   const lyDoHet = (id: string, phien: PhienGui | undefined): 'da_tat' | 'luot_het' | null => {
     if (!phien || the !== phien.st || !phien.st.dangChay || phien.st.song.signal.aborted) return 'da_tat'
     const m = kho.ds().find((x) => x.id === id)
-    if (dangDoi.has(id) || theHeCua(id) !== phien.theHe || phien.cong !== st.cong || !m || m.choXoa) return 'luot_het'
+    // Ảnh chụp KHÔNG có cổng (chụp đúng lúc cổng đang khởi động lại: `dongVaLuu` đã bỏ cổng cũ, `taoCong` chưa gắn cổng mới) cũng
+    // là hết lượt: không gửi, không áp — kết quả không có cổng nào để ghi (kiểm mù Antigravity tại 86ad746, VỪA 2).
+    if (dangDoi.has(id) || theHeCua(id) !== phien.theHe || !phien.cong || phien.cong !== st.cong || !m || m.choXoa) return 'luot_het'
     return null
   }
   /** Lần gửi thường đang chạy theo id: lời gọi trùng chỉ dùng chung khi CÙNG phiên và CÙNG thế hệ. */
-  const dangThu = new Map<string, { phien: PhienGui; p: Promise<KqThu> }>()
+  const dangThu = new Map<string, { phien: PhienGui; so: number | undefined; p: Promise<KqThu> }>()
   the = st
 
   const batTai = async () => (await orca.settings.get('taiTinKhuyenMai')) === true
@@ -422,10 +424,16 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     }
   }
   st.dongVaLuu = dongVaLuu
-  const khoiDongLai = async () => {
-    await dongVaLuu()
-    if (st.dangChay) await taoCong()
-    baoDoi()
+  /** Khởi động lại cổng NỐI TIẾP: hai lần đổi cổng liền nhau không chạy chồng (cổng mồ côi; kiểm mù Antigravity tại 86ad746). */
+  let khoiDongTruoc: Promise<void> = Promise.resolve()
+  const khoiDongLai = (): Promise<void> => {
+    const p = khoiDongTruoc.then(async () => {
+      await dongVaLuu()
+      if (st.dangChay) await taoCong()
+      baoDoi()
+    })
+    khoiDongTruoc = p.catch(() => {})
+    return p
   }
   // Khởi động chạy nền; lệnh cho bảng được đăng ký NGAY (đồng bộ) và chờ khởi động xong, để bảng mở sớm
   // không gặp `unknown_method` (thấy qua `orca plugin check` 17/12/2026).
@@ -583,7 +591,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       return het ? { ok: false, ma: het } : ap()
     })
   /** «Thử key» (và lượt kiểm sau «Kiểm và lưu»): MỘT lần gửi tới điểm kiểm của nhà; kết quả áp qua `apKetQua`. */
-  const thuMot = async (id: string, phien: PhienGui): Promise<KqThu> => {
+  const thuMot = async (id: string, phien: PhienGui, so: number | undefined): Promise<KqThu> => {
     const k = kho.khoaCua(id)
     if (!k) return { ok: false, ma: 'khong_co' }
     // Chỉ điểm kiểm CÓ xác thực mới cho ra ĐẠT; nhà không có (kể cả nhà tự nhập) thì không gửi key đi, báo «chưa kiểm được».
@@ -604,8 +612,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       // KHÔNG gửi key (Antigravity, PR #17 lần 7).
       const het = lyDoHet(id, phien)
       if (het) return { ok: false, ma: het }
-      // Số thứ tự lần gửi của cổng hiện hành (cùng cổng với `phien.cong`): thử đạt về chậm không xóa lần bị từ chối mới hơn.
-      const so = st.cong?.moc()
+      // `so`: số thứ tự lần gửi lấy ở `key.thu` trong CÙNG lượt hàng đợi, ngay trước khi gọi (cùng cổng với `phien.cong`): thử đạt về
+      // chậm không xóa lần bị từ chối mới hơn; lời từ chối cũ không đè lần thử đạt mới hơn.
       const r = await goiRa(pg.phieu.url, { phieu: pg.phieu, signal: ctl.signal })
       // Đọc TRỌN thân rồi mới xét (không trả thân cho bảng). Đọc bị hủy (tắt plugin, quá giờ) hay lỗi giữa chừng (đứt luồng,
       // quá 4 MB) → không có kết quả, không áp gì (Antigravity: lỗi đọc thân từng rơi xuống nhánh ĐẠT).
@@ -673,10 +681,14 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
         const phien = phienGui(id)
         // Lần gửi đang chạy cho cùng id, CÙNG phiên và CÙNG thế hệ: dùng chung, không gửi thêm. Khác thế hệ (đã tắt/bật/xóa
         // từ lúc đó): gửi mới; kết quả lần cũ không được áp (apKetQua).
+        // Chỉ dùng chung khi lượt đang gửi còn MỚI HƠN lần bị từ chối gần nhất: lượt bắt đầu trước một lần 401 thì kết quả đạt của
+        // nó không gỡ được nghỉ — lần bấm sau 401 phải gửi lượt mới (kiểm mù Antigravity tại 86ad746, VỪA 1).
         const dang = dangThu.get(id)
-        if (dang && dang.phien.st === phien.st && dang.phien.theHe === phien.theHe && dang.phien.cong === phien.cong) return { kq: dang.p }
-        const p = thuMot(id, phien)
-        const muc = { phien, p }
+        const conMoi = !!dang && !!st.cong && st.cong.moiHon(id, dang.so)
+        if (dang && conMoi && dang.phien.st === phien.st && dang.phien.theHe === phien.theHe && dang.phien.cong === phien.cong) return { kq: dang.p }
+        const so = st.cong?.moc()
+        const p = thuMot(id, phien, so)
+        const muc = { phien, so, p }
         dangThu.set(id, muc)
         void p.then(
           () => dangThu.get(id) === muc && dangThu.delete(id),

@@ -5,6 +5,15 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 20/12/2026 (đêm) — PR #17: 2 VỪA kiểm mù Antigravity tại 86ad746 + 1 NHẸ Duet (task_3b61eca785fc)
+Viết 20/12/2026 (đêm). Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review, phản biện Opus chỉ đọc.
+- Đầu vào: `%LOCALAPPDATA%/thuy-coi/giao-viec/kq-antigravity-xac-nhan-7-pr17.md` (CHƯA ĐẠT, 2 VỪA), `kq-duet-pr17-l7.md` (DUYỆT, 1 NHẸ).
+- VỪA 1: «Thử key» dùng chung lượt đang gửi chỉ khi lượt đó còn mới hơn lần bị từ chối gần nhất (`Cong.moiHon` công khai, `so` lấy ở `key.thu` và lưu trong `dangThu`); cổng nhớ kết quả thử mới nhất đã áp (`thuSo = {so, dat}`): kết quả thử cũ hơn không đổi gì (lời từ chối cũ không đè lần thử đạt mới; thử đạt cũ sau lần thử 401 mới không báo đạt). Ca nn-104, nn-105, nn-108.
+- VỪA 2: `lyDoHet` coi ảnh chụp KHÔNG có cổng là hết lượt (khoảng trống lúc khởi động lại cổng); `khoiDongLai` chạy nối tiếp. Ca nn-106; neo lại v1-5, nn-38, nn-55, nn-57.
+- NHẸ Duet: phép thử đơn vị `ghiTuChoi` ở nhánh thử bị từ chối (nghi-loi-key.test.ts), ca nn-107.
+- Chạy nhanh: 398/398; tsc sạch; 5 ca mới trượt đúng. Lưu ý: đừng sửa tệp khi công cụ ca cố ý sai đang chạy (đối chứng từng QUÁ GIỜ lúc đó).
+- Còn lại: CI xanh đúng SHA; không gộp PR.
+
 ## BÀN GIAO 20/12/2026 ~22:00 — PR #17 lần 7: sửa gộp Codex lần 6 + Antigravity + Duet (task_c2cc7beb8722)
 Viết 20/12/2026 ~22:00. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review, phản biện Opus chỉ đọc.
 - Lời giao `%LOCALAPPDATA%/thuy-coi/giao-viec/sua-pr17-lan7-gop.md`; đầu vào `kq-codex-xac-nhan-hep-6-pr17.md`, `goi-y-ngoai/kq-antigravity-key-api.md`, `goi-y-ngoai/kq-duet-key-api.md`, tin Thủy Còi (Duet lượt cuối: 1 VỪA + 2 NHẸ).

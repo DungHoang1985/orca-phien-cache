@@ -477,7 +477,8 @@ test('VỪA (xác nhận hẹp lần 4): lượt gọi của CỔNG hoàn tất 
 // ——— Phản biện Opus lần 4 (tại 9f581b1): đường áp / đường gửi không qua thế hệ ———
 
 /** Worker mà lần ghi `keyApi.keys` kế tiếp (sau khi gọi `giu()`) bị GIỮ tới khi `tha()`: xen lệnh vào giữa lúc đang ghi. */
-async function dungWorkerGiuGhi(host: ReturnType<typeof hostMoi>, tc: TuyChonKeyApi = {}) {
+async function dungWorkerGiuGhi(host: ReturnType<typeof hostMoi>, tc: TuyChonKeyApi = {}, khoaGiu = 'keyApi.keys') {
+  let orcaW: any
   let cho: Promise<void> = Promise.resolve()
   let canGiu = false
   let tha: (() => void) | null = null
@@ -486,10 +487,11 @@ async function dungWorkerGiuGhi(host: ReturnType<typeof hostMoi>, tc: TuyChonKey
   const w = await mountWorker(
     {
       default: (orca: any) => {
+        orcaW = orca
         const storage = {
           get: (k: string) => orca.storage.get(k),
           set: async (k: string, v: unknown) => {
-            if (canGiu && k === 'keyApi.keys') {
+            if (canGiu && k === khoaGiu) {
               canGiu = false
               const c = new Promise<void>((r) => (tha = r))
               // Chốt an toàn: phép thử trượt giữa chừng mà quên nhả thì sau 10 giây tự nhả — không để khóa ghi treo cả bộ
@@ -516,7 +518,7 @@ async function dungWorkerGiuGhi(host: ReturnType<typeof hostMoi>, tc: TuyChonKey
     canGiu = true
     vao = new Promise<void>((r) => (baoVao = r))
   }
-  return { rq: (t: string, i?: unknown) => (w.request as any)(t, i, KP), giu, cho: () => vao, tha: () => tha?.() }
+  return { rq: (t: string, i?: unknown) => (w.request as any)(t, i, KP), giu, cho: () => vao, tha: () => tha?.(), orca: () => orcaW }
 }
 
 test('VỪA (xác nhận hẹp lần 5): hàng đợi theo key — «Thử key» bắt đầu lúc đang ghi lệnh tắt chỉ gửi SAU khi ghi xong (chụp thế hệ mới); phản hồi về lúc đang ghi chờ ghi xong rồi mới xét (luot_het); 200 và 401', async () => {
@@ -940,4 +942,55 @@ test('NHẸ (phản biện PR #17 lần 7): «Thử key» phân loại theo CÙN
   assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'nha_402' })
   than = { error: 'x' }
   assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'key_hong' })
+})
+
+// ——— Kiểm mù Antigravity tại 86ad746 (2 VỪA) ———
+
+test('VỪA (Antigravity tại 86ad746): «Thử key» #1 đang chờ, lượt cổng bị 401, anh bấm «Thử key» #2 → #2 gửi lượt MỚI (không dùng chung #1 bắt đầu trước 401), đạt thì hết nghỉ; #1 về sau (200 hay 401) không đè kết quả #2', async () => {
+  for (const cu of [200, 401]) {
+    const M = await mayHaiDuong([{ st: cu, giu: true }, { st: 200 }], [{ st: 401 }])
+    const host = hostMoi()
+    const { rq } = await dungWorker(host, { baseThu: { groq: M.url }, dichThem: [M.url] })
+    const { id } = await themGroq(rq)
+    await rq('model.dat', { dich: 'groq/m', bat: true })
+    const p1 = rq('key.thu', { id })
+    await M.cho('models')
+    await goiQuaCong(rq, host, 'groq/m')
+    assert.ok((await rq('key.ds')).keys[0].nghiDen !== null, `${cu}: phép thử suông: lượt cổng 401 không cho key nghỉ`)
+    const p2 = rq('key.thu', { id })
+    const soModels = () => M.nhan.filter((n) => n.url.endsWith('/models')).length
+    for (let i = 0; i < 150 && soModels() < 2; i++) await ngu(20)
+    const guiMoi = soModels()
+    // Thả #1 TRƯỚC khi kết luận: không thì #2 dùng chung #1 sẽ treo tới hết giờ.
+    M.giu.models.shift()!()
+    assert.equal(guiMoi, 2, `${cu}: «Thử key» bấm sau lần 401 dùng chung lượt thử bắt đầu trước đó, không gửi lượt mới`)
+    assert.deepEqual(await coHan(p2, `${cu}: lượt #2 không xong`), { ok: true }, `${cu}: lượt #2 (sau 401) không đạt`)
+    await coHan(p1, `${cu}: lượt #1 không xong`)
+    const d = (await rq('key.ds')).keys[0]
+    assert.ok(d.nghiDen === null && d.maLoi === null, `${cu}: lượt thử cũ về sau đè kết quả đạt mới hơn (key nghỉ lại): ${JSON.stringify(d)}`)
+    await tatKeyApi()
+    await donDep()
+  }
+})
+
+test('VỪA (Antigravity tại 86ad746): «Thử key» đúng lúc cổng đang khởi động lại (cổng cũ đã đóng, cổng mới chưa có) → luot_het, KHÔNG gửi key, không báo ĐẠT; xong khởi động lại thì thử được', async () => {
+  const G = await mayDieuKhien(() => 'ok')
+  const W = await dungWorkerGiuGhi(hostMoi(), { baseThu: { groq: G.url }, dichThem: [G.url] }, 'keyApi.trangThai')
+  const { id } = await themGroq(W.rq)
+  // Giữ lần ghi trạng thái cuối của cổng cũ (dongVaLuu): trong lúc đó không có cổng nào.
+  W.giu()
+  const cu = congHienTai()
+  const pDoi = W.orca().settings.set('congKeyApi', 3200)
+  await coHan(W.cho(), 'khởi động lại cổng không tới bước ghi trạng thái')
+  assert.equal(congHienTai(), null, 'phép thử suông: cổng không ở khoảng trống lúc khởi động lại')
+  const pThu = W.rq('key.thu', { id })
+  await ngu(200)
+  const gui = G.soModels()
+  W.tha()
+  const kq = await coHan(pThu, 'lượt thử không xong')
+  await coHan(Promise.resolve(pDoi), 'đổi cổng không xong')
+  assert.equal(gui, 0, '«Thử key» gửi key khi không có cổng nào để ghi kết quả')
+  assert.deepEqual(kq, { ok: false, ma: 'luot_het' })
+  for (let i = 0; i < 100 && (congHienTai() === cu || !congHienTai()?.diaChi); i++) await ngu(20)
+  assert.deepEqual(await W.rq('key.thu', { id }), { ok: true }, 'đối chứng: cổng mới chạy rồi mà không thử được')
 })

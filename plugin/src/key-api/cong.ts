@@ -201,6 +201,9 @@ export class Cong {
    *  cũ (trước khi khởi động lại cổng) không được áp (worker so `phien.cong`). */
   private soGui = 0
   private tuChoiSo = new Map<string, number>()
+  /** Số lần gửi của kết quả «Thử key» mới nhất đã áp theo key: kết quả của lượt thử BẮT ĐẦU TRƯỚC nó về muộn thì bỏ (lời từ chối
+   *  cũ không đè lần thử đạt mới hơn; kiểm mù Antigravity tại 86ad746, VỪA 1). */
+  private thuSo = new Map<string, { so: number; dat: boolean }>()
   /** Sự kiện cho phép thử và trạng thái bảng. */
   readonly nhatKy: { ma: string; luc: number }[] = []
   loiNghe: string | null = null
@@ -425,7 +428,8 @@ export class Cong {
     return ++this.soGui
   }
   /** Lần gửi số `so` có bắt đầu SAU (hay không trước) lần bị từ chối cả key gần nhất đã áp không. */
-  private moiHon(id: string, so: number | undefined): boolean {
+  /** Công khai cho worker: «Thử key» chỉ dùng chung một lượt đang gửi khi lượt đó vẫn mới hơn lần bị từ chối gần nhất. */
+  moiHon(id: string, so: number | undefined): boolean {
     return (so ?? 0) >= (this.tuChoiSo.get(id) ?? 0)
   }
   private ghiTuChoi(id: string, so: number | undefined): void {
@@ -459,6 +463,11 @@ export class Cong {
    *  lần gửi MỚI NHẤT — khác `UngVien.so` vắng (lượt gọi thẳng `goiMot` không qua `chayLuot`) bị coi là cũ nhất, vì lượt đó chỉ
    *  đếm lại bậc, không xóa hạn. Đạt mà lượt thử bắt đầu TRƯỚC lần bị từ chối gần nhất → không xóa gì (trả false). */
   ghiThuKey(key: KeyCong, ma: LyDoKey | null, so: number = this.moc()): boolean {
+    // Kết quả của lượt thử cũ hơn lượt thử đã áp: không đổi gì. Lượt mới hơn đã đạt thì key vẫn đạt (trả true); đã bị từ chối thì
+    // `moiHon` bên dưới cũng sai (trả false).
+    const truoc = this.thuSo.get(key.id)
+    if (truoc && so < truoc.so) return !ma && truoc.dat && this.moiHon(key.id, truoc.so)
+    this.thuSo.set(key.id, { so, dat: !ma })
     if (ma) {
       this.nghiLoiKey(key, '', 'key', ma)
       this.ghiTuChoi(key.id, so)

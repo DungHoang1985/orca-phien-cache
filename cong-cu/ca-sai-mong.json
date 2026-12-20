@@ -1176,5 +1176,21 @@
  ],
  "xh-6: Thử key đang chờ xóa": [
   "điểm 6: secrets.delete lỗi: xóa trả mã lỗi, key bị tắt và chờ xóa, thử lại được"
+ ],
+ "nn-104: «Thử key» dùng chung lượt thử bắt đầu trước lần bị từ chối": [
+  "VỪA (Antigravity tại 86ad746): «Thử key» #1 đang chờ, lượt cổng bị 401, anh bấm «Thử key» #2 → #2 gửi lượt MỚI (không dùng chung #1 bắt đầu trước 401), đạt thì hết nghỉ; #1 về sau (200 hay 401) không đè kết quả #2"
+ ],
+ "nn-105: lời từ chối của lượt thử cũ đè lần thử đạt mới hơn": [
+  "VỪA (Antigravity tại 86ad746): «Thử key» #1 đang chờ, lượt cổng bị 401, anh bấm «Thử key» #2 → #2 gửi lượt MỚI (không dùng chung #1 bắt đầu trước 401), đạt thì hết nghỉ; #1 về sau (200 hay 401) không đè kết quả #2",
+  "«Thử key» bị từ chối ghi số lần gửi của nó là lần từ chối mới nhất (moiHon); kết quả thử cũ hơn lần thử đã áp không đổi gì — thử đạt cũ về sau một lần thử 401 mới hơn không gỡ nghỉ, không báo đạt (kiểm mù Duet + Antigravity tại 86ad746)"
+ ],
+ "nn-106: «Thử key» gửi khi không có cổng (đang khởi động lại)": [
+  "VỪA (Antigravity tại 86ad746): «Thử key» đúng lúc cổng đang khởi động lại (cổng cũ đã đóng, cổng mới chưa có) → luot_het, KHÔNG gửi key, không báo ĐẠT; xong khởi động lại thì thử được"
+ ],
+ "nn-107: «Thử key» bị từ chối không ghi là lần từ chối mới nhất": [
+  "«Thử key» bị từ chối ghi số lần gửi của nó là lần từ chối mới nhất (moiHon); kết quả thử cũ hơn lần thử đã áp không đổi gì — thử đạt cũ về sau một lần thử 401 mới hơn không gỡ nghỉ, không báo đạt (kiểm mù Duet + Antigravity tại 86ad746)"
+ ],
+ "nn-108: thử đạt cũ về sau lần thử 401 mới hơn vẫn báo đạt": [
+  "«Thử key» bị từ chối ghi số lần gửi của nó là lần từ chối mới nhất (moiHon); kết quả thử cũ hơn lần thử đã áp không đổi gì — thử đạt cũ về sau một lần thử 401 mới hơn không gỡ nghỉ, không báo đạt (kiểm mù Duet + Antigravity tại 86ad746)"
  ]
 }

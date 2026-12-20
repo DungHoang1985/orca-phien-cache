@@ -158,7 +158,7 @@ CA: list[tuple] = [
     ('py v1-4: gán Job lỗi vẫn cho chạy', 'py', 'goi_cong.py', '    if not _gan_vao_job(job, h) or not _chay_tiep(h):', '    _gan_vao_job(job, h)\n    _chay_tiep(h)\n    if False:'),
     ('py v1-4: sinh tiến trình con không tạm dừng', 'py', 'goi_cong.py', 'creationflags=CREATE_SUSPENDED)', 'creationflags=0)'),
     ('v1-5: tắt plugin không lưu lần cuối', 'plugin', K + 'worker-key.ts', '  await st.dongVaLuu()\n  st.cong = null\n}', '  await st.cong?.dong()\n  st.cong = null\n}'),
-    ('v1-5: đổi cổng không lưu trước khi nạp lại', 'plugin', K + 'worker-key.ts', '    await dongVaLuu()\n    if (st.dangChay) await taoCong()', '    await st.cong?.dong()\n    st.cong = null\n    if (st.dangChay) await taoCong()'),
+    ('v1-5: đổi cổng không lưu trước khi nạp lại', 'plugin', K + 'worker-key.ts', '      await dongVaLuu()\n      if (st.dangChay) await taoCong()', '      await st.cong?.dong()\n      st.cong = null\n      if (st.dangChay) await taoCong()'),
     # v1-6 «xóa lỗi vẫn bỏ metadata» đã bỏ 18/12/2026: đoạn cần đổi không còn từ lần sửa Duet NHẸ 2; `xh-9l` phủ đúng ý đó.
     ('v1-7: gửi header SSE ngay khi có 2xx', 'plugin', K + 'cong.ts',
      "    if (!reader) return guiLoi('nha_tra_sai_dinh_dang')\n    let dem: Buffer", "    if (!reader) return guiLoi('nha_tra_sai_dinh_dang')\n    batDau()\n    let dem: Buffer"),
@@ -614,16 +614,16 @@ CA: list[tuple] = [
     ('nn-34: câu «Lưu vào …» không nêu tên máy nhận mới', 'plugin', K + 'panel.tsx', "`Bấm «Lưu vào ${lech.ten}»: key sẽ được gửi tới ${lech.host}${lech.coDiemKiem === false ? ' khi dùng' : ' để kiểm'}.`", '`Bấm «Lưu vào ${lech.ten}».`'),
     # Phản biện Opus trước khi báo xong (lần 2).
     ('nn-35: khung xác nhận liệt kê cả key thiếu dữ liệu', 'plugin', K + 'panel.tsx', "const cho = keys.filter((d) => !d.choXoa && d.khoaGui === 'chua_xac_nhan_noi_nhan')", 'const cho = keys.filter((d) => !d.choXoa && !!d.khoaGui)'),
-    ('nn-38: hai «Thử key» đồng thời cùng gửi', 'plugin', K + 'worker-key.ts', '        if (dang && dang.phien.st === phien.st && dang.phien.theHe === phien.theHe && dang.phien.cong === phien.cong) return { kq: dang.p }\n', ''),
+    ('nn-38: hai «Thử key» đồng thời cùng gửi', 'plugin', K + 'worker-key.ts', '        if (dang && conMoi && dang.phien.st === phien.st && dang.phien.theHe === phien.theHe && dang.phien.cong === phien.cong) return { kq: dang.p }\n', ''),
     # Xác nhận hẹp Codex lần 3 PR #17 tại 2819731 (mô hình chờ kích hoạt theo mã lượt, docs §10; nút xác nhận theo id).
     ('nn-44: xác nhận ghim cả key cùng nhà ngoài danh sách nút', 'plugin', K + 'kho-key.ts', '      for (const id of ids) {\n        const m = this.meta.find((x) => x.id === id)', '      for (const m0 of this.meta.filter((x) => x.nha === nha)) {\n        const m = m0'),
     ('nn-45: xác nhận không xét lại điều kiện từng key (Account ID)', 'plugin', K + 'kho-key.ts', "        if (xg.ok || xg.lyDo !== 'chua_xac_nhan_noi_nhan') {", '        if (xg.ok && false) {'),
     ('nn-46: nút xác nhận gửi cả key cùng nhà bị chặn vì lý do khác', 'plugin', K + 'panel.tsx', 'cho.filter((d) => d.nha === n.id).map((d) => d.id)', 'keys.filter((d) => d.nha === n.id).map((d) => d.id)'),
     # Xác nhận hẹp Codex lần 4 tại 3f3e84f: MỘT điểm áp theo thế hệ (docs §10). Các ca nn-16..18, 24, 25, 31, 32, 36, 37, 39..43,
     # 47..54 đã XÓA: chúng đổi mục chờ / mã lượt / vòng hỏi của cơ chế tự kiểm lại Google mà anh Dũng chốt bỏ hẳn (20/12/2026).
-    ('nn-55: điểm áp bỏ so thế hệ', 'plugin', K + 'worker-key.ts', "    if (dangDoi.has(id) || theHeCua(id) !== phien.theHe || phien.cong !== st.cong || !m || m.choXoa) return 'luot_het'", "    if (phien.cong !== st.cong || !m || m.choXoa) return 'luot_het'"),
+    ('nn-55: điểm áp bỏ so thế hệ', 'plugin', K + 'worker-key.ts', "    if (dangDoi.has(id) || theHeCua(id) !== phien.theHe || !phien.cong || phien.cong !== st.cong || !m || m.choXoa) return 'luot_het'", "    if (!phien.cong || phien.cong !== st.cong || !m || m.choXoa) return 'luot_het'"),
     ('nn-56: bỏ mọi chặn tắt plugin (điểm áp, đọc thân bị hủy, bắt lỗi khi đã tắt)', 'plugin', K + 'worker-key.ts', [("    if (!phien || the !== phien.st || !phien.st.dangChay || phien.st.song.signal.aborted) return 'da_tat'", "    if (!phien) return 'da_tat'"), ("        if (ctl.signal.aborted && st.song.signal.aborted) return { ok: false, ma: 'da_tat' }\n        return { ok: false, ma: 'khong_ket_noi' }\n", "        than = new Uint8Array(0)\n"), ("    } catch (e) {\n      if (ctl.signal.aborted && st.song.signal.aborted) return { ok: false, ma: 'da_tat' }\n", "    } catch (e) {\n")], ''),
-    ('nn-57: lần thử mới dùng chung lần gửi khác thế hệ', 'plugin', K + 'worker-key.ts', 'if (dang && dang.phien.st === phien.st && dang.phien.theHe === phien.theHe && dang.phien.cong === phien.cong)', 'if (dang)'),
+    ('nn-57: lần thử mới dùng chung lần gửi khác thế hệ', 'plugin', K + 'worker-key.ts', 'if (dang && conMoi && dang.phien.st === phien.st && dang.phien.theHe === phien.theHe && dang.phien.cong === phien.cong)', 'if (dang && conMoi)'),
     ('nn-58: tắt / bật / xóa key không tăng thế hệ', 'plugin', K + 'worker-key.ts', '        theHe.set(id, theHeCua(id) + 1)\n', ''),
     ('nn-60: cổng chụp thế hệ lúc áp thay vì lúc gửi', 'plugin', K + 'worker-key.ts', '          void apKetQua(id, phien as PhienGui, async () => {', '          void apKetQua(id, phienGui(id), async () => {'),
     ('nn-61: nhãn «Thử key» lượt cũ ghi đè lượt mới', 'plugin', K + 'panel.tsx', '  if (luotThu.get(id) !== luot) return\n', ''),
@@ -668,6 +668,12 @@ CA: list[tuple] = [
     ('nn-101: «Thử key» đạt cũ báo ĐẠT dù key vẫn nghỉ', 'plugin', K + 'worker-key.ts', "          return daGo ? { ok: true } : { ok: false, ma: 'vua_bi_tu_choi' }", '          return { ok: true }'),
     ('nn-102: «Thử key» xét key sai trước cần thanh toán (khác cổng)', 'plugin', K + 'worker-key.ts', "        : r.status === 402 || isPaymentRequiredError(loi)\n          ? 'nha_402'\n          : isKeyAuthError(loi)\n            ? 'key_hong'\n", "        : isKeyAuthError(loi)\n          ? 'key_hong'\n          : r.status === 402 || isPaymentRequiredError(loi)\n            ? 'nha_402'\n"),
     ('nn-103: đổi token lỗi ghi không xóa token ghi muộn trong kho bí mật', 'plugin', K + 'kho-key.ts', '          await hanGio(this.secrets.delete(BM_TOKEN)).catch(() => {})\n          await this.ghiCred', '          await this.ghiCred'),
+    # --- Kiểm mù Antigravity tại 86ad746 (2 VỪA) ---
+    ('nn-104: «Thử key» dùng chung lượt thử bắt đầu trước lần bị từ chối', 'plugin', K + 'worker-key.ts', '        const conMoi = !!dang && !!st.cong && st.cong.moiHon(id, dang.so)\n', '        const conMoi = true\n'),
+    ('nn-105: lời từ chối của lượt thử cũ đè lần thử đạt mới hơn', 'plugin', K + 'cong.ts', '    if (truoc && so < truoc.so) return !ma && truoc.dat && this.moiHon(key.id, truoc.so)\n', ''),
+    ('nn-106: «Thử key» gửi khi không có cổng (đang khởi động lại)', 'plugin', K + 'worker-key.ts', ' || !phien.cong || phien.cong !== st.cong', ' || phien.cong !== st.cong'),
+    ('nn-107: «Thử key» bị từ chối không ghi là lần từ chối mới nhất', 'plugin', K + 'cong.ts', '      this.ghiTuChoi(key.id, so)\n', ''),
+    ('nn-108: thử đạt cũ về sau lần thử 401 mới hơn vẫn báo đạt', 'plugin', K + 'cong.ts', 'return !ma && truoc.dat && this.moiHon(key.id, truoc.so)', 'return !ma && this.moiHon(key.id, truoc.so)'),
     ('nn-82: lô xác nhận bị từ chối quy thành lỗi ghi kho', 'plugin', K + 'panel.tsx', "{ ...tong, maLo: kq.ma ?? 'loi_noi_bo', chuaChay: ids.length - i }", "{ ...tong, ok: true, ma: 'xac_nhan_mot_phan', loiGhi: (tong.loiGhi ?? 0) + ids.length - i }"),
     ('nn-83: lô xác nhận bị từ chối mà vẫn gọi lô sau', 'plugin', K + 'panel.tsx', "chuaChay: ids.length - i } : kq\n      break\n", "chuaChay: ids.length - i } : kq\n"),
     # Phản biện Opus trước khi báo xong (lần 3).
