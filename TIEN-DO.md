@@ -21,7 +21,23 @@ Kỹ năng nên gọi: orchestration (worker), ux-ui-audit (khi chụp được 
   - v1-10: ca cũ đổi dòng mã chết (401 đi qua `nghiLoiKey`, không qua `nghiPhamVi`), nay đổi đúng chỗ.
   - py v1-15: ca cũ để `finally:` rỗng nên lỗi thụt lề. Đã thay bằng `pass` và thêm phép thử dọn thư mục. Phép kiểm nhanh nay biên dịch thử mọi ca py (chặn lỗi lặp lại).
   - protection status: chạy lại trên máy thì trượt đúng.
-  - Nợ 143 → 141.
+  - Nợ 143 → 136.
+  - Lượt CI đầu tiên chạy trọn bộ (tại 84c5ab4, nhóm lâu nhất 32 phút, trần 50) lộ thêm 9 ca hỏng, chưa từng chạy trên CI. Đã sửa 8:
+    - lb-3, vt-6: ca tương đương (thẻ «cong» không còn; hai lớp kiểm URL);
+    - lb-25: đoạn trúng nút khác;
+    - lb-24: lỗi cú pháp;
+    - lb-17: key ngẫu nhiên làm phép thử chập chờn;
+    - xh-9s: phép thử chỉ lỗi lần gọi đầu;
+    - p12-3: chưa phép thử nào đi đường đồng hồ mặc định;
+    - RST: thân 60 KB vừa bộ đệm socket.
+  - Ca thứ 9, «protection: bỏ nhánh status»: trên CI `kho-key.test.ts` hết bộ nhớ (node OOM), trên máy trượt đúng. Xem lượt CI sau.
+  - Chặn bằng máy thêm:
+    - tên mong đợi phải là phép thử có thật (lb-3 trỏ tên đã đổi);
+    - đoạn mới phải cân ngoặc với đoạn cũ (lỗi cú pháp lần hai).
+- Phản biện Opus chỉ đọc: SỬA, 2 VỪA, 6 NHẸ, không NẶNG.
+  - VỪA 1 đã sửa: chỉ 401 mới tự bỏ key; 403 và 400 của Google thì giữ key (`chacSai`).
+  - VỪA 2: đo trên CI, nhóm lâu nhất 32 phút, dưới trần 50.
+  - Đã sửa 4 NHẸ; giữ câu chữ đã qua Muse.
 - Nhãn thẻ trong `DE-XUAT.md` (PR #11): đã sửa ở commit `d4e081e` trên `thiet-ke-ux-key-api`.
 - **Chưa xong:** ảnh thật bước 3. `orca plugin shot --scenario` từ chối vì cửa sổ Orca của anh đang mở; đã có kịch bản `them-2`, `them-2-mistral`, `them-3`, `them-3-cf`, `them-3-rong` trong `panel.check.ts`, chụp bằng `cong-cu/chup-anh-key-api.py thiet-ke/key-api-ux/anh-that-buoc3 …` khi cửa sổ thu nhỏ.
 
