@@ -167,6 +167,14 @@ class Diem6(unittest.TestCase):
         self.assertIn(TOKEN.encode(), d)
         self.assertIn(PROMPT.encode(), d)
 
+    def test_may_gia_tat_thi_don_thu_muc_tam(self):
+        # Tệp nhận của máy giả chứa token/prompt giả: tắt máy là thư mục tạm phải mất ngay (ca cố ý sai py v1-15).
+        m = self.mo('py')
+        thu_muc = os.path.dirname(m.tep)
+        self.assertTrue(os.path.isdir(thu_muc))
+        m.tat()
+        self.assertFalse(os.path.exists(thu_muc))
+
     def test_ke_chiem_cong_nhan_0_byte(self):
         b = self.mo('py')
         with self.assertRaises(g.KhongXacMinh) as e:

@@ -824,5 +824,65 @@
  ],
  "b2-27: thẻ Miễn phí dùng Date.now()": [
   "đồng hồ bảng: mở link và thẻ Miễn phí theo dongHoBang; mã bảng không gọi Date.now() ngoài dongHoBang"
+ ],
+ "py v1-15: máy giả không dọn tệp": [
+  "test_may_gia_tat_thi_don_thu_muc_tam"
+ ],
+ "v1-10: lỗi xác thực lan sang cả dự án": [
+  "điểm 10: key đầu nhận 401: key thứ hai cùng dự án vẫn được dùng"
+ ],
+ "b3-1: không hỏi lại khi key trông như của nhà khác": [
+  "bước 3: chọn Groq mà dán key OpenRouter → HỎI «Key này của OpenRouter. Lưu vào OpenRouter?», chưa gửi gì, nút «Kiểm và lưu» tắt"
+ ],
+ "b3-2: «Kiểm và lưu» không gọi key.thu": [
+  "anh Dũng 18/12: chọn OpenRouter, dán key, KHÔNG nhập nhãn, bấm «Kiểm và lưu» → lưu và kiểm được, dòng key (che) hiện ngay, worker ghi log",
+  "bước 3: «Kiểm và lưu» gọi key.them rồi key.thu đúng id vừa lưu; key không nằm lại trên bảng; bấm hai lần chỉ gửi một lần"
+ ],
+ "b3-3: key bị nhà từ chối vẫn nằm trong kho": [
+  "bước 3: nhà từ chối key (401) → «Chưa lưu», key bị bỏ khỏi kho, ô key trống; xem chi tiết có mã gốc"
+ ],
+ "b3-4: worker không trả id key vừa lưu": [
+  "anh Dũng 18/12: chọn OpenRouter, dán key, KHÔNG nhập nhãn, bấm «Kiểm và lưu» → lưu và kiểm được, dòng key (che) hiện ngay, worker ghi log",
+  "thêm key: key.ds chỉ trả bản che; log, storage, bài đăng panel không chứa key"
+ ],
+ "b3-5: nhà không cho kiểm trước mà báo «Dùng được»": [
+  "bước 3: nhà không cho kiểm trước (NVIDIA) → «Đã lưu. Nhà này không cho kiểm trước…», không báo «Dùng được»",
+  "bước 3: câu «Kiểm và lưu» theo từng kết quả kiểm (lời thường, mã gốc riêng)"
+ ],
+ "b3-6: đang hỏi lại mà nút «Kiểm và lưu» vẫn bấm được": [
+  "bước 3: chọn Groq mà dán key OpenRouter → HỎI «Key này của OpenRouter. Lưu vào OpenRouter?», chưa gửi gì, nút «Kiểm và lưu» tắt"
+ ],
+ "b3-7: nhà tự nhập lên đầu danh sách": [
+  "bước 3: xepNha đưa «Nên chọn» lên đầu, nhà tự nhập xuống cuối"
+ ],
+ "b3-8: bước 1 hiện nhà tự nhập chưa xác nhận": [
+  "bước 3: bước 1 chỉ hiện nhà tự nhập ĐÃ xác nhận; bước 2 nhà tự nhập chỉ có link dạng chữ, không nút mở"
+ ],
+ "b3-9: kho khóa mà «Kiểm và lưu» vẫn bấm được": [
+  "kho bị khóa: bảng hiện lý do, nút Thêm và Đổi token bị tắt"
+ ],
+ "b3-11: bỏ key bị từ chối mà kho lỗi vẫn nói «Chưa lưu»": [
+  "bước 3: câu «Kiểm và lưu» theo từng kết quả kiểm (lời thường, mã gốc riêng)"
+ ],
+ "b3-12: nhaLech không cắt khoảng trắng": [
+  "bước 3: nhaLech chỉ hỏi lại khi phần đầu key là của nhà KHÁC có trong danh sách"
+ ],
+ "b3-13: bước 2 nhà tự nhập có nút mở link": [
+  "bước 3: bước 1 chỉ hiện nhà tự nhập ĐÃ xác nhận; bước 2 nhà tự nhập chỉ có link dạng chữ, không nút mở"
+ ],
+ "b3-14: bước 2 mở link không qua bộ lọc": [
+  "bước 3: «Mở trang lấy key» ở bước 2 mở link qua bộ lọc (moLink): chính chủ mở, tên miền bị chặn không mở"
+ ],
+ "b3-15: kho khóa mà bước 1 không nói lý do": [
+  "kho bị khóa: bảng hiện lý do, nút Thêm và Đổi token bị tắt"
+ ],
+ "b3-16: «Lưu vào nhà đúng» không đổi nhà": [
+  "bước 3: chọn Groq mà dán key OpenRouter → HỎI «Key này của OpenRouter. Lưu vào OpenRouter?», chưa gửi gì, nút «Kiểm và lưu» tắt"
+ ],
+ "b3-17: Cloudflare thiếu Account ID mà nút vẫn bật": [
+  "bước 3: Cloudflare thiếu Account ID (32 ký tự hex) thì nút «Kiểm và lưu» tắt và nói vì sao; đủ thì bật"
+ ],
+ "b3-18: chưa kiểm được mà vẫn chỉ sang OpenCode": [
+  "bước 3: nhà không cho kiểm trước (NVIDIA) → «Đã lưu. Nhà này không cho kiểm trước…», không báo «Dùng được»"
  ]
 }

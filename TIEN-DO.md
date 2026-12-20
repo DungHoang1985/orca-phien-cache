@@ -5,6 +5,26 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 20/12/2026 — Key API bước 3: trình hướng dẫn thêm key 3 bước + trả nợ ca cố ý sai (task_da3a65a3f14b)
+Viết 20/12/2026 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log -3 origin/DungHoang1985/key-api-buoc3`, `gh pr checks <số PR>`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration (worker), ux-ui-audit (khi chụp được ảnh), security-review.
+- Lời giao: `%LOCALAPPDATA%/thuy-coi/giao-viec/key-api-buoc3-2026-12-20.md`.
+- **Trình hướng dẫn** (thẻ «Key», `ThemKey` trong `panel.tsx`, dữ liệu `them-key.ts`):
+  - bước 1 chọn nhà (3 nhà «Nên chọn» đầu, còn lại trong «Các nhà khác»; nhà tự nhập chỉ hiện khi đã xác nhận);
+  - bước 2 các việc trên trang của nhà, nút «Mở trang lấy key» qua `moLink`;
+  - bước 3 dán key, «Kiểm và lưu» = `key.them` rồi `key.thu` trên `id` vừa lưu (worker nay trả `id`).
+  - Nhà từ chối key (401/403, Google 400) thì bảng xóa key vừa lưu và nói «Chưa lưu». Lỗi khác (mạng, 429, 5xx) thì giữ key và nói «chưa kiểm được».
+  - Key mang tiền tố của nhà khác: bảng HỎI «Key này của X. Lưu vào X?» trước khi gửi (tiền tố dùng chung `tien-to-key.ts`); worker vẫn chặn `key_khac_nha`.
+- **Nợ ca cố ý sai đã trả:**
+  - Nguyên nhân quá 60 phút: ~420 ca × ~35 giây (cả bộ key-api; `panel-that` 35 s, `nghi-loi-key` 26 s, `cong` 18 s).
+  - Cách làm nhanh: ca có tên mong đợi chỉ chạy các tệp thử chứa tên đó (`tep_thu_cua`, có tự kiểm). Job CI mới `ca-sai-key-api` chia 6 máy.
+  - v1-10: ca cũ đổi dòng mã chết (401 đi qua `nghiLoiKey`, không qua `nghiPhamVi`), nay đổi đúng chỗ.
+  - py v1-15: ca cũ để `finally:` rỗng nên lỗi thụt lề. Đã thay bằng `pass` và thêm phép thử dọn thư mục. Phép kiểm nhanh nay biên dịch thử mọi ca py (chặn lỗi lặp lại).
+  - protection status: chạy lại trên máy thì trượt đúng.
+  - Nợ 143 → 141.
+- Nhãn thẻ trong `DE-XUAT.md` (PR #11): đã sửa ở commit `d4e081e` trên `thiet-ke-ux-key-api`.
+- **Chưa xong:** ảnh thật bước 3. `orca plugin shot --scenario` từ chối vì cửa sổ Orca của anh đang mở; đã có kịch bản `them-2`, `them-2-mistral`, `them-3`, `them-3-cf`, `them-3-rong` trong `panel.check.ts`, chụp bằng `cong-cu/chup-anh-key-api.py thiet-ke/key-api-ux/anh-that-buoc3 …` khi cửa sổ thu nhỏ.
+
 ## BÀN GIAO 20/12/2026 ~01:30 — PR #16 sửa sau kiểm mù Neon (task_9df7047ea415)
 Viết 20/12/2026 ~01:30 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log -3 origin/key-api-ux-buoc2`, `gh pr checks 16`) trước khi làm tiếp.
 Kỹ năng nên gọi: orchestration (worker).

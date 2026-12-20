@@ -6,6 +6,7 @@ import { BoChe, coManhTrong, manhCua, maskKey } from './che'
 import type { KeyCong } from './cong'
 import { canTaiKhoan, DS_NHA, laNha, MAU_ID_KHAC, MAU_TAI_KHOAN, type GhimKey, type IdNha } from './nha-cung-cap'
 import { donCu, LoiGhi, type KhoGhi, type Viet } from './json-thuan'
+import { nhaCuaTienTo } from './tien-to-key'
 
 export type HostKho = { has(method: string): boolean; call(method: string, params?: unknown): Promise<unknown> }
 export type BiMat = { get(k: string): Promise<string | null>; set(k: string, v: string): Promise<void>; delete(k: string): Promise<void> }
@@ -67,9 +68,8 @@ export const MAU_NHAN = /^[\p{L}\p{N} _.-]{1,32}$/u
 export const MAU_KHOA = /^[\x21-\x7E]{12,512}$/
 export const MAU_DU_AN = /^[A-Za-z0-9_.-]{1,32}$/
 
-/** Tiền tố công khai của key một số nhà: key mang tiền tố của nhà KHÁC thì không nhận (chọn nhầm nhà sẽ gửi key
- *  sang máy chủ của nhà khác khi «Thử key» / gọi cổng). Muse soát sơ bộ PR #7. */
-export const TIEN_TO_NHA: Record<string, readonly string[]> = { openrouter: ['sk-or-'], groq: ['gsk_'], nvidia: ['nvapi-'], google: ['AIza'], cerebras: ['csk-'] }
+/** Tiền tố công khai của key một số nhà: nay ở `tien-to-key.ts` (bảng cũng dùng để hỏi lại trước khi gửi). */
+export { TIEN_TO_NHA, nhaCuaTienTo } from './tien-to-key'
 /** Tiền tố key của dịch vụ plugin KHÔNG hỗ trợ (OpenAI, Anthropic, GitHub, Hugging Face, xAI): nhận dưới nhà nào cũng là
  *  gửi nhầm key sang máy chủ khác (kiểm mù PR #7, VỪA 3). */
 export const TIEN_TO_LA: readonly string[] = ['sk-proj-', 'sk-svcacct-', 'sk-admin-', 'sk-ant-', 'ghp_', 'gho_', 'github_pat_', 'hf_', 'xai-']
@@ -77,10 +77,6 @@ export const TIEN_TO_LA: readonly string[] = ['sk-proj-', 'sk-svcacct-', 'sk-adm
  *  («Nhà khác…») không rõ dạng key nên cũng nhận. */
 export const NHA_DUNG_SK: ReadonlySet<string> = new Set<string>(['alibaba'])
 const nhanSkTron = (nha: string) => NHA_DUNG_SK.has(nha) || nha.startsWith('khac-')
-export function nhaCuaTienTo(khoa: string): string | null {
-  for (const [nha, ds] of Object.entries(TIEN_TO_NHA)) if (ds.some((t) => khoa.startsWith(t))) return nha
-  return null
-}
 /** Key dán kèm thứ không phải key: dạng biến môi trường `TÊN_BIẾN=…` (hay `export TÊN=…`), hoặc có dấu nháy.
  *  Trả mã lỗi để bảng nói rõ phải bỏ phần nào; không tự cắt (không âm thầm đổi chữ người dùng dán). */
 export function kiemDangDan(khoa: string): string | null {

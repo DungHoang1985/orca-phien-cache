@@ -3,7 +3,7 @@
 import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { baseCua, canKiemIp, datNhaKhac, dichNha, kiemBaseKhac, kiemLinkKhac, NHA } from './nha-cung-cap'
 import { dungResponse, laIpCongKhai, LoiGoiRa, lookupCongKhai, taoGoiRa } from './goi-ra'
-import { choiceOk, donDep, goiCong, keyGia, mayGia, traJson } from './thu-chung'
+import { boId, choiceOk, donDep, goiCong, keyGia, mayGia, traJson } from './thu-chung'
 import { docGhim } from './kho-key'
 import { congHienTai, KHOA_NHA_KHAC, kichHoatKeyApi, tatKeyApi, type TuyChonKeyApi } from './worker-key'
 
@@ -128,7 +128,7 @@ test('5b: nhà khác CHƯA xác nhận: cổng và «Thử» không gửi key (m
   assert.deepEqual(await w.request('nha.xacNhan', { id, url: 'https://api.vidu.com/v1' }, KEY_PANEL), { ok: true })
   assert.equal(host.data().secrets[`xacnhan.${id}`], 'https://api.vidu.com/v1')
   assert.equal(dichNha().includes('https://api.vidu.com/v1'), true)
-  assert.deepEqual(await w.request('key.them', { nha: id, nhan: 'v', khoa: K }, KEY_PANEL), { ok: true })
+  assert.deepEqual(boId(await w.request('key.them', { nha: id, nhan: 'v', khoa: K }, KEY_PANEL)), { ok: true })
   assert.equal(JSON.stringify(host.data().storage).includes(K), false)
   const kid = ((await w.request('key.ds', undefined, KEY_PANEL)) as any).keys[0].id
   assert.deepEqual(JSON.parse(host.data().secrets[`ghim.${kid}`] as string), { nha: id, url: 'https://api.vidu.com/v1' })
@@ -151,7 +151,7 @@ test('SambaNova: /models trả 200 cả khi không key (đo 18/12/2026) → «Th
   const A = await mayGia((_q, r) => traJson(r, 200, { data: [] }))
   const host = hostMoi()
   const w = await dungWorker(host, { cfg: { baseUrl: { sambanova: A.url } }, dichThem: [A.url] })
-  assert.deepEqual(await w.request('key.them', { nha: 'sambanova', nhan: 's', khoa: keyThuong() }, KEY_PANEL), { ok: true })
+  assert.deepEqual(boId(await w.request('key.them', { nha: 'sambanova', nhan: 's', khoa: keyThuong() }, KEY_PANEL)), { ok: true })
   const id = ((await w.request('key.ds', undefined, KEY_PANEL)) as any).keys[0].id
   assert.deepEqual(await w.request('key.thu', { id }, KEY_PANEL), { ok: false, ma: 'thu_chua_kiem_duoc' })
   assert.equal(A.nhan.length, 0)
@@ -191,7 +191,7 @@ test('5a: Cloudflare cần Account ID 32 hex; URL gửi có đúng mã đó; key
   assert.deepEqual(await w.request('key.them', { nha: 'cloudflare', nhan: 'cf', khoa: K }, KEY_PANEL), { ok: false, ma: 'tai_khoan_sai' })
   assert.deepEqual(await w.request('key.them', { nha: 'groq', nhan: 'g', khoa: K, taiKhoan: 'a'.repeat(32) }, KEY_PANEL), { ok: false, ma: 'tai_khoan_sai' })
   const tk = '0123456789abcdef0123456789abcdef'
-  assert.deepEqual(await w.request('key.them', { nha: 'cloudflare', nhan: 'cf', khoa: K, taiKhoan: tk.toUpperCase() }, KEY_PANEL), { ok: true })
+  assert.deepEqual(boId(await w.request('key.them', { nha: 'cloudflare', nhan: 'cf', khoa: K, taiKhoan: tk.toUpperCase() }, KEY_PANEL)), { ok: true })
   assert.equal(baseCua('cloudflare', tk), `https://api.cloudflare.com/client/v4/accounts/${tk}/ai/v1`)
   assert.equal(baseCua('cloudflare'), null)
   const hex = '00112233445566778899aabbccddeeff'
@@ -213,7 +213,7 @@ test('Alibaba (DashScope) dùng key sk-…: lưu được; cùng key đó dướ
   const w = await dungWorker(host)
   const k = 'sk-' + keyThuong()
   assert.deepEqual(await w.request('key.them', { nha: 'groq', nhan: 'g', khoa: k }, KEY_PANEL), { ok: false, ma: 'key_sk_tron' })
-  assert.deepEqual(await w.request('key.them', { nha: 'alibaba', nhan: 'a', khoa: k }, KEY_PANEL), { ok: true })
+  assert.deepEqual(boId(await w.request('key.them', { nha: 'alibaba', nhan: 'a', khoa: k }, KEY_PANEL)), { ok: true })
 })
 
 test('5a: baseCua chỉ nhận Account ID đúng mẫu 32 hex (sai mẫu → không gửi key)', () => {
@@ -630,7 +630,7 @@ test('NHẸ PR #8: nhãn tự đặt cho nhà tự nhập có tên máy dài →
     assert.deepEqual(await w.request('nha.them', { ten: 'Dai', baseUrl: u }, KEY_PANEL), { ok: true })
     const n = ((await w.request('chuoi.ds', undefined, KEY_PANEL)) as any).nha.find((x: any) => x.baseUrl === u)
     assert.deepEqual(await w.request('nha.xacNhan', { id: n.id, url: u }, KEY_PANEL), { ok: true })
-    assert.deepEqual(await w.request('key.them', { nha: n.id, nhan: '', khoa: keyThuong() }, KEY_PANEL), { ok: true })
+    assert.deepEqual(boId(await w.request('key.them', { nha: n.id, nhan: '', khoa: keyThuong() }, KEY_PANEL)), { ok: true })
   }
   const nhan = ((await w.request('key.ds', undefined, KEY_PANEL)) as any).keys.map((k: any) => k.nhan)
   assert.deepEqual(nhan, ['khac 1', 'khac 2'])

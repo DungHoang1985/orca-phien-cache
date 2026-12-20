@@ -9,10 +9,34 @@ import { taoGoiRa } from './goi-ra'
 import type { IdNha } from './nha-cung-cap'
 import { KhoKey, type BiMat, type GhiCred, type HostKho } from './kho-key'
 import { KhoGhi } from './json-thuan'
+import type { TestPanel } from 'orca/testing'
 
 /** Key giả KHÔNG có tiền tố quen: 40 ký tự ngẫu nhiên. */
 export const keyGia = () => randomBytes(30).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 40).padEnd(40, 'q')
 export const tokenGia = () => randomBytes(32).toString('base64url')
+
+/** Bỏ `id` (mã ngẫu nhiên của dòng key vừa lưu) khỏi kết quả `key.them` để so phần còn lại. */
+export const boId = <T extends object>(x: T): Omit<T, 'id'> => {
+  const { id: _id, ...con } = x as T & { id?: unknown }
+  return con
+}
+
+/** Đi tới bước 3 (dán key) của trình hướng dẫn thêm key ở thẻ «Key», từ bất kỳ bước nào, với nhà tên `ten`. */
+export async function denBuocDan(p: TestPanel, ten: string): Promise<void> {
+  if (p.find({ type: 'Button', text: 'Quay lại bước 2' })) await p.press({ type: 'Button', text: 'Quay lại bước 2' })
+  if (p.find({ type: 'Button', text: 'Chọn nhà khác' })) await p.press({ type: 'Button', text: 'Chọn nhà khác' })
+  if (!p.find({ type: 'Button', text: `Chọn ${ten}` })) await p.toggle({ type: 'Collapsible', label: /^Các nhà khác/ })
+  await p.press({ type: 'Button', text: `Chọn ${ten}` })
+  await p.press({ type: 'Button', text: 'Đã chép key, sang bước dán' })
+}
+
+/** Dán key rồi bấm «Kiểm và lưu» (bước 3), chờ bảng vẽ xong. `ten`: đi tới bước 3 của nhà này trước. */
+export async function danVaLuu(p: TestPanel, khoa: string, ten?: string): Promise<void> {
+  if (ten) await denBuocDan(p, ten)
+  await p.type({ label: 'Key' }, khoa)
+  await p.press({ type: 'Button', text: 'Kiểm và lưu' })
+  await p.settled()
+}
 
 /** Mọi máy chủ giả và cổng phép thử đã mở: `donDep()` (gắn vào afterEach) đóng hết, kể cả khi phép thử trượt
  *  giữa chừng. Không đóng thì tiến trình thử không thoát và ca cố ý sai treo tới hết giờ (gặp 17/12/2026). */

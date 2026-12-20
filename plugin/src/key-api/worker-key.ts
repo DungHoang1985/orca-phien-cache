@@ -404,7 +404,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     }
     baoDoi()
     if (!st.cong?.diaChi && kho.baoVe.ok) await khoiDongLai()
-    return maToken ? { ok: true, maToken } : { ok: true }
+    // `id` (mã ngẫu nhiên của dòng key, không phải key): bảng «Kiểm và lưu» gọi `key.thu` ngay trên đúng key vừa lưu.
+    return maToken ? { ok: true, id: kq.id, maToken } : { ok: true, id: kq.id }
   })
   xu('key.xoa', async (i: { id: string }) => {
     const kq = await kho.xoa(String(i.id))

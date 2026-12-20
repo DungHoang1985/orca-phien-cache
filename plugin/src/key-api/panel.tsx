@@ -39,6 +39,8 @@ import { MODEL_DE_XUAT } from './model-de-xuat'
 import { canCapNhat, KM_CU_SAU_NGAY, LOAI_KM_CHU, loaiHienThi, tuoiNgay } from './khuyen-mai-kieu'
 import { daXacMinh, trangThaiLocRong, xepMau, type TrangThaiLoc } from './km-loc'
 import { jsonThuan } from './json-thuan'
+import { BUOC_CHUNG, huongDanCua, THE_CHU, xepNha } from './them-key'
+import { nhaCuaTienTo } from './tien-to-key'
 
 type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
 
@@ -49,7 +51,16 @@ export const kmAtom = atom<{ bat: boolean; tin: Tin[] } | null>(null)
 /** Trạng thái lọc khuyến mại: lấy thẳng từ storage, luôn là bản hiện có (worker ghi). */
 export const locAtom = atom<TrangThaiLoc | null>('keyApi.km.loc', null, { persist: 'storage' })
 
-export const nhaNhap = atom('openrouter')
+/** Nhà đang chọn trong trình hướng dẫn thêm key, và bước đang ở (1 chọn nhà, 2 lấy key, 3 dán key). Lưu theo plugin:
+ *  anh rời bảng sang trang của nhà lấy key rồi quay lại vẫn đúng bước; kịch bản chụp đặt để chụp từng bước. */
+export const nhaNhap = atom('keyApi.themNha', 'google', { persist: 'plugin' })
+export const themBuoc = atom<1 | 2 | 3>('keyApi.themBuoc', 1, { persist: 'plugin' })
+/** Khung «Các nhà khác» ở bước 1. */
+const nhaKhacRong = atom(false)
+/** Khung «Tùy chọn thêm» ở bước 3 (tên gợi nhớ, dự án chung hạn mức). */
+const tuyChonMo = atom(false)
+/** Đang chạy «Kiểm và lưu» (nút tắt để khỏi bấm hai lần). */
+const dangLuu = atom(false)
 export const nhanNhap = atom('')
 export const khoaNhap = atom('')
 export const duAnNhap = atom('')
@@ -58,8 +69,9 @@ export const taiKhoanNhap = atom('')
 export const nhaKhacMo = atom(false)
 export const nhaKhacNhap = atom<{ ten: string; baseUrl: string; linkKey: string }>({ ten: '', baseUrl: '', linkKey: '' })
 export const thongBao = atom<{ tone: Tone; chu: string } | null>(null)
-/** Kết quả lần «Lưu key» gần nhất: hiện NGAY dưới nút (thông báo đầu bảng có thể nằm ngoài tầm mắt). */
-export const ketQuaLuu = atom<{ tone: Tone; chu: string } | null>(null)
+/** Kết quả lần «Kiểm và lưu» gần nhất: hiện NGAY dưới nút (thông báo đầu bảng có thể nằm ngoài tầm mắt). `ma`: mã gốc,
+ *  chỉ hiện trong «Xem chi tiết». */
+export const ketQuaLuu = atom<{ tone: Tone; chu: string; ma?: string; xong?: boolean; dungDuoc?: boolean } | null>(null)
 /** Kết quả «Thử key» theo id key: ĐẠT / LỖI kèm lý do, hiện cạnh dòng key. */
 export const thuKq = atom<Record<string, { ok: boolean; chu: string; dang?: boolean; chuaKiem?: boolean }>>({})
 /** Kết quả thao tác trên từng dòng key, theo id: hiện ngay ở dòng đó. */
@@ -244,27 +256,65 @@ export function setup(ctx: PanelContext): void {
   void tai()
 }
 
-async function themKey(): Promise<void> {
-  set(ketQuaLuu, { tone: 'neutral', chu: 'Đang lưu…' })
+/** Câu kết quả «Kiểm và lưu» (DE-XUAT.md §4.1 bước 3): lời thường kèm cách xử lý; mã gốc để trong «Xem chi tiết».
+ *  `them`: kết quả `key.them`; `thu`: kết quả `key.thu` (key đã lưu); `xoa`: kết quả xóa key bị nhà từ chối. */
+export function cauKiemVaLuu(
+  them: KetQua,
+  thu: { ok: boolean; ma?: string } | null,
+  xoa: { ok: boolean; ma?: string } | null,
+  tenNha: string
+): { tone: Tone; chu: string; ma?: string; xong?: boolean; dungDuoc?: boolean } {
+  if (!them.ok) return { tone: 'danger', chu: `Chưa lưu: ${chu(them.ma)} ${DA_XOA_O}`, ma: them.ma }
+  const token = them.maToken ? ` Chưa tạo được mã truy cập nội bộ cho OpenCode (${chu(them.maToken)}): ${DOI_TOKEN}.` : ''
+  const ma = [thu?.ma, them.maToken].filter(Boolean).join(', ') || undefined
+  if (thu?.ok) return { tone: token ? 'warning' : 'success', chu: `Dùng được. Đã lưu vào kho bí mật mã hóa của Orca.${token}`, ma, xong: true, dungDuoc: true }
+  if (thu?.ma === 'thu_chua_kiem_duoc')
+    return { tone: 'warning', chu: `Đã lưu. Nhà này không cho thử key trước, nên chỉ biết key tốt hay không ở lần dùng đầu tiên.${token}`, ma, xong: true }
+  if (thu?.ma === 'key_hong') {
+    // Nhà từ chối hẳn key (401/403, Google 400): key vô dụng nên bỏ khỏi kho, câu nói «chưa lưu» như khi dán sai.
+    // Nhiều trang chỉ hiện key một lần: chỉ đường tạo key MỚI, không bảo chép lại key cũ (Muse soát chữ, 20/12/2026).
+    if (xoa?.ok)
+      return { tone: 'danger', chu: `Chưa lưu: ${tenNha} từ chối key này (chép thiếu, dán nhầm chữ khác, hoặc key đã bị xóa trên trang của họ). Bấm «Quay lại bước 2», tạo một key mới trên trang của họ, chép rồi dán vào đây.`, ma }
+    return {
+      tone: 'danger',
+      chu: `${tenNha} từ chối key này, và plugin chưa bỏ được key khỏi kho: ${chu(xoa?.ma ?? 'loi_noi_bo')} Key hỏng không được dùng; bấm «Xóa» ở khung của nó phía trên, rồi thêm key mới.`,
+      ma: [ma, xoa?.ma].filter(Boolean).join(', ')
+    }
+  }
+  if (thu?.ma === 'nha_402') return { tone: 'warning', chu: `Đã lưu, nhưng ${tenNha} báo cần nạp tiền mới dùng được key này. Nạp tiền trên trang của họ, rồi bấm «Thử key» ở khung của key này phía trên.${token}`, ma, xong: true }
+  return { tone: 'warning', chu: `Đã lưu, nhưng chưa kiểm được: ${chu(thu?.ma ?? 'loi_noi_bo')} Sau ít phút, bấm «Thử key» ở khung của key này phía trên để kiểm lại.${token}`, ma, xong: true }
+}
+
+const DA_XOA_O = 'Ô «Key» đã được xóa để key không nằm lại trên màn hình: dán lại key rồi bấm «Kiểm và lưu».'
+
+/** «Kiểm và lưu»: `key.them` rồi `key.thu` trên key vừa lưu. Key chỉ đi qua `key.them` (worker cất vào kho bí mật);
+ *  bảng không giữ key sau khi bấm. */
+async function kiemVaLuu(): Promise<void> {
+  if (read(dangLuu)) return
+  set(dangLuu, true)
+  set(ketQuaLuu, { tone: 'neutral', chu: 'Đang lưu và kiểm…' })
   // Bỏ khoảng trắng / xuống dòng thừa ở hai đầu (dán từ trang web hay kèm theo).
   const khoa = read(khoaNhap).trim()
   // Xóa ô nhập NGAY, cả khi thêm thất bại.
   set(khoaNhap, '')
-  const canTk = !!read(chuoiAtom)?.nha.find((n) => n.id === read(nhaNhap))?.canTaiKhoan
-  const kq = await yeuCau('key.them', { nha: read(nhaNhap), nhan: read(nhanNhap), khoa, duAn: read(duAnNhap) || undefined, taiKhoan: canTk ? read(taiKhoanNhap).trim() : undefined }).catch(
-    (): KetQua => ({ ok: false, ma: 'loi_noi_bo' })
-  )
-  const tb = !kq.ok
-    ? { tone: 'danger' as Tone, chu: `Chưa lưu: ${chu(kq.ma)} Ô «Key» đã được xóa để key không nằm lại trên màn hình: dán lại key rồi bấm «Lưu key».` }
-    : kq.maToken
-      ? { tone: 'warning' as Tone, chu: `Đã lưu key, nhưng chưa tạo được token nội bộ cho cổng (${chu(kq.maToken)}). Mở thẻ «Nâng cao», mục «Đường nội bộ cho OpenCode», bấm «Đổi token».` }
-      : { tone: 'success' as Tone, chu: 'Đã lưu key. Bấm «Thử key» ở khung của key này (danh sách key ở đầu thẻ) để kiểm.' }
-  // Chỉ hiện ngay dưới nút «Lưu key» (không lặp ở đầu bảng: hai chỗ cùng câu làm người dùng không biết nhìn đâu).
-  set(thongBao, null)
-  set(ketQuaLuu, tb)
-  if (kq.ok) {
-    set(nhanNhap, '')
-    set(taiKhoanNhap, '')
+  try {
+    const nha = read(chuoiAtom)?.nha.find((n) => n.id === read(nhaNhap))
+    const kq = await yeuCau('key.them', { nha: read(nhaNhap), nhan: read(nhanNhap), khoa, duAn: read(duAnNhap) || undefined, taiKhoan: nha?.canTaiKhoan ? read(taiKhoanNhap).trim() : undefined }).catch(
+      (): KetQua => ({ ok: false, ma: 'loi_noi_bo' })
+    )
+    let thu: { ok: boolean; ma?: string } | null = null
+    let xoa: { ok: boolean; ma?: string } | null = null
+    if (kq.ok) {
+      set(nhanNhap, '')
+      set(taiKhoanNhap, '')
+      thu = kq.id ? await yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : { ok: false, ma: 'loi_noi_bo' }
+      if (thu.ma === 'key_hong' && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+    }
+    // Chỉ hiện ngay dưới nút (không lặp ở đầu bảng: hai chỗ cùng câu làm người dùng không biết nhìn đâu).
+    set(thongBao, null)
+    set(ketQuaLuu, cauKiemVaLuu(kq, thu, xoa, nha?.ten ?? 'Nhà cung cấp'))
+  } finally {
+    set(dangLuu, false)
   }
   await tai()
 }
@@ -486,7 +536,7 @@ function TabCong() {
         </Button>
       </Row>
       <Text muted size="sm">
-        Đổi token: token cũ hết hiệu lực, OpenCode đang mở phải mở lại. Thu hồi: mọi chương trình đang dùng cổng bị từ chối, OpenCode đang mở mất kết nối tới khi có token mới (bấm «Đổi token», hoặc lần «Lưu key» kế tiếp tự tạo) rồi chạy lại lệnh ở thẻ «OpenCode», Bước 2; muốn tắt hẳn thì tạm tắt hay xóa các key.
+        Đổi token: token cũ hết hiệu lực, OpenCode đang mở phải mở lại. Thu hồi: mọi chương trình đang dùng cổng bị từ chối, OpenCode đang mở mất kết nối tới khi có token mới (bấm «Đổi token», hoặc lần «Kiểm và lưu» kế tiếp tự tạo) rồi chạy lại lệnh ở thẻ «OpenCode», Bước 2; muốn tắt hẳn thì tạm tắt hay xóa các key.
       </Text>
       <OSoNganSach ns={c.nganSach} />
       <Text muted size="sm">
@@ -519,24 +569,6 @@ function KhoiChep({ muc, nhan, nut, ma, ngonNgu, tat }: { muc: MucChep; nhan: st
         ) : null}
       </Row>
     </Stack>
-  )
-}
-
-/** Hướng dẫn ở thẻ «Key»: lấy key ở đâu, dán ở đâu; phần dùng với OpenCode nay là thẻ riêng. */
-function HuongDan() {
-  const c = read(congAtom)
-  return (
-    <Callout tone="neutral" title="Cách dùng (3 bước)">
-      <Stack gap="xs">
-        <Text size="sm">Bước 1 — Lấy key: chọn nhà cung cấp bên dưới, bấm «Trang lấy key», đăng nhập trang đó rồi tạo và chép key.</Text>
-        <Text size="sm">
-          {c?.khoa
-            ? 'Bước 2 — Đang tạm chưa lưu được key: xem thông báo đỏ.'
-            : 'Bước 2 — Dán key vào ô «Key», bấm «Lưu key». Key nằm trong kho bí mật của Orca (được hệ điều hành bảo vệ), bảng chỉ hiện 4 ký tự cuối. Bấm «Thử key» để kiểm.'}
-        </Text>
-        <Text size="sm">Bước 3 — Dùng với OpenCode: mở thẻ «OpenCode».</Text>
-      </Stack>
-    </Callout>
   )
 }
 
@@ -636,23 +668,197 @@ function NhanThu({ t }: { t: { ok: boolean; chu: string; dang?: boolean; chuaKie
   )
 }
 
-/** Ghi chú, tên máy nhận key và link lấy key của nhà đang chọn. Nhà tự nhập: link chỉ hiện dạng chữ (không mở). */
-function ThongTinNha({ n }: { n: NhaBang | null }) {
-  if (!n) return null
+/** Nhà hiện được ở bước 1: nhà có sẵn, và nhà tự nhập ĐÃ xác nhận (chưa xác nhận thì worker không nhận key). */
+const nhaChonDuoc = (ds: NhaBang[]) => ds.filter((n) => !n.tuNhap || n.daXacNhan)
+
+/** Nhà mà phần đầu key cho biết, khi khác nhà đang chọn và có trong danh sách: bảng hỏi lại TRƯỚC khi gửi key (§4.1).
+ *  Chỉ đọc ô nhập trên bảng, không gửi gì đi. */
+export function nhaLech(khoa: string, nhaChon: string, ds: readonly NhaBang[]): NhaBang | null {
+  const id = nhaCuaTienTo(khoa.trim())
+  return id && id !== nhaChon ? (ds.find((n) => n.id === id) ?? null) : null
+}
+
+/** Một dòng nhà ở bước 1: tên, huy hiệu, câu lợi ích, nút chọn. */
+function DongNha({ n }: { n: NhaBang }) {
+  const hd = huongDanCua(n.id)
   return (
     <Stack gap="xs">
-      {n.ghiChu ? <Text size="sm" tone="warning">{n.ghiChu}</Text> : null}
-      <Text size="sm" muted>{`Khi dùng hay «Thử key», key được gửi tới: ${n.host}`}</Text>
-      {n.tuNhap ? (
-        n.linkKey ? <Text size="sm" muted>{`Trang lấy key (anh tự nhập, tự mở): ${n.linkKey}`}</Text> : null
-      ) : (
-        <Button size="sm" icon="open-external" variant="outline" onPress={() => moLink(n.linkKey)}>
-          Trang lấy key
+      <Row gap="xs">
+        <Text weight="semibold">{n.ten}</Text>
+        {hd?.nenChon ? <Badge tone="accent">Nên chọn</Badge> : null}
+        {hd ? <Badge tone={THE_CHU[hd.the].tone}>{THE_CHU[hd.the].chu}</Badge> : null}
+        {n.tuNhap ? <Badge tone="neutral">Tự nhập</Badge> : null}
+      </Row>
+      <Text size="sm" muted>
+        {hd?.loiIch ?? n.ghiChu ?? (n.tuNhap ? `Nhà bạn tự nhập; key được gửi tới địa chỉ ${n.host}.` : '')}
+      </Text>
+      <Row gap="xs">
+        <Button
+          size="sm"
+          variant={hd?.nenChon ? 'solid' : 'outline'}
+          tone={hd?.nenChon ? 'accent' : undefined}
+          onPress={() => {
+            set(nhaNhap, n.id)
+            set(ketQuaLuu, null)
+            set(khoaNhap, '')
+            set(themBuoc, 2)
+          }}
+        >
+          {`Chọn ${n.ten}`}
         </Button>
-      )}
+      </Row>
     </Stack>
   )
 }
+
+/** Trình hướng dẫn thêm key 3 bước (DE-XUAT.md §4.1, bước 3 của §6). */
+function ThemKey({ khoaKho, dsNha }: { khoaKho: string | null; dsNha: NhaBang[] }) {
+  const nha = dsNha.find((x) => x.id === read(nhaNhap)) ?? null
+  // Nhà đã chọn không còn (nhà tự nhập bị xóa): quay về bước 1.
+  const buoc = nha ? read(themBuoc) : 1
+  const khoaLoi = khoaKho ? <Callout tone="danger" title="Tạm chưa thêm được key">{chu(khoaKho)}</Callout> : null
+  if (buoc === 1) {
+    const ds = xepNha(nhaChonDuoc(dsNha))
+    const nen = ds.filter((n) => huongDanCua(n.id)?.nenChon)
+    const khac = ds.filter((n) => !huongDanCua(n.id)?.nenChon)
+    return (
+      <Card title="Thêm key — bước 1/3: chọn nơi lấy key">
+        <Stack gap="sm">
+          {khoaLoi}
+          <Text size="sm" muted>Chọn một nhà cung cấp. «Nên chọn» là nhà dễ bắt đầu nhất: miễn phí lâu dài, không cần thẻ ngân hàng (điều kiện do nhà cung cấp quyết, có thể đổi). Trong «Các nhà khác» cũng có nhà miễn phí.</Text>
+          {nen.map((n) => (
+            <DongNha key={n.id} n={n} />
+          ))}
+          <Collapsible title={`Các nhà khác (${khac.length})`} open={read(nhaKhacRong)} onChange={(v) => set(nhaKhacRong, v)}>
+            <Stack gap="sm">
+              {khac.map((n) => (
+                <DongNha key={n.id} n={n} />
+              ))}
+              <Text size="sm" muted>Không thấy nhà bạn cần? Mở thẻ «Nâng cao», mục «Nhà khác (tự nhập)».</Text>
+            </Stack>
+          </Collapsible>
+        </Stack>
+      </Card>
+    )
+  }
+  const n = nha!
+  const hd = huongDanCua(n.id)
+  if (buoc === 2) {
+    const cacBuoc = hd?.buoc ?? BUOC_CHUNG
+    return (
+      <Card title={`Bước 2/3: lấy key trên trang của ${n.ten}`}>
+        <Stack gap="xs">
+          {khoaLoi}
+          {n.ghiChu ? <Text size="sm" tone="warning">{n.ghiChu}</Text> : null}
+          {n.tuNhap ? (
+            n.linkKey ? <Text size="sm" muted>{`Trang lấy key (anh tự nhập, tự mở): ${n.linkKey}`}</Text> : null
+          ) : (
+            <Row gap="xs">
+              <Button size="sm" icon="open-external" variant="outline" onPress={() => moLink(n.linkKey)}>
+                Mở trang lấy key
+              </Button>
+            </Row>
+          )}
+          {cacBuoc.map((c, i) => (
+            <Text key={i} size="sm">{`${i + 1}. ${c}`}</Text>
+          ))}
+          <Text size="sm" muted>Chữ trên trang có thể khác đôi chút; không tìm thấy thì bấm «Chọn nhà khác».</Text>
+          <Text size="sm" muted>Key giống mật khẩu: không gửi cho ai, chỉ dán vào ô ở bước 3.</Text>
+          <Row gap="xs">
+            <Button size="sm" tone="accent" onPress={() => set(themBuoc, 3)}>
+              Đã chép key, sang bước dán
+            </Button>
+            <Button size="sm" variant="ghost" onPress={() => set(themBuoc, 1)}>
+              Chọn nhà khác
+            </Button>
+          </Row>
+        </Stack>
+      </Card>
+    )
+  }
+  const o = read(khoaNhap)
+  const lech = nhaLech(o, n.id, dsNha)
+  const kq = read(ketQuaLuu)
+  const dang = read(dangLuu)
+  // Cloudflare: thiếu Account ID thì chặn nút ngay (không để bấm rồi mới báo lỗi).
+  const thieuTk = n.canTaiKhoan && !MAU_TK.test(read(taiKhoanNhap).trim())
+  const tat = !!khoaKho || !o.trim() || !!lech || dang || thieuTk
+  return (
+    <Card title={`Bước 3/3: dán key ${n.ten}`}>
+      <Stack gap="xs">
+        {khoaLoi}
+        <Text size="sm" muted>{`«Kiểm và lưu» cất key trong kho bí mật mã hóa của Orca, rồi gửi tới ${n.host} để kiểm. Bảng chỉ hiện 4 ký tự cuối của key.`}</Text>
+        <Input label="Key" type="password" placeholder="Dán key vào đây" value={o} maxLength={512} onChange={(v) => set(khoaNhap, v)} />
+        {n.canTaiKhoan ? (
+          <Input label="Account ID (32 ký tự hex)" placeholder="32 chữ số và chữ a–f, chép ở trang Workers AI" value={read(taiKhoanNhap)} maxLength={32} onChange={(v) => set(taiKhoanNhap, v)} />
+        ) : null}
+        {lech ? (
+          <Callout tone="warning" title={`Key này của ${lech.ten}. Lưu vào ${lech.ten}?`}>
+            <Stack gap="xs">
+              <Text size="sm">{`Phần đầu key giống key của ${lech.ten}, không phải của ${n.ten}. Gửi cho ${n.ten} thì key sẽ bị từ chối, nên bảng chưa gửi key đi đâu.`}</Text>
+              <Row gap="xs">
+                <Button
+                  size="sm"
+                  tone="accent"
+                  onPress={() => {
+                    set(nhaNhap, lech.id)
+                    void kiemVaLuu()
+                  }}
+                >
+                  {`Lưu vào ${lech.ten}`}
+                </Button>
+                <Button size="sm" variant="ghost" onPress={() => set(khoaNhap, '')}>
+                  Xóa ô key
+                </Button>
+              </Row>
+            </Stack>
+          </Callout>
+        ) : null}
+        <Collapsible title="Tùy chọn thêm" open={read(tuyChonMo)} onChange={(v) => set(tuyChonMo, v)}>
+          <Stack gap="xs">
+            <Input label="Tên gợi nhớ (tùy chọn)" placeholder="Để trống: plugin tự đặt tên" value={read(nhanNhap)} maxLength={32} onChange={(v) => set(nhanNhap, v)} />
+            <Input label="Dự án chung hạn mức (tùy chọn)" placeholder="Không rõ thì để trống" value={read(duAnNhap)} maxLength={32} onChange={(v) => set(duAnNhap, v)} />
+            <Text size="sm" muted>Chỉ điền (cùng một tên) khi nhiều key thuộc cùng một dự án và dùng chung hạn mức.</Text>
+          </Stack>
+        </Collapsible>
+        <Row gap="xs">
+          <Button icon="check" tone="accent" disabled={tat} onPress={kiemVaLuu}>
+            Kiểm và lưu
+          </Button>
+          <Button size="sm" variant="ghost" onPress={() => set(themBuoc, 2)}>
+            Quay lại bước 2
+          </Button>
+        </Row>
+        {khoaKho ? null : dang ? null : lech ? null : !o.trim() ? <Text size="sm" muted>Nút «Kiểm và lưu» bật khi ô «Key» có chữ: dán key vào ô trên.</Text> : thieuTk ? <Text size="sm" muted>Nút «Kiểm và lưu» bật khi ô «Account ID» đủ 32 ký tự (chữ số và chữ a–f).</Text> : null}
+        {kq ? <Callout tone={kq.tone}>{kq.chu}</Callout> : null}
+        {kq?.ma ? (
+          <Collapsible title="Xem chi tiết" open={read(chiTietLuuMo)} onChange={(v) => set(chiTietLuuMo, v)}>
+            <Text size="sm" muted>{`Mã lỗi (để báo khi nhờ hỗ trợ; không phải key): ${kq.ma}`}</Text>
+          </Collapsible>
+        ) : null}
+        {kq?.xong ? (
+          <Row gap="xs">
+            {kq.dungDuoc ? <Text size="sm">Dùng với OpenCode: mở thẻ «OpenCode».</Text> : null}
+            <Button
+              size="sm"
+              variant="outline"
+              icon="add"
+              onPress={() => {
+                set(ketQuaLuu, null)
+                set(themBuoc, 1)
+              }}
+            >
+              Thêm key khác
+            </Button>
+          </Row>
+        ) : null}
+      </Stack>
+    </Card>
+  )
+}
+const chiTietLuuMo = atom(false)
+/** Account ID của Cloudflare (cùng mẫu với worker `MAU_TAI_KHOAN`, không phân biệt hoa thường: worker hạ chữ thường). */
+const MAU_TK = /^[0-9a-fA-F]{32}$/
 
 /** «Nhà khác…» (5b): thêm nhà kiểu OpenAI tự nhập; key chỉ được gửi sau khi anh xác nhận tên máy nhận key. */
 function NhaKhac() {
@@ -758,7 +964,7 @@ function TabKey() {
                   set(xoaChoAtom, null)
                   const kq = await yeuCau('key.xoa', { id: d.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
                   if (kq.ok) {
-                    // Báo ở đầu bảng (danh sách key ở đầu thẻ; khung «Lưu key mới» có thể khuất ở 360 px) và bỏ câu
+                    // Báo ở đầu bảng (danh sách key ở đầu thẻ; trình hướng dẫn thêm key có thể khuất ở 360 px) và bỏ câu
                     // «Đã lưu key…» cũ để không nói sai (kiểm mù NHẸ 4, PR #12).
                     set(thongBao, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })
                     set(ketQuaLuu, null)
@@ -866,37 +1072,9 @@ function TabKey() {
   return (
     <Stack gap="sm">
       {dsKey}
-      <HuongDan />
-      <Card title="Lưu key mới">
-        <Stack gap="xs">
-          <Select
-            label="Nhà cung cấp"
-            value={read(nhaNhap)}
-            options={(ch?.nha ?? []).map((n) => ({
-              value: n.id,
-              label: `${n.ten}${n.trungGian ? ' (trung gian)' : ''}${n.tuNhap ? (n.daXacNhan ? ' (tự nhập)' : ' (tự nhập, CHƯA xác nhận)') : ''}`
-            }))}
-            onChange={(v) => set(nhaNhap, v)}
-          />
-          <ThongTinNha n={ch?.nha.find((x) => x.id === read(nhaNhap)) ?? null} />
-          <Input label="Key" type="password" placeholder="Dán key vào đây" value={read(khoaNhap)} maxLength={512} onChange={(v) => set(khoaNhap, v)} />
-          <Input label="Nhãn (tùy chọn)" placeholder="để trống: tự đặt" value={read(nhanNhap)} maxLength={32} onChange={(v) => set(nhanNhap, v)} />
-          {ch?.nha.find((x) => x.id === read(nhaNhap))?.canTaiKhoan ? (
-            <Input label="Account ID (32 ký tự hex)" value={read(taiKhoanNhap)} maxLength={32} onChange={(v) => set(taiKhoanNhap, v)} />
-          ) : null}
-          <Input label="Dự án chung hạn mức (tùy chọn)" placeholder="không rõ thì để trống" value={read(duAnNhap)} maxLength={32} onChange={(v) => set(duAnNhap, v)} />
-          <Text size="sm" muted>Chỉ điền (cùng một tên) khi nhiều key thuộc cùng một dự án và dùng chung hạn mức.</Text>
-          <Button icon="add" tone="accent" disabled={!!k.khoa || !read(khoaNhap)} onPress={themKey}>
-            Lưu key
-          </Button>
-          {k.khoa ? <Text size="sm" tone="danger">{`Chưa lưu được: ${chu(k.khoa)}`}</Text> : !read(khoaNhap) ? <Text size="sm" muted>Nút «Lưu key» bật khi ô «Key» có chữ: dán key vào ô trên.</Text> : null}
-          {read(ketQuaLuu) ? <Callout tone={read(ketQuaLuu)!.tone}>{read(ketQuaLuu)!.chu}</Callout> : null}
-        </Stack>
-      </Card>
-      <Text size="sm" muted>Nhà bạn cần không có trong ô «Nhà cung cấp»: thẻ «Nâng cao», mục «Nhà khác (tự nhập)».</Text>
-      {k.keys.length === 0 ? (
-        <EmptyState title="Chưa có key" description="Lấy key ở trang chính chủ của nhà cung cấp rồi dán vào ô «Key» ở trên." icon="plug" />
-      ) : null}
+      {k.keys.length === 0 ? <EmptyState title="Chưa có key" description="Làm theo 3 bước bên dưới: chọn nhà, lấy key trên trang của họ, dán key." icon="plug" /> : null}
+      <ThemKey khoaKho={k.khoa} dsNha={ch?.nha ?? []} />
+      <Text size="sm" muted>Có key dùng được rồi thì dùng với OpenCode: mở thẻ «OpenCode».</Text>
     </Stack>
   )
 }

@@ -57,7 +57,21 @@ const chuoiDs = {
     { dich: 'mistral/mistral-small-latest', bat: false }
   ],
   chuoi: { 'mac-dinh': { dich: ['openrouter/z-ai/glm-5.3:free', 'groq/llama-3.3-70b-versatile'], nhomDuPhong: ['openrouter', 'groq'] } },
-  nha: [nha('openrouter', 'OpenRouter', { trungGian: true, host: 'openrouter.ai' }), nha('groq', 'Groq'), nha('mistral', 'Mistral')],
+  // Đủ 12 nhà có sẵn (tên như nha-cung-cap.ts) để ảnh bước 1 của trình hướng dẫn thêm key giống bảng thật.
+  nha: [
+    nha('google', 'Google AI Studio (Gemini)', { host: 'generativelanguage.googleapis.com' }),
+    nha('groq', 'Groq'),
+    nha('nvidia', 'NVIDIA NIM'),
+    nha('openrouter', 'OpenRouter', { trungGian: true, host: 'openrouter.ai' }),
+    nha('cerebras', 'Cerebras'),
+    nha('mistral', 'Mistral', { ghiChu: 'Không còn miễn phí: gói Free không gồm API (gọi model trả 402), cần nạp tiền trước.' }),
+    nha('zai', 'Z.ai (GLM)'),
+    nha('cloudflare', 'Cloudflare Workers AI', { canTaiKhoan: true }),
+    nha('sambanova', 'SambaNova Cloud'),
+    nha('cohere', 'Cohere (cổng tương thích)'),
+    nha('alibaba', 'Alibaba Model Studio (quốc tế)'),
+    nha('nebius', 'Nebius Token Factory')
+  ],
   loiNhaKhac: false
 }
 
@@ -100,6 +114,15 @@ export default defineCheck({
   'nang-cao-nha-khac': { requests: requests(), persisted: the('nang-cao', { 'keyApi.ncMo': { nhaKhac: true } }) },
   'nang-cao-tin': { requests: requests(), persisted: the('nang-cao', { 'keyApi.ncMo': { tin: true } }) },
   'nang-cao-loi': { requests: requests({ 'cong.trangThai': { ...cong, dangNghe: false, diaChi: null, loi: 'cong_dang_ban' } }), persisted: the('nang-cao', { 'keyApi.ncMo': { cong: true } }) },
+  // Bước 3 (DE-XUAT.md §4.1): trình hướng dẫn thêm key. Bước 1 là ảnh «key-rong» (chưa có key) và «key».
+  'them-2': { requests: requests(), persisted: the('key', { 'keyApi.themBuoc': 2, 'keyApi.themNha': 'groq' }) },
+  'them-2-mistral': { requests: requests(), persisted: the('key', { 'keyApi.themBuoc': 2, 'keyApi.themNha': 'mistral' }) },
+  'them-3': { requests: requests(), persisted: the('key', { 'keyApi.themBuoc': 3, 'keyApi.themNha': 'groq' }) },
+  'them-3-cf': { requests: requests(), persisted: the('key', { 'keyApi.themBuoc': 3, 'keyApi.themNha': 'cloudflare' }) },
+  'them-3-rong': {
+    requests: requests({ 'key.ds': { khoa: null, keys: [] }, 'cong.trangThai': { ...cong, dangNghe: false, diaChi: null, coToken: false, luotHomNay: 0, conTong: 2000 } }),
+    persisted: the('key', { 'keyApi.themBuoc': 3, 'keyApi.themNha': 'google' })
+  },
   'km': { requests: requests(), persisted: the('km') },
   'km-tin': { requests: requests(), persisted: the('km', { 'keyApi.tinMo': true }) },
   'km-tat': { requests: requests({ 'km.ds': { bat: false, tin: [], loc: trangThaiLocRong() } }), persisted: the('km', { 'keyApi.tinMo': true }) }

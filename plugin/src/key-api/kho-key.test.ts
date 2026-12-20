@@ -107,8 +107,12 @@ test('thêm key: key.ds chỉ trả bản che; log, storage, bài đăng panel k
   const k = keyGia()
   try {
     const kq = await w.request('key.them', { nha: 'groq', nhan: 'Groq chính', khoa: k }, KEY_PANEL)
-    assert.deepEqual(kq, { ok: true })
+    // `id`: mã dòng key vừa lưu (bảng «Kiểm và lưu» gọi key.thu trên đúng key này), không phải key.
+    assert.deepEqual(Object.keys(kq).sort(), ['id', 'ok'])
+    assert.equal(kq.ok, true)
     const ds = await w.request('key.ds', undefined, KEY_PANEL)
+    assert.deepEqual(ds.keys.map((x: { id: string }) => x.id), [(kq as { id: string }).id], 'id trả về không phải id của dòng key vừa lưu')
+    assert.equal(String((kq as { id: string }).id).includes(k.slice(0, 8)), false)
     assert.equal(ds.keys.length, 1)
     assert.equal(ds.keys[0].che, '…' + k.slice(-4))
     const toanBo = JSON.stringify(ds) + JSON.stringify(w.host.data().storage) + JSON.stringify(w.logs) + JSON.stringify(w.posts) + JSON.stringify(await w.request('cong.trangThai', undefined, KEY_PANEL))
