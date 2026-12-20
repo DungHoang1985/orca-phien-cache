@@ -557,7 +557,10 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
         // `chacSai`: chỉ 401 mới chắc key sai. 403 (chặn vùng, tổ chức, WAF) hay 400 của Google có thể xảy ra với key tốt:
         // bảng «Kiểm và lưu» chỉ tự bỏ key khi chắc sai (phản biện Opus bước 3, VỪA).
         if (keyHong && r.status === 401) return { ok: false, ma: 'key_hong', chacSai: true, theHe: phien.theHe }
-        return { ok: false, ma: keyHong ? 'key_hong' : r.status === 429 ? 'nha_429' : r.status === 402 ? 'nha_402' : r.status === 404 || r.status === 405 ? 'thu_khong_ho_tro' : 'nha_5xx' }
+        // Mọi «bị từ chối» đều mang thế hệ của lần thử: quyết định tự bỏ key nằm ở `chacSai` của bảng, không dựa vào việc
+        // thiếu `theHe` (ca cố ý sai b3-19 vẫn bắt được bảng bỏ điều kiện chắc sai).
+        if (keyHong) return { ok: false, ma: 'key_hong', theHe: phien.theHe }
+        return { ok: false, ma: r.status === 429 ? 'nha_429' : r.status === 402 ? 'nha_402' : r.status === 404 || r.status === 405 ? 'thu_khong_ho_tro' : 'nha_5xx' }
       })
     } catch (e) {
       if (ctl.signal.aborted && st.song.signal.aborted) return { ok: false, ma: 'da_tat' }
