@@ -545,7 +545,7 @@ CA: list[tuple] = [
     # Bước 3 (20/12/2026): trình hướng dẫn thêm key 3 bước, «Kiểm và lưu», hỏi lại khi key của nhà khác.
     ('b3-1: không hỏi lại khi key trông như của nhà khác', 'plugin', K + 'panel.tsx', '  const lech = nhaLech(o, n.id, dsNha)', '  const lech = null as NhaBang | null'),
     ('b3-2: «Kiểm và lưu» không gọi key.thu', 'plugin', K + 'panel.tsx', "      thu = kq.id ? await yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : { ok: false, ma: 'loi_noi_bo' }", "      thu = { ok: false, ma: 'thu_chua_kiem_duoc' }"),
-    ('b3-3: key bị nhà từ chối vẫn nằm trong kho', 'plugin', K + 'panel.tsx', "      if (thu.ma === 'key_hong' && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))\n", ''),
+    ('b3-3: key bị nhà từ chối vẫn nằm trong kho', 'plugin', K + 'panel.tsx', "      if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))\n", ''),
     ('b3-4: worker không trả id key vừa lưu', 'plugin', K + 'worker-key.ts', '    return maToken ? { ok: true, id: kq.id, maToken } : { ok: true, id: kq.id }', '    return maToken ? { ok: true, maToken } : { ok: true }'),
     ('b3-5: nhà không cho kiểm trước mà báo «Dùng được»', 'plugin', K + 'panel.tsx', "  if (thu?.ok) return { tone: token ? 'warning' : 'success'", "  if (thu?.ok || thu?.ma === 'thu_chua_kiem_duoc') return { tone: token ? 'warning' : 'success'"),
     ('b3-6: đang hỏi lại mà nút «Kiểm và lưu» vẫn bấm được', 'plugin', K + 'panel.tsx', 'const tat = !!khoaKho || !o.trim() || !!lech || dang', 'const tat = !!khoaKho || !o.trim() || dang'),
@@ -563,6 +563,11 @@ CA: list[tuple] = [
     # Muse soát chữ (20/12/2026): Cloudflare thiếu Account ID phải chặn nút; chưa kiểm được thì không đẩy sang OpenCode.
     ('b3-17: Cloudflare thiếu Account ID mà nút vẫn bật', 'plugin', K + 'panel.tsx', 'const tat = !!khoaKho || !o.trim() || !!lech || dang || thieuTk', 'const tat = !!khoaKho || !o.trim() || !!lech || dang'),
     ('b3-18: chưa kiểm được mà vẫn chỉ sang OpenCode', 'plugin', K + 'panel.tsx', '            {kq.dungDuoc ? <Text size="sm">Dùng với OpenCode', '            {true ? <Text size="sm">Dùng với OpenCode'),
+    # Phản biện Opus (20/12/2026): chỉ 401 mới tự bỏ key; bỏ đúng key vừa lưu; nhà tự nhập mất xác nhận thì về bước 1.
+    ('b3-19: bảng tự bỏ key cả khi 403', 'plugin', K + 'panel.tsx', "if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa", "if (thu.ma === 'key_hong' && kq.id) xoa"),
+    ('b3-20: worker coi 403 là chắc sai', 'plugin', K + 'worker-key.ts', "      if (keyHong && r.status === 401) return { ok: false, ma: 'key_hong', chacSai: true }", "      if (keyHong) return { ok: false, ma: 'key_hong', chacSai: true }"),
+    ('b3-21: bỏ nhầm key đầu tiên của nhà thay key vừa lưu', 'plugin', K + 'panel.tsx', "xoa = await yeuCau('key.xoa', { id: kq.id })", "xoa = await yeuCau('key.xoa', { id: read(keysAtom)?.keys.find((x) => x.nha === read(nhaNhap))?.id ?? '' })"),
+    ('b3-22: nhà tự nhập mất xác nhận vẫn mở bước 3', 'plugin', K + 'panel.tsx', '  const nha = nhaChonDuoc(dsNha).find((x) => x.id === read(nhaNhap)) ?? null', '  const nha = dsNha.find((x) => x.id === read(nhaNhap)) ?? null'),
 ]
 
 

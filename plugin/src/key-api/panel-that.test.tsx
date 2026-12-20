@@ -252,13 +252,36 @@ test('NẶNG 1: NVIDIA không có điểm kiểm cần xác thực → «CHƯA K
   assert.equal(A.nhan.length, 0, 'đã gửi key sang máy nhà cung cấp')
 })
 
-test('NHẸ 1: Google trả 400 khi key sai → «Chưa lưu: … từ chối key này», không phải «Nhà cung cấp lỗi»', async () => {
+test('NHẸ 1: Google trả 400 khi key sai → «… từ chối key này», không phải «Nhà cung cấp lỗi»', async () => {
   const A = await mayGia((_q, r) => traJson(r, 400, { error: { message: 'API key not valid' } }))
   const { p } = await dung({ cfg: { baseUrl: { google: A.url } }, dichThem: [A.url] })
   await danVaLuu(p, 'AIza' + keyGia(), 'Google AI Studio (Gemini)')
   const s = chuCua(p)
-  assert.ok(s.includes('Chưa lưu: Google AI Studio (Gemini) từ chối key này'))
+  assert.ok(s.includes('Đã lưu, nhưng Google AI Studio (Gemini) từ chối key này'))
   assert.equal(s.includes('Nhà cung cấp lỗi'), false)
+})
+
+test('bước 3: nhà trả 403 (có thể chặn vùng, key vẫn tốt) → GIỮ key, nói hai khả năng; chỉ 401 mới tự bỏ key', async () => {
+  const A = await mayGia((_q, r) => traJson(r, 403, { error: 'forbidden' }))
+  const { w, p } = await dung({ cfg: { baseUrl: { groq: A.url } }, dichThem: [A.url] })
+  await danVaLuu(p, 'gsk_' + keyGia(), 'Groq')
+  assert.ok(chuCua(p).includes('Đã lưu, nhưng Groq từ chối key này: có thể key sai, hoặc nhà chặn'), 'không nói hai khả năng')
+  const ds = (await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any
+  assert.equal(ds.keys.length, 1, '403 mà bảng đã xóa key (key tốt bị chặn vùng sẽ mất)')
+})
+
+test('bước 3: key mới bị 401 → chỉ bỏ đúng key vừa lưu, key tốt cùng nhà đã có vẫn còn', async () => {
+  let tra = 200
+  const A = await mayGia((_q, r) => traJson(r, tra, tra === 200 ? { data: [] } : { error: 'x' }))
+  const { w, p } = await dung({ cfg: { baseUrl: { groq: A.url } }, dichThem: [A.url] })
+  const tot = 'gsk_' + keyGia()
+  await danVaLuu(p, tot, 'Groq')
+  tra = 401
+  await p.press({ type: 'Button', text: 'Thêm key khác' })
+  await danVaLuu(p, 'gsk_' + keyGia(), 'Groq')
+  assert.ok(chuCua(p).includes('Chưa lưu: Groq từ chối key này'))
+  const ds = (await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any
+  assert.deepEqual(ds.keys.map((x: any) => x.che), ['…' + tot.slice(-4)], 'xóa nhầm key tốt đã có')
 })
 
 test('VỪA 3: chặn key Cerebras (csk-) dưới OpenRouter, dạng TÊN_BIẾN=…, dạng có nháy, key dịch vụ không hỗ trợ', async () => {

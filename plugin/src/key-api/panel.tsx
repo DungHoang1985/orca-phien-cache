@@ -260,7 +260,7 @@ export function setup(ctx: PanelContext): void {
  *  `them`: kết quả `key.them`; `thu`: kết quả `key.thu` (key đã lưu); `xoa`: kết quả xóa key bị nhà từ chối. */
 export function cauKiemVaLuu(
   them: KetQua,
-  thu: { ok: boolean; ma?: string } | null,
+  thu: { ok: boolean; ma?: string; chacSai?: boolean } | null,
   xoa: { ok: boolean; ma?: string } | null,
   tenNha: string
 ): { tone: Tone; chu: string; ma?: string; xong?: boolean; dungDuoc?: boolean } {
@@ -270,8 +270,17 @@ export function cauKiemVaLuu(
   if (thu?.ok) return { tone: token ? 'warning' : 'success', chu: `Dùng được. Đã lưu vào kho bí mật mã hóa của Orca.${token}`, ma, xong: true, dungDuoc: true }
   if (thu?.ma === 'thu_chua_kiem_duoc')
     return { tone: 'warning', chu: `Đã lưu. Nhà này không cho thử key trước, nên chỉ biết key tốt hay không ở lần dùng đầu tiên.${token}`, ma, xong: true }
+  if (thu?.ma === 'key_hong' && !thu.chacSai)
+    // 403 hay 400 (Google): có thể key sai, có thể nhà chặn vùng hay tổ chức; key tốt mà xóa thì không lấy lại được (nhiều
+    // trang chỉ hiện key một lần), nên GIỮ key và nói rõ hai khả năng.
+    return {
+      tone: 'danger',
+      chu: `Đã lưu, nhưng ${tenNha} từ chối key này: có thể key sai, hoặc nhà chặn tài khoản hay vùng của bạn. Kiểm lại key trên trang của họ; key sai thì bấm «Xóa» ở khung của key này phía trên rồi thêm key mới.${token}`,
+      ma,
+      xong: true
+    }
   if (thu?.ma === 'key_hong') {
-    // Nhà từ chối hẳn key (401/403, Google 400): key vô dụng nên bỏ khỏi kho, câu nói «chưa lưu» như khi dán sai.
+    // Nhà trả 401: key chắc chắn sai, vô dụng nên bỏ khỏi kho, câu nói «chưa lưu» như khi dán sai.
     // Nhiều trang chỉ hiện key một lần: chỉ đường tạo key MỚI, không bảo chép lại key cũ (Muse soát chữ, 20/12/2026).
     if (xoa?.ok)
       return { tone: 'danger', chu: `Chưa lưu: ${tenNha} từ chối key này (chép thiếu, dán nhầm chữ khác, hoặc key đã bị xóa trên trang của họ). Bấm «Quay lại bước 2», tạo một key mới trên trang của họ, chép rồi dán vào đây.`, ma }
@@ -302,13 +311,13 @@ async function kiemVaLuu(): Promise<void> {
     const kq = await yeuCau('key.them', { nha: read(nhaNhap), nhan: read(nhanNhap), khoa, duAn: read(duAnNhap) || undefined, taiKhoan: nha?.canTaiKhoan ? read(taiKhoanNhap).trim() : undefined }).catch(
       (): KetQua => ({ ok: false, ma: 'loi_noi_bo' })
     )
-    let thu: { ok: boolean; ma?: string } | null = null
+    let thu: { ok: boolean; ma?: string; chacSai?: boolean } | null = null
     let xoa: { ok: boolean; ma?: string } | null = null
     if (kq.ok) {
       set(nhanNhap, '')
       set(taiKhoanNhap, '')
       thu = kq.id ? await yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : { ok: false, ma: 'loi_noi_bo' }
-      if (thu.ma === 'key_hong' && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+      if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
     }
     // Chỉ hiện ngay dưới nút (không lặp ở đầu bảng: hai chỗ cùng câu làm người dùng không biết nhìn đâu).
     set(thongBao, null)
@@ -713,7 +722,8 @@ function DongNha({ n }: { n: NhaBang }) {
 
 /** Trình hướng dẫn thêm key 3 bước (DE-XUAT.md §4.1, bước 3 của §6). */
 function ThemKey({ khoaKho, dsNha }: { khoaKho: string | null; dsNha: NhaBang[] }) {
-  const nha = dsNha.find((x) => x.id === read(nhaNhap)) ?? null
+  // Chỉ nhà chọn được ở bước 1: nhà tự nhập vừa mất xác nhận (đổi địa chỉ) thì quay về bước 1 (phản biện Opus, NHẸ).
+  const nha = nhaChonDuoc(dsNha).find((x) => x.id === read(nhaNhap)) ?? null
   // Nhà đã chọn không còn (nhà tự nhập bị xóa): quay về bước 1.
   const buoc = nha ? read(themBuoc) : 1
   const khoaLoi = khoaKho ? <Callout tone="danger" title="Tạm chưa thêm được key">{chu(khoaKho)}</Callout> : null
@@ -803,9 +813,11 @@ function ThemKey({ khoaKho, dsNha }: { khoaKho: string | null; dsNha: NhaBang[] 
                 <Button
                   size="sm"
                   tone="accent"
+                  disabled={!!khoaKho || dang}
                   onPress={() => {
                     set(nhaNhap, lech.id)
-                    void kiemVaLuu()
+                    // Nhà đích cần Account ID: chỉ đổi nhà, để anh điền ô đó rồi tự bấm «Kiểm và lưu».
+                    if (!lech.canTaiKhoan) void kiemVaLuu()
                   }}
                 >
                   {`Lưu vào ${lech.ten}`}

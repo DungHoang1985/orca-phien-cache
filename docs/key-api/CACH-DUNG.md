@@ -15,7 +15,8 @@ Cập nhật 20/12/2026 theo trình hướng dẫn 3 bước (bước 3 của DE
 4. **Dán key, bấm «Kiểm và lưu».** Dán thừa khoảng trắng hay xuống dòng ở hai đầu cũng không sao: plugin tự cắt. Plugin lưu key rồi kiểm ngay với nhà cung cấp. Ngay dưới nút hiện một câu:
    - **«Dùng được. Đã lưu vào kho bí mật mã hóa của Orca…»**: xong. Đầu thẻ Key có thêm khung key mới, key hiện dạng `…abcd`.
    - **«Đã lưu. Nhà này không cho thử key trước…»**: nhà không có cách kiểm key mà không tốn lượt; chỉ biết key tốt hay không ở lần dùng đầu tiên.
-   - **«Chưa lưu: … từ chối key này»**: key sai hay chép thiếu. Plugin đã bỏ key đó. Bấm **Quay lại bước 2**, tạo một key mới trên trang của nhà, chép rồi dán lại (nhiều trang chỉ hiện key một lần).
+   - **«Chưa lưu: … từ chối key này»** (nhà trả 401): key sai hay chép thiếu. Plugin đã bỏ key đó. Bấm **Quay lại bước 2**, tạo một key mới trên trang của nhà, chép rồi dán lại (nhiều trang chỉ hiện key một lần).
+   - **«Đã lưu, nhưng … từ chối key này: có thể key sai, hoặc nhà chặn…»** (403, hay 400 của Google): plugin giữ key vì key tốt cũng có thể bị chặn vùng. Kiểm lại trên trang của nhà; key sai thì bấm **Xóa** ở khung key rồi thêm key mới.
    - **«Đã lưu, nhưng chưa kiểm được: …»**: lỗi mạng hay nhà đang bận. Bấm **Thử key** ở khung key sau ít phút.
    - **«Chưa lưu: …»** (lỗi khác): đọc lý do rồi làm theo. Mã lỗi để báo khi nhờ hỗ trợ nằm trong «Xem chi tiết».
 5. Key trông như của nhà khác (ví dụ chọn Groq mà dán key bắt đầu `sk-or-`): bảng hỏi **«Key này của OpenRouter. Lưu vào OpenRouter?»** và chưa gửi key đi đâu. Bấm **Lưu vào OpenRouter**, hoặc **Xóa ô key** để dán key khác.

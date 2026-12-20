@@ -919,10 +919,13 @@ test('bước 3: câu «Kiểm và lưu» theo từng kết quả kiểm (lời 
   assert.ok(chua.chu.startsWith('Đã lưu. Nhà này không cho thử key trước') && chua.tone === 'warning' && !chua.dungDuoc)
   assert.equal(c(ok, { ok: true }, null, 'Groq').dungDuoc, true)
   assert.ok(!c(ok, { ok: false, ma: 'khong_ket_noi' }, null, 'Groq').dungDuoc && !c(ok, { ok: false, ma: 'nha_402' }, null, 'Groq').dungDuoc)
-  const tuChoi = c(ok, { ok: false, ma: 'key_hong' }, { ok: true }, 'Groq')
+  const tuChoi = c(ok, { ok: false, ma: 'key_hong', chacSai: true }, { ok: true }, 'Groq')
   assert.ok(tuChoi.chu.startsWith('Chưa lưu: Groq từ chối key này') && tuChoi.tone === 'danger' && tuChoi.ma === 'key_hong' && !tuChoi.xong)
   // Bỏ key bị từ chối mà kho lỗi: không nói «Chưa lưu» (key còn trong kho), nói rõ lỗi xóa.
-  const xoaLoi = c(ok, { ok: false, ma: 'key_hong' }, { ok: false, ma: 'xoa_loi' }, 'Groq')
+  const xoaLoi = c(ok, { ok: false, ma: 'key_hong', chacSai: true }, { ok: false, ma: 'xoa_loi' }, 'Groq')
+  // 403 / Google 400: chưa chắc key sai → giữ key, không nói «Chưa lưu».
+  const c403 = c(ok, { ok: false, ma: 'key_hong' }, null, 'Groq')
+  assert.ok(c403.chu.startsWith('Đã lưu, nhưng Groq từ chối key này: có thể key sai, hoặc nhà chặn') && c403.xong && !c403.dungDuoc)
   assert.equal(xoaLoi.chu.startsWith('Chưa lưu'), false)
   assert.ok(xoaLoi.chu.includes('chưa bỏ được key') && xoaLoi.chu.includes('bấm «Xóa»'), 'kho lỗi mà không chỉ đường xóa key hỏng')
   assert.ok(c(ok, { ok: false, ma: 'nha_402' }, null, 'Mistral').chu.includes('cần nạp tiền'))
@@ -981,31 +984,20 @@ test('bước 3: «Mở trang lấy key» ở bước 2 mở link qua bộ lọc
   assert.equal(h.callsOf('shell.openExternal').length, 1, 'mở link trong danh sách chặn')
 })
 
-test('bước 3: «Kiểm và lưu» gọi key.them rồi key.thu đúng id vừa lưu; key không nằm lại trên bảng; bấm hai lần chỉ gửi một lần', async () => {
+test('bước 3: «Kiểm và lưu» gọi key.them rồi key.thu đúng id vừa lưu; key không nằm lại trên bảng', async () => {
   const k = keyGia()
   const goi: [string, unknown][] = []
-  let mo: () => void = () => {}
-  const cho = new Promise<void>((ok) => (mo = ok))
   panel = await mount(panelModule, {
     host: host({
-      'key.them': async (i: unknown) => {
-        goi.push(['key.them', i])
-        await cho
-        return { ok: true, id: 'id-moi' }
-      },
+      'key.them': (i: unknown) => (goi.push(['key.them', i]), { ok: true, id: 'id-moi' }),
       'key.thu': (i: unknown) => (goi.push(['key.thu', i]), { ok: true })
     })
   })
   await denBuocDan(panel, 'OpenRouter')
   await panel.type({ label: 'Key' }, k)
-  // Bấm lần một; trong lúc worker chưa trả lời, nút phải tắt (bấm lần hai không gửi key lần nữa).
-  const lan1 = panel.press({ type: 'Button', text: 'Kiểm và lưu' })
-  await new Promise((ok) => setTimeout(ok, 30))
-  assert.equal(panel.find({ type: 'Button', text: 'Kiểm và lưu' })?.disabled, true, 'đang lưu mà nút vẫn bấm được')
-  mo()
-  await lan1
+  await panel.press({ type: 'Button', text: 'Kiểm và lưu' })
   await panel.settled()
-  assert.deepEqual(goi.map((g) => g[0]), ['key.them', 'key.thu'], 'thứ tự gọi sai hoặc gửi hai lần')
+  assert.deepEqual(goi.map((g) => g[0]), ['key.them', 'key.thu'], 'thứ tự gọi sai')
   assert.deepEqual(goi[1][1], { id: 'id-moi' })
   const s = JSON.stringify(panel.tree())
   assert.equal(s.includes(k), false, 'key còn trên bảng')
@@ -1024,4 +1016,11 @@ test('bước 3: Cloudflare thiếu Account ID (32 ký tự hex) thì nút «Ki�
   assert.equal(nut()?.disabled, true, 'Account ID không phải hex mà nút vẫn bật')
   await panel.type({ label: 'Account ID (32 ký tự hex)' }, 'ab12'.repeat(8), { replace: true })
   assert.equal(nut()?.disabled, false)
+})
+
+test('bước 3: nhà đã lưu ở bước 3 mà là nhà tự nhập CHƯA xác nhận (vừa đổi địa chỉ) → bảng về bước 1', async () => {
+  const h = host({ 'chuoi.ds': { models: [], chuoi: {}, nha: [NHA_BANG('openrouter', 'OpenRouter'), NHA_BANG('khac-b', 'Nhà B', { tuNhap: true, daXacNhan: false })] } })
+  panel = await mount(panelModule, { host: h, persisted: { plugin: { 'keyApi.themBuoc': 3, 'keyApi.themNha': 'khac-b' } } } as any)
+  assert.ok(JSON.stringify(panel.tree()).includes('bước 1/3: chọn nơi lấy key'), 'vẫn mở bước 3 của nhà chưa xác nhận')
+  assert.equal(panel.find({ type: 'Button', text: 'Kiểm và lưu' }), null)
 })

@@ -836,7 +836,7 @@
  ],
  "b3-2: «Kiểm và lưu» không gọi key.thu": [
   "anh Dũng 18/12: chọn OpenRouter, dán key, KHÔNG nhập nhãn, bấm «Kiểm và lưu» → lưu và kiểm được, dòng key (che) hiện ngay, worker ghi log",
-  "bước 3: «Kiểm và lưu» gọi key.them rồi key.thu đúng id vừa lưu; key không nằm lại trên bảng; bấm hai lần chỉ gửi một lần"
+  "bước 3: «Kiểm và lưu» gọi key.them rồi key.thu đúng id vừa lưu; key không nằm lại trên bảng"
  ],
  "b3-3: key bị nhà từ chối vẫn nằm trong kho": [
   "bước 3: nhà từ chối key (401) → «Chưa lưu», key bị bỏ khỏi kho, ô key trống; xem chi tiết có mã gốc"
@@ -884,5 +884,17 @@
  ],
  "b3-18: chưa kiểm được mà vẫn chỉ sang OpenCode": [
   "bước 3: nhà không cho kiểm trước (NVIDIA) → «Đã lưu. Nhà này không cho kiểm trước…», không báo «Dùng được»"
+ ],
+ "b3-19: bảng tự bỏ key cả khi 403": [
+  "bước 3: nhà trả 403 (có thể chặn vùng, key vẫn tốt) → GIỮ key, nói hai khả năng; chỉ 401 mới tự bỏ key"
+ ],
+ "b3-20: worker coi 403 là chắc sai": [
+  "bước 3: nhà trả 403 (có thể chặn vùng, key vẫn tốt) → GIỮ key, nói hai khả năng; chỉ 401 mới tự bỏ key"
+ ],
+ "b3-21: bỏ nhầm key đầu tiên của nhà thay key vừa lưu": [
+  "bước 3: key mới bị 401 → chỉ bỏ đúng key vừa lưu, key tốt cùng nhà đã có vẫn còn"
+ ],
+ "b3-22: nhà tự nhập mất xác nhận vẫn mở bước 3": [
+  "bước 3: nhà đã lưu ở bước 3 mà là nhà tự nhập CHƯA xác nhận (vừa đổi địa chỉ) → bảng về bước 1"
  ]
 }

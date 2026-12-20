@@ -34,8 +34,8 @@ export type DongKey = {
   khoaGui: 'chua_ghim' | 'ghim_hong' | 'ghim_lech_nha' | 'nha_chua_xac_nhan' | 'url_doi' | null
 }
 /** `maToken`: chỉ ở `key.them` khi key đã lưu mà chưa tạo được token nội bộ cho cổng. `id`: chỉ ở `key.them` thành công,
- *  mã dòng key vừa lưu (ngẫu nhiên, không phải key). */
-export type KetQua = { ok: boolean; ma?: string; maToken?: string; id?: string }
+ *  mã dòng key vừa lưu (ngẫu nhiên, không phải key). `chacSai`: chỉ ở `key.thu` khi nhà trả 401 (key chắc chắn sai). */
+export type KetQua = { ok: boolean; ma?: string; maToken?: string; id?: string; chacSai?: boolean }
 /** Một nhà cung cấp trên bảng (có sẵn hay anh tự nhập). */
 export type NhaBang = {
   id: IdNha
