@@ -13,6 +13,21 @@ m = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(m)
 
 
+class MauTrung(unittest.TestCase):
+    """Mẫu «đoạn cần đổi không duy nhất» của phép kiểm nhanh (xác nhận hẹp Codex lần 5, VỪA): phải bắt đúng nguyên nhân;
+    đối chứng — bỏ kiểm trùng hay báo nguyên nhân khác thì chính phép tự kiểm phải thất bại."""
+
+    def test_bat_dung_nguyen_nhan(self):
+        self.assertEqual(m.kiem_mau_trung(), [])
+
+    def test_doi_chung_bo_kiem_trung_thi_tu_kiem_that_bai(self):
+        bo_trung = lambda ca, s: None  # noqa: E731 — như loi_doan khi xóa nhánh kiểm trùng
+        sai_ly_do = lambda ca, s: 'không thấy đoạn cần đổi'  # noqa: E731 — bị bắt vì lý do khác
+        bao_tat_ca = lambda ca, s: 'đoạn cần đổi xuất hiện 2 lần trong tệp'  # noqa: E731 — báo cả đoạn duy nhất
+        for xet in (bo_trung, sai_ly_do, bao_tat_ca):
+            self.assertNotEqual(m.kiem_mau_trung(xet), [])
+
+
 class KhoTam:
     """Kho git tạm: `main` (cũng là origin/main) rồi một nhánh tách ra."""
 

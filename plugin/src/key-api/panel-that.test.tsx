@@ -106,7 +106,7 @@ test('«Thử key» báo ĐẠT / LỖI kèm lý do', async () => {
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
   const s = chuCua(p)
-  assert.ok(s.includes('LỖI') && s.includes('401'), 'không báo LỖI kèm lý do')
+  assert.ok(s.includes('LỖI') && s.includes('Key bị từ chối.'), 'không báo LỖI kèm lý do')
   void choiceOk
 })
 
@@ -153,19 +153,26 @@ test('worker vẫn chặn key của nhà khác (lớp chặn thứ hai, không d
   assert.deepEqual(kq, { ok: false, ma: 'key_khac_nha' })
 })
 
-test('bước 3: nhà từ chối key (401) → «Chưa lưu», key bị bỏ khỏi kho, ô key trống; xem chi tiết có mã gốc', async () => {
+test('bước 3: nhà từ chối key (401) → GIỮ key (chỉ anh bấm «Xóa key»), khung key «Bị từ chối» có nút «Xóa key», ô key trống; xem chi tiết có mã gốc; bấm «Xóa key» thì mới xóa', async () => {
   const A = await mayGia((_q, r) => traJson(r, 401, { error: 'x' }))
   const { w, p } = await dung({ baseThu: { groq: A.url }, dichThem: [A.url] })
   const k = 'gsk_' + keyGia()
   await danVaLuu(p, k, 'Groq')
   const s = chuCua(p)
-  assert.ok(s.includes('Chưa lưu: Groq từ chối key này'), 'key bị từ chối mà không nói «Chưa lưu»')
-  assert.ok(s.includes('Bấm «Quay lại bước 2», tạo một key mới'), 'không nói cách xử lý')
+  assert.ok(s.includes('Đã lưu, nhưng Groq từ chối key này. Key bị từ chối.'), 'không nói key bị từ chối')
+  assert.ok(s.includes('đợi 1–2 phút rồi bấm «Thử key»') && s.includes('«Xóa key»'), 'không nói cách xử lý' )
   assert.equal(p.valueOf({ label: 'Key' }), '')
   const ds = (await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any
-  assert.equal(ds.keys.length, 0, 'key bị từ chối vẫn nằm trong kho')
+  assert.equal(ds.keys.length, 1, 'key bị từ chối bị TỰ xóa (chỉ anh được xóa)')
+  assert.equal(ds.keys[0].bat, true, 'key bị từ chối bị TỰ tắt')
+  assert.ok(p.find({ type: 'Badge', text: 'Bị từ chối' }), 'khung key không có nhãn «Bị từ chối»')
   await p.toggle({ type: 'Collapsible', label: 'Xem chi tiết' })
   assert.ok(chuCua(p).includes('không phải key): key_hong'))
+  // Đối chứng: anh bấm «Xóa key» → «Xác nhận xóa» thì key mới bị xóa.
+  await p.press({ type: 'Button', text: 'Xóa key' })
+  await p.press({ type: 'Button', text: 'Xác nhận xóa' })
+  await p.settled()
+  assert.equal(((await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any).keys.length, 0)
   logKhongCoKey(w, k)
 })
 
@@ -225,7 +232,7 @@ test('NẶNG 1: key BỊA ở OpenRouter (/models trả 200 cho mọi ai) → «
   await danVaLuu(p, 'sk-or-v1-' + keyGia(), 'OpenRouter')
   const s = chuCua(p)
   assert.equal(s.includes('Dùng được'), false, 'key bịa mà báo dùng được')
-  assert.ok(s.includes('Chưa lưu: OpenRouter từ chối key này'))
+  assert.ok(s.includes('Đã lưu, nhưng OpenRouter từ chối key này'))
   assert.ok(A.nhan.some((n) => n.url.endsWith('/key')), 'không hỏi điểm kiểm /key')
   assert.equal(A.nhan.some((n) => n.url.endsWith('/models')), false, 'vẫn hỏi /models (không cần xác thực)')
 })
@@ -262,16 +269,16 @@ test('NHẸ 1: Google trả 400 khi key sai → «… từ chối key này», kh
   assert.equal(s.includes('Nhà cung cấp lỗi'), false)
 })
 
-test('bước 3: nhà trả 403 (có thể chặn vùng, key vẫn tốt) → GIỮ key, nói hai khả năng; chỉ 401 mới tự bỏ key', async () => {
+test('bước 3: nhà trả 403 (có thể chặn vùng, key vẫn tốt) → GIỮ key, cùng câu «bị từ chối» như 401', async () => {
   const A = await mayGia((_q, r) => traJson(r, 403, { error: 'forbidden' }))
   const { w, p } = await dung({ baseThu: { groq: A.url }, dichThem: [A.url] })
   await danVaLuu(p, 'gsk_' + keyGia(), 'Groq')
-  assert.ok(chuCua(p).includes('Đã lưu, nhưng Groq từ chối key này: có thể key sai, hoặc nhà chặn'), 'không nói hai khả năng')
+  assert.ok(chuCua(p).includes('Đã lưu, nhưng Groq từ chối key này. Key bị từ chối.'), 'không nói key bị từ chối')
   const ds = (await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any
   assert.equal(ds.keys.length, 1, '403 mà bảng đã xóa key (key tốt bị chặn vùng sẽ mất)')
 })
 
-test('bước 3: key mới bị 401 → chỉ bỏ đúng key vừa lưu, key tốt cùng nhà đã có vẫn còn', async () => {
+test('bước 3: key mới bị 401 → không xóa key nào: cả key vừa lưu lẫn key tốt cùng nhà đã có vẫn còn', async () => {
   let tra = 200
   const A = await mayGia((_q, r) => traJson(r, tra, tra === 200 ? { data: [] } : { error: 'x' }))
   const { w, p } = await dung({ baseThu: { groq: A.url }, dichThem: [A.url] })
@@ -280,9 +287,10 @@ test('bước 3: key mới bị 401 → chỉ bỏ đúng key vừa lưu, key t�
   tra = 401
   await p.press({ type: 'Button', text: 'Thêm key khác' })
   await danVaLuu(p, 'gsk_' + keyGia(), 'Groq')
-  assert.ok(chuCua(p).includes('Chưa lưu: Groq từ chối key này'))
+  assert.ok(chuCua(p).includes('Đã lưu, nhưng Groq từ chối key này'))
   const ds = (await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any
-  assert.deepEqual(ds.keys.map((x: any) => x.che), ['…' + tot.slice(-4)], 'xóa nhầm key tốt đã có')
+  assert.equal(ds.keys.length, 2, 'bảng / worker tự xóa key sau 401')
+  assert.ok(ds.keys.some((x: any) => x.che === '…' + tot.slice(-4)), 'xóa nhầm key tốt đã có')
 })
 
 test('VỪA 3: chặn key Cerebras (csk-) dưới OpenRouter, dạng TÊN_BIẾN=…, dạng có nháy, key dịch vụ không hỗ trợ', async () => {
@@ -394,7 +402,7 @@ test('NHẸ 4: xóa key → câu «Đã lưu key (dòng mới…)» không còn 
   const { p } = await dung()
   await danVaLuu(p, 'sk-or-v1-' + keyGia(), 'OpenRouter')
   await p.toggle({ type: 'Collapsible', label: /^Xem chi tiết —/ })
-  await p.press({ type: 'Button', text: 'Xóa' })
+  await p.press({ type: 'Button', text: 'Xóa key' })
   await p.press({ type: 'Button', text: 'Xác nhận xóa' })
   await p.settled()
   const s = chuCua(p)
@@ -466,8 +474,8 @@ test('«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; ki�
   tra = 401
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
-  assert.equal(tt(), 'Key không dùng được')
-  assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`), 'giờ dùng lại phải tính theo đồng hồ giả')
+  assert.equal(tt(), 'Bị từ chối')
+  assert.ok(chuCua(p).includes(`không dùng key này tới ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`), 'giờ dùng lại phải tính theo đồng hồ giả')
   assert.equal(panelModule.gioDungLai(t + 5 * 60_000).includes('ngày'), false, 'bảng không dùng đồng hồ giả (nhánh khác ngày)')
   tra = 200
   await p.press({ type: 'Button', text: 'Thử key' })
@@ -490,8 +498,8 @@ test('worker với đồng hồ giả lùi 2 giờ sau «Thử key» bị 401: k
   // Thử lại khi còn nghỉ: không mở đợt mới, giờ dùng lại vẫn là 5 phút (đồng hồ hỏng thì nghỉ đã hết và đợt mới 10 phút).
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
-  assert.equal(p.findAll({ type: 'Badge' })[0].text, 'Key không dùng được')
-  assert.ok(chuCua(p).includes(`thử lại lúc ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`), 'nghỉ phải còn đủ 5 phút')
+  assert.equal(p.findAll({ type: 'Badge' })[0].text, 'Bị từ chối')
+  assert.ok(chuCua(p).includes(`không dùng key này tới ${panelModule.gioDungLai(t + 5 * 60_000, t)}.`), 'nghỉ phải còn đủ 5 phút')
 })
 
 test('bước 2: worker mới cài, mở «Nâng cao» → mọi chuỗi gợi ý đều TẮT «Cho sang nhà khác khi lỗi»', async () => {
@@ -509,7 +517,7 @@ test('bước 2: worker mới cài, mở «Nâng cao» → mọi chuỗi gợi �
 async function haiMay(traGoogle: () => number = () => 200) {
   const G = await mayGia((_q, r) => traJson(r, traGoogle(), { data: [] }))
   const Q = await mayGia((_q, r) => traJson(r, 200, { data: [] }))
-  return { G, Q, tc: { baseThu: { google: G.url, groq: Q.url }, dichThem: [G.url, Q.url], kichHoatMs: 0 } }
+  return { G, Q, tc: { baseThu: { google: G.url, groq: Q.url }, dichThem: [G.url, Q.url] } }
 }
 
 test('NẶNG fail-closed: chọn Groq, dán key Google dạng mới «AQ.» → hỏi lại, Groq nhận 0; «Lưu vào Google…» thì chỉ Google nhận', async () => {
@@ -573,12 +581,12 @@ test('VỪA: dán key ở bước 3, quay lại bước 2 rồi tiến tới →
   assert.equal(chuCua(p).includes(k), false)
 })
 
-test('VỪA (xác nhận hẹp lần 4): key Google mới trả 401 lần đầu khi «Kiểm và lưu» → GIỮ key, nói chờ 1–2 phút rồi bấm «Thử key»; bấm sau đó được 200 → ĐẠT', async () => {
+test('VỪA (cắt phạm vi lần 5): key Google vừa tạo trả 401 khi «Kiểm và lưu» → GIỮ key, câu chung «đợi 1–2 phút rồi bấm «Thử key»»; bấm sau đó được 200 → ĐẠT', async () => {
   let lan = 0
   const { G, tc } = await haiMay(() => (lan++ === 0 ? 401 : 200))
   const { w, p } = await dung(tc)
   await danVaLuu(p, 'AIza' + keyGia(), 'Google AI Studio (Gemini)')
-  assert.ok(chuCua(p).includes('key mới tạo có thể cần 1–2 phút để kích hoạt'), '401 lần đầu của key Google mới không mời chờ rồi thử')
+  assert.ok(chuCua(p).includes('đợi 1–2 phút rồi bấm «Thử key»'), '401 của key Google vừa tạo không mời chờ rồi thử')
   assert.equal(G.nhan.length, 1, 'bảng hay worker tự gửi lại')
   assert.equal(((await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any).keys.length, 1, 'key Google mới bị xóa sau 401 đầu')
   await p.press({ type: 'Button', text: 'Thử key' })
@@ -587,14 +595,14 @@ test('VỪA (xác nhận hẹp lần 4): key Google mới trả 401 lần đầu
   assert.equal(G.nhan.length, 2)
 })
 
-test('VỪA (xác nhận hẹp lần 4): key Google 401 cả lần «Thử key» sau phút chờ → báo LỖI key bị từ chối; key GIỮ lại để anh tự xóa (không tự xóa từ dòng key)', async () => {
+test('VỪA (cắt phạm vi lần 5): key Google 401 cả lần «Thử key» sau → cùng câu bị từ chối, không trạng thái «lần đầu»; key GIỮ lại để anh tự xóa', async () => {
   const { G, tc } = await haiMay(() => 401)
   const { w, p } = await dung(tc)
   await danVaLuu(p, 'AIza' + keyGia(), 'Google AI Studio (Gemini)')
-  assert.ok(chuCua(p).includes('key mới tạo có thể cần 1–2 phút để kích hoạt'))
+  assert.ok(chuCua(p).includes('đợi 1–2 phút rồi bấm «Thử key»'))
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
-  assert.ok(chuCua(p).includes('Key bị từ chối'), 'lần 401 sau phút chờ không kết luận key sai')
+  assert.ok(chuCua(p).includes('LỖI') && chuCua(p).includes('đợi 1–2 phút rồi bấm «Thử key»'), 'lần 401 sau không nói cùng một câu')
   assert.equal(G.nhan.length, 2)
   assert.equal(((await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any).keys.length, 1)
 })

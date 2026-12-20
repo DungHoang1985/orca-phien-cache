@@ -833,9 +833,6 @@
   "anh Dũng 18/12: chọn OpenRouter, dán key, KHÔNG nhập nhãn, bấm «Kiểm và lưu» → lưu và kiểm được, dòng key (che) hiện ngay, worker ghi log",
   "bước 3: «Kiểm và lưu» gọi key.them rồi key.thu đúng id vừa lưu; key không nằm lại trên bảng"
  ],
- "b3-3: key bị nhà từ chối vẫn nằm trong kho": [
-  "bước 3: nhà từ chối key (401) → «Chưa lưu», key bị bỏ khỏi kho, ô key trống; xem chi tiết có mã gốc"
- ],
  "b3-4: worker không trả id key vừa lưu": [
   "anh Dũng 18/12: chọn OpenRouter, dán key, KHÔNG nhập nhãn, bấm «Kiểm và lưu» → lưu và kiểm được, dòng key (che) hiện ngay, worker ghi log",
   "thêm key: key.ds chỉ trả bản che; log, storage, bài đăng panel không chứa key"
@@ -855,9 +852,6 @@
  ],
  "b3-9: kho khóa mà «Kiểm và lưu» vẫn bấm được": [
   "kho bị khóa: bảng hiện lý do, nút Thêm và Đổi token bị tắt"
- ],
- "b3-11: bỏ key bị từ chối mà kho lỗi vẫn nói «Chưa lưu»": [
-  "bước 3: câu «Kiểm và lưu» theo từng kết quả kiểm (lời thường, mã gốc riêng)"
  ],
  "b3-12: nhaLech không cắt khoảng trắng": [
   "bước 3: nhaLech chỉ hỏi lại khi phần đầu key là của nhà KHÁC có trong danh sách"
@@ -879,15 +873,6 @@
  ],
  "b3-18: chưa kiểm được mà vẫn chỉ sang OpenCode": [
   "bước 3: nhà không cho kiểm trước (NVIDIA) → «Đã lưu. Nhà này không cho kiểm trước…», không báo «Dùng được»"
- ],
- "b3-19: bảng tự bỏ key cả khi 403": [
-  "bước 3: nhà trả 403 (có thể chặn vùng, key vẫn tốt) → GIỮ key, nói hai khả năng; chỉ 401 mới tự bỏ key"
- ],
- "b3-20: worker coi 403 là chắc sai": [
-  "bước 3: nhà trả 403 (có thể chặn vùng, key vẫn tốt) → GIỮ key, nói hai khả năng; chỉ 401 mới tự bỏ key"
- ],
- "b3-21: bỏ nhầm key đầu tiên của nhà thay key vừa lưu": [
-  "bước 3: key mới bị 401 → chỉ bỏ đúng key vừa lưu, key tốt cùng nhà đã có vẫn còn"
  ],
  "b3-22: nhà tự nhập mất xác nhận vẫn mở bước 3": [
   "bước 3: nhà đã lưu ở bước 3 mà là nhà tự nhập CHƯA xác nhận (vừa đổi địa chỉ) → bảng về bước 1"
@@ -919,10 +904,6 @@
  ],
  "b4-4: quay lại không xóa key nháp": [
   "VỪA: dán key ở bước 3, quay lại bước 2 rồi tiến tới → ô key trống, nút tắt, key không còn trong cây bảng"
- ],
- "b4-5: 401 đầu của key Google xóa ngay": [
-  "VỪA (xác nhận hẹp lần 4): key Google mới trả 401 lần đầu khi «Kiểm và lưu» → GIỮ key, nói chờ 1–2 phút rồi bấm «Thử key»; bấm sau đó được 200 → ĐẠT",
-  "VỪA (xác nhận hẹp lần 4, cắt phạm vi): key Google mới 401 lần đầu → GIỮ key, «chưa kích hoạt», không cho nghỉ, không ai tự gửi lại; 401 lại trong 1 phút vẫn chờ; sau ≥ 1 phút 401 → hỏng chắc; 200 → đạt"
  ],
  "b4-6: kết quả lượt cũ đè biểu mẫu mới": [
   "Codex PR #17: kết quả lưu của lượt cũ không đè biểu mẫu mới (anh rời bước trong lúc đang lưu)"
@@ -983,7 +964,7 @@
   "NẶNG fail-closed: chọn Groq, dán key Google dạng mới «AQ.» → hỏi lại, Groq nhận 0; «Lưu vào Google…» thì chỉ Google nhận"
  ],
  "nn-11: sửa ô khi đang lưu chỉ xóa kết quả lúc rảnh": [
-  "VỪA: đang chờ kiểm lại (Google 401 lần đầu) mà gõ key mới → câu chờ cũ mất ngay; xong lượt cũ thì không còn câu chờ, kết quả lượt cũ báo ở đầu bảng"
+  "VỪA: đang lưu và kiểm (yêu cầu kiểm còn treo) mà gõ key mới → câu chờ cũ mất ngay; xong lượt cũ thì không còn câu chờ, kết quả lượt cũ báo ở đầu bảng"
  ],
  "nn-12: kết quả lượt cũ bị bỏ khi anh đã sửa ô": [
   "Codex PR #17: kết quả lưu của lượt cũ không đè biểu mẫu mới (anh rời bước trong lúc đang lưu)"
@@ -1063,14 +1044,6 @@
  "nn-57: lần thử mới dùng chung lần gửi khác thế hệ": [
   "VỪA (xác nhận hẹp lần 4): tắt → bật → bấm thử TRƯỚC khi phản hồi cũ về → lần thử mới gửi riêng, không dùng chung lần cũ; phản hồi cũ (200 hay 401) không được áp"
  ],
- "nn-58: tắt / bật key không tăng thế hệ": [
-  "VỪA (xác nhận hẹp lần 4): liệt kê xen kẽ — mỗi lối ra (tắt, tắt→bật, xóa, tắt plugin) × mỗi thời điểm (chờ tiêu đề, đang đọc thân) × 200/401: kết quả cũ KHÔNG được áp",
-  "VỪA (xác nhận hẹp lần 4): tắt → bật → bấm thử TRƯỚC khi phản hồi cũ về → lần thử mới gửi riêng, không dùng chung lần cũ; phản hồi cũ (200 hay 401) không được áp",
-  "VỪA (phản biện Opus lần 4): «Thử key» xen vào lúc đang ghi lệnh tắt (bắt đầu hay phản hồi về trong lúc ghi) → kết quả không được áp (thế hệ tăng TRƯỚC và SAU khi ghi)"
- ],
- "nn-59: 401 lại trong phút đầu bị kết luận key sai": [
-  "VỪA (xác nhận hẹp lần 4, cắt phạm vi): key Google mới 401 lần đầu → GIỮ key, «chưa kích hoạt», không cho nghỉ, không ai tự gửi lại; 401 lại trong 1 phút vẫn chờ; sau ≥ 1 phút 401 → hỏng chắc; 200 → đạt"
- ],
  "nn-60: cổng chụp thế hệ lúc áp thay vì lúc gửi": [
   "VỪA (xác nhận hẹp lần 4): lượt gọi của CỔNG hoàn tất sau khi key bị tắt → «đã xác thực» không được ghi (cổng cũng áp qua điểm áp duy nhất)"
  ],
@@ -1098,12 +1071,6 @@
  "nn-67: bản lưu dựng lại trạng thái của key đã xóa": [
   "NHẸ (phản biện Opus lần 4): xóa key khi lượt cổng đang bay, lượt về sau (429 hay 401) → bản lưu trạng thái KHÔNG dựng lại mục của key đã xóa; đối chứng không xóa thì có"
  ],
- "nn-68: key.xoa tự xin không so thế hệ": [
-  "VỪA (phản biện Opus lần 4): bảng tự xin xóa sau 401 mang thế hệ CŨ (key đã đổi trạng thái từ lần thử đó) → luot_het, key còn; đúng thế hệ thì xóa"
- ],
- "nn-69: tắt / bật không tăng thế hệ SAU khi ghi": [
-  "VỪA (phản biện Opus lần 4): «Thử key» xen vào lúc đang ghi lệnh tắt (bắt đầu hay phản hồi về trong lúc ghi) → kết quả không được áp (thế hệ tăng TRƯỚC và SAU khi ghi)"
- ],
  "nn-70: cổng cho key nghỉ vì bị từ chối khi key đã đổi trạng thái": [
   "VỪA (phản biện Opus lần 5): lượt CỔNG đã gửi, key bị tắt rồi bật lại, nhà trả 401 → không cho nghỉ, không ghi «lỗi gần nhất»; trả 200 → không xóa «lỗi gần nhất» cũ; đối chứng không đổi thì áp"
  ],
@@ -1113,10 +1080,37 @@
  "nn-72: cổng quên chuỗi lỗi khi key đã đổi trạng thái": [
   "VỪA (phản biện Opus lần 5): lượt CỔNG đã gửi, key bị tắt rồi bật lại, nhà trả 401 → không cho nghỉ, không ghi «lỗi gần nhất»; trả 200 → không xóa «lỗi gần nhất» cũ; đối chứng không đổi thì áp"
  ],
- "nn-73: key.xoa tự xin thiếu thế hệ vẫn xóa": [
-  "VỪA (phản biện Opus lần 4): bảng tự xin xóa sau 401 mang thế hệ CŨ (key đã đổi trạng thái từ lần thử đó) → luot_het, key còn; đúng thế hệ thì xóa"
+ "nn-58: tắt / bật / xóa key không tăng thế hệ": [
+  "VỪA (xác nhận hẹp lần 4): liệt kê xen kẽ — mỗi lối ra (tắt, tắt→bật, xóa, tắt plugin) × mỗi thời điểm (chờ tiêu đề, đang đọc thân) × 200/401: kết quả cũ KHÔNG được áp",
+  "VỪA (xác nhận hẹp lần 4): tắt → bật → bấm thử TRƯỚC khi phản hồi cũ về → lần thử mới gửi riêng, không dùng chung lần cũ; phản hồi cũ (200 hay 401) không được áp"
  ],
- "nn-74: bảng tự xin xóa không mang thế hệ của lần thử": [
-  "bước 3: nhà từ chối key (401) → «Chưa lưu», key bị bỏ khỏi kho, ô key trống; xem chi tiết có mã gốc"
+ "nn-75: bảng tự xóa key sau 401": [
+  "bước 3: nhà từ chối key (401) → GIỮ key (chỉ anh bấm «Xóa key»), khung key «Bị từ chối» có nút «Xóa key», ô key trống; xem chi tiết có mã gốc; bấm «Xóa key» thì mới xóa"
+ ],
+ "nn-76: worker tự tắt key sau 401": [
+  "VỪA (cắt phạm vi lần 5): mọi 401 như nhau — key Google vừa tạo trả 401 ở giây 0, 59, 60, 61 đều «bị từ chối», không trạng thái «lần đầu»; 200 sau đó → đạt; không ai tự gửi lại, không xóa, không tắt key",
+  "NẶNG (xác nhận hẹp lần 5): 401 — kể cả về muộn sau một lần thử thành công hay sau khi tải lại plugin — KHÔNG xóa, KHÔNG tắt key; key.xoa không còn đường «tự xin» (trường thừa bị bỏ qua, chỉ nút của anh)"
+ ],
+ "nn-77: key Google vừa tạo 401 có trạng thái «lần đầu» riêng": [
+  "VỪA (cắt phạm vi lần 5): mọi 401 như nhau — key Google vừa tạo trả 401 ở giây 0, 59, 60, 61 đều «bị từ chối», không trạng thái «lần đầu»; 200 sau đó → đạt; không ai tự gửi lại, không xóa, không tắt key",
+  "VỪA (cắt phạm vi lần 5): key Google vừa tạo trả 401 khi «Kiểm và lưu» → GIỮ key, câu chung «đợi 1–2 phút rồi bấm «Thử key»»; bấm sau đó được 200 → ĐẠT"
+ ],
+ "nn-78: «Thử key» chụp phiên không chờ hàng đợi của key": [
+  "VỪA (xác nhận hẹp lần 5): hàng đợi theo key — «Thử key» bắt đầu lúc đang ghi lệnh tắt chỉ gửi SAU khi ghi xong (chụp thế hệ mới); phản hồi về lúc đang ghi chờ ghi xong rồi mới xét (luot_het); 200 và 401"
+ ],
+ "nn-79: điểm áp không vào hàng đợi của key": [
+  "VỪA (xác nhận hẹp lần 5): hàng đợi theo key — «Thử key» bắt đầu lúc đang ghi lệnh tắt chỉ gửi SAU khi ghi xong (chụp thế hệ mới); phản hồi về lúc đang ghi chờ ghi xong rồi mới xét (luot_het); 200 và 401"
+ ],
+ "nn-80: tắt / bật / xóa không vào hàng đợi của key": [
+  "VỪA (xác nhận hẹp lần 5): hàng đợi theo key — «Thử key» bắt đầu lúc đang ghi lệnh tắt chỉ gửi SAU khi ghi xong (chụp thế hệ mới); phản hồi về lúc đang ghi chờ ghi xong rồi mới xét (luot_het); 200 và 401"
+ ],
+ "nn-81: bỏ dấu «đang đổi trạng thái» (cổng chụp phiên / gửi lúc đang ghi)": [
+  "VỪA (xác nhận hẹp lần 5): cổng chọn key lúc đang ghi lệnh tắt → KHÔNG gửi key (đang đổi trạng thái); đối chứng trước khi tắt thì gửi"
+ ],
+ "nn-82: lô xác nhận bị từ chối quy thành lỗi ghi kho": [
+  "NHẸ (xác nhận hẹp lần 5): lô thứ hai bị từ chối vì địa chỉ nhận đổi (501 và 1001 key) → dừng, không gọi tiếp; báo đúng số đã xác nhận, số chưa chạy và nguyên nhân thật, không quy thành lỗi ghi kho"
+ ],
+ "nn-83: lô xác nhận bị từ chối mà vẫn gọi lô sau": [
+  "NHẸ (xác nhận hẹp lần 5): lô thứ hai bị từ chối vì địa chỉ nhận đổi (501 và 1001 key) → dừng, không gọi tiếp; báo đúng số đã xác nhận, số chưa chạy và nguyên nhân thật, không quy thành lỗi ghi kho"
  ]
 }

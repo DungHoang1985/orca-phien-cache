@@ -384,11 +384,11 @@ test('bảng key: key đang nghỉ vì bị từ chối / cần nạp tiền nó
     })
   })
   const gio = panelModule.gioDungLai(den)
-  assert.deepEqual(badgeKey(panel), ['Key không dùng được', 'Cần nạp tiền', 'Dùng được', 'Chờ thử lại'])
+  assert.deepEqual(badgeKey(panel), ['Bị từ chối', 'Cần nạp tiền', 'Dùng được', 'Chờ thử lại'])
   for (const id of ['a', 'b', 'c', 'd']) await panel.toggle({ type: 'Collapsible', label: `Xem chi tiết — ${id} …wxyz` })
   const s = JSON.stringify(panel.tree())
-  assert.equal(s.split(`Tạm nghỉ, thử lại lúc ${gio}.`).length - 1, 2, 'mỗi key đang nghỉ phải nói giờ dùng lại')
-  assert.ok(s.includes('chép lại key ở trang nhà cung cấp') && s.includes('nạp tiền ở trang của họ'), 'phải nói người dùng làm gì: chờ không tự khỏi')
+  assert.ok(s.includes(`Cổng tạm không dùng key này tới ${gio}.`) && s.includes(`Tạm nghỉ, thử lại lúc ${gio}.`), 'mỗi key đang nghỉ phải nói giờ dùng lại')
+  assert.ok(s.includes(panelModule.CAU_TU_CHOI) && s.includes('nạp tiền ở trang của họ'), 'phải nói người dùng làm gì: chờ không tự khỏi')
   // Khung đang nghỉ đã nói lý do: không lặp thêm dòng «Lỗi gần nhất» (chỉ key «chờ thử lại» còn dòng này).
   assert.equal(s.split('Lỗi gần nhất:').length - 1, 1)
   assert.ok(s.includes(`2 model bị cấm với key này, thử lại lúc ${gio}`))
@@ -540,11 +540,11 @@ test('khung key: chờ xóa không mời «Bật lại»; key đỏ có nút m�
   panel = await mount(panelModule, {
     host: host({ 'key.ds': { khoa: null, keys: [k('xoa', { bat: false, choXoa: true }), k('sai', { maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: den }), k('nha', { khoaGui: 'nha_chua_xac_nhan' })] } })
   })
-  assert.deepEqual(badgeKey(panel), ['Đang xóa', 'Key không dùng được', 'Cần bạn xử lý'])
+  assert.deepEqual(badgeKey(panel), ['Đang xóa', 'Bị từ chối', 'Cần bạn xử lý'])
   assert.equal(panel.find({ type: 'Button', text: 'Bật lại' }), null, 'mời bật key đang chờ xóa')
   assert.ok(panel.find({ type: 'Button', text: 'Mở trang lấy key' }), 'key bị từ chối thiếu nút mở trang lấy key')
   // «Xóa» ngoài mặt chính: key chờ xóa và key bị từ chối, KHÔNG có key nhà chưa xác nhận.
-  assert.equal(panel.findAll({ type: 'Button', text: 'Xóa' }).length, 2)
+  assert.equal(panel.findAll({ type: 'Button', text: 'Xóa key' }).length, 2)
   assert.ok(panel.find({ type: 'Callout', text: /^Bạn có 2 key/ }), 'câu tổng đếm cả key chờ xóa')
   // Ảnh thật 360 px: đoạn đỏ 7 dòng. Mặt chính chỉ «vì sao + làm gì»; câu phụ nằm trong «Xem chi tiết».
   assert.equal(panel.find({ type: 'Text', text: /Lỗi lặp lại thì chờ lâu hơn/ }), null, 'câu phụ hiện ở mặt chính')
@@ -589,11 +589,11 @@ test('nút «Xóa» ở mặt chính: hỏi xác nhận, «Thôi» thì không x
   const xoa: unknown[] = []
   panel = await mount(panelModule, { host: host({ 'key.ds': { khoa: null, keys: [keyDo('a1'), keyDo('a2')] }, 'key.xoa': (i: unknown) => (xoa.push(i), { ok: true }) }) })
   assert.equal(panel.find({ type: 'Button', text: 'Xác nhận xóa' }), null, 'chưa bấm Xóa đã có nút xác nhận')
-  await panel.press(panel.findAll({ type: 'Button', text: 'Xóa' })[1])
+  await panel.press(panel.findAll({ type: 'Button', text: 'Xóa key' })[1])
   await panel.press({ type: 'Button', text: 'Thôi' })
   assert.equal(panel.find({ type: 'Button', text: 'Xác nhận xóa' }), null)
   assert.deepEqual(xoa, [], '«Thôi» mà vẫn xóa')
-  await panel.press(panel.findAll({ type: 'Button', text: 'Xóa' })[1])
+  await panel.press(panel.findAll({ type: 'Button', text: 'Xóa key' })[1])
   await panel.press({ type: 'Button', text: 'Xác nhận xóa' })
   await panel.settled()
   assert.deepEqual(xoa, [{ id: 'a2' }], 'xóa nhầm key')
@@ -919,27 +919,25 @@ const NHA_BANG = (id: string, ten: string, them: Record<string, unknown> = {}) =
 test('bước 3: câu «Kiểm và lưu» theo từng kết quả kiểm (lời thường, mã gốc riêng)', () => {
   const c = panelModule.cauKiemVaLuu
   const ok = { ok: true, id: 'x' }
-  assert.equal(c(ok, { ok: true }, null, 'Groq').tone, 'success')
-  assert.ok(c(ok, { ok: true }, null, 'Groq').chu.startsWith('Dùng được. Đã lưu vào kho bí mật mã hóa của Orca'))
-  const chua = c(ok, { ok: false, ma: 'thu_chua_kiem_duoc' }, null, 'NVIDIA')
+  assert.equal(c(ok, { ok: true }, 'Groq').tone, 'success')
+  assert.ok(c(ok, { ok: true }, 'Groq').chu.startsWith('Dùng được. Đã lưu vào kho bí mật mã hóa của Orca'))
+  const chua = c(ok, { ok: false, ma: 'thu_chua_kiem_duoc' }, 'NVIDIA')
   assert.ok(chua.chu.startsWith('Đã lưu. Nhà này không cho thử key trước') && chua.tone === 'warning' && !chua.dungDuoc)
-  assert.equal(c(ok, { ok: true }, null, 'Groq').dungDuoc, true)
-  assert.ok(!c(ok, { ok: false, ma: 'khong_ket_noi' }, null, 'Groq').dungDuoc && !c(ok, { ok: false, ma: 'nha_402' }, null, 'Groq').dungDuoc)
-  const tuChoi = c(ok, { ok: false, ma: 'key_hong', chacSai: true }, { ok: true }, 'Groq')
-  assert.ok(tuChoi.chu.startsWith('Chưa lưu: Groq từ chối key này') && tuChoi.tone === 'danger' && tuChoi.ma === 'key_hong' && !tuChoi.xong)
-  // Bỏ key bị từ chối mà kho lỗi: không nói «Chưa lưu» (key còn trong kho), nói rõ lỗi xóa.
-  const xoaLoi = c(ok, { ok: false, ma: 'key_hong', chacSai: true }, { ok: false, ma: 'xoa_loi' }, 'Groq')
-  // 403 / Google 400: chưa chắc key sai → giữ key, không nói «Chưa lưu».
-  const c403 = c(ok, { ok: false, ma: 'key_hong' }, null, 'Groq')
-  assert.ok(c403.chu.startsWith('Đã lưu, nhưng Groq từ chối key này: có thể key sai, hoặc nhà chặn') && c403.xong && !c403.dungDuoc)
-  assert.equal(xoaLoi.chu.startsWith('Chưa lưu'), false)
-  assert.ok(xoaLoi.chu.includes('chưa bỏ được key') && xoaLoi.chu.includes('bấm «Xóa»'), 'kho lỗi mà không chỉ đường xóa key hỏng')
-  assert.ok(c(ok, { ok: false, ma: 'nha_402' }, null, 'Mistral').chu.includes('cần nạp tiền'))
-  const mang = c(ok, { ok: false, ma: 'khong_ket_noi' }, null, 'Groq')
+  assert.equal(c(ok, { ok: true }, 'Groq').dungDuoc, true)
+  assert.ok(!c(ok, { ok: false, ma: 'khong_ket_noi' }, 'Groq').dungDuoc && !c(ok, { ok: false, ma: 'nha_402' }, 'Groq').dungDuoc)
+  // 401/403 (§10, cắt phạm vi lần 5): GIỮ key, cùng MỘT câu cho mọi lần, chỉ đường «Xóa key» để anh tự bấm.
+  for (const ten of ['Groq', 'Google']) {
+    const tuChoi = c(ok, { ok: false, ma: 'key_hong' }, ten)
+    assert.ok(tuChoi.chu.startsWith(`Đã lưu, nhưng ${ten} từ chối key này. ${panelModule.CAU_TU_CHOI}`), tuChoi.chu)
+    assert.ok(tuChoi.tone === 'danger' && tuChoi.ma === 'key_hong' && tuChoi.xong && !tuChoi.dungDuoc)
+  }
+  assert.ok(panelModule.CAU_TU_CHOI.includes('đợi 1–2 phút rồi bấm «Thử key»') && panelModule.CAU_TU_CHOI.includes('«Xóa key»'))
+  assert.ok(c(ok, { ok: false, ma: 'nha_402' }, 'Mistral').chu.includes('cần nạp tiền'))
+  const mang = c(ok, { ok: false, ma: 'khong_ket_noi' }, 'Groq')
   assert.ok(mang.chu.startsWith('Đã lưu, nhưng chưa kiểm được: Không kết nối được.') && mang.xong)
-  const loi = c({ ok: false, ma: 'key_sai_dinh_dang' }, null, null, 'Groq')
+  const loi = c({ ok: false, ma: 'key_sai_dinh_dang' }, null, 'Groq')
   assert.ok(loi.chu.startsWith('Chưa lưu: Key không đúng định dạng') && loi.chu.includes('Ô «Key» đã được xóa'))
-  const token = c({ ok: true, id: 'x', maToken: 'cred_loi' }, { ok: true }, null, 'Groq')
+  const token = c({ ok: true, id: 'x', maToken: 'cred_loi' }, { ok: true }, 'Groq')
   assert.ok(token.tone === 'warning' && token.chu.includes('Chưa tạo được mã truy cập nội bộ') && token.chu.includes('Đổi token'))
 })
 
@@ -1043,7 +1041,7 @@ test('Codex PR #17: việc tiếp theo tách theo mã (key trùng không bảo d
   assert.equal(panelModule.MA_CHU.key_khac_nha.includes('ô trên'), false, 'còn chỉ tới ô chọn nhà đã bỏ')
   assert.equal(panelModule.MA_CHU.key_sk_tron.includes('ô trên'), false)
   assert.ok(panelModule.viecTiep('key_sai_dinh_dang').includes('dán lại key'))
-  const c404 = panelModule.cauKiemVaLuu({ ok: true, id: 'x' }, { ok: false, ma: 'thu_khong_ho_tro' }, null, 'Nhà A')
+  const c404 = panelModule.cauKiemVaLuu({ ok: true, id: 'x' }, { ok: false, ma: 'thu_khong_ho_tro' }, 'Nhà A')
   assert.ok(c404.chu.includes('Dùng thử một lượt qua OpenCode') && !c404.chu.includes('Sau ít phút'))
 })
 
@@ -1179,12 +1177,12 @@ test('VỪA (xác nhận hẹp lần 2): câu báo sau «Xác nhận: gửi … 
   assert.equal(panelModule.cauXacNhan({ ok: true, so: 2, boQua: 0, loiGhi: 0 }, n).tone, 'success')
 })
 
-test('VỪA (xác nhận hẹp lần 4): «Kiểm và lưu» gặp key Google mới 401 lần đầu, hay kết quả bị bỏ vì key đổi trạng thái → GIỮ key, câu báo chỉ cách bấm «Thử key», không hứa tự kiểm lại', () => {
+test('VỪA (cắt phạm vi lần 5): «Kiểm và lưu» gặp 401 (kể cả key Google vừa tạo) hay kết quả bị bỏ vì key đổi trạng thái → GIỮ key, câu chỉ cách bấm «Thử key» / «Xóa key», không hứa tự kiểm lại', () => {
   const them = { ok: true, id: 'x' }
-  const cho = panelModule.cauKiemVaLuu(them, { ok: false, ma: 'cho_kich_hoat' }, null, 'Google')
-  assert.ok(cho.chu.startsWith('Đã lưu. Google trả 401: key mới tạo có thể cần 1–2 phút') && cho.chu.includes('bấm «Thử key»'), cho.chu)
+  const cho = panelModule.cauKiemVaLuu(them, { ok: false, ma: 'key_hong' }, 'Google')
+  assert.ok(cho.chu.includes('đợi 1–2 phút rồi bấm «Thử key»') && cho.chu.includes('«Xóa key»') && cho.xong, cho.chu)
   assert.equal(cho.chu.includes('tự kiểm lại'), false)
-  const het = panelModule.cauKiemVaLuu(them, { ok: false, ma: 'luot_het' }, null, 'Google')
+  const het = panelModule.cauKiemVaLuu(them, { ok: false, ma: 'luot_het' }, 'Google')
   assert.ok(het.chu.startsWith('Đã lưu. Key vừa được tạm tắt'), het.chu)
 })
 
@@ -1231,7 +1229,29 @@ test('NHẸ (xác nhận hẹp lần 4): nút xác nhận có 501 key → gửi 
   assert.ok(JSON.stringify(panel.tree()).includes('Đã xác nhận 501 key Groq'), 'câu báo không theo tổng các lô')
 })
 
-test('VỪA: đang chờ kiểm lại (Google 401 lần đầu) mà gõ key mới → câu chờ cũ mất ngay; xong lượt cũ thì không còn câu chờ, kết quả lượt cũ báo ở đầu bảng', async () => {
+test('NHẸ (xác nhận hẹp lần 5): lô thứ hai bị từ chối vì địa chỉ nhận đổi (501 và 1001 key) → dừng, không gọi tiếp; báo đúng số đã xác nhận, số chưa chạy và nguyên nhân thật, không quy thành lỗi ghi kho', async () => {
+  for (const tong of [501, 1001]) {
+    const goi: string[][] = []
+    const ids = Array.from({ length: tong }, (_, i) => `k${String(i).padStart(4, '0')}`)
+    panel?.unmount()
+    panel = await mount(panelModule, {
+      host: host({
+        'key.ds': { khoa: null, keys: [DONG({ khoaGui: 'chua_xac_nhan_noi_nhan', daKiem: true })] },
+        'chuoi.ds': { models: [], chuoi: {}, nha: [NHA_BANG('groq', 'Groq')] },
+        'key.xacNhanNoiNhan': (i: any) => (goi.push(i.ids), goi.length === 2 ? { ok: false, ma: 'noi_nhan_lech' } : { ok: true, so: i.ids.length, boQua: 0, loiGhi: 0 })
+      })
+    })
+    await panelModule.xacNhanTheoNha(NHA_BANG('groq', 'Groq'), ids)
+    await panel.settled()
+    assert.equal(goi.length, 2, `${tong}: vẫn gọi tiếp sau lô bị từ chối`)
+    const cau = read(panelModule.thongBao)?.chu ?? ''
+    assert.ok(cau.startsWith('Đã xác nhận 500 key Groq'), `${tong}: ${cau}`)
+    assert.ok(cau.includes(`${tong - 500} key chưa được xác nhận vì bảng dừng giữa chừng: ${panelModule.MA_CHU.noi_nhan_lech}`), `${tong}: không nói nguyên nhân thật / số chưa chạy: ${cau}`)
+    assert.equal(cau.includes('chưa ghi được vào kho bí mật'), false, `${tong}: quy lô bị từ chối thành lỗi ghi kho: ${cau}`)
+  }
+})
+
+test('VỪA: đang lưu và kiểm (yêu cầu kiểm còn treo) mà gõ key mới → câu chờ cũ mất ngay; xong lượt cũ thì không còn câu chờ, kết quả lượt cũ báo ở đầu bảng', async () => {
   // Giữ «Kiểm và lưu» ở lượt gọi key.thu; trong lúc đó gõ ô key (không chờ: bảng đang giữ yêu cầu).
   let trongLuc = ''
   let daGo = false

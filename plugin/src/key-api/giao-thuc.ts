@@ -37,8 +37,8 @@ export type DongKey = {
   khoaGui: 'chua_ghim' | 'ghim_hong' | 'ghim_lech_nha' | 'chua_xac_nhan_noi_nhan' | 'noi_nhan_doi' | 'nha_chua_xac_nhan' | 'url_doi' | 'tien_to_lech' | 'nha_khong_co' | 'thieu_tai_khoan' | null
 }
 /** `maToken`: chỉ ở `key.them` khi key đã lưu mà chưa tạo được token nội bộ cho cổng. `id`: chỉ ở `key.them` thành công,
- *  mã dòng key vừa lưu (ngẫu nhiên, không phải key). `chacSai`: chỉ ở `key.thu` khi nhà trả 401 (key chắc chắn sai). */
-export type KetQua = { ok: boolean; ma?: string; maToken?: string; id?: string; chacSai?: boolean; theHe?: number; so?: number; boQua?: number; loiGhi?: number }
+ *  mã dòng key vừa lưu (ngẫu nhiên, không phải key). */
+export type KetQua = { ok: boolean; ma?: string; maToken?: string; id?: string; so?: number; boQua?: number; loiGhi?: number }
 /** Một nhà cung cấp trên bảng (có sẵn hay anh tự nhập). */
 export type NhaBang = {
   id: IdNha
@@ -84,7 +84,7 @@ declare module 'orca' {
     'key.ds': { output: { khoa: string | null; keys: DongKey[] } }
     'key.them': { input: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number; taiKhoan?: string; noiNhan?: string; urlNhan?: string; xacNhanKey?: string }; output: KetQua }
     'key.xacNhanNoiNhan': { input: { nha: string; noiNhan: string; urlNhan?: string; ids: string[] }; output: KetQua }
-    'key.xoa': { input: { id: string; theHe?: number; tuDong?: boolean }; output: KetQua }
+    'key.xoa': { input: { id: string }; output: KetQua }
     'key.gioiHan': { input: { id: string; gioiHanNgay: number | null }; output: KetQua }
     'key.bat': { input: { id: string; bat: boolean }; output: KetQua }
     'key.thu': { input: { id: string }; output: KetQua }

@@ -130,7 +130,7 @@ Trả số key đã xác nhận và số bỏ qua. Bảng gửi lại đúng ori
 | NẶNG 1 bản nháp A → B cùng id | BB-1..4 + §5 | Hai máy giả A/B, nhà tự nhập cùng id: bảng xóa nháp, lùi bước thật; gọi thẳng `key.them` thiếu/sai `noiNhan`/`urlNhan` → từ chối; đổi đường dẫn cùng host → khóa gửi; máy B nhận 0 yêu cầu ở «Thử key», cổng, `key.them` | `phieuGui` bỏ so origin (thử đơn vị: nhà viết cứng có `ghim.goc` cũ, giả cảnh bản cập nhật đổi baseUrl); `phieuGui` bỏ so URL nhà tự nhập; `goiRa` nhận khóa không phiếu; `key.them` miễn khi khớp tiền tố; miễn cho nhà tự nhập; `kiemBanNhap` không xóa nháp |
 | NẶNG 2 key cũ ghim `{nha}` | §4 | Nạp ghim cũ (không `goc`), key không tiền tố và key `gsk_`: 0 yêu cầu ở «Thử key» và cổng; xác nhận đúng origin rồi gửi được; xác nhận sai origin bị từ chối | coi ghim chỉ có `nha` là đã xác nhận; giữ chuyển đổi tự động theo tiền tố |
 | VỪA sửa ô khi đang lưu | Sửa ô luôn xóa `ketQuaLuu` (cả lúc bận); dòng «đang xử lý» riêng theo `dangLuu`; kết quả lượt cũ báo qua thông báo đầu bảng (không mất) | Giữ phản hồi Google 401, gõ key mới; kiểm lúc bận và sau khi xong: không còn câu chờ cũ | chỉ xóa khi rảnh |
-| VỪA chờ kích hoạt Google | Worker giữ trạng thái `choKichHoat` theo id CÓ HẠN 5 phút (đóng bảng giữa chừng: hết hạn thì về «Chưa kiểm») (key mới chưa kiểm đạt, nhà chậm kích hoạt, 401 lần đầu): không ghi `key_hong`, cổng không dùng key trong lúc chờ; lần kiểm lại 200 → đạt, 401 → hỏng, lỗi khác → bỏ trạng thái chờ («Chưa kiểm») | 401→200, 401→lỗi mạng, 401→401; kiểm giữa hai lượt: dòng key «Đang chờ kích hoạt», không «Key không dùng được» | báo hỏng ngay lần đầu |
+| VỪA chờ kích hoạt Google (LỊCH SỬ — đã thay bằng §10: không còn `choKichHoat`) | Worker giữ trạng thái `choKichHoat` theo id CÓ HẠN 5 phút (đóng bảng giữa chừng: hết hạn thì về «Chưa kiểm») (key mới chưa kiểm đạt, nhà chậm kích hoạt, 401 lần đầu): không ghi `key_hong`, cổng không dùng key trong lúc chờ; lần kiểm lại 200 → đạt, 401 → hỏng, lỗi khác → bỏ trạng thái chờ («Chưa kiểm») | 401→200, 401→lỗi mạng, 401→401; kiểm giữa hai lượt: dòng key «Đang chờ kích hoạt», không «Key không dùng được» | báo hỏng ngay lần đầu |
 | VỪA chưa kiểm + cấm model | `mauKey` xét `daKiem === false` trước `cham90`/`nghiModel`; `chuaKiem` tính từ dữ liệu, không so chữ huy hiệu; câu «Bật lại» chỉ khi có key tắt thật | Một key bật, chưa kiểm, `nghiModel`; thêm `cham90` | xét cấm model trước đã kiểm |
 | VỪA đánh dấu thành công khi mới nhận 2xx | Dời cả `quenLoi` (đặt lại chuỗi lỗi) và `daDuoc` về lúc lượt hoàn tất hợp lệ (nhánh ghi `ok` của `traDayDu` và `ket()` của luồng) | Máy giả 200 JSON hỏng, luồng cắt (không `[DONE]`), đối chứng hợp lệ | đặt cờ ngay khi nhận 2xx |
 | VỪA nạp lại cổng mất `daDuoc` | Cổng báo worker ngay khi lượt hợp lệ hoàn tất (`kho.danhDauKiem`), không chờ `key.ds` | Gọi thành công lúc bảng đóng, khởi động lại cổng trước lần đọc đầu → `kiemDat` true | bỏ cờ khi nạp; chỉ ghi khi mở bảng |
@@ -150,7 +150,7 @@ Phản biện Opus chỉ đọc (20/12/2026, chỉ thấy tài liệu này, hai 
 | V4 | Xác nhận key cũ: ghim vắng lấy nhà từ storage giả được; ghim `{nha,url}` có thể bị chuyển sang URL mới | Ghim vắng: chỉ khi tiền tố khớp dương; ghim có `url`: chỉ bổ sung `goc`, không đổi `url` |
 | V5 | Nút «Lưu vào <nhà khác>» đi vòng qua điều kiện tắt, bản nháp vẫn gắn nhà cũ | Dựng lại `banNhap` theo nhà đích; có phép thử |
 | V6 | Sau cập nhật mọi key bị khóa không báo, cổng nói `key_hong` | Cổng trả `chua_xac_nhan_noi_nhan`; băng báo + nút xác nhận theo nhà |
-| V7 | `choKichHoat` chỉ trong bộ nhớ, đóng bảng giữa chừng là kẹt | Hạn 5 phút, hết hạn về «Chưa kiểm» |
+| V7 (LỊCH SỬ — đã thay bằng §10) | `choKichHoat` chỉ trong bộ nhớ, đóng bảng giữa chừng là kẹt | Hạn 5 phút, hết hạn về «Chưa kiểm» |
 | N1 | `doiDich`: chưa nói `dich_cam`/`kiemIp` xét URL nào; Cloudflare | URL thật trước, URL đổi chỉ so `dichThu`; xóa `cfg.baseUrl`; mẫu 32 hex |
 | N2 | `goiRa` chỉ so origin | Phiếu mang trọn URL; `docGhim` kiểm `goc` https, đúng dạng origin, nhà tự nhập `goc === origin(url)` |
 | N3 | Phép kiểm tĩnh «chỉ goi-ra.ts có chữ Authorization» trượt ngay; thiếu `http.request`, `tls`, `net`, `WebSocket`, `undici` | Kiểm câu gán header; danh sách cấm đủ; thu-chung.ts là tệp phụ phép thử |
@@ -190,19 +190,34 @@ Ba lượt liền (lần 2, 3, 4) cùng một loại lỗi: kết quả của m�
 **1. Cắt phạm vi: bỏ hẳn tự kiểm lại key Google.** Không còn mục chờ, mã lượt, kết quả lưu sẵn, vòng hỏi của bảng. Lần đầu
 key Google CHƯA từng xác thực trả 401: worker GIỮ key, không cho nghỉ, trả `cho_kich_hoat`; bảng nói «key mới có thể cần 1–2
 phút để kích hoạt: chờ rồi bấm «Thử key»; vẫn 401 thì key sai, xóa rồi tạo key mới». Worker chỉ nhớ DẤU GIỜ của 401 đầu
-(theo id và thế hệ): 401 lần sau khi đã quá 1 phút mới kết luận chắc sai. Lý do: người không chuyên vẫn tự thêm được key
-dùng được (key không bị xóa oan; một lần bấm sau 1–2 phút là xong; nếu không bấm thì lần dùng đầu qua cổng quyết như mọi
-key khác), còn toàn bộ trạng thái bất đồng bộ dễ sai biến mất.
+(theo id và thế hệ): 401 lần sau khi đã quá 1 phút mới kết luận chắc sai. *(Bộ đếm «401 đầu / sau 1 phút» này đã bỏ ở mục 3
+dưới đây.)*
+
+**3. Cắt phạm vi lần hai (xác nhận hẹp Codex lần 5 tại 3c9fb74; Thủy Còi theo anh Dũng, 20/12/2026).**
+
+- **Không tự xóa, không tự tắt key theo bất kỳ phản hồi nào.** 401/403 chỉ đổi nhãn khung key thành «Bị từ chối», kèm nút
+  «Xóa key» để anh tự bấm. Bảng «Kiểm và lưu» không gọi `key.xoa`; `key.xoa` chỉ có một dạng `{ id }` (nút của anh), không
+  còn `theHe`, `tuDong`, `chacSai`. Lý do: yêu cầu tự xóa theo 401 cũ từng xóa được key đã kiểm thành công (sau một lần
+  thử 200 hay sau tải lại plugin).
+- **Mọi 401 cùng một câu, không giữ trạng thái:** «Key bị từ chối. Nếu là key Google vừa tạo, đợi 1–2 phút rồi bấm «Thử
+  key»; nếu vẫn bị từ chối thì key sai hoặc đã bị thu hồi: bấm «Xóa key» rồi thêm key mới.» (`CAU_TU_CHOI`, panel.tsx). Bỏ
+  `cho_kich_hoat`, `lan401`, `KICH_HOAT_CHAM`, `KICH_HOAT_MS`. Key bị từ chối vẫn nghỉ ở cổng như trước (không phải tắt);
+  «Thử key» đạt thì hết nghỉ.
+- **Hàng đợi theo key:** mọi thay đổi trạng thái (tắt, bật, xóa) và mọi lần áp kết quả cho cùng một key chạy NỐI TIẾP
+  (`theoKey`); `apKetQua` xét phiên và thế hệ SAU khi đã vào hàng (nên một lệnh tắt đang ghi luôn xong trước khi kết quả
+  được xét). Lệnh đổi trạng thái đánh dấu `dangDoi` ngay lúc nhận; trong lúc đó cổng không chụp được phiên hợp lệ (không
+  gửi key), còn «Thử key» chờ ghi xong rồi mới chụp thế hệ (`chupPhien`) và gửi. Thế hệ tăng MỘT lần, trong hàng đợi,
+  trước khi ghi.
 
 **2. Một cơ chế chung cho mọi kết quả còn lại** (`worker-key.ts`):
 
 | | |
 |---|---|
-| Thế hệ | `theHe[id]` tăng ở MỌI thay đổi trạng thái của key: tắt, bật, xóa — cả TRƯỚC và SAU khi ghi kho (lần gửi chụp thế hệ hay phản hồi về trong lúc đang ghi đều không được áp). Phiên plugin: đối tượng `st` của lần kích hoạt (tắt/tải lại plugin = phiên mới; phiên cũ có `dangChay = false` và tín hiệu hủy). Key mới có id mới. |
+| Thế hệ | `theHe[id]` tăng ở MỌI thay đổi trạng thái của key: tắt, bật, xóa — một lần, TRONG hàng đợi của key, trước khi ghi kho (mục 3). Phiên plugin: đối tượng `st` của lần kích hoạt (tắt/tải lại plugin = phiên mới; phiên cũ có `dangChay = false` và tín hiệu hủy). Key mới có id mới. |
 | Chụp | Mọi lần gửi (Thử key, «Kiểm và lưu», lượt gọi của cổng) chụp `{ st, theHe }` LÚC BẮT ĐẦU (`phienGui(id)`). Cổng chụp lúc CHỌN ứng viên (cùng lúc xét `key.bat`), và ngay trước khi gửi từng ứng viên xét `phienConDung` (phiên còn chạy, thế hệ chưa đổi, key còn, đang bật, không chờ xóa): key bị tắt/xóa trong lúc chuỗi đang chạy thì không gửi. |
-| Điểm áp duy nhất | `apKetQua(id, phien, ap)`: ngay lúc áp xét phiên còn chạy (`the === phien.st`, `dangChay`, chưa hủy) và thế hệ chưa đổi, key còn và không chờ xóa; sai thì KHÔNG chạy `ap` (không ghi đã kiểm, không cho nghỉ, không đặt dấu 401) và trả `da_tat` / `luot_het`. Ghi `kiemDat`, cho nghỉ / hết nghỉ (`ghiThuKey`), dấu 401 đầu: CHỈ bên trong `ap` (cổng: cùng điều kiện qua `phienConDung`, thêm «đang bật» — xem dòng Cổng). |
+| Điểm áp duy nhất | `apKetQua(id, phien, ap)`: TRONG hàng đợi của key, xét phiên còn chạy (`the === phien.st`, `dangChay`, chưa hủy) và thế hệ chưa đổi, key còn và không chờ xóa; sai thì KHÔNG chạy `ap` (không ghi đã kiểm, không cho nghỉ) và trả `da_tat` / `luot_het`. Ghi `kiemDat`, cho nghỉ / hết nghỉ (`ghiThuKey`): CHỈ bên trong `ap` (cổng: cùng điều kiện qua `phienConDung`, thêm «đang bật» — xem dòng Cổng). |
 | Đọc thân | Đọc thân phản hồi bị hủy (tắt plugin, quá giờ) → dừng, không áp. |
 | Dùng chung lần gửi | «Thử key» trùng id dùng chung lần đang gửi CHỈ khi cùng phiên và cùng thế hệ. |
-| Không đường tắt | `key.ds` chỉ đọc «đã xác thực» từ kho (`kiemDat`), không suy hay ghi từ cờ `daDuoc` trong bộ nhớ của cổng. Bảng tự xin xóa key sau 401 chắc sai («Kiểm và lưu») gửi kèm `theHe` của lần thử; thế hệ đã đổi thì `key.xoa` trả `luot_het`, key còn. Cổng lọc trạng thái của key đã xóa khi lưu (`xuat`): lượt còn bay về sau không dựng lại mục đó. Bảng tự xin xóa mang cờ `tuDong`: thiếu hay sai kiểu `theHe` thì không xóa. |
-| Cổng | Phản hồi của nhà gây trạng thái RIÊNG của key (nghỉ vì bị từ chối 401/402/403 hay cấm model, «lỗi gần nhất», quên chuỗi lỗi khi gọi được) chỉ áp khi `phienConDung` còn đúng NGAY LÚC ÁP (phản biện Opus lần 5). Ngoài điểm áp, có chủ ý: hạn mức là sự thật phía nhà (429, 5xx, nghỉ theo nhóm/dự án, đếm 429, hạn mức đọc từ tiêu đề) — bỏ thì cổng dồn gọi vào nhà; và cờ `daDuoc` (cổng đã thấy một lượt hoàn tất hợp lệ), không hiện, không ai được suy «đã xác thực» từ nó (ca cố ý sai nn-63, nn-64). |
+| Không đường tắt | `key.ds` chỉ đọc «đã xác thực» từ kho (`kiemDat`), không suy hay ghi từ cờ `daDuoc` trong bộ nhớ của cổng. Không đường nào tự xóa / tự tắt key (mục 3). Cổng lọc trạng thái của key đã xóa khi lưu (`xuat`): lượt còn bay về sau không dựng lại mục đó. |
+| Cổng | Phản hồi của nhà gây trạng thái RIÊNG của key (nghỉ vì bị từ chối 401/402/403 hay cấm model, «lỗi gần nhất», quên chuỗi lỗi khi gọi được) chỉ áp khi `phienConDung` còn đúng NGAY LÚC ÁP (phản biện Opus lần 5); `phienConDung` cũng sai khi key đang đổi trạng thái (`dangDoi`). Ngoài điểm áp, có chủ ý: hạn mức là sự thật phía nhà (429, 5xx, nghỉ theo nhóm/dự án, đếm 429, hạn mức đọc từ tiêu đề) — bỏ thì cổng dồn gọi vào nhà; và cờ `daDuoc` (cổng đã thấy một lượt hoàn tất hợp lệ), không hiện, không ai được suy «đã xác thực» từ nó (ca cố ý sai nn-63, nn-64). |
 | Bảng | Nhãn «Thử key» theo lượt bấm của từng id: kết quả của lượt cũ về sau không ghi đè nhãn của lượt mới. |

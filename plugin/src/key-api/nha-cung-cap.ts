@@ -271,11 +271,6 @@ export function doiDichThu(baseThu: Readonly<Record<string, string>> = {}, gocTh
     return url
   }
 }
-/** Nhà mà key MỚI tạo có thể trả 401 trong 1–2 phút đầu (Google): 401 lần đầu thì GIỮ key và mời anh chờ rồi bấm «Thử key»;
- *  chỉ kết luận key sai khi 401 lại sau ≥ 1 phút (không tự kiểm lại: docs/PHUONG-AN-NOI-NHAN-KEY.md §10). */
-export const KICH_HOAT_CHAM: ReadonlySet<string> = new Set(['google'])
-/** Từ 401 đầu của key Google mới tới lúc 401 lại mới kết luận key sai (key mới có thể cần 1–2 phút để kích hoạt). */
-export const KICH_HOAT_MS = 60_000
 /** Số id tối đa trong MỘT lệnh xác nhận nơi nhận (worker từ chối quá số này; bảng chia lô đúng số này). */
 export const TOI_DA_ID_XAC_NHAN = 500
 export const canTaiKhoan = (id: IdNha) => !!nhaCua(id)?.baseUrl.includes(CHO_TAI_KHOAN)

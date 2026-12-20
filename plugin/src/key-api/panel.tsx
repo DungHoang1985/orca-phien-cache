@@ -128,6 +128,8 @@ function datChuoi(ten: string, dich: string[], nhom: string[] | null, ok: string
   return lenh(yeuCau('chuoi.dat', { ten, dich, nhomDuPhong: n }), ok)
 }
 
+/** Câu chung cho MỌI lần nhà từ chối key (401/403): bảng, «Thử key», khung key và «Kiểm và lưu» nói đúng câu này (§10). */
+export const CAU_TU_CHOI = 'Key bị từ chối. Nếu là key Google vừa tạo, đợi 1–2 phút rồi bấm «Thử key»; nếu vẫn bị từ chối thì key sai hoặc đã bị thu hồi: bấm «Xóa key» rồi thêm key mới.'
 /** Câu giải thích cho MỌI mã worker có thể trả bảng (phép kiểm tĩnh `mọi mã có câu giải thích` giữ luật: thêm mã
  *  mới mà quên câu ở đây thì trượt; Duet nợ 1, 18/12/2026: bảng từng chỉ hiện «Mã: xoa_loi»). */
 export const MA_CHU: Record<string, string> = {
@@ -152,7 +154,6 @@ export const MA_CHU: Record<string, string> = {
   xac_nhan_ghi_loi: 'Chưa xác nhận được key nào: kho bí mật của Orca lỗi khi ghi (thường là tạm thời). Bấm lại nút xác nhận sau ít phút; không cần xóa key.',
   xac_nhan_mot_phan: 'Đã xác nhận một phần: vài key chưa ghi được vào kho bí mật (lỗi tạm thời). Bấm lại nút xác nhận sau ít phút.',
   xac_nhan_bo_qua: 'Đã xác nhận một phần: vài key không xác nhận được (thông tin nơi nhận hỏng, key mang phần đầu của nhà khác, hay địa chỉ đã đổi). Các key đó vẫn bị khóa: xóa rồi lưu lại.',
-  cho_kich_hoat: 'Google trả 401: key mới tạo có thể cần 1–2 phút để kích hoạt. Chờ 1–2 phút rồi bấm «Thử key»; vẫn bị từ chối thì key sai: bấm «Xóa» rồi tạo key mới.',
   luot_het: 'Key vừa được tạm tắt, bật lại hay xóa trong lúc đang thử: kết quả lần thử đó bị bỏ. Cần thì bấm «Thử key» lại.',
   key_sk_tron: 'Key bắt đầu bằng «sk-» là dạng key của OpenAI, DeepSeek hay Alibaba, không phải của nhà đang chọn (Alibaba nhận dạng key này; key OpenAI, DeepSeek thì plugin chưa hỗ trợ).',
   key_dang_bien: 'Bạn đã dán cả tên biến (dạng TÊN_BIẾN=…). Chỉ dán phần key phía sau dấu =.',
@@ -167,7 +168,8 @@ export const MA_CHU: Record<string, string> = {
   loi_noi_bo: 'Lỗi nội bộ (đã ghi mã vào nhật ký plugin).',
   khong_co: 'Không còn mục này.',
   chep_loi: 'Chưa chép được vào clipboard: bôi đen chữ trong khung rồi bấm Ctrl+C.',
-  key_hong: 'Key bị từ chối (401/403): chép lại key ở trang của nhà cung cấp; key sai thì xóa rồi lưu key mới.',
+  // MỌI 401/403 cùng một câu (§10, cắt phạm vi lần 5): không còn «lần đầu của key Google», không tự xóa key.
+  key_hong: CAU_TU_CHOI,
   nha_429: 'Nhà cung cấp báo hết lượt tạm thời (mã 429).',
   vua_duoc: 'Key đang nghỉ nốt sau một lượt bị từ chối, nhưng lượt khác vừa gọi được: tự dùng lại khi hết nghỉ, không cần làm gì.',
   nha_402: 'Nhà cung cấp báo cần thanh toán (402).',
@@ -280,11 +282,10 @@ export function setup(ctx: PanelContext): void {
 }
 
 /** Câu kết quả «Kiểm và lưu» (DE-XUAT.md §4.1 bước 3): lời thường kèm cách xử lý; mã gốc để trong «Xem chi tiết».
- *  `them`: kết quả `key.them`; `thu`: kết quả `key.thu` (key đã lưu); `xoa`: kết quả xóa key bị nhà từ chối. */
+ *  `them`: kết quả `key.them`; `thu`: kết quả `key.thu` (key đã lưu). Key bị từ chối vẫn nằm trong kho: chỉ anh xóa. */
 export function cauKiemVaLuu(
   them: KetQua,
-  thu: { ok: boolean; ma?: string; chacSai?: boolean } | null,
-  xoa: { ok: boolean; ma?: string } | null,
+  thu: { ok: boolean; ma?: string } | null,
   tenNha: string
 ): { tone: Tone; chu: string; ma?: string; xong?: boolean; dungDuoc?: boolean } {
   if (!them.ok) return { tone: 'danger', chu: `Chưa lưu: ${chu(them.ma)} ${viecTiep(them.ma)}`, ma: them.ma }
@@ -293,32 +294,12 @@ export function cauKiemVaLuu(
   if (thu?.ok) return { tone: token ? 'warning' : 'success', chu: `Dùng được. Đã lưu vào kho bí mật mã hóa của Orca.${token}`, ma, xong: true, dungDuoc: true }
   if (thu?.ma === 'thu_chua_kiem_duoc')
     return { tone: 'warning', chu: `Đã lưu. Nhà này không cho thử key trước, nên chỉ biết key tốt hay không ở lần dùng đầu tiên.${token}`, ma, xong: true }
-  // Key Google mới trả 401 lần đầu: GIỮ key, KHÔNG ai tự kiểm lại (docs §10: cắt tự kiểm lại) — nói anh chờ rồi bấm thử.
-  if (thu?.ma === 'cho_kich_hoat')
-    return { tone: 'warning', chu: `Đã lưu. ${tenNha} trả 401: key mới tạo có thể cần 1–2 phút để kích hoạt. Chờ 1–2 phút rồi bấm «Thử key» ở khung của key; vẫn bị từ chối thì key sai: bấm «Xóa» rồi tạo key mới.${token}`, ma, xong: true }
   // Key đổi trạng thái (tắt, bật, xóa) trong lúc đang thử: kết quả lần thử bị bỏ (điểm áp duy nhất), giữ key.
   if (thu?.ma === 'luot_het')
     return { tone: 'warning', chu: `Đã lưu. Key vừa được tạm tắt, bật lại hay xóa trong lúc đang thử nên kết quả lần thử bị bỏ: cần thì bấm «Thử key».${token}`, ma, xong: true }
-  if (thu?.ma === 'key_hong' && !thu.chacSai)
-    // 403 hay 400 (Google): có thể key sai, có thể nhà chặn vùng hay tổ chức; key tốt mà xóa thì không lấy lại được (nhiều
-    // trang chỉ hiện key một lần), nên GIỮ key và nói rõ hai khả năng.
-    return {
-      tone: 'danger',
-      chu: `Đã lưu, nhưng ${tenNha} từ chối key này: có thể key sai, hoặc nhà chặn tài khoản hay vùng của bạn. Kiểm lại key trên trang của họ; key sai thì bấm «Xóa» ở khung của key này phía trên rồi thêm key mới.${token}`,
-      ma,
-      xong: true
-    }
-  if (thu?.ma === 'key_hong') {
-    // Nhà trả 401: key chắc chắn sai, vô dụng nên bỏ khỏi kho, câu nói «chưa lưu» như khi dán sai.
-    // Nhiều trang chỉ hiện key một lần: chỉ đường tạo key MỚI, không bảo chép lại key cũ (Muse soát chữ, 20/12/2026).
-    if (xoa?.ok)
-      return { tone: 'danger', chu: `Chưa lưu: ${tenNha} từ chối key này (chép thiếu, dán nhầm chữ khác, hoặc key đã bị xóa trên trang của họ). Bấm «Quay lại bước 2», tạo một key mới trên trang của họ, chép rồi dán vào đây.`, ma }
-    return {
-      tone: 'danger',
-      chu: `${tenNha} từ chối key này, và plugin chưa bỏ được key khỏi kho: ${chu(xoa?.ma ?? 'loi_noi_bo')} Key hỏng không được dùng; bấm «Xóa» ở khung của nó phía trên, rồi thêm key mới.`,
-      ma: [ma, xoa?.ma].filter(Boolean).join(', ')
-    }
-  }
+  // 401/403 (hay 400 của Google): GIỮ key (key tốt mà xóa thì không lấy lại được: nhiều trang chỉ hiện key một lần), nhãn
+  // «Bị từ chối» ở khung của key, cùng một câu cho mọi lần; chỉ anh bấm «Xóa key» (§10, cắt phạm vi lần 5).
+  if (thu?.ma === 'key_hong') return { tone: 'danger', chu: `Đã lưu, nhưng ${tenNha} từ chối key này. ${CAU_TU_CHOI} Nút «Xóa key» ở khung của key này phía trên.${token}`, ma, xong: true }
   if (thu?.ma === 'nha_402') return { tone: 'warning', chu: `Đã lưu, nhưng ${tenNha} báo cần nạp tiền mới dùng được key này. Nạp tiền trên trang của họ, rồi bấm «Thử key» ở khung của key này phía trên.${token}`, ma, xong: true }
   const sau = thu?.ma === 'thu_khong_ho_tro' ? 'Dùng thử một lượt qua OpenCode (thẻ «OpenCode») để biết key tốt hay không.' : 'Sau ít phút, bấm «Thử key» ở khung của key này phía trên để kiểm lại.'
   return { tone: 'warning', chu: `Đã lưu, nhưng chưa kiểm được: ${chu(thu?.ma ?? 'loi_noi_bo')} ${sau}${token}`, ma, xong: true }
@@ -331,7 +312,6 @@ export function viecTiep(ma: string | undefined): string {
   if (ma === 'key_khac_nha' || ma === 'key_sk_tron') return 'Ô «Key» đã được xóa. Bấm «Quay lại bước 2» rồi «Chọn nhà khác» để chọn đúng nhà của key, rồi dán lại.'
   return DA_XOA_O
 }
-export { KICH_HOAT_CHAM } from './nha-cung-cap'
 import { TOI_DA_ID_XAC_NHAN } from './nha-cung-cap'
 /** Lượt nhập: tăng mỗi khi anh rời bước nhập hay sửa ô key; kết quả của lượt cũ không được ghi lên biểu mẫu mới. */
 let luotNhap = 0
@@ -403,25 +383,22 @@ export async function kiemVaLuu(): Promise<void> {
     const kq = await yeuCau('key.them', { nha: nhap?.nha ?? read(nhaNhap), nhan: read(nhanNhap), khoa, duAn: read(duAnNhap) || undefined, taiKhoan: nha?.canTaiKhoan ? read(taiKhoanNhap).trim() : undefined, noiNhan: nhap?.goc, urlNhan: nhap?.url ?? undefined, xacNhanKey: xacNhan || undefined }).catch(
       (): KetQua => ({ ok: false, ma: 'loi_noi_bo' })
     )
-    let thu: { ok: boolean; ma?: string; chacSai?: boolean; theHe?: number } | null = null
-    let xoa: { ok: boolean; ma?: string } | null = null
+    let thu: { ok: boolean; ma?: string } | null = null
     if (kq.ok) {
       if (cungLuot()) {
         set(nhanNhap, '')
         set(taiKhoanNhap, '')
       }
-      const thuKey = () => (kq.id ? yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : Promise.resolve({ ok: false, ma: 'loi_noi_bo' }))
-      thu = await thuKey()
-      // Chỉ 401 CHẮC sai mới tự bỏ key; key Google mới 401 lần đầu (`cho_kich_hoat`) và kết quả bị bỏ (`luot_het`) thì giữ key.
-      if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id, theHe: thu.theHe, tuDong: true }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+      // Kiểm key vừa lưu; bị từ chối thì KHÔNG xóa gì (chỉ anh bấm «Xóa key»).
+      thu = kq.id ? await yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : { ok: false, ma: 'loi_noi_bo' }
     }
     // Chỉ hiện ngay dưới nút; lượt nhập đã đổi (anh quay lại, đổi nhà, dán key khác) thì không đè lên biểu mẫu mới.
-    const cau = cauKiemVaLuu(kq, thu, xoa, nha?.ten ?? 'Nhà cung cấp')
+    const cau = cauKiemVaLuu(kq, thu, nha?.ten ?? 'Nhà cung cấp')
     if (cungLuot()) {
       set(thongBao, null)
       set(ketQuaLuu, cau)
     } else {
-      // Anh đã sửa ô / rời bước trong lúc chờ: kết quả của key TRƯỚC vẫn phải tới tay (đã lưu? đã tự bỏ sau 401?), nhưng ở
+      // Anh đã sửa ô / rời bước trong lúc chờ: kết quả của key TRƯỚC vẫn phải tới tay (đã lưu? bị từ chối?), nhưng ở
       // thông báo đầu bảng, không đè lên biểu mẫu mới (phản biện phương án, NHẸ).
       set(thongBao, { tone: cau.tone, chu: `Key bạn bấm «Kiểm và lưu» trước đó: ${cau.chu}` })
     }
@@ -504,9 +481,10 @@ export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; th
     return {
       nhom: 'do',
       tone: 'danger',
-      chu: 'Key không dùng được',
+      // Nhãn «Bị từ chối» + nút «Xóa key» để anh tự bấm; plugin không tự xóa / tự tắt key (§10, cắt phạm vi lần 5).
+      chu: 'Bị từ chối',
       // Mặt chính chỉ «vì sao + làm gì» (ảnh thật 360 px: đoạn đỏ 7 dòng); phần còn lại vào «Xem chi tiết».
-      them: `Nhà cung cấp từ chối key này (key sai, đã bị xóa hoặc chép thiếu). Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Key sai thì chờ không tự khỏi: chép lại key ở trang nhà cung cấp, xóa key này rồi lưu key mới.`,
+      them: `${CAU_TU_CHOI} Cổng tạm không dùng key này tới ${gioDungLai(d.nghiDen)}.`,
       chiTiet: `Đã sửa ở phía nhà cung cấp thì ${daSua}. ${LAU_HON}`
     }
   }
@@ -773,8 +751,8 @@ export async function thuKey(id: string): Promise<void> {
   set(thuKq, { ...read(thuKq), [id]: { ok: false, chu: 'đang thử…', dang: true } })
   const kq: KetQua = await yeuCau('key.thu', { id }).catch((): KetQua => ({ ok: false, ma: 'loi_noi_bo' }))
   if (luotThu.get(id) !== luot) return
-  // «Chưa kiểm được» (nhà không có điểm kiểm cần xác thực), «chưa kích hoạt» và «kết quả bị bỏ» KHÔNG phải ĐẠT, cũng không phải LỖI.
-  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' || kq.ma === 'luot_het' || kq.ma === 'cho_kich_hoat' } })
+  // «Chưa kiểm được» (nhà không có điểm kiểm cần xác thực) và «kết quả bị bỏ» KHÔNG phải ĐẠT, cũng không phải LỖI.
+  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' || kq.ma === 'luot_het' } })
   // «Thử key» có thể cho key nghỉ hay hết nghỉ: vẽ lại bảng.
   await tai()
 }
@@ -848,33 +826,37 @@ function DongNha({ n }: { n: NhaBang }) {
 
 /** Câu báo sau «Xác nhận: gửi … key»: đúng số đã xác nhận, số chưa ghi được (bấm lại) và số không xác nhận được (lưu lại
  *  key) — xác nhận hẹp Codex lần 2 PR #17, VỪA: không ghi được key nào từng báo «một phần» và khuyên xóa key. */
-export function cauXacNhan(kq: KetQua, n: { ten: string; host: string }): { tone: Tone; chu: string } {
+export function cauXacNhan(kq: KetQua & { maLo?: string; chuaChay?: number }, n: { ten: string; host: string }): { tone: Tone; chu: string } {
   const so = kq.so ?? 0
   const loiGhi = kq.loiGhi ?? 0
   const boQua = kq.boQua ?? 0
+  const chuaChay = kq.chuaChay ?? 0
   if (!kq.ok && kq.ma !== 'xac_nhan_ghi_loi') return { tone: 'danger', chu: chu(kq.ma) }
   const phan: string[] = []
   if (so) phan.push(`Đã xác nhận ${so} key ${n.ten}: chỉ gửi tới ${n.host}.`)
   if (loiGhi) phan.push(`${loiGhi} key chưa ghi được vào kho bí mật của Orca (lỗi thường tạm thời): vẫn bị khóa, bấm lại nút xác nhận sau ít phút, không cần xóa key.`)
   if (boQua) phan.push(`${boQua} key không xác nhận được (thông tin nơi nhận hỏng, phần đầu key của nhà khác hay địa chỉ đã đổi): vẫn bị khóa, xóa key đó rồi lưu lại.`)
+  // Một lô bị từ chối giữa chừng (vd. địa chỉ nhận vừa đổi): nói ĐÚNG nguyên nhân và số key chưa chạy, không quy thành lỗi
+  // ghi kho (xác nhận hẹp Codex lần 5, NHẸ).
+  if (chuaChay) phan.push(`${chuaChay} key chưa được xác nhận vì bảng dừng giữa chừng: ${chu(kq.maLo)}`)
   if (!phan.length) phan.push('Không còn key nào của nhà này cần xác nhận.')
-  return { tone: so && !loiGhi && !boQua ? 'success' : so ? 'warning' : 'danger', chu: phan.join(' ') }
+  return { tone: so && !loiGhi && !boQua && !chuaChay ? 'success' : so ? 'warning' : 'danger', chu: phan.join(' ') }
 }
 /** `ids`: ĐÚNG các key nút đang nêu (anh đã thấy); worker chỉ ghi cho các id này và tự xét lại từng key (xác nhận hẹp lần 3, NẶNG). */
 export async function xacNhanTheoNha(n: NhaBang, ids: string[]): Promise<void> {
-  // Chia lô theo đúng giới hạn của worker (`TOI_DA_ID_XAC_NHAN`), cộng số của mọi lô; lô lỗi thì dừng và báo lỗi đó.
-  let tong: KetQua = { ok: true, so: 0, boQua: 0, loiGhi: 0 }
+  // Chia lô theo đúng giới hạn của worker (`TOI_DA_ID_XAC_NHAN`), cộng số của mọi lô. Lô bị từ chối (không phải lỗi ghi):
+  // DỪNG, giữ mã thật của lô đó và số key chưa chạy riêng với số lỗi ghi (xác nhận hẹp Codex lần 5, NHẸ).
+  let tong: KetQua & { maLo?: string; chuaChay?: number } = { ok: true, so: 0, boQua: 0, loiGhi: 0 }
   for (let i = 0; i < ids.length; i += TOI_DA_ID_XAC_NHAN) {
     const lo = ids.slice(i, i + TOI_DA_ID_XAC_NHAN)
     const kq = await yeuCau('key.xacNhanNoiNhan', { nha: n.id, noiNhan: n.goc ?? '', urlNhan: n.tuNhap ? (n.baseUrl ?? undefined) : undefined, ids: lo }).catch((): KetQua => ({ ok: false, ma: 'loi_noi_bo' }))
-    const daGhiLoi = !kq.ok && kq.ma === 'xac_nhan_ghi_loi'
-    if (!kq.ok && !daGhiLoi) {
-      tong = (tong.so ?? 0) > 0 ? { ...tong, ok: true, ma: 'xac_nhan_mot_phan', loiGhi: (tong.loiGhi ?? 0) + ids.length - i } : kq
+    if (!kq.ok && kq.ma !== 'xac_nhan_ghi_loi') {
+      tong = (tong.so ?? 0) + (tong.boQua ?? 0) + (tong.loiGhi ?? 0) > 0 ? { ...tong, maLo: kq.ma ?? 'loi_noi_bo', chuaChay: ids.length - i } : kq
       break
     }
     tong = { ok: true, so: (tong.so ?? 0) + (kq.so ?? 0), boQua: (tong.boQua ?? 0) + (kq.boQua ?? 0), loiGhi: (tong.loiGhi ?? 0) + (kq.loiGhi ?? 0) }
   }
-  if (tong.ok && !tong.so && tong.loiGhi) tong = { ...tong, ok: false, ma: 'xac_nhan_ghi_loi' }
+  if (tong.ok && !tong.so && !tong.boQua && !tong.chuaChay && tong.loiGhi) tong = { ...tong, ok: false, ma: 'xac_nhan_ghi_loi' }
   set(thongBao, cauXacNhan(tong, n))
   await tai()
 }
@@ -1253,7 +1235,7 @@ function TabKey() {
             </Row>
           ) : (
             <Button size="sm" tone="danger" variant="ghost" onPress={() => set(xoaChoAtom, d.id)}>
-              Xóa
+              Xóa key
             </Button>
           )}
         </Row>
