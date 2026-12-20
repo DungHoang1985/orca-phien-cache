@@ -11,9 +11,7 @@ import { congHienTai, kichHoatKeyApi, tatKeyApi, type TuyChonKeyApi } from './wo
 
 const KP = { panel: 'key-api' }
 let panel: TestPanel | undefined
-const choGoc = panelModule.choKichHoat.cho
 afterEach(async () => {
-  panelModule.choKichHoat.cho = choGoc
   panel?.unmount()
   panel = undefined
   await tatKeyApi()
@@ -317,299 +315,151 @@ async function coHan<T>(p: Promise<T>, viec: string, ms = 15_000): Promise<T> {
   return Promise.race([p, new Promise<T>((_, loi) => (hen = setTimeout(() => loi(new Error(`quá ${ms} ms: ${viec}`)), ms)))]).finally(() => clearTimeout(hen))
 }
 
-test('VỪA: đang chờ kiểm lại (Google 401 lần đầu) mà gõ key mới → câu chờ cũ mất ngay; xong lượt cũ thì không còn câu chờ, kết quả lượt cũ báo ở đầu bảng', async () => {
-  let lan = 0
-  const G = await mayGia((_q, r) => traJson(r, lan++ === 0 ? 401 : 200, { data: [] }))
-  let tha!: () => void
-  let vao!: () => void
-  const daVao = new Promise<void>((r) => (vao = r))
-  // Bảng đợi phía mình (không giữ yêu cầu nào) tới lúc worker kiểm lại: phép thử giữ chỗ đợi đó.
-  panelModule.choKichHoat.cho = () => new Promise<void>((r) => ((tha = r), vao()))
-  const { p } = await dungBang({ baseThu: { google: G.url }, dichThem: [G.url], kichHoatMs: 0 })
-  await denBuocDan(p, 'Google AI Studio (Gemini)')
-  await p.type({ label: 'Key' }, 'AIza' + keyGia())
-  const bam = p.press({ type: 'Button', text: 'Kiểm và lưu' })
-  await coHan(daVao, 'bảng không tới bước chờ kích hoạt')
-  await p.settled()
-  assert.ok(chuCua(p).includes('Đang chờ rồi kiểm lại'), 'không thấy câu chờ của lượt đang chạy')
-  await p.type({ label: 'Key' }, 'x'.repeat(20))
-  assert.equal(chuCua(p).includes('Đang chờ rồi kiểm lại'), false, 'sửa ô khi đang lưu vẫn còn câu chờ của lượt cũ')
-  assert.ok(chuCua(p).includes('Đang lưu và kiểm key trước đó'), 'không có dòng «đang xử lý» riêng')
-  tha()
-  await coHan(bam, 'lượt lưu không xong')
-  await p.settled()
-  const s = chuCua(p)
-  assert.equal(s.includes('Đang chờ rồi kiểm lại'), false, 'câu chờ của lượt cũ còn sau khi xong')
-  assert.equal(s.includes('Đang lưu và kiểm'), false)
-  assert.ok(s.includes('Key bạn bấm «Kiểm và lưu» trước đó:'), 'kết quả lượt cũ bị mất')
-})
+// ——— Kết quả gửi bất đồng bộ: MỘT điểm áp theo thế hệ (docs/PHUONG-AN-NOI-NHAN-KEY.md §10; xác nhận hẹp Codex lần 4) ———
 
-// ——— VỪA: chờ kích hoạt Google ———
-
-/** Máy giả Google: `/models` theo kịch bản từng lượt (`giu`: giữ phản hồi tới khi phép thử thả), `/chat` trả 200. */
-async function mayGoogle(kich: (lan: number) => 'ok' | '401' | '503' | 'ngat' | 'giu') {
+/** Máy giả điều khiển được: `/models` (và `/chat/completions`) theo kịch bản từng lượt. `giuTieuDe`: không trả gì tới khi thả;
+ *  `giuThan`: gửi tiêu đề + một phần thân rồi giữ, thả thì kết thúc thân. `soModels`: số lần gọi `/models`. */
+type Kich = 'ok' | '401' | '503' | { giu: 'tieuDe' | 'than'; st: number }
+async function mayDieuKhien(kich: (lan: number) => Kich) {
   let lan = 0
-  const giu: { tha: ((st: number) => void) | null; vao: Promise<void> } = { tha: null, vao: Promise.resolve() }
-  let bao!: () => void
-  giu.vao = new Promise<void>((r) => (bao = r))
+  const giu: { tha: (() => void) | null; vao: Promise<void>; bao: () => void } = { tha: null, vao: Promise.resolve(), bao: () => {} }
+  const moiVao = () => (giu.vao = new Promise<void>((r) => (giu.bao = r)))
+  moiVao()
   const M = await mayGia((q, r) => {
-    if (!q.url?.endsWith('/models')) return traJson(r, 200, choiceOk())
     const k = kich(lan++)
-    if (k === 'ngat') return void q.socket.destroy()
-    if (k === 'giu') return void ((giu.tha = (st) => traJson(r, st, { data: [] })), bao())
+    if (typeof k === 'object') {
+      if (k.giu === 'tieuDe') giu.tha = () => traJson(r, k.st, q.url?.endsWith('/models') ? { data: [] } : choiceOk())
+      else {
+        r.writeHead(k.st, { 'content-type': 'application/json' })
+        r.write('{"data":')
+        giu.tha = () => r.end('[]}')
+      }
+      return void giu.bao()
+    }
+    if (!q.url?.endsWith('/models')) return traJson(r, 200, choiceOk())
     traJson(r, k === 'ok' ? 200 : k === '503' ? 503 : 401, { data: [] })
   })
-  return Object.assign(M, { giu, soModels: () => M.nhan.filter((n) => n.url.endsWith('/models')).length })
+  return Object.assign(M, { giu, moiVao, soModels: () => M.nhan.filter((n) => n.url.endsWith('/models')).length })
 }
 const GOC_GOOGLE = 'https://generativelanguage.googleapis.com'
 const themGoogle = (rq: (t: string, i?: unknown) => Promise<any>) => rq('key.them', { nha: 'google', nhan: '', khoa: 'AIza' + keyGia(), noiNhan: GOC_GOOGLE })
+const themGroq = (rq: (t: string, i?: unknown) => Promise<any>) => rq('key.them', { nha: 'groq', nhan: '', khoa: 'gsk_' + keyGia(), noiNhan: 'https://api.groq.com' })
 const ngu = (ms: number) => new Promise((r) => setTimeout(r, ms))
-const tcG = (G: { url: string }, them: TuyChonKeyApi = {}): TuyChonKeyApi => ({ baseThu: { google: G.url }, dichThem: [G.url], kichHoatMs: 0, ...them })
 
-// Mô hình (docs/PHUONG-AN-NOI-NHAN-KEY.md §10): KHÔNG hẹn giờ phía worker; lượt kiểm lại có MÃ LƯỢT, chỉ chạy khi có người hỏi
-// sau phút chờ; mọi lối ra xóa mục; kết quả chỉ áp khi lượt còn hiện hành.
-
-test('VỪA: key Google mới 401 lần đầu → «Chờ kích hoạt» (không «Key không dùng được», cổng không dùng key); hỏi theo mã lượt sau phút chờ, 200 → đạt', async () => {
-  const G = await mayGoogle((l) => (l === 0 ? '401' : 'ok'))
-  const host = hostMoi()
-  const { rq } = await dungWorker(host, tcG(G, { kichHoatMs: 400 }))
-  const { id } = await themGoogle(rq)
-  const r1 = await rq('key.thu', { id })
-  assert.equal(r1.ma, 'cho_kich_hoat')
-  assert.equal(r1.conMs, 400)
-  assert.equal(typeof r1.luotCho, 'number')
-  const d = (await rq('key.ds')).keys[0]
-  assert.equal(d.choKichHoat, true)
-  assert.equal(d.nghiDen, null, '401 lần đầu của key Google mới bị coi là key hỏng')
-  assert.equal(panelModule.mauKey(d).chu, 'Chờ kích hoạt')
-  await rq('model.dat', { dich: 'google/m', bat: true })
-  assert.notEqual((await goiQuaCong(rq, host, 'google/m')).status, 200)
-  assert.equal(G.nhan.filter((n) => !n.url.endsWith('/models')).length, 0, 'cổng dùng key đang chờ kích hoạt')
-  // Không có gì tự chạy: chờ quá phút chờ mà không ai hỏi thì không gửi.
-  await ngu(500)
-  assert.equal(G.soModels(), 1, 'worker tự gửi lại khi không ai hỏi')
-  assert.deepEqual(await coHan(rq('key.thu', { id, luotCho: r1.luotCho }), 'kết quả lượt kiểm lại'), { ok: true })
-  assert.equal(G.soModels(), 2)
-  assert.equal((await rq('key.ds')).keys[0].choKichHoat, false)
-})
-
-test('VỪA (xác nhận hẹp lần 2): trong phút chờ bấm «Thử key» liền, kể cả khi lượt kiểm lại đang chờ phản hồi → KHÔNG gửi thêm, không kết luận hỏng; chỉ lượt kiểm lại quyết', async () => {
-  const G = await mayGoogle((l) => (l === 0 ? '401' : 'giu'))
-  const { rq } = await dungWorker(hostMoi(), tcG(G, { kichHoatMs: 1_500 }))
-  const { id } = await themGoogle(rq)
-  const r1 = await rq('key.thu', { id })
-  for (let i = 0; i < 3; i++) assert.equal((await coHan(rq('key.thu', { id }), '«Thử key» trong phút chờ', 5_000)).ma, 'cho_kich_hoat')
-  assert.equal((await rq('key.thu', { id, luotCho: r1.luotCho })).ma, 'cho_kich_hoat', 'hỏi theo mã lượt trước phút chờ vẫn gửi')
-  assert.equal(G.soModels(), 1, '«Thử key» trong phút chờ vẫn gửi key đi')
-  await ngu(1_600)
-  // Sau phút chờ: lần bấm tay CHÍNH LÀ lượt kiểm lại (đang bị giữ); bảng hỏi theo mã lượt dùng chung, không gửi thêm.
-  const pBam = rq('key.thu', { id })
-  await coHan(G.giu.vao, 'không có lượt kiểm lại')
-  const pBang = rq('key.thu', { id, luotCho: r1.luotCho })
-  await ngu(50)
-  assert.equal(G.soModels(), 2)
-  assert.equal((await rq('key.ds')).keys[0].choKichHoat, true, 'khóa chờ bị bỏ khi lượt kiểm lại còn chờ phản hồi')
-  G.giu.tha!(401)
-  const [a, b] = await coHan(Promise.all([pBam, pBang]), 'kết quả lượt kiểm lại')
-  assert.deepEqual(a, { ok: false, ma: 'key_hong', chacSai: true })
-  assert.deepEqual(b, { ok: false, ma: 'key_hong', chacSai: true })
-  assert.equal(G.soModels(), 2)
-})
-
-test('VỪA (xác nhận hẹp lần 2): lưu gặp 503, sau đó bấm tay «Thử key» gặp 401 → chờ kích hoạt; hỏi theo mã lượt sau phút chờ thì kiểm lại và ghi kết quả', async () => {
-  const G = await mayGoogle((l) => (l === 0 ? '503' : l === 1 ? '401' : 'ok'))
-  const { rq } = await dungWorker(hostMoi(), tcG(G))
-  const { id } = await themGoogle(rq)
-  assert.equal((await rq('key.thu', { id })).ma, 'nha_5xx')
-  const r = await rq('key.thu', { id })
-  assert.equal(r.ma, 'cho_kich_hoat')
-  assert.deepEqual(await coHan(rq('key.thu', { id, luotCho: r.luotCho }), 'kết quả lượt kiểm lại'), { ok: true })
-  const d = (await rq('key.ds')).keys[0]
-  assert.equal(d.daKiem, true)
-  assert.equal(d.choKichHoat, false)
-  assert.equal(G.soModels(), 3)
-})
-
-test('VỪA (xác nhận hẹp lần 3): lượt kiểm lại đã có kết quả (do bấm tay) → bảng hỏi theo mã lượt nhận đúng kết quả đó (200 và 401), không gửi thêm; hỏi lại thì «lượt hết»', async () => {
-  for (const lan2 of ['ok', '401'] as const) {
-    const G = await mayGoogle((l) => (l === 0 ? '401' : lan2))
-    const { rq } = await dungWorker(hostMoi(), tcG(G))
+test('VỪA (xác nhận hẹp lần 4, cắt phạm vi): key Google mới 401 lần đầu → GIỮ key, «chưa kích hoạt», không cho nghỉ, không ai tự gửi lại; 401 lại trong 1 phút vẫn chờ; sau ≥ 1 phút 401 → hỏng chắc; 200 → đạt', async () => {
+  for (const sau of ['401', 'ok'] as const) {
+    const G = await mayDieuKhien((l) => (l <= 1 ? '401' : sau))
+    let t = Date.now()
+    const { rq } = await dungWorker(hostMoi(), { baseThu: { google: G.url }, dichThem: [G.url], now: () => t })
     const { id } = await themGoogle(rq)
-    const r = await rq('key.thu', { id })
-    const ketQua = lan2 === 'ok' ? { ok: true } : { ok: false, ma: 'key_hong', chacSai: true }
-    // Bấm tay sau phút chờ: chính là lượt kiểm lại.
-    assert.deepEqual(await rq('key.thu', { id }), ketQua, lan2)
-    assert.equal((await rq('key.ds')).keys[0].choKichHoat, false)
-    assert.deepEqual(await coHan(rq('key.thu', { id, luotCho: r.luotCho }), 'kết quả đã giữ'), ketQua, `${lan2}: bảng không nhận kết quả của lượt kiểm lại`)
-    assert.equal(G.soModels(), 2, `${lan2}: bảng hỏi muộn làm worker gửi thêm`)
-    assert.deepEqual(await rq('key.thu', { id, luotCho: r.luotCho }), { ok: false, ma: 'luot_het' })
-    assert.equal(G.soModels(), 2)
+    assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'cho_kich_hoat' })
+    const d = (await rq('key.ds')).keys[0]
+    assert.equal(d.nghiDen, null, '401 lần đầu của key Google mới bị cho nghỉ như key hỏng')
+    assert.equal(d.maLoi, null)
+    await ngu(200)
+    assert.equal(G.soModels(), 1, 'worker tự gửi lại')
+    t += 30_000
+    assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'cho_kich_hoat' }, '401 lại trong 1 phút bị kết luận hỏng')
+    t += 31_000
+    assert.deepEqual(await rq('key.thu', { id }), sau === 'ok' ? { ok: true } : { ok: false, ma: 'key_hong', chacSai: true }, sau)
+    assert.equal(G.soModels(), 3)
     await tatKeyApi()
   }
 })
 
-test('VỪA (xác nhận hẹp lần 3): bấm thử tay XEN giữa lúc lượt kiểm lại có kết quả và lúc bảng lấy → kết quả mới thay; bảng nhận «lượt hết», KHÔNG áp kết quả cũ (không xóa key đã đạt)', async () => {
-  for (const lan2 of ['ok', '401'] as const) {
-    const G = await mayGoogle((l) => (l === 0 ? '401' : l === 1 ? lan2 : 'ok'))
-    const { rq } = await dungWorker(hostMoi(), tcG(G))
-    const { id } = await themGoogle(rq)
-    const r = await rq('key.thu', { id })
-    await rq('key.thu', { id }) // lượt kiểm lại (do bấm tay)
-    assert.deepEqual(await rq('key.thu', { id }), { ok: true }) // bấm thử lần nữa: lần gửi thường, đạt
-    assert.equal(G.soModels(), 3)
-    assert.deepEqual(await rq('key.thu', { id, luotCho: r.luotCho }), { ok: false, ma: 'luot_het' }, `${lan2}: bảng nhận kết quả cũ`)
+/** Lối ra trạng thái xảy ra trong lúc một lần gửi đang chạy. */
+const LOI_RA = ['tat', 'tatBat', 'xoa', 'plugin'] as const
+async function gayLoiRa(loai: (typeof LOI_RA)[number], rq: (t: string, i?: unknown) => Promise<any>, id: string) {
+  if (loai === 'tat') await rq('key.bat', { id, bat: false })
+  if (loai === 'tatBat') {
+    await rq('key.bat', { id, bat: false })
+    await rq('key.bat', { id, bat: true })
+  }
+  if (loai === 'xoa') await rq('key.xoa', { id })
+  if (loai === 'plugin') await tatKeyApi()
+}
+
+test('VỪA (xác nhận hẹp lần 4): liệt kê xen kẽ — mỗi lối ra (tắt, tắt→bật, xóa, tắt plugin) × mỗi thời điểm (chờ tiêu đề, đang đọc thân) × 200/401: kết quả cũ KHÔNG được áp', async () => {
+  for (const loai of LOI_RA)
+    for (const luc of ['tieuDe', 'than'] as const)
+      for (const st of [200, 401]) {
+        const ten = `${loai}/${luc}/${st}`
+        const G = await mayDieuKhien((l) => (l === 0 ? { giu: luc, st } : 'ok'))
+        const host = hostMoi()
+        const tc = { baseThu: { groq: G.url }, dichThem: [G.url] }
+        const { rq } = await dungWorker(host, tc)
+        const { id } = await themGroq(rq)
+        const p = rq('key.thu', { id })
+        await coHan(G.giu.vao, `${ten}: lần gửi không tới máy giả`)
+        await gayLoiRa(loai, rq, id)
+        G.giu.tha!()
+        const kq = await coHan(p, `${ten}: lần gửi không xong`)
+        assert.ok(kq.ma === 'luot_het' || kq.ma === 'da_tat', `${ten}: kết quả cũ được trả như kết quả thật (${JSON.stringify(kq)})`)
+        // Không có gì được áp: chưa xác thực, không nghỉ, không lỗi.
+        const rq2 = loai === 'plugin' ? (await dungWorker(host, tc)).rq : rq
+        const d = (await rq2('key.ds')).keys.find((x: any) => x.id === id)
+        if (loai !== 'xoa') {
+          assert.equal(d.daKiem, false, `${ten}: kết quả cũ đánh dấu đã kiểm`)
+          assert.equal(d.nghiDen, null, `${ten}: kết quả cũ cho key nghỉ`)
+          assert.equal(d.maLoi, null, `${ten}: kết quả cũ ghi lỗi`)
+        } else assert.equal(d, undefined)
+        await tatKeyApi()
+        await donDep()
+      }
+})
+
+test('VỪA (xác nhận hẹp lần 4): tắt → bật → bấm thử TRƯỚC khi phản hồi cũ về → lần thử mới gửi riêng, không dùng chung lần cũ; phản hồi cũ (200 hay 401) không được áp', async () => {
+  for (const st of [200, 401]) {
+    const G = await mayDieuKhien((l) => (l === 0 ? { giu: 'tieuDe', st } : 'ok'))
+    const { rq } = await dungWorker(hostMoi(), { baseThu: { groq: G.url }, dichThem: [G.url] })
+    const { id } = await themGroq(rq)
+    const pCu = rq('key.thu', { id })
+    await coHan(G.giu.vao, 'lần gửi đầu không tới máy giả')
+    await rq('key.bat', { id, bat: false })
+    await rq('key.bat', { id, bat: true })
+    const pMoi = rq('key.thu', { id })
+    assert.deepEqual(await coHan(pMoi, 'lần thử mới'), { ok: true }, `${st}: lần thử mới dùng chung lần gửi trước khi tắt`)
+    assert.equal(G.soModels(), 2)
+    G.giu.tha!()
+    assert.deepEqual(await coHan(pCu, 'lần thử cũ'), { ok: false, ma: 'luot_het' })
     const d = (await rq('key.ds')).keys[0]
     assert.equal(d.daKiem, true)
-    assert.equal(G.soModels(), 3)
+    assert.equal(d.nghiDen, null, `${st}: phản hồi cũ cho key nghỉ sau khi lần mới đã đạt`)
     await tatKeyApi()
   }
 })
 
-test('VỪA (phản biện Opus): hai «Thử key» đồng thời khi phản hồi 401 đầu còn chưa về → chỉ MỘT lần gửi; một lượt kiểm lại', async () => {
-  const G = await mayGoogle((l) => (l === 0 ? 'giu' : 'ok'))
-  const { rq } = await dungWorker(hostMoi(), tcG(G))
-  const { id } = await themGoogle(rq)
+test('VỪA (phản biện Opus): hai «Thử key» đồng thời cùng phiên, cùng thế hệ → chỉ MỘT lần gửi, cả hai nhận cùng kết quả', async () => {
+  const G = await mayDieuKhien(() => ({ giu: 'tieuDe', st: 200 }))
+  const { rq } = await dungWorker(hostMoi(), { baseThu: { groq: G.url }, dichThem: [G.url] })
+  const { id } = await themGroq(rq)
   const p1 = rq('key.thu', { id })
   const p2 = rq('key.thu', { id })
-  await coHan(G.giu.vao, 'lần gửi đầu không tới máy giả')
+  await coHan(G.giu.vao, 'lần gửi không tới máy giả')
   await ngu(100)
   assert.equal(G.soModels(), 1, 'hai lời gọi đồng thời đều gửi key')
-  G.giu.tha!(401)
-  const [r1, r2] = await coHan(Promise.all([p1, p2]), 'hai lời gọi không xong')
-  assert.equal(r1.ma, 'cho_kich_hoat')
-  assert.equal(r2.luotCho, r1.luotCho)
-  assert.deepEqual(await coHan(rq('key.thu', { id, luotCho: r1.luotCho }), 'kết quả lượt kiểm lại'), { ok: true })
-  assert.equal(G.soModels(), 2, 'kiểm lại nhiều hơn một lần')
-})
-
-test('VỪA: kiểm lại lỗi mạng → bỏ trạng thái chờ, «Chưa kiểm»; 401 sau đó mở lượt MỚI (mã khác), lượt cũ «hết», lượt mới 401 → key hỏng chắc chắn', async () => {
-  const G = await mayGoogle((l) => (l === 0 ? '401' : l === 1 ? 'ngat' : '401'))
-  const { rq } = await dungWorker(hostMoi(), tcG(G))
-  const { id } = await themGoogle(rq)
-  const r1 = await rq('key.thu', { id })
-  assert.equal((await coHan(rq('key.thu', { id, luotCho: r1.luotCho }), 'kết quả lượt kiểm lại')).ma, 'khong_ket_noi')
-  const d = (await rq('key.ds')).keys[0]
-  assert.equal(d.choKichHoat, false)
-  assert.equal(panelModule.mauKey(d).chu, 'Chưa kiểm')
-  const r2 = await rq('key.thu', { id })
-  assert.equal(r2.ma, 'cho_kich_hoat')
-  assert.notEqual(r2.luotCho, r1.luotCho)
-  assert.deepEqual(await rq('key.thu', { id, luotCho: r1.luotCho }), { ok: false, ma: 'luot_het' })
-  assert.deepEqual(await coHan(rq('key.thu', { id, luotCho: r2.luotCho }), 'kết quả lượt kiểm lại'), { ok: false, ma: 'key_hong', chacSai: true })
-})
-
-test('VỪA (xác nhận hẹp lần 3): «Tạm tắt» hay xóa key trong phút chờ → không bao giờ gửi lại, không đánh dấu đã kiểm; bật lại không làm sống lượt cũ', async () => {
-  const G = await mayGoogle((l) => (l <= 1 ? '401' : 'ok'))
-  const { rq } = await dungWorker(hostMoi(), tcG(G))
-  const { id } = await themGoogle(rq)
-  const r = await rq('key.thu', { id })
-  assert.deepEqual(await rq('key.bat', { id, bat: false }), { ok: true })
-  await ngu(100)
-  assert.deepEqual(await rq('key.thu', { id, luotCho: r.luotCho }), { ok: false, ma: 'luot_het' })
-  assert.deepEqual(await rq('key.bat', { id, bat: true }), { ok: true })
-  assert.deepEqual(await rq('key.thu', { id, luotCho: r.luotCho }), { ok: false, ma: 'luot_het' }, 'bật lại làm sống lượt cũ')
-  assert.equal(G.soModels(), 1, 'key đã tắt vẫn bị gửi lại')
-  assert.equal((await rq('key.ds')).keys[0].daKiem, false)
-  // Xóa key trong phút chờ: cũng không gửi.
-  const { id: id2 } = await themGoogle(rq)
-  const r2 = await rq('key.thu', { id: id2 })
-  assert.equal(r2.ma, 'cho_kich_hoat')
-  await rq('key.xoa', { id: id2 })
-  assert.deepEqual(await rq('key.thu', { id: id2, luotCho: r2.luotCho }), { ok: false, ma: 'luot_het' })
-  assert.equal(G.soModels(), 2)
-})
-
-test('VỪA (xác nhận hẹp lần 3): tắt key khi lượt kiểm lại đang chờ phản hồi → phản hồi về sau KHÔNG được áp (không đánh dấu đã kiểm)', async () => {
-  const G = await mayGoogle((l) => (l === 0 ? '401' : 'giu'))
-  const { rq } = await dungWorker(hostMoi(), tcG(G))
-  const { id } = await themGoogle(rq)
-  const r = await rq('key.thu', { id })
-  const p = rq('key.thu', { id, luotCho: r.luotCho })
-  await coHan(G.giu.vao, 'không có lượt kiểm lại')
-  await rq('key.bat', { id, bat: false })
-  G.giu.tha!(200)
-  assert.deepEqual(await coHan(p, 'kết quả lượt kiểm lại'), { ok: false, ma: 'luot_het' })
-  assert.equal((await rq('key.ds')).keys[0].daKiem, false, 'phản hồi của lượt đã hủy vẫn được áp')
-})
-
-test('VỪA (xác nhận hẹp lần 3): phản hồi của lượt CŨ về sau khi đã có lượt MỚI → không được áp, không xóa lượt mới; lượt mới vẫn hỏi được', async () => {
-  // Lần 0: 401 (lượt 1). Lần 1: lượt kiểm lại của lượt 1, bị giữ. Lần 2: gửi thường sau khi tắt/bật, 401 (lượt 2). Lần 3: 200.
-  const G = await mayGoogle((l) => (l === 0 || l === 2 ? '401' : l === 1 ? 'giu' : 'ok'))
-  const { rq } = await dungWorker(hostMoi(), tcG(G))
-  const { id } = await themGoogle(rq)
-  const r1 = await rq('key.thu', { id })
-  const p1 = rq('key.thu', { id, luotCho: r1.luotCho })
-  await coHan(G.giu.vao, 'không có lượt kiểm lại')
-  await rq('key.bat', { id, bat: false })
-  await rq('key.bat', { id, bat: true })
-  const r2 = await rq('key.thu', { id })
-  assert.equal(r2.ma, 'cho_kich_hoat')
-  assert.notEqual(r2.luotCho, r1.luotCho)
-  G.giu.tha!(200)
-  assert.deepEqual(await coHan(p1, 'kết quả lượt cũ'), { ok: false, ma: 'luot_het' })
-  const d = (await rq('key.ds')).keys[0]
-  assert.equal(d.daKiem, false, 'phản hồi 200 của lượt cũ được áp sau khi đã có lượt mới')
-  assert.equal(d.choKichHoat, true, 'lượt cũ xóa mất lượt mới')
-  assert.deepEqual(await coHan(rq('key.thu', { id, luotCho: r2.luotCho }), 'kết quả lượt mới'), { ok: true })
-  assert.equal(G.soModels(), 4)
-})
-
-test('NHẸ (phản biện Opus): mã lượt không lặp lại sau khi plugin tải lại → bảng cũ hỏi theo mã của phiên trước nhận «lượt hết»', async () => {
-  const G = await mayGoogle(() => '401')
-  const host = hostMoi()
-  const w1 = await dungWorker(host, tcG(G))
-  const { id } = await themGoogle(w1.rq)
-  const r1 = await w1.rq('key.thu', { id })
-  await tatKeyApi()
-  const w2 = await dungWorker(host, tcG(G))
-  const r2 = await w2.rq('key.thu', { id })
-  assert.equal(r2.ma, 'cho_kich_hoat')
-  assert.notEqual(r2.luotCho, r1.luotCho, 'mã lượt lặp lại sau khi tải lại plugin')
-  assert.deepEqual(await w2.rq('key.thu', { id, luotCho: r1.luotCho }), { ok: false, ma: 'luot_het' })
-  assert.equal(G.soModels(), 2)
-})
-
-test('NHẸ (phản biện Opus): «Tạm tắt» khi lần «Thử key» thường còn chờ phản hồi → 401 về sau KHÔNG mở lượt chờ, không áp gì; bật lại không có lượt nào sống', async () => {
-  const G = await mayGoogle((l) => (l === 0 ? 'giu' : 'ok'))
-  const { rq } = await dungWorker(hostMoi(), tcG(G))
-  const { id } = await themGoogle(rq)
-  const p = rq('key.thu', { id })
-  await coHan(G.giu.vao, 'lần gửi đầu không tới máy giả')
-  await rq('key.bat', { id, bat: false })
-  G.giu.tha!(401)
-  assert.deepEqual(await coHan(p, 'kết quả lần gửi'), { ok: false, ma: 'luot_het' })
-  await rq('key.bat', { id, bat: true })
-  const d = (await rq('key.ds')).keys[0]
-  assert.equal(d.choKichHoat, false, 'lần gửi của key đã tắt vẫn mở lượt chờ')
-  assert.equal(d.nghiDen, null)
+  G.giu.tha!()
+  assert.deepEqual(await coHan(Promise.all([p1, p2]), 'hai lời gọi không xong'), [{ ok: true }, { ok: true }])
   assert.equal(G.soModels(), 1)
 })
 
-test('VỪA (xác nhận hẹp lần 3): lượt chờ quá hạn (máy ngủ) → không gì tự chạy, hỏi theo mã lượt nhận «lượt hết»; phản hồi của lượt đã quá hạn không được áp; thử tay sau đó gửi đúng một lần', async () => {
-  const G = await mayGoogle((l) => (l === 0 ? '401' : l === 1 ? 'giu' : 'ok'))
-  let t = Date.now()
-  const { rq } = await dungWorker(hostMoi(), tcG(G, { now: () => t }))
-  const { id } = await themGoogle(rq)
-  const r = await rq('key.thu', { id })
-  assert.equal((await rq('key.ds')).keys[0].choKichHoat, true)
-  // Lượt kiểm lại bắt đầu, rồi máy «ngủ» quá 5 phút trước khi phản hồi về.
-  const p = rq('key.thu', { id, luotCho: r.luotCho })
-  await coHan(G.giu.vao, 'không có lượt kiểm lại')
-  t += 5 * 60_000 + 1
-  const d = (await rq('key.ds')).keys[0]
-  assert.equal(d.choKichHoat, false, 'trạng thái chờ kích hoạt không hết hạn')
-  assert.equal(panelModule.mauKey(d).chu, 'Chưa kiểm')
-  G.giu.tha!(401)
-  assert.deepEqual(await coHan(p, 'kết quả lượt kiểm lại'), { ok: false, ma: 'luot_het' })
-  const d2 = (await rq('key.ds')).keys[0]
-  assert.equal(d2.nghiDen, null, 'phản hồi 401 của lượt đã quá hạn vẫn cho key nghỉ')
-  assert.equal(d2.maLoi, null)
-  assert.deepEqual(await rq('key.thu', { id, luotCho: r.luotCho }), { ok: false, ma: 'luot_het' })
-  assert.deepEqual(await rq('key.thu', { id }), { ok: true })
-  assert.equal(G.soModels(), 3)
+test('VỪA (xác nhận hẹp lần 4): lượt gọi của CỔNG hoàn tất sau khi key bị tắt → «đã xác thực» không được ghi (cổng cũng áp qua điểm áp duy nhất)', async () => {
+  const N = await mayDieuKhien(() => ({ giu: 'than', st: 200 }))
+  const host = hostMoi()
+  const { rq } = await dungWorker(host, { baseThu: { nvidia: N.url }, dichThem: [N.url] })
+  await rq('key.them', { nha: 'nvidia', nhan: '', khoa: 'nvapi-' + keyGia(), noiNhan: 'https://integrate.api.nvidia.com' })
+  await rq('model.dat', { dich: 'nvidia/m', bat: true })
+  await rq('cong.doiToken')
+  const token = { gia: host.data().secrets['cong.token'] as string }
+  const id = (await rq('key.ds')).keys[0].id
+  const p = goiCong({ port: congHienTai()!.diaChi!.port, token }, { body: { model: 'nvidia/m', messages: [{ role: 'user', content: 'x' }] } })
+  await coHan(N.giu.vao, 'lượt gọi không tới máy giả')
+  await rq('key.bat', { id, bat: false })
+  N.giu.tha!()
+  await coHan(p, 'lượt gọi không xong').catch(() => null)
+  await ngu(200)
+  assert.equal((host.data().storage['keyApi.keys'] as any[])[0].kiemDat, false, 'lượt gọi của cổng ghi «đã xác thực» sau khi key bị tắt')
 })
-
-// ——— VỪA: thành công chỉ khi lượt hoàn tất hợp lệ; ghi nhận qua khởi động lại ———
 
 test('VỪA: 200 với JSON hỏng hay luồng thiếu kết thúc → KHÔNG ghi «đã xác thực»; đối chứng hợp lệ thì ghi và báo worker', async () => {
   const daBao: string[] = []

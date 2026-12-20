@@ -573,25 +573,30 @@ test('VỪA: dán key ở bước 3, quay lại bước 2 rồi tiến tới →
   assert.equal(chuCua(p).includes(k), false)
 })
 
-test('VỪA: key Google mới trả 401 lần đầu rồi 200 (đang kích hoạt) → chờ, kiểm lại, GIỮ key', async () => {
+test('VỪA (xác nhận hẹp lần 4): key Google mới trả 401 lần đầu khi «Kiểm và lưu» → GIỮ key, nói chờ 1–2 phút rồi bấm «Thử key»; bấm sau đó được 200 → ĐẠT', async () => {
   let lan = 0
   const { G, tc } = await haiMay(() => (lan++ === 0 ? 401 : 200))
   const { w, p } = await dung(tc)
   await danVaLuu(p, 'AIza' + keyGia(), 'Google AI Studio (Gemini)')
-  assert.ok(chuCua(p).includes('Dùng được'), '401 lần đầu của key Google mới mà không chờ kiểm lại')
-  assert.equal(G.nhan.length, 2, 'không kiểm lại sau khi chờ')
-  const ds = (await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any
-  assert.equal(ds.keys.length, 1)
+  assert.ok(chuCua(p).includes('key mới tạo có thể cần 1–2 phút để kích hoạt'), '401 lần đầu của key Google mới không mời chờ rồi thử')
+  assert.equal(G.nhan.length, 1, 'bảng hay worker tự gửi lại')
+  assert.equal(((await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any).keys.length, 1, 'key Google mới bị xóa sau 401 đầu')
+  await p.press({ type: 'Button', text: 'Thử key' })
+  await p.settled()
+  assert.ok(chuCua(p).includes('ĐẠT: key dùng được'))
+  assert.equal(G.nhan.length, 2)
 })
 
-test('VỪA: key Google trả 401 cả sau khi chờ → bỏ key, nói «Chưa lưu»', async () => {
+test('VỪA (xác nhận hẹp lần 4): key Google 401 cả lần «Thử key» sau phút chờ → báo LỖI key bị từ chối; key GIỮ lại để anh tự xóa (không tự xóa từ dòng key)', async () => {
   const { G, tc } = await haiMay(() => 401)
   const { w, p } = await dung(tc)
   await danVaLuu(p, 'AIza' + keyGia(), 'Google AI Studio (Gemini)')
-  assert.ok(chuCua(p).includes('Chưa lưu: Google AI Studio (Gemini) từ chối key này'))
+  assert.ok(chuCua(p).includes('key mới tạo có thể cần 1–2 phút để kích hoạt'))
+  await p.press({ type: 'Button', text: 'Thử key' })
+  await p.settled()
+  assert.ok(chuCua(p).includes('Key bị từ chối'), 'lần 401 sau phút chờ không kết luận key sai')
   assert.equal(G.nhan.length, 2)
-  const ds = (await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any
-  assert.equal(ds.keys.length, 0)
+  assert.equal(((await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any).keys.length, 1)
 })
 
 test('VỪA: nhà không có điểm kiểm (NVIDIA) → câu bước 3 nói chỉ gửi khi dùng; key mới «Chưa kiểm», không tính vào key dùng được', async () => {

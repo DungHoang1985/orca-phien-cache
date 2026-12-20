@@ -921,7 +921,8 @@
   "VỪA: dán key ở bước 3, quay lại bước 2 rồi tiến tới → ô key trống, nút tắt, key không còn trong cây bảng"
  ],
  "b4-5: 401 đầu của key Google xóa ngay": [
-  "VỪA: key Google mới trả 401 lần đầu rồi 200 (đang kích hoạt) → chờ, kiểm lại, GIỮ key"
+  "VỪA (xác nhận hẹp lần 4): key Google mới trả 401 lần đầu khi «Kiểm và lưu» → GIỮ key, nói chờ 1–2 phút rồi bấm «Thử key»; bấm sau đó được 200 → ĐẠT",
+  "VỪA (xác nhận hẹp lần 4, cắt phạm vi): key Google mới 401 lần đầu → GIỮ key, «chưa kích hoạt», không cho nghỉ, không ai tự gửi lại; 401 lại trong 1 phút vẫn chờ; sau ≥ 1 phút 401 → hỏng chắc; 200 → đạt"
  ],
  "b4-6: kết quả lượt cũ đè biểu mẫu mới": [
   "Codex PR #17: kết quả lưu của lượt cũ không đè biểu mẫu mới (anh rời bước trong lúc đang lưu)"
@@ -996,15 +997,6 @@
  "nn-15: chỉ ghi đã xác thực khi bảng mở": [
   "VỪA: lượt gọi thành công lúc bảng đóng → «đã xác thực» ghi ngay (không chờ bảng đọc danh sách), còn sau khởi động lại"
  ],
- "nn-16: chờ kích hoạt không có hạn": [
-  "VỪA (xác nhận hẹp lần 3): lượt chờ quá hạn (máy ngủ) → không gì tự chạy, hỏi theo mã lượt nhận «lượt hết»; phản hồi của lượt đã quá hạn không được áp; thử tay sau đó gửi đúng một lần"
- ],
- "nn-17: cổng dùng key đang chờ kích hoạt": [
-  "VỪA: key Google mới 401 lần đầu → «Chờ kích hoạt» (không «Key không dùng được», cổng không dùng key); hỏi theo mã lượt sau phút chờ, 200 → đạt"
- ],
- "nn-18: kiểm lại lỗi mạng giữ trạng thái chờ": [
-  "VỪA (xác nhận hẹp lần 3): lượt kiểm lại đã có kết quả (do bấm tay) → bảng hỏi theo mã lượt nhận đúng kết quả đó (200 và 401), không gửi thêm; hỏi lại thì «lượt hết»"
- ],
  "nn-19: dữ liệu ảnh thiếu cờ điểm kiểm": [
   "NHẸ: ảnh Cloudflare — câu bước 3 vẽ từ CHÍNH dữ liệu kịch bản chụp nói «chỉ gửi khi dùng» (Cloudflare không có điểm kiểm)"
  ],
@@ -1027,13 +1019,6 @@
  "nn-23: worker không đòi xác nhận riêng cho key không rõ tiền tố": [
   "NẶNG fail-closed: gọi thẳng worker sai nhà bị từ chối (không dựa vào bảng)"
  ],
- "nn-24: «Thử key» trong phút chờ kích hoạt vẫn gửi key": [
-  "VỪA (xác nhận hẹp lần 2): trong phút chờ bấm «Thử key» liền, kể cả khi lượt kiểm lại đang chờ phản hồi → KHÔNG gửi thêm, không kết luận hỏng; chỉ lượt kiểm lại quyết"
- ],
- "nn-25: worker không tự kiểm lại sau 401 đầu": [
-  "VỪA: key Google mới 401 lần đầu → «Chờ kích hoạt» (không «Key không dùng được», cổng không dùng key); hỏi theo mã lượt sau phút chờ, 200 → đạt",
-  "VỪA (xác nhận hẹp lần 2): lưu gặp 503, sau đó bấm tay «Thử key» gặp 401 → chờ kích hoạt; hỏi theo mã lượt sau phút chờ thì kiểm lại và ghi kết quả"
- ],
  "nn-26: bảng bỏ lý do khóa nhà không còn / thiếu Account ID": [
   "VỪA: key cũ Cloudflare thiếu Account ID, hay key nhà tự nhập đã mất cấu hình → khung key đỏ đúng lý do, «Thử key» cùng lý do, không có trong nút xác nhận"
  ],
@@ -1050,12 +1035,6 @@
  "nn-30: lỗi ghi khi xác nhận lại khuyên xóa key": [
   "VỪA (xác nhận hẹp lần 2): câu báo sau «Xác nhận: gửi … key» theo đúng số — không ghi được key nào thì mời bấm lại, không bảo xóa key"
  ],
- "nn-31: nút «Thử key» không tắt khi đang chờ kích hoạt": [
-  "VỪA (xác nhận hẹp lần 2): «Thử key» gặp lúc chờ kích hoạt → nhãn CHỜ KÍCH HOẠT (không «LỖI»); khung key đang chờ thì nút «Thử key» tắt"
- ],
- "nn-32: «Thử key» lúc chờ kích hoạt báo LỖI": [
-  "VỪA (xác nhận hẹp lần 2): «Thử key» gặp lúc chờ kích hoạt → nhãn CHỜ KÍCH HOẠT (không «LỖI»); khung key đang chờ thì nút «Thử key» tắt"
- ],
  "nn-33: mất nhà đang chọn xóa nháp mà không báo": [
   "NHẸ: nhà tự nhập đang chọn bị xóa khi đang có key nháp ở bước 3 → về bước 1 VÀ báo đã xóa key nháp"
  ],
@@ -1065,30 +1044,8 @@
  "nn-35: khung xác nhận liệt kê cả key thiếu dữ liệu": [
   "NẶNG 2: key từ bản cũ chưa xác nhận nơi nhận → khung vàng đầu thẻ Key, mỗi nhà một nút; bấm gửi đúng origin bảng đang hiện"
  ],
- "nn-36: bảng hỏi kết quả mà không có mục thì worker gửi lại": [
-  "VỪA (xác nhận hẹp lần 3): lượt kiểm lại đã có kết quả (do bấm tay) → bảng hỏi theo mã lượt nhận đúng kết quả đó (200 và 401), không gửi thêm; hỏi lại thì «lượt hết»"
- ],
- "nn-37: xóa kết quả lượt kiểm lại ngay khi xong": [
-  "VỪA (xác nhận hẹp lần 3): lượt kiểm lại đã có kết quả (do bấm tay) → bảng hỏi theo mã lượt nhận đúng kết quả đó (200 và 401), không gửi thêm; hỏi lại thì «lượt hết»"
- ],
  "nn-38: hai «Thử key» đồng thời cùng gửi": [
-  "VỪA (phản biện Opus): hai «Thử key» đồng thời khi phản hồi 401 đầu còn chưa về → chỉ MỘT lần gửi; một lượt kiểm lại"
- ],
- "nn-39: nhãn chờ kích hoạt còn sau khi lượt kiểm lại xong": [
-  "VỪA (xác nhận hẹp lần 2): «Thử key» gặp lúc chờ kích hoạt → nhãn CHỜ KÍCH HOẠT (không «LỖI»); khung key đang chờ thì nút «Thử key» tắt"
- ],
- "nn-40: «Tạm tắt» không hủy lượt chờ kích hoạt": [
-  "VỪA (xác nhận hẹp lần 3): «Tạm tắt» hay xóa key trong phút chờ → không bao giờ gửi lại, không đánh dấu đã kiểm; bật lại không làm sống lượt cũ"
- ],
- "nn-41: phản hồi của lượt đã hủy / quá hạn vẫn được áp": [
-  "VỪA (xác nhận hẹp lần 3): tắt key khi lượt kiểm lại đang chờ phản hồi → phản hồi về sau KHÔNG được áp (không đánh dấu đã kiểm)",
-  "VỪA (xác nhận hẹp lần 3): lượt chờ quá hạn (máy ngủ) → không gì tự chạy, hỏi theo mã lượt nhận «lượt hết»; phản hồi của lượt đã quá hạn không được áp; thử tay sau đó gửi đúng một lần"
- ],
- "nn-42: bấm thử sau khi lượt có kết quả không thay lượt cũ": [
-  "VỪA (xác nhận hẹp lần 3): bấm thử tay XEN giữa lúc lượt kiểm lại có kết quả và lúc bảng lấy → kết quả mới thay; bảng nhận «lượt hết», KHÔNG áp kết quả cũ (không xóa key đã đạt)"
- ],
- "nn-43: lượt chờ quá hạn vẫn chạy / vẫn áp": [
-  "VỪA (xác nhận hẹp lần 3): lượt chờ quá hạn (máy ngủ) → không gì tự chạy, hỏi theo mã lượt nhận «lượt hết»; phản hồi của lượt đã quá hạn không được áp; thử tay sau đó gửi đúng một lần"
+  "VỪA (phản biện Opus): hai «Thử key» đồng thời cùng phiên, cùng thế hệ → chỉ MỘT lần gửi, cả hai nhận cùng kết quả"
  ],
  "nn-44: xác nhận ghim cả key cùng nhà ngoài danh sách nút": [
   "NẶNG (xác nhận hẹp lần 3): key Cloudflare cũ cùng nhà — một đủ điều kiện, một thiếu Account ID, một ngoài danh sách nút → chỉ key trên nút được ghim; key thiếu Account ID khôi phục xong vẫn phải xác nhận riêng"
@@ -1099,29 +1056,30 @@
  "nn-46: nút xác nhận gửi cả key cùng nhà bị chặn vì lý do khác": [
   "NẶNG 2: key từ bản cũ chưa xác nhận nơi nhận → khung vàng đầu thẻ Key, mỗi nhà một nút; bấm gửi đúng origin bảng đang hiện"
  ],
- "nn-47: «Kiểm và lưu» không hỏi lại theo mã lượt": [
-  "VỪA: key Google trả 401 cả sau khi chờ → bỏ key, nói «Chưa lưu»",
-  "VỪA: đang chờ kiểm lại (Google 401 lần đầu) mà gõ key mới → câu chờ cũ mất ngay; xong lượt cũ thì không còn câu chờ, kết quả lượt cũ báo ở đầu bảng"
+ "nn-55: điểm áp bỏ so thế hệ": [
+  "VỪA (xác nhận hẹp lần 4): liệt kê xen kẽ — mỗi lối ra (tắt, tắt→bật, xóa, tắt plugin) × mỗi thời điểm (chờ tiêu đề, đang đọc thân) × 200/401: kết quả cũ KHÔNG được áp",
+  "VỪA (xác nhận hẹp lần 4): tắt → bật → bấm thử TRƯỚC khi phản hồi cũ về → lần thử mới gửi riêng, không dùng chung lần cũ; phản hồi cũ (200 hay 401) không được áp"
  ],
- "nn-48: dòng key không hỏi lại theo mã lượt": [
-  "VỪA (xác nhận hẹp lần 3): dòng key gặp chờ kích hoạt → bảng tự hỏi lại THEO MÃ LƯỢT sau phút chờ, rồi hiện kết quả"
+ "nn-57: lần thử mới dùng chung lần gửi khác thế hệ": [
+  "VỪA (xác nhận hẹp lần 4): tắt → bật → bấm thử TRƯỚC khi phản hồi cũ về → lần thử mới gửi riêng, không dùng chung lần cũ; phản hồi cũ (200 hay 401) không được áp"
  ],
- "nn-49: lượt cũ không xét còn là lượt hiện hành": [
-  "VỪA (xác nhận hẹp lần 3): phản hồi của lượt CŨ về sau khi đã có lượt MỚI → không được áp, không xóa lượt mới; lượt mới vẫn hỏi được"
+ "nn-58: tắt / bật key không tăng thế hệ": [
+  "VỪA (xác nhận hẹp lần 4): liệt kê xen kẽ — mỗi lối ra (tắt, tắt→bật, xóa, tắt plugin) × mỗi thời điểm (chờ tiêu đề, đang đọc thân) × 200/401: kết quả cũ KHÔNG được áp",
+  "VỪA (xác nhận hẹp lần 4): tắt → bật → bấm thử TRƯỚC khi phản hồi cũ về → lần thử mới gửi riêng, không dùng chung lần cũ; phản hồi cũ (200 hay 401) không được áp"
  ],
- "nn-50: dọn mục không xét chủ sau lượt kiểm lại": [
-  "VỪA (xác nhận hẹp lần 3): phản hồi của lượt CŨ về sau khi đã có lượt MỚI → không được áp, không xóa lượt mới; lượt mới vẫn hỏi được"
+ "nn-59: 401 lại trong phút đầu bị kết luận key sai": [
+  "VỪA (xác nhận hẹp lần 4, cắt phạm vi): key Google mới 401 lần đầu → GIỮ key, «chưa kích hoạt», không cho nghỉ, không ai tự gửi lại; 401 lại trong 1 phút vẫn chờ; sau ≥ 1 phút 401 → hỏng chắc; 200 → đạt"
  ],
- "nn-51: mã lượt bắt đầu lại từ 0 mỗi lần kích hoạt": [
-  "NHẸ (phản biện Opus): mã lượt không lặp lại sau khi plugin tải lại → bảng cũ hỏi theo mã của phiên trước nhận «lượt hết»"
+ "nn-60: cổng chụp thế hệ lúc áp thay vì lúc gửi": [
+  "VỪA (xác nhận hẹp lần 4): lượt gọi của CỔNG hoàn tất sau khi key bị tắt → «đã xác thực» không được ghi (cổng cũng áp qua điểm áp duy nhất)"
  ],
- "nn-52: lần gửi thường không xét lại trạng thái bật": [
-  "NHẸ (phản biện Opus): «Tạm tắt» khi lần «Thử key» thường còn chờ phản hồi → 401 về sau KHÔNG mở lượt chờ, không áp gì; bật lại không có lượt nào sống"
+ "nn-61: nhãn «Thử key» lượt cũ ghi đè lượt mới": [
+  "NHẸ (xác nhận hẹp lần 4): kết quả «Thử key» của lượt CŨ về sau lượt mới → không ghi đè nhãn của lượt mới"
  ],
- "nn-53: bảng mở lại không nối vòng hỏi theo mã lượt": [
-  "NHẸ (phản biện Opus): bảng mở lại khi key đang chờ kích hoạt → tự nối vòng hỏi theo mã lượt (không để key kẹt «Chờ kích hoạt»)"
+ "nn-62: nút xác nhận không chia lô theo giới hạn worker": [
+  "NHẸ (xác nhận hẹp lần 4): nút xác nhận có 501 key → gửi thành lô đúng giới hạn của worker (500 + 1), báo đúng tổng; lô đầu không mang id của lô sau"
  ],
- "nn-54: hết vòng chờ vẫn hứa tự kiểm lại": [
-  "NHẸ (phản biện Opus): «Kiểm và lưu» hết vòng chờ mà key vẫn chưa kích hoạt, hay lượt không còn → câu báo không hứa «tự kiểm lại», chỉ cách bấm «Thử key»"
+ "nn-56: bỏ mọi chặn tắt plugin (điểm áp, đọc thân bị hủy, bắt lỗi khi đã tắt)": [
+  "VỪA (xác nhận hẹp lần 4): liệt kê xen kẽ — mỗi lối ra (tắt, tắt→bật, xóa, tắt plugin) × mỗi thời điểm (chờ tiêu đề, đang đọc thân) × 200/401: kết quả cũ KHÔNG được áp"
  ]
 }

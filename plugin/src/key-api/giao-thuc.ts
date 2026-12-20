@@ -35,15 +35,10 @@ export type DongKey = {
   thuDuoc: boolean
   /** Vì sao key KHÔNG được gửi đi (ghim trong kho bí mật lệch cấu hình); null: không bị khóa vì ghim. */
   khoaGui: 'chua_ghim' | 'ghim_hong' | 'ghim_lech_nha' | 'chua_xac_nhan_noi_nhan' | 'noi_nhan_doi' | 'nha_chua_xac_nhan' | 'url_doi' | 'tien_to_lech' | 'nha_khong_co' | 'thieu_tai_khoan' | null
-  /** Key Google mới vừa trả 401 lần đầu, đang chờ kích hoạt rồi kiểm lại (có hạn). */
-  choKichHoat?: boolean
-  /** Khi đang chờ kích hoạt: mã lượt và số ms còn lại tới lúc được kiểm lại (bảng mở lại thì tự nối vòng hỏi theo mã lượt). */
-  choLuot?: number
-  choConMs?: number
 }
 /** `maToken`: chỉ ở `key.them` khi key đã lưu mà chưa tạo được token nội bộ cho cổng. `id`: chỉ ở `key.them` thành công,
  *  mã dòng key vừa lưu (ngẫu nhiên, không phải key). `chacSai`: chỉ ở `key.thu` khi nhà trả 401 (key chắc chắn sai). */
-export type KetQua = { ok: boolean; ma?: string; maToken?: string; id?: string; chacSai?: boolean; choKichHoat?: boolean; conMs?: number; luotCho?: number; so?: number; boQua?: number; loiGhi?: number }
+export type KetQua = { ok: boolean; ma?: string; maToken?: string; id?: string; chacSai?: boolean; so?: number; boQua?: number; loiGhi?: number }
 /** Một nhà cung cấp trên bảng (có sẵn hay anh tự nhập). */
 export type NhaBang = {
   id: IdNha
@@ -92,7 +87,7 @@ declare module 'orca' {
     'key.xoa': { input: { id: string }; output: KetQua }
     'key.gioiHan': { input: { id: string; gioiHanNgay: number | null }; output: KetQua }
     'key.bat': { input: { id: string; bat: boolean }; output: KetQua }
-    'key.thu': { input: { id: string; luotCho?: number }; output: KetQua }
+    'key.thu': { input: { id: string }; output: KetQua }
     'chuoi.ds': { output: { models: { dich: string; bat: boolean }[]; chuoi: Record<string, ChuoiBang>; nha: NhaBang[]; loiNhaKhac: boolean } }
     'nha.them': { input: { ten: string; baseUrl: string; linkKey?: string }; output: KetQua }
     'nha.xacNhan': { input: { id: string; url: string }; output: KetQua }

@@ -28,8 +28,10 @@ export interface NguonCong {
   models(): ReadonlySet<string>
   chuoi(): Readonly<Record<string, Chuoi>>
   nganSach(): { key: number; nha: number; tong: number }
-  /** Lượt gọi của key vừa HOÀN TẤT hợp lệ (nhà xác thực key): worker ghi `kiemDat` ngay, không chờ bảng mở. */
-  daXacThuc?(id: string): void
+  /** Chụp phiên/thế hệ của key LÚC BẮT ĐẦU gửi (worker so lại ở điểm áp duy nhất, docs §10). */
+  phienGui?(id: string): unknown
+  /** Lượt gọi của key vừa HOÀN TẤT hợp lệ (nhà xác thực key): worker ghi `kiemDat` qua điểm áp, theo phiên đã chụp. */
+  daXacThuc?(id: string, phien?: unknown): void
 }
 
 export type CauHinhCong = {
@@ -114,7 +116,7 @@ export const ngayCua = (t: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-type UngVien = { key: KeyCong; model: string; dich: string }
+type UngVien = { key: KeyCong; model: string; dich: string; phien?: unknown }
 
 /**
  * MÔ HÌNH TRẠNG THÁI của một key (và cặp key/model). Mỗi lý do xác thực (401/403 `key_hong`, 402 `nha_402`) có MỘT
@@ -414,7 +416,7 @@ export class Cong {
   private xongHopLe(u: UngVien): void {
     this.quenLoi(u.key.id, u.model)
     try {
-      this.nguon.daXacThuc?.(u.key.id)
+      this.nguon.daXacThuc?.(u.key.id, u.phien)
     } catch {}
   }
 
@@ -831,6 +833,8 @@ export class Cong {
     const nha = nhaCua(u.key.nha)
     // Phiếu gửi: cổng nơi nhận xét lại NGAY trước khi gửi (cấu hình có thể đổi từ lúc chọn ứng viên).
     const pg = phieuGui(u.key, '/chat/completions')
+    // Chụp phiên/thế hệ của key lúc bắt đầu gửi (kết quả về sau chỉ áp nếu chưa đổi).
+    u.phien = this.nguon.phienGui?.(u.key.id)
     if (!nha || !pg.ok) throw new LoiLuot(pg.ok ? 'loi_noi_bo' : pg.lyDo === 'chua_xac_nhan_noi_nhan' ? 'chua_xac_nhan_noi_nhan' : 'noi_nhan_doi', u.key.nha)
     const than = JSON.stringify({ ...yc, model: u.model, stream })
     this.dongThoi++

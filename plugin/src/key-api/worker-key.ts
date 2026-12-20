@@ -26,7 +26,6 @@ import {
   DS_NHA,
   dsNhaDayDu,
   doiDichThu,
-  HAN_CHO_KICH_HOAT_MS,
   KICH_HOAT_MS,
   KICH_HOAT_CHAM,
   gocCuaNha,
@@ -73,7 +72,7 @@ export type TuyChonKeyApi = {
   ghiCred?: GhiCred
   /** Đích thêm cho goiRa (chỉ phép thử: máy chủ giả). */
   dichThem?: string[]
-  /** Chỉ phép thử: thời gian worker chờ key Google mới kích hoạt trước lượt kiểm lại (mặc định ~1 phút). */
+  /** Chỉ phép thử: khoảng từ 401 đầu của key Google mới tới lúc 401 lại mới kết luận key sai (mặc định 1 phút). */
   kichHoatMs?: number
   /** CHỈ PHÉP THỬ: đổi URL thật của nhà sang máy chủ giả SAU khi phiếu gửi đã xét (theo nhà / theo origin). */
   baseThu?: Record<string, string>
@@ -124,23 +123,18 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   const kho = new KhoKey(orca, luuTru, che, tc.ghiCred ?? taoGhiCred(), now)
   napDu = () => kho.napDu
   const st: The = { cong: null, hen: [], dangChay: true, song: new AbortController(), dongVaLuu: async () => {} }
-  /** Chờ kích hoạt key Google mới (docs/PHUONG-AN-NOI-NHAN-KEY.md §10): id → mục có MÃ LƯỢT. KHÔNG có hẹn giờ phía worker:
-   *  lượt kiểm lại chỉ chạy khi có người hỏi sau phút chờ (bảng theo mã lượt, hay bấm tay); mọi lối ra (tắt, xóa, hết hạn,
-   *  lượt mới, bấm thử sau khi có kết quả) xóa mục; kết quả chỉ áp khi lượt còn hiện hành (xác nhận hẹp Codex lần 3). */
-  type MucCho = { luot: number; den: number; han: number; ket?: Promise<KqThu>; xong?: KqThu }
-  const choKH = new Map<string, MucCho>()
-  // Mã lượt bắt đầu ngẫu nhiên mỗi lần kích hoạt: vòng chờ của bảng từ phiên trước không khớp nhầm lượt mới (phản biện Opus).
-  let demLuot = Math.floor(Math.random() * 1e9)
-  /** Mục còn là lượt hiện hành của id và chưa quá hạn. */
-  const conHieuLuc = (id: string, e: MucCho) => choKH.get(id) === e && e.han > now()
-  /** Đang chờ = lượt CHƯA có kết quả và chưa quá hạn (cổng không dùng key, khung key «Chờ kích hoạt»). */
-  const dangChoKH = (id: string) => {
-    const e = choKH.get(id)
-    return !!e && !e.xong && e.han > now()
-  }
-  /** «Thử key» đang gửi theo id: lời gọi trùng (bấm đúp, «Kiểm và lưu» trùng nút trên dòng key) dùng chung một lượt, không gửi
-   *  thêm (phản biện Opus, VỪA: khóa từng chỉ đặt sau khi phản hồi 401 đầu về). */
-  const dangThu = new Map<string, Promise<KqThu>>()
+  /** Thế hệ của từng key (docs/PHUONG-AN-NOI-NHAN-KEY.md §10): tăng ở MỌI thay đổi trạng thái (tắt, bật, xóa). Mọi lần gửi
+   *  chụp {phiên plugin, thế hệ} lúc bắt đầu; mọi kết quả chỉ áp qua `apKetQua` (xác nhận hẹp Codex lần 4: ba lượt liền kết
+   *  quả cũ được áp sau khi trạng thái đã đổi). */
+  const theHe = new Map<string, number>()
+  const theHeCua = (id: string) => theHe.get(id) ?? 0
+  const tangTheHe = (id: string) => theHe.set(id, theHeCua(id) + 1)
+  type PhienGui = { st: The; theHe: number }
+  const phienGui = (id: string): PhienGui => ({ st, theHe: theHeCua(id) })
+  /** Lần gửi thường đang chạy theo id: lời gọi trùng chỉ dùng chung khi CÙNG phiên và CÙNG thế hệ. */
+  const dangThu = new Map<string, { phien: PhienGui; p: Promise<KqThu> }>()
+  /** Dấu giờ 401 ĐẦU của key Google chưa từng xác thực (theo thế hệ): chưa kết luận hỏng tới khi 401 lại sau ≥ 1 phút. */
+  const lan401 = new Map<string, { theHe: number; luc: number }>()
   const kichHoatMs = tc.kichHoatMs ?? KICH_HOAT_MS
   the = st
 
@@ -307,14 +301,17 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       { ...CAU_HINH_MAC_DINH, cong: await congCaiDat(), ...tc.cfg },
       {
         token: () => kho.token,
-        keys: () => kho.keyCong().filter((k) => !dangChoKH(k.id)),
+        keys: () => kho.keyCong(),
         models: daBat,
         chuoi: () => chuoi,
         nganSach: () => nganSach,
-        // Lượt gọi hoàn tất hợp lệ: ghi «đã xác thực» ngay (không chờ bảng đọc danh sách; khởi động lại không mất).
-        daXacThuc: (id: string) => {
-          if (kho.ds().find((m) => m.id === id)?.kiemDat === false) void kho.danhDauKiem(id).then((ok) => ok && baoDoi(), () => {})
-        }
+        // Cổng chụp phiên lúc bắt đầu gửi; lượt gọi hoàn tất hợp lệ ghi «đã xác thực» QUA điểm áp duy nhất (§10).
+        phienGui,
+        daXacThuc: (id: string, phien?: unknown) =>
+          void apKetQua(id, phien as PhienGui, async () => {
+            if (kho.ds().find((m) => m.id === id)?.kiemDat === false && (await kho.danhDauKiem(id).catch(() => false))) baoDoi()
+            return { ok: true }
+          })
       },
       goiRa,
       che,
@@ -429,7 +426,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       // Đã có lượt gọi THÀNH CÔNG mà chưa ghi «đã xác thực»: ghi một lần (không chờ). Không dùng `luot` (đếm lượt gửi).
       if (tt?.daDuoc && m.kiemDat === false) void kho.danhDauKiem(m.id).catch(() => {})
       // Key cũ (trước khi có trường): không biết, coi như đã kiểm; key mới thêm có `kiemDat: false` tới khi nhà xác thực.
-      return { ...m, daKiem: m.kiemDat !== false || !!tt?.daDuoc, khoaGui: kho.ghimHongCua(m.id) ? 'ghim_hong' : lyDoKhoaGui({ nha: m.nha, taiKhoan: m.taiKhoan, ghim: kho.ghimCua(m.id), khoa: kho.khoaCua(m.id)?.khoa }), choKichHoat: dangChoKH(m.id), ...(dangChoKH(m.id) ? { choLuot: choKH.get(m.id)!.luot, choConMs: Math.max(0, choKH.get(m.id)!.den - now()) } : {}), phanTram: tt?.phanTram ?? null, so429: tt?.so429 ?? 0, luot: tt?.luot ?? 0, maLoi: tt?.maLoi ?? null, nghiDen: tt?.nghiDen ?? null, cham90: tt?.cham90 ?? false, nghiVi: tt?.nghiVi ?? null, nghiModel: tt?.nghiModel ?? null, thuDuoc: !!nhaCua(m.nha)?.diemThu }
+      return { ...m, daKiem: m.kiemDat !== false || !!tt?.daDuoc, khoaGui: kho.ghimHongCua(m.id) ? 'ghim_hong' : lyDoKhoaGui({ nha: m.nha, taiKhoan: m.taiKhoan, ghim: kho.ghimCua(m.id), khoa: kho.khoaCua(m.id)?.khoa }), phanTram: tt?.phanTram ?? null, so429: tt?.so429 ?? 0, luot: tt?.luot ?? 0, maLoi: tt?.maLoi ?? null, nghiDen: tt?.nghiDen ?? null, cham90: tt?.cham90 ?? false, nghiVi: tt?.nghiVi ?? null, nghiModel: tt?.nghiModel ?? null, thuDuoc: !!nhaCua(m.nha)?.diemThu }
     })
 
   xu('key.ds', async () => ({ khoa: kho.baoVe.ok ? null : (kho.baoVe as { lyDo: string }).lyDo, keys: dongKey() }))
@@ -462,8 +459,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     return maToken ? { ok: true, id: kq.id, maToken } : { ok: true, id: kq.id }
   })
   xu('key.xoa', async (i: { id: string }) => {
-    // Xóa key: lượt chờ kích hoạt của nó (nếu có) hết luôn.
-    choKH.delete(String(i.id))
+    // Xóa key: thế hệ mới, kết quả của mọi lần gửi trước không được áp.
+    tangTheHe(String(i.id))
     const kq = await kho.xoa(String(i.id))
     if (kq.ok) st.cong?.boKey(String(i.id))
     baoDoi()
@@ -475,16 +472,23 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     return kq
   })
   xu('key.bat', async (i: { id: string; bat: boolean }) => {
-    // Tạm tắt: lượt chờ kích hoạt hết (bật lại không làm sống lại lượt cũ).
-    if (i.bat !== true) choKH.delete(String(i.id))
+    // Tắt hay bật: thế hệ mới (bật lại không làm sống kết quả của lần gửi trước khi tắt).
+    tangTheHe(String(i.id))
     const ok = await kho.bat(String(i.id), i.bat === true)
     baoDoi()
     return ok ? { ok } : { ok, ma: 'khong_co' }
   })
-  type KqThu = { ok: boolean; ma?: string; chacSai?: boolean; choKichHoat?: boolean; conMs?: number; luotCho?: number }
-  /** «Thử key» (và lượt kiểm sau «Kiểm và lưu»): MỘT lần gửi tới điểm kiểm của nhà. `laKiemLai`: lượt kiểm lại sau 401 đầu.
-   *  `conDung`: (lượt kiểm lại) xét lại NGAY KHI có phản hồi; sai thì không áp gì (không đánh dấu, không cho nghỉ). */
-  const thuMot = async (id: string, laKiemLai: boolean, conDung: () => boolean = () => true): Promise<KqThu> => {
+  type KqThu = { ok: boolean; ma?: string; chacSai?: boolean }
+  /** ĐIỂM ÁP DUY NHẤT của kết quả một lần gửi (§10): ngay lúc áp, phiên plugin còn chạy và là phiên lúc gửi, thế hệ key chưa
+   *  đổi, key còn và không chờ xóa — mới chạy `ap` (ghi đã kiểm, cho nghỉ / hết nghỉ, dấu 401). Sai thì không áp gì. */
+  const apKetQua = async (id: string, phien: PhienGui | undefined, ap: () => Promise<KqThu> | KqThu): Promise<KqThu> => {
+    if (!phien || the !== phien.st || !phien.st.dangChay || phien.st.song.signal.aborted) return { ok: false, ma: 'da_tat' }
+    const m = kho.ds().find((x) => x.id === id)
+    if (theHeCua(id) !== phien.theHe || !m || m.choXoa) return { ok: false, ma: 'luot_het' }
+    return ap()
+  }
+  /** «Thử key» (và lượt kiểm sau «Kiểm và lưu»): MỘT lần gửi tới điểm kiểm của nhà; kết quả áp qua `apKetQua`. */
+  const thuMot = async (id: string, phien: PhienGui): Promise<KqThu> => {
     const k = kho.khoaCua(id)
     if (!k) return { ok: false, ma: 'khong_co' }
     // Chỉ điểm kiểm CÓ xác thực mới cho ra ĐẠT; nhà không có (kể cả nhà tự nhập) thì không gửi key đi, báo «chưa kiểm được».
@@ -503,106 +507,67 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     try {
       if (st.song.signal.aborted) return { ok: false, ma: 'da_tat' }
       const r = await goiRa(pg.phieu.url, { phieu: pg.phieu, signal: ctl.signal })
-      await docThan(r, 4 * 1024 * 1024).catch(() => null) // đọc rồi bỏ: không trả thân cho bảng
-      if (!conDung()) return { ok: false, ma: 'luot_het' }
-      // Bảng nói đúng tình trạng ngay sau «Thử key»: bị từ chối thì nghỉ, đạt thì hết nghỉ vì bị từ chối.
+      // Đọc rồi bỏ thân (không trả cho bảng). Đọc bị HỦY (tắt plugin, quá giờ) → dừng, không áp gì.
+      try {
+        await docThan(r, 4 * 1024 * 1024)
+      } catch {
+        if (ctl.signal.aborted) return { ok: false, ma: st.song.signal.aborted ? 'da_tat' : 'khong_ket_noi' }
+      }
       const keyThu = { id, nha: k.nha, khoa: '', bat: true }
-      if (r.ok) {
-        st.cong?.ghiThuKey(keyThu, null)
-        await kho.danhDauKiem(id).catch(() => false)
-        baoDoi()
-        return { ok: true }
-      }
-      // Key MỚI (chưa từng được xác thực) của nhà kích hoạt chậm trả 401 lần đầu: chưa kết luận hỏng, không cho nghỉ «bị từ
-      // chối». Tạo lượt chờ có mã (thay lượt cũ nếu có); KHÔNG hẹn giờ: bảng đợi rồi hỏi theo mã lượt (§10).
-      if (r.status === 401 && !laKiemLai && KICH_HOAT_CHAM.has(k.nha) && kho.ds().find((m) => m.id === id)?.kiemDat === false) {
-        const e: MucCho = { luot: ++demLuot, den: now() + kichHoatMs, han: now() + HAN_CHO_KICH_HOAT_MS }
-        choKH.set(id, e)
-        baoDoi()
-        return { ok: false, ma: 'cho_kich_hoat', choKichHoat: true, conMs: kichHoatMs, luotCho: e.luot }
-      }
-      const keyHong = r.status === 401 || r.status === 403 || (r.status === 400 && nha?.ma400LaKeyHong === true)
-      // 404/405: nhà không có điểm kiểm đó: không kết luận key hỏng.
-      if (keyHong || r.status === 402) {
-        st.cong?.ghiThuKey(keyThu, keyHong ? 'key_hong' : 'nha_402')
-        baoDoi()
-      }
-      // `chacSai`: chỉ 401 mới chắc key sai. 403 (chặn vùng, tổ chức, WAF) hay 400 của Google có thể xảy ra với key tốt:
-      // bảng «Kiểm và lưu» chỉ tự bỏ key khi chắc sai (phản biện Opus bước 3, VỪA).
-      if (keyHong && r.status === 401) return { ok: false, ma: 'key_hong', chacSai: true }
-      return { ok: false, ma: keyHong ? 'key_hong' : r.status === 429 ? 'nha_429' : r.status === 402 ? 'nha_402' : r.status === 404 || r.status === 405 ? 'thu_khong_ho_tro' : 'nha_5xx' }
+      return await apKetQua(id, phien, async (): Promise<KqThu> => {
+        // Bảng nói đúng tình trạng ngay sau «Thử key»: bị từ chối thì nghỉ, đạt thì hết nghỉ vì bị từ chối.
+        if (r.ok) {
+          lan401.delete(id)
+          st.cong?.ghiThuKey(keyThu, null)
+          await kho.danhDauKiem(id).catch(() => false)
+          baoDoi()
+          return { ok: true }
+        }
+        // Key Google CHƯA từng xác thực trả 401 (key mới có thể cần 1–2 phút để kích hoạt): lần đầu, hay chưa quá 1 phút từ
+        // 401 đầu → giữ key, không cho nghỉ, bảng mời chờ rồi bấm thử lại (không tự kiểm lại: §10). 401 lại sau ≥ 1 phút →
+        // kết luận như mọi 401 dưới đây.
+        if (r.status === 401 && KICH_HOAT_CHAM.has(k.nha) && kho.ds().find((m) => m.id === id)?.kiemDat === false) {
+          const dau = lan401.get(id)
+          if (!dau || dau.theHe !== phien.theHe) {
+            lan401.set(id, { theHe: phien.theHe, luc: now() })
+            return { ok: false, ma: 'cho_kich_hoat' }
+          }
+          if (now() - dau.luc < kichHoatMs) return { ok: false, ma: 'cho_kich_hoat' }
+          lan401.delete(id)
+        }
+        const keyHong = r.status === 401 || r.status === 403 || (r.status === 400 && nha?.ma400LaKeyHong === true)
+        // 404/405: nhà không có điểm kiểm đó: không kết luận key hỏng.
+        if (keyHong || r.status === 402) {
+          st.cong?.ghiThuKey(keyThu, keyHong ? 'key_hong' : 'nha_402')
+          baoDoi()
+        }
+        // `chacSai`: chỉ 401 mới chắc key sai. 403 (chặn vùng, tổ chức, WAF) hay 400 của Google có thể xảy ra với key tốt:
+        // bảng «Kiểm và lưu» chỉ tự bỏ key khi chắc sai (phản biện Opus bước 3, VỪA).
+        if (keyHong && r.status === 401) return { ok: false, ma: 'key_hong', chacSai: true }
+        return { ok: false, ma: keyHong ? 'key_hong' : r.status === 429 ? 'nha_429' : r.status === 402 ? 'nha_402' : r.status === 404 || r.status === 405 ? 'thu_khong_ho_tro' : 'nha_5xx' }
+      })
     } catch (e) {
+      if (ctl.signal.aborted && st.song.signal.aborted) return { ok: false, ma: 'da_tat' }
       return { ok: false, ma: e instanceof LoiGoiRa ? (e.ma === 'chuyen_huong' || e.ma === 'ip_noi_bo' || e.ma === 'noi_nhan_lech' ? e.ma : 'khong_ket_noi') : 'loi_noi_bo' }
     } finally {
       clearTimeout(h)
       st.song.signal.removeEventListener('abort', tat)
     }
   }
-  /** Lượt kiểm lại DUY NHẤT của mục `e` (người hỏi đầu tiên sau phút chờ chạy, người sau dùng chung). Trước khi gửi và khi
-   *  có phản hồi: mục phải còn hiện hành, chưa quá hạn, key còn, đang bật, không chờ xóa; không thì `luot_het`, không áp gì. */
-  const kiemLai = (id: string, e: MucCho): Promise<KqThu> => {
-    const conDung = () => {
-      const m = kho.ds().find((x) => x.id === id)
-      return conHieuLuc(id, e) && !!m && m.bat && !m.choXoa
-    }
-    e.ket ??= (async (): Promise<KqThu> => {
-      if (!conDung()) {
-        if (choKH.get(id) === e) choKH.delete(id)
-        return { ok: false, ma: 'luot_het' }
-      }
-      const kq = await thuMot(id, true, conDung)
-      // Giữ kết quả ở ĐÚNG mục này (bảng hỏi theo mã lượt nhận lại, không gửi thêm).
-      if (choKH.get(id) === e) {
-        e.xong = kq
-        baoDoi()
-      }
-      return kq
-    })()
-    return e.ket
-  }
-  const traCho = (e: MucCho): KqThu => ({ ok: false, ma: 'cho_kich_hoat', choKichHoat: true, conMs: Math.max(0, e.den - now()), luotCho: e.luot })
-  xu('key.thu', async (i: { id: string; luotCho?: number }) => {
+  xu('key.thu', async (i: { id: string }) => {
     const id = String(i.id)
-    let e = choKH.get(id)
-    // Hết hạn mà lượt kiểm lại chưa chạy: mục hết, không gì tự chạy về sau.
-    if (e && e.han <= now() && !e.ket) {
-      choKH.delete(id)
-      e = undefined
-    }
-    if (i.luotCho !== undefined) {
-      // Bảng hỏi kết quả theo mã lượt: KHÔNG gửi nếu lượt không còn (mã riêng `luot_het`, bảng không tự xóa key).
-      if (!e || e.luot !== i.luotCho) return { ok: false, ma: 'luot_het' }
-      if (e.xong) {
-        choKH.delete(id)
-        return e.xong
-      }
-      if (now() < e.den) return traCho(e)
-      const kq = await kiemLai(id, e)
-      if (choKH.get(id) === e) choKH.delete(id)
-      return kq
-    }
-    if (e && !e.xong) {
-      // Bấm tay trong phút chờ: không gửi. Sau phút chờ: chính lần bấm này là lượt kiểm lại (kết quả giữ cho bảng).
-      if (now() < e.den) return traCho(e)
-      return await kiemLai(id, e)
-    }
-    // Lượt đã có kết quả mà anh thử lại: kết quả mới thay, lượt cũ hết (bảng hỏi theo mã cũ nhận `luot_het`).
-    if (e) choKH.delete(id)
-    // Lần gửi thường đang chạy cho cùng id: dùng chung, không gửi thêm.
+    const phien = phienGui(id)
+    // Lần gửi đang chạy cho cùng id, CÙNG phiên và CÙNG thế hệ: dùng chung, không gửi thêm. Khác thế hệ (đã tắt/bật/xóa
+    // từ lúc đó): gửi mới; kết quả lần cũ không được áp (apKetQua).
     const dang = dangThu.get(id)
-    if (dang) return await dang
-    // Lần gửi thường: phản hồi về mà key đã bị xóa / chờ xóa / đổi trạng thái bật trong lúc chờ → không áp gì, không mở lượt chờ.
-    const m0 = kho.ds().find((x) => x.id === id)
-    const batLucGui = m0?.bat
-    const p = thuMot(id, false, () => {
-      const m = kho.ds().find((x) => x.id === id)
-      return !!m && !m.choXoa && m.bat === batLucGui
-    })
-    dangThu.set(id, p)
+    if (dang && dang.phien.st === phien.st && dang.phien.theHe === phien.theHe) return await dang.p
+    const p = thuMot(id, phien)
+    const muc = { phien, p }
+    dangThu.set(id, muc)
     try {
       return await p
     } finally {
-      if (dangThu.get(id) === p) dangThu.delete(id)
+      if (dangThu.get(id) === muc) dangThu.delete(id)
     }
   })
 

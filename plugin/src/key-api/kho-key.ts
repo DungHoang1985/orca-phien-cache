@@ -4,7 +4,7 @@
 // Không handler nào trả key đầy đủ: `ds()` trả bản che; phần không bí mật để trong storage.
 import { BoChe, coManhTrong, manhCua, maskKey } from './che'
 import type { KeyCong } from './cong'
-import { canTaiKhoan, DS_NHA, laGocHopLe, laNha, MAU_ID_KHAC, MAU_TAI_KHOAN, originCua, xetGui, type GhimKey, type IdNha } from './nha-cung-cap'
+import { canTaiKhoan, DS_NHA, laGocHopLe, laNha, MAU_ID_KHAC, MAU_TAI_KHOAN, originCua, TOI_DA_ID_XAC_NHAN, xetGui, type GhimKey, type IdNha } from './nha-cung-cap'
 import { donCu, LoiGhi, type KhoGhi, type Viet } from './json-thuan'
 import { khopTienTo, nhaCuaTienTo } from './tien-to-key'
 
@@ -538,7 +538,7 @@ export class KhoKey {
       if (url !== undefined && o.urlNhan !== url) return { ok: false, ma: 'noi_nhan_lech' }
       // CHỈ các key anh đã thấy trên nút (danh sách id bảng gửi); key cùng nhà ngoài danh sách không bao giờ bị ghi (xác nhận
       // hẹp Codex lần 3, NẶNG: vòng ghi từng duyệt cả nhà, ghi cả key đang bị chặn vì thiếu Account ID).
-      if (!Array.isArray(o.ids) || !o.ids.length || o.ids.length > 500 || o.ids.some((x) => typeof x !== 'string')) return { ok: false, ma: 'khong_co' }
+      if (!Array.isArray(o.ids) || !o.ids.length || o.ids.length > TOI_DA_ID_XAC_NHAN || o.ids.some((x) => typeof x !== 'string')) return { ok: false, ma: 'khong_co' }
       const ids = [...new Set(o.ids as string[])]
       let so = 0
       let boQua = 0

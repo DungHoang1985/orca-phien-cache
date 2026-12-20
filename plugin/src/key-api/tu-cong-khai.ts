@@ -15,7 +15,7 @@ const TRUONG = [
   // phản hồi bảng
   'khoa', 'che', 'phanTram', 'cham90', 'dangNghe', 'diaChi', 'loi', 'coToken', 'luotHomNay', 'nganSach', 'conTong',
   'models', 'chuoi', 'tin', 'loc', 'soTinMoi', 'trungGian', 'linkKey', 'matKhoa',
-  'ghiChu', 'tuNhap', 'host', 'canTaiKhoan', 'kiemDat', 'daKiem', 'coDiemKiem', 'noiNhan', 'chacSai', 'thuDuoc', 'goc', 'urlNhan', 'choKichHoat', 'so', 'boQua', 'loiGhi', 'conMs', 'luotCho', 'ids', 'choLuot', 'choConMs',
+  'ghiChu', 'tuNhap', 'host', 'canTaiKhoan', 'kiemDat', 'daKiem', 'coDiemKiem', 'noiNhan', 'chacSai', 'thuDuoc', 'goc', 'urlNhan', 'so', 'boQua', 'loiGhi', 'ids',
   // phản hồi HTTP
   'object', 'created', 'model', 'choices', 'index', 'message', 'delta', 'role', 'content', 'tool_calls', 'type',
   'function', 'name', 'arguments', 'finish_reason', 'usage', 'prompt_tokens', 'completion_tokens', 'total_tokens',

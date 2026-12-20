@@ -274,10 +274,10 @@ export function doiDichThu(baseThu: Readonly<Record<string, string>> = {}, gocTh
 /** Nhà mà key MỚI tạo có thể trả 401 trong khoảng một phút đầu (Google: key cần ~1 phút để kích hoạt): 401 lần đầu thì chờ
  *  rồi kiểm lại, chỉ bỏ key khi vẫn 401 (kiểm mù Codex PR #17, VỪA). */
 export const KICH_HOAT_CHAM: ReadonlySet<string> = new Set(['google'])
-/** Trạng thái «chờ kích hoạt» của một key giữ tối đa chừng này (đóng bảng giữa hai lượt kiểm: hết hạn thì về «Chưa kiểm»). */
-export const HAN_CHO_KICH_HOAT_MS = 5 * 60_000
-/** Worker chờ chừng này rồi tự kiểm lại key Google mới vừa trả 401 lần đầu. */
+/** Từ 401 đầu của key Google mới tới lúc 401 lại mới kết luận key sai (key mới có thể cần 1–2 phút để kích hoạt). */
 export const KICH_HOAT_MS = 60_000
+/** Số id tối đa trong MỘT lệnh xác nhận nơi nhận (worker từ chối quá số này; bảng chia lô đúng số này). */
+export const TOI_DA_ID_XAC_NHAN = 500
 export const canTaiKhoan = (id: IdNha) => !!nhaCua(id)?.baseUrl.includes(CHO_TAI_KHOAN)
 
 /** URL thuộc tên máy của một nhà tự nhập: goiRa phải kiểm IP lúc kết nối (DNS có thể trỏ về máy nội bộ). */
