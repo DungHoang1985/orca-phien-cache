@@ -288,14 +288,8 @@
  "p9-21: trả 413 ngay khi khách còn gửi (RST mất câu trả lời)": [
   "thân chia đoạn (chunked, không Content-Length) vượt 4 MB: 413 (10 lần liền, không bị RST), máy chủ giả nhận 0"
  ],
- "p9-22: ghi ghim chuyển đổi lỗi không thử lại trong phiên": [
-  "B1 (xác nhận hẹp PR #8): chuyển đổi mà GHI ghim lỗi → không đặt ghim trong bộ nhớ, 0 yêu cầu"
- ],
  "p9-2: tự ghim theo nhà trong metadata (không căn cứ)": [
   "B1 (xác nhận hẹp PR #8): key cũ không ghim mà KHÔNG có tiền tố làm căn cứ → không tự ghim theo metadata; cổng và Thử key đều 0 yêu cầu"
- ],
- "p9-3: ghi ghim lỗi vẫn đặt ghim": [
-  "B1 (xác nhận hẹp PR #8): chuyển đổi mà GHI ghim lỗi → không đặt ghim trong bộ nhớ, 0 yêu cầu"
  ],
  "p9-4: docGhim nhận nhà lạ": [
   "B1 (xác nhận hẹp PR #8): mọi dạng ghim hỏng đều khóa gửi"
@@ -956,5 +950,65 @@
  ],
  "b4-14: key đã lưu mang tiền tố nhà khác vẫn gửi": [
   "phản biện Opus 2, PR #17: key ĐÃ LƯU mang tiền tố nhà khác (Google AQ. dưới Groq) không được gửi, bảng nói lý do"
+ ],
+ "nn-1: key.them miễn xác nhận nơi nhận khi tiền tố khớp": [
+  "NẶNG fail-closed: gọi thẳng worker sai nhà bị từ chối (không dựa vào bảng)"
+ ],
+ "nn-2: nhà tự nhập miễn xác nhận nơi nhận của key": [
+  "NẶNG 1: gọi thẳng worker — nơi nhận của bản nháp A khi cấu hình đã là B (cùng id), thiếu nơi nhận, URL khác → không nhận; A và B nhận 0"
+ ],
+ "nn-3: phieuGui bỏ so origin cấu hình với ghim.goc": [
+  "cổng nơi nhận (đơn vị): nhà viết cứng mà ghim.goc là địa chỉ cũ (bản cập nhật đổi baseUrl) → noi_nhan_doi; ghim chưa có goc → chưa xác nhận"
+ ],
+ "nn-4: coi ghim chỉ có tên nhà là đã xác nhận nơi nhận": [
+  "NẶNG 2 (xác nhận hẹp PR #17): ghim cũ chỉ có tên nhà {nha} (key không tiền tố) → coi là CHƯA xác nhận: cổng và Thử key 0 yêu cầu; xác nhận rồi mới gửi"
+ ],
+ "nn-5: goiRa nhận phiếu giả hay URL khác URL của phiếu": [
+  "cổng nơi nhận (đơn vị): goiRa chỉ gắn key bằng phiếu do phieuGui dựng, đúng URL của phiếu; phiếu giả hay URL khác → noi_nhan_lech, máy nhận 0"
+ ],
+ "nn-6: xác nhận nơi nhận ghi lỗi vẫn đặt ghim": [
+  "NẶNG 2 (xác nhận hẹp PR #17): xác nhận nơi nhận mà GHI ghim lỗi → không đặt ghim trong bộ nhớ, 0 yêu cầu; hết lỗi thì xác nhận lại được"
+ ],
+ "nn-7: xác nhận key cũ không so origin với cấu hình": [
+  "NẶNG 2 (xác nhận hẹp PR #17): key nhà có sẵn lưu từ bản trước, KHÔNG có ghim, tiền tố đúng nhà → KHÔNG tự xác nhận: 0 yêu cầu tới khi anh xác nhận nơi nhận"
+ ],
+ "nn-8: bảng không xóa key nháp khi nơi nhận đổi": [
+  "NẶNG 1: dán key dưới nhà tự nhập A, rồi A bị xóa và B (cùng id) được thêm, xác nhận → bảng xóa key nháp, lùi bước thật; A và B nhận 0"
+ ],
+ "nn-9: nhà tự nhập không hỏi xác nhận nơi nhận của key": [
+  "NẶNG 1: dán key dưới nhà tự nhập A, rồi A bị xóa và B (cùng id) được thêm, xác nhận → bảng xóa key nháp, lùi bước thật; A và B nhận 0"
+ ],
+ "nn-10: «Lưu vào nhà khác» không gắn lại bản nháp": [
+  "NẶNG fail-closed: chọn Groq, dán key Google dạng mới «AQ.» → hỏi lại, Groq nhận 0; «Lưu vào Google…» thì chỉ Google nhận"
+ ],
+ "nn-11: sửa ô khi đang lưu chỉ xóa kết quả lúc rảnh": [
+  "VỪA: đang chờ kiểm lại (Google 401 lần đầu) mà gõ key mới → câu chờ cũ mất ngay; xong lượt cũ thì không còn câu chờ, kết quả lượt cũ báo ở đầu bảng"
+ ],
+ "nn-12: kết quả lượt cũ bị bỏ khi anh đã sửa ô": [
+  "Codex PR #17: kết quả lưu của lượt cũ không đè biểu mẫu mới (anh rời bước trong lúc đang lưu)"
+ ],
+ "nn-13: xét cấm model / gần hạn mức trước đã kiểm": [
+  "VỪA: key bật, CHƯA xác thực, bị cấm một model (hay gần hạn mức) → «Chưa kiểm», câu tổng không khuyên «Bật lại»"
+ ],
+ "nn-14: đánh dấu thành công ngay khi nhận tiêu đề 2xx": [
+  "VỪA: 200 với JSON hỏng hay luồng thiếu kết thúc → KHÔNG ghi «đã xác thực»; đối chứng hợp lệ thì ghi và báo worker"
+ ],
+ "nn-15: chỉ ghi đã xác thực khi bảng mở": [
+  "VỪA: lượt gọi thành công lúc bảng đóng → «đã xác thực» ghi ngay (không chờ bảng đọc danh sách), còn sau khởi động lại"
+ ],
+ "nn-16: chờ kích hoạt không có hạn": [
+  "VỪA: trạng thái chờ kích hoạt có hạn (đóng bảng giữa hai lượt kiểm) → hết hạn thì về «Chưa kiểm», cổng dùng lại"
+ ],
+ "nn-17: cổng dùng key đang chờ kích hoạt": [
+  "VỪA: key Google mới 401 lần đầu → «Chờ kích hoạt» (không «Key không dùng được», cổng không dùng key); kiểm lại 200 → đạt"
+ ],
+ "nn-18: kiểm lại lỗi mạng giữ trạng thái chờ": [
+  "VỪA: chờ kích hoạt rồi kiểm lại lỗi mạng → bỏ trạng thái chờ, «Chưa kiểm»; 401 lần hai → key hỏng chắc chắn"
+ ],
+ "nn-19: dữ liệu ảnh thiếu cờ điểm kiểm": [
+  "NHẸ: ảnh Cloudflare — câu bước 3 vẽ từ CHÍNH dữ liệu kịch bản chụp nói «chỉ gửi khi dùng» (Cloudflare không có điểm kiểm)"
+ ],
+ "nn-20: cổng báo key hỏng khi key chưa xác nhận nơi nhận": [
+  "NẶNG 2 (xác nhận hẹp PR #17): key nhà có sẵn lưu từ bản trước, KHÔNG có ghim, tiền tố đúng nhà → KHÔNG tự xác nhận: 0 yêu cầu tới khi anh xác nhận nơi nhận"
  ]
 }
