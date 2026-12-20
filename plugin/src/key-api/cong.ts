@@ -32,6 +32,8 @@ export interface NguonCong {
   phienGui?(id: string): unknown
   /** Lượt gọi của key vừa HOÀN TẤT hợp lệ (nhà xác thực key): worker ghi `kiemDat` qua điểm áp, theo phiên đã chụp. */
   daXacThuc?(id: string, phien?: unknown): void
+  /** Phiên/thế hệ chụp lúc chọn ứng viên còn đúng không (key chưa tắt/xóa từ đó). */
+  phienConDung?(id: string, phien?: unknown): boolean
 }
 
 export type CauHinhCong = {
@@ -676,7 +678,8 @@ export class Cong {
         const k = `${key.id}|${d.model}`
         if (da.has(k)) continue
         da.add(k)
-        ds.push({ key, model: d.model, dich: x })
+        // Chụp phiên/thế hệ CÙNG LÚC xét `key.bat` (phản biện Opus lần 4: chụp ở goiMot thì hợp thức hóa ảnh chụp cũ).
+        ds.push({ key, model: d.model, dich: x, phien: this.nguon.phienGui?.(key.id) })
       }
     }
     return chuaXacNhan ? { ds, nhaDau, chuaXacNhan } : { ds, nhaDau }
@@ -789,6 +792,8 @@ export class Cong {
       }
       // Cổng nơi nhận xét lại TRƯỚC khi đếm (cấu hình có thể đổi từ lúc chọn ứng viên): bị chặn thì bỏ ứng viên, thử ứng viên kế.
       if (!xetGui(u.key).ok) continue
+      // Key bị tắt / xóa trong lúc chuỗi đang chạy (từ lúc chọn ứng viên): không gửi.
+      if (this.nguon.phienConDung && !this.nguon.phienConDung(u.key.id, u.phien)) continue
       // Tăng bộ đếm TRƯỚC khi gọi.
       dem++
       t.luot++
@@ -833,8 +838,6 @@ export class Cong {
     const nha = nhaCua(u.key.nha)
     // Phiếu gửi: cổng nơi nhận xét lại NGAY trước khi gửi (cấu hình có thể đổi từ lúc chọn ứng viên).
     const pg = phieuGui(u.key, '/chat/completions')
-    // Chụp phiên/thế hệ của key lúc bắt đầu gửi (kết quả về sau chỉ áp nếu chưa đổi).
-    u.phien = this.nguon.phienGui?.(u.key.id)
     if (!nha || !pg.ok) throw new LoiLuot(pg.ok ? 'loi_noi_bo' : pg.lyDo === 'chua_xac_nhan_noi_nhan' ? 'chua_xac_nhan_noi_nhan' : 'noi_nhan_doi', u.key.nha)
     const than = JSON.stringify({ ...yc, model: u.model, stream })
     this.dongThoi++
@@ -1085,13 +1088,16 @@ export class Cong {
   /** Bản lưu theo lô vào storage: chỉ số, mã và giờ. */
   xuat(): TrangThaiLuu {
     const o: TrangThaiLuu = JSON.parse(JSON.stringify(this.st))
+    const cuaKeyBo = (k: string) => [...this.daBo].some((id) => k === `k:${id}` || k.startsWith(`p:${id}|`))
+    for (const id of this.daBo) delete o.keys[id]
+    for (const k of Object.keys(o.nghi)) if (cuaKeyBo(k)) delete o.nghi[k]
     o.lanLoi = {}
     // MỘT lần đọc đồng hồ cho cả bản lưu: kẹp, đổi sang giờ lưu và phần còn lại cùng một mốc.
     const g = this.gio()
     const now = this.now()
     const kl = this.docKd()
     for (const [k, theoLyDo] of this.dot)
-      for (const ma of LY_DO_KEY) {
+      for (const ma of cuaKeyBo(k) ? [] : LY_DO_KEY) {
         const c = theoLyDo[ma]
         if (!this.conChuoi(c, g)) continue
         // Kẹp hạn với CÙNG mốc đọc đồng hồ trước khi đổi sang giờ lưu (cả khi lan > 0).
@@ -1261,7 +1267,10 @@ export class Cong {
     this.dot = dot
   }
   /** Xóa trạng thái của key đã xóa. */
+  /** Key đã xóa: lượt còn bay về sau không dựng lại trạng thái cho chúng trong bản lưu (phản biện Opus lần 4, NHẸ). */
+  private daBo = new Set<string>()
   boKey(id: string): void {
+    this.daBo.add(id)
     delete this.st.keys[id]
     const cuaKey = (k: string) => k === `k:${id}` || k.startsWith(`p:${id}|`)
     for (const k of Object.keys(this.st.nghi)) if (cuaKey(k)) delete this.st.nghi[k]

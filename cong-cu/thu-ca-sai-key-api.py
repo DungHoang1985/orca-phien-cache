@@ -547,7 +547,7 @@ CA: list[tuple] = [
     # Bước 3 (20/12/2026): trình hướng dẫn thêm key 3 bước, «Kiểm và lưu», hỏi lại khi key của nhà khác.
     ('b3-1: không hỏi lại khi key trông như của nhà khác', 'plugin', K + 'panel.tsx', '  const lech = nhaLech(o, n.id, dsNha)', '  const lech = null as NhaBang | null'),
     ('b3-2: «Kiểm và lưu» không gọi key.thu', 'plugin', K + 'panel.tsx', '      thu = await thuKey()\n      // Chỉ 401 CHẮC sai', "      thu = { ok: false, ma: 'thu_chua_kiem_duoc' }\n      // Chỉ 401 CHẮC sai"),
-    ('b3-3: key bị nhà từ chối vẫn nằm trong kho', 'plugin', K + 'panel.tsx', "      if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))\n", ''),
+    ('b3-3: key bị nhà từ chối vẫn nằm trong kho', 'plugin', K + 'panel.tsx', "      if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id, theHe: thu.theHe }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))\n", ''),
     ('b3-4: worker không trả id key vừa lưu', 'plugin', K + 'worker-key.ts', '    return maToken ? { ok: true, id: kq.id, maToken } : { ok: true, id: kq.id }', '    return maToken ? { ok: true, maToken } : { ok: true }'),
     ('b3-5: nhà không cho kiểm trước mà báo «Dùng được»', 'plugin', K + 'panel.tsx', "  if (thu?.ok) return { tone: token ? 'warning' : 'success'", "  if (thu?.ok || thu?.ma === 'thu_chua_kiem_duoc') return { tone: token ? 'warning' : 'success'"),
     ('b3-6: đang hỏi lại mà nút «Kiểm và lưu» vẫn bấm được', 'plugin', K + 'panel.tsx', 'const tat = !!khoaKho || !o.trim() || !!lech || dang', 'const tat = !!khoaKho || !o.trim() || dang'),
@@ -567,8 +567,8 @@ CA: list[tuple] = [
     ('b3-18: chưa kiểm được mà vẫn chỉ sang OpenCode', 'plugin', K + 'panel.tsx', '            {kq.dungDuoc ? <Text size="sm">Dùng với OpenCode', '            {true ? <Text size="sm">Dùng với OpenCode'),
     # Phản biện Opus (20/12/2026): chỉ 401 mới tự bỏ key; bỏ đúng key vừa lưu; nhà tự nhập mất xác nhận thì về bước 1.
     ('b3-19: bảng tự bỏ key cả khi 403', 'plugin', K + 'panel.tsx', "if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa", "if (thu.ma === 'key_hong' && kq.id) xoa"),
-    ('b3-20: worker coi 403 là chắc sai', 'plugin', K + 'worker-key.ts', "      if (keyHong && r.status === 401) return { ok: false, ma: 'key_hong', chacSai: true }", "      if (keyHong) return { ok: false, ma: 'key_hong', chacSai: true }"),
-    ('b3-21: bỏ nhầm key đầu tiên của nhà thay key vừa lưu', 'plugin', K + 'panel.tsx', "xoa = await yeuCau('key.xoa', { id: kq.id })", "xoa = await yeuCau('key.xoa', { id: read(keysAtom)?.keys.find((x) => x.nha === read(nhaNhap))?.id ?? '' })"),
+    ('b3-20: worker coi 403 là chắc sai', 'plugin', K + 'worker-key.ts', "        if (keyHong && r.status === 401) return { ok: false, ma: 'key_hong', chacSai: true, theHe: phien.theHe }", "        if (keyHong) return { ok: false, ma: 'key_hong', chacSai: true, theHe: phien.theHe }"),
+    ('b3-21: bỏ nhầm key đầu tiên của nhà thay key vừa lưu', 'plugin', K + 'panel.tsx', "xoa = await yeuCau('key.xoa', { id: kq.id, theHe: thu.theHe })", "xoa = await yeuCau('key.xoa', { id: read(keysAtom)?.keys.find((x) => x.nha === read(nhaNhap))?.id ?? '', theHe: thu.theHe })"),
     ('b3-22: nhà tự nhập mất xác nhận vẫn mở bước 3', 'plugin', K + 'panel.tsx', [('  const nha = nhaChonDuoc(dsNha).find((x) => x.id === read(nhaNhap)) ?? null', '  const nha = dsNha.find((x) => x.id === read(nhaNhap)) ?? null'), ('  const n = nhaChonDuoc(ds).find((x) => x.id === read(nhaNhap)) ?? null', '  const n = ds.find((x) => x.id === read(nhaNhap)) ?? null')], ''),
     # Kiểm mù Codex PR #17 (20/12/2026).
     ('b4-1: bỏ tiền tố Google dạng mới AQ.', 'plugin', K + 'tien-to-key.ts', "google: ['AIza', 'AQ.']", "google: ['AIza']"),

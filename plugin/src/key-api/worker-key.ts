@@ -307,6 +307,12 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
         nganSach: () => nganSach,
         // Cổng chụp phiên lúc bắt đầu gửi; lượt gọi hoàn tất hợp lệ ghi «đã xác thực» QUA điểm áp duy nhất (§10).
         phienGui,
+        // Ngay trước khi gửi: phiên còn chạy, thế hệ chưa đổi từ lúc chọn ứng viên, key còn, đang bật, không chờ xóa.
+        phienConDung: (id: string, phien?: unknown) => {
+          const p = phien as PhienGui | undefined
+          const m = kho.ds().find((x) => x.id === id)
+          return !!p && the === p.st && p.st.dangChay && theHeCua(id) === p.theHe && !!m && m.bat && !m.choXoa
+        },
         daXacThuc: (id: string, phien?: unknown) =>
           void apKetQua(id, phien as PhienGui, async () => {
             if (kho.ds().find((m) => m.id === id)?.kiemDat === false && (await kho.danhDauKiem(id).catch(() => false))) baoDoi()
@@ -423,10 +429,10 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   const dongKey = (): DongKey[] =>
     kho.ds().map((m) => {
       const tt = st.cong?.tinhTrangKey({ id: m.id, nha: m.nha, khoa: '', bat: m.bat, duAn: m.duAn, gioiHanNgay: m.gioiHanNgay })
-      // Đã có lượt gọi THÀNH CÔNG mà chưa ghi «đã xác thực»: ghi một lần (không chờ). Không dùng `luot` (đếm lượt gửi).
-      if (tt?.daDuoc && m.kiemDat === false) void kho.danhDauKiem(m.id).catch(() => {})
+      // «Đã xác thực» CHỈ từ kho (`kiemDat`), mà kho chỉ được ghi qua điểm áp duy nhất (§10); không suy từ cờ trong bộ nhớ
+      // của cổng (phản biện Opus lần 4: cờ đó đặt cả cho lượt về sau khi key đã bị tắt).
       // Key cũ (trước khi có trường): không biết, coi như đã kiểm; key mới thêm có `kiemDat: false` tới khi nhà xác thực.
-      return { ...m, daKiem: m.kiemDat !== false || !!tt?.daDuoc, khoaGui: kho.ghimHongCua(m.id) ? 'ghim_hong' : lyDoKhoaGui({ nha: m.nha, taiKhoan: m.taiKhoan, ghim: kho.ghimCua(m.id), khoa: kho.khoaCua(m.id)?.khoa }), phanTram: tt?.phanTram ?? null, so429: tt?.so429 ?? 0, luot: tt?.luot ?? 0, maLoi: tt?.maLoi ?? null, nghiDen: tt?.nghiDen ?? null, cham90: tt?.cham90 ?? false, nghiVi: tt?.nghiVi ?? null, nghiModel: tt?.nghiModel ?? null, thuDuoc: !!nhaCua(m.nha)?.diemThu }
+      return { ...m, daKiem: m.kiemDat !== false, khoaGui: kho.ghimHongCua(m.id) ? 'ghim_hong' : lyDoKhoaGui({ nha: m.nha, taiKhoan: m.taiKhoan, ghim: kho.ghimCua(m.id), khoa: kho.khoaCua(m.id)?.khoa }), phanTram: tt?.phanTram ?? null, so429: tt?.so429 ?? 0, luot: tt?.luot ?? 0, maLoi: tt?.maLoi ?? null, nghiDen: tt?.nghiDen ?? null, cham90: tt?.cham90 ?? false, nghiVi: tt?.nghiVi ?? null, nghiModel: tt?.nghiModel ?? null, thuDuoc: !!nhaCua(m.nha)?.diemThu }
     })
 
   xu('key.ds', async () => ({ khoa: kho.baoVe.ok ? null : (kho.baoVe as { lyDo: string }).lyDo, keys: dongKey() }))
@@ -458,10 +464,14 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     // `id` (mã ngẫu nhiên của dòng key, không phải key): bảng «Kiểm và lưu» gọi `key.thu` ngay trên đúng key vừa lưu.
     return maToken ? { ok: true, id: kq.id, maToken } : { ok: true, id: kq.id }
   })
-  xu('key.xoa', async (i: { id: string }) => {
+  xu('key.xoa', async (i: { id: string; theHe?: number }) => {
+    // Xóa do bảng TỰ xin sau 401 chắc sai («Kiểm và lưu»): chỉ khi key chưa đổi trạng thái từ lần thử đó.
+    if (typeof i.theHe === 'number' && i.theHe !== theHeCua(String(i.id))) return { ok: false, ma: 'luot_het' }
     // Xóa key: thế hệ mới, kết quả của mọi lần gửi trước không được áp.
     tangTheHe(String(i.id))
     const kq = await kho.xoa(String(i.id))
+    // Tăng cả SAU khi ghi: lần gửi chụp thế hệ trong lúc đang ghi cũng không được áp.
+    tangTheHe(String(i.id))
     if (kq.ok) st.cong?.boKey(String(i.id))
     baoDoi()
     return kq
@@ -475,10 +485,11 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     // Tắt hay bật: thế hệ mới (bật lại không làm sống kết quả của lần gửi trước khi tắt).
     tangTheHe(String(i.id))
     const ok = await kho.bat(String(i.id), i.bat === true)
+    tangTheHe(String(i.id))
     baoDoi()
     return ok ? { ok } : { ok, ma: 'khong_co' }
   })
-  type KqThu = { ok: boolean; ma?: string; chacSai?: boolean }
+  type KqThu = { ok: boolean; ma?: string; chacSai?: boolean; theHe?: number }
   /** ĐIỂM ÁP DUY NHẤT của kết quả một lần gửi (§10): ngay lúc áp, phiên plugin còn chạy và là phiên lúc gửi, thế hệ key chưa
    *  đổi, key còn và không chờ xóa — mới chạy `ap` (ghi đã kiểm, cho nghỉ / hết nghỉ, dấu 401). Sai thì không áp gì. */
   const apKetQua = async (id: string, phien: PhienGui | undefined, ap: () => Promise<KqThu> | KqThu): Promise<KqThu> => {
@@ -543,7 +554,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
         }
         // `chacSai`: chỉ 401 mới chắc key sai. 403 (chặn vùng, tổ chức, WAF) hay 400 của Google có thể xảy ra với key tốt:
         // bảng «Kiểm và lưu» chỉ tự bỏ key khi chắc sai (phản biện Opus bước 3, VỪA).
-        if (keyHong && r.status === 401) return { ok: false, ma: 'key_hong', chacSai: true }
+        if (keyHong && r.status === 401) return { ok: false, ma: 'key_hong', chacSai: true, theHe: phien.theHe }
         return { ok: false, ma: keyHong ? 'key_hong' : r.status === 429 ? 'nha_429' : r.status === 402 ? 'nha_402' : r.status === 404 || r.status === 405 ? 'thu_khong_ho_tro' : 'nha_5xx' }
       })
     } catch (e) {

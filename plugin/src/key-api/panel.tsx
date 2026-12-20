@@ -403,7 +403,7 @@ export async function kiemVaLuu(): Promise<void> {
     const kq = await yeuCau('key.them', { nha: nhap?.nha ?? read(nhaNhap), nhan: read(nhanNhap), khoa, duAn: read(duAnNhap) || undefined, taiKhoan: nha?.canTaiKhoan ? read(taiKhoanNhap).trim() : undefined, noiNhan: nhap?.goc, urlNhan: nhap?.url ?? undefined, xacNhanKey: xacNhan || undefined }).catch(
       (): KetQua => ({ ok: false, ma: 'loi_noi_bo' })
     )
-    let thu: { ok: boolean; ma?: string; chacSai?: boolean } | null = null
+    let thu: { ok: boolean; ma?: string; chacSai?: boolean; theHe?: number } | null = null
     let xoa: { ok: boolean; ma?: string } | null = null
     if (kq.ok) {
       if (cungLuot()) {
@@ -413,7 +413,7 @@ export async function kiemVaLuu(): Promise<void> {
       const thuKey = () => (kq.id ? yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : Promise.resolve({ ok: false, ma: 'loi_noi_bo' }))
       thu = await thuKey()
       // Chỉ 401 CHẮC sai mới tự bỏ key; key Google mới 401 lần đầu (`cho_kich_hoat`) và kết quả bị bỏ (`luot_het`) thì giữ key.
-      if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+      if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id, theHe: thu.theHe }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
     }
     // Chỉ hiện ngay dưới nút; lượt nhập đã đổi (anh quay lại, đổi nhà, dán key khác) thì không đè lên biểu mẫu mới.
     const cau = cauKiemVaLuu(kq, thu, xoa, nha?.ten ?? 'Nhà cung cấp')
@@ -1285,7 +1285,7 @@ function TabKey() {
               ) : null}
               {/* Key chờ xóa / mất trong kho: «Thử key» chắc chắn báo lỗi «Không còn mục này», không mời bấm. */}
               {d.choXoa || d.matKhoa ? null : (
-                // Đang chờ kích hoạt: worker tự kiểm lại; không mời bấm lặp.
+                // Đang thử: không mời bấm lặp.
                 <Button size="sm" variant="outline" disabled={!!read(thuKq)[d.id]?.dang} onPress={() => thuKey(d.id)}>
                   Thử key
                 </Button>

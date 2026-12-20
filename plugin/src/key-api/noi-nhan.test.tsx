@@ -361,7 +361,7 @@ test('VỪA (xác nhận hẹp lần 4, cắt phạm vi): key Google mới 401 l
     t += 30_000
     assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'cho_kich_hoat' }, '401 lại trong 1 phút bị kết luận hỏng')
     t += 31_000
-    assert.deepEqual(await rq('key.thu', { id }), sau === 'ok' ? { ok: true } : { ok: false, ma: 'key_hong', chacSai: true }, sau)
+    assert.deepEqual(await rq('key.thu', { id }), sau === 'ok' ? { ok: true } : { ok: false, ma: 'key_hong', chacSai: true, theHe: 0 }, sau)
     assert.equal(G.soModels(), 3)
     await tatKeyApi()
   }
