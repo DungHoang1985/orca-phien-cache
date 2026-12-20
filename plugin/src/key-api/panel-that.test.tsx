@@ -149,7 +149,7 @@ test('bước 3: hỏi lại rồi bấm «Xóa ô key» → ô key trống, kh�
 
 test('worker vẫn chặn key của nhà khác (lớp chặn thứ hai, không dựa vào câu hỏi của bảng): key.them trả key_khac_nha', async () => {
   const { w } = await dung()
-  const kq = await (w.request as any)('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: '', khoa: 'sk-or-v1-' + keyGia() }, { panel: 'key-api' })
+  const kq = await (w.request as any)('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', xacNhanKey: 'https://api.groq.com', nhan: '', khoa: 'sk-or-v1-' + keyGia() }, { panel: 'key-api' })
   assert.deepEqual(kq, { ok: false, ma: 'key_khac_nha' })
 })
 
@@ -412,10 +412,10 @@ test('NHẸ 7: bước 2 có nút «Mở trang lấy key» cho nhà đang chọn
 test('Duet 2: nhãn tự đặt không trùng sau khi xóa key giữa chừng (số lớn nhất + 1)', async () => {
   const { w } = await dung()
   const rq = (t: string, i?: unknown) => (w.request as any)(t, i, { panel: 'key-api' })
-  for (let i = 0; i < 2; i++) assert.deepEqual(boId(await rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: '', khoa: 'gsk_' + keyGia() })), { ok: true })
+  for (let i = 0; i < 2; i++) assert.deepEqual(boId(await rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', xacNhanKey: 'https://api.groq.com', nhan: '', khoa: 'gsk_' + keyGia() })), { ok: true })
   const ds1 = (await rq('key.ds')).keys
   await rq('key.xoa', { id: ds1.find((k: any) => k.nhan === 'groq 1').id })
-  assert.deepEqual(boId(await rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: '', khoa: 'gsk_' + keyGia() })), { ok: true })
+  assert.deepEqual(boId(await rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', xacNhanKey: 'https://api.groq.com', nhan: '', khoa: 'gsk_' + keyGia() })), { ok: true })
   const nhan = (await rq('key.ds')).keys.map((k: any) => k.nhan).sort()
   assert.deepEqual(nhan, ['groq 2', 'groq 3'])
 })
@@ -549,13 +549,16 @@ test('NẶNG fail-closed: gọi thẳng worker sai nhà bị từ chối (không
   const rq = (i: unknown) => (w.request as any)('key.them', i, { panel: 'key-api' })
   assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: 'AQ.' + 'Z'.repeat(50) }), { ok: false, ma: 'key_khac_nha' })
   assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: keyGia() }), { ok: false, ma: 'can_xac_nhan_noi_nhan' })
-  assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: keyGia(), noiNhan: 'https://api.google.com' }), { ok: false, ma: 'noi_nhan_lech' })
+  assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: keyGia(), noiNhan: 'https://api.google.com', xacNhanKey: 'https://api.google.com' }), { ok: false, ma: 'noi_nhan_lech' })
   // Chỉ tên máy (không phải origin) cũng là lệch.
   assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: keyGia(), noiNhan: 'api.groq.com' }), { ok: false, ma: 'noi_nhan_lech' })
-  assert.deepEqual(boId(await rq({ nha: 'groq', nhan: '', khoa: keyGia(), noiNhan: 'https://api.groq.com' })), { ok: true })
+  // Key không rõ tiền tố: đúng nơi nhận mà THIẾU xác nhận riêng của key (ô «Tôi chắc…») → worker tự từ chối, không tin bảng.
+  assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: keyGia(), noiNhan: 'https://api.groq.com' }), { ok: false, ma: 'can_xac_nhan_noi_nhan' })
+  assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: keyGia(), noiNhan: 'https://api.groq.com', xacNhanKey: 'https://api.google.com' }), { ok: false, ma: 'can_xac_nhan_noi_nhan' })
+  assert.deepEqual(boId(await rq({ nha: 'groq', nhan: '', khoa: keyGia(), noiNhan: 'https://api.groq.com', xacNhanKey: 'https://api.groq.com' })), { ok: true })
   // Không nhánh miễn (BB-4): tiền tố khớp dương mà thiếu nơi nhận vẫn bị từ chối.
   assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: 'gsk_' + keyGia() }), { ok: false, ma: 'can_xac_nhan_noi_nhan' })
-  assert.deepEqual(boId(await rq({ nha: 'groq', nhan: '', khoa: 'gsk_' + keyGia(), noiNhan: 'https://api.groq.com' })), { ok: true })
+  assert.deepEqual(boId(await rq({ nha: 'groq', nhan: '', khoa: 'gsk_' + keyGia(), noiNhan: 'https://api.groq.com', xacNhanKey: 'https://api.groq.com' })), { ok: true })
 })
 
 test('VỪA: dán key ở bước 3, quay lại bước 2 rồi tiến tới → ô key trống, nút tắt, key không còn trong cây bảng', async () => {

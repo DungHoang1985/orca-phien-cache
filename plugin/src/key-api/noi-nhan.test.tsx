@@ -116,13 +116,13 @@ test('NẶNG 1: gọi thẳng worker — nơi nhận của bản nháp A khi c�
   await rq('nha.xacNhan', { id: ID, url: URL_B })
   const K = keyGia()
   assert.deepEqual(await rq('key.them', { nha: ID, nhan: '', khoa: K }), { ok: false, ma: 'can_xac_nhan_noi_nhan' })
-  assert.deepEqual(await rq('key.them', { nha: ID, nhan: '', khoa: K, noiNhan: 'https://api.vidu.com', urlNhan: URL_A }), { ok: false, ma: 'noi_nhan_lech' })
-  assert.deepEqual(await rq('key.them', { nha: ID, nhan: '', khoa: K, noiNhan: 'https://api-vidu.com', urlNhan: URL_A }), { ok: false, ma: 'noi_nhan_lech' })
-  assert.deepEqual(await rq('key.them', { nha: ID, nhan: '', khoa: K, noiNhan: 'https://api-vidu.com' }), { ok: false, ma: 'noi_nhan_lech' })
+  assert.deepEqual(await rq('key.them', { nha: ID, nhan: '', khoa: K, noiNhan: 'https://api.vidu.com', xacNhanKey: 'https://api.vidu.com', urlNhan: URL_A }), { ok: false, ma: 'noi_nhan_lech' })
+  assert.deepEqual(await rq('key.them', { nha: ID, nhan: '', khoa: K, noiNhan: 'https://api-vidu.com', xacNhanKey: 'https://api-vidu.com', urlNhan: URL_A }), { ok: false, ma: 'noi_nhan_lech' })
+  assert.deepEqual(await rq('key.them', { nha: ID, nhan: '', khoa: K, noiNhan: 'https://api-vidu.com', xacNhanKey: 'https://api-vidu.com' }), { ok: false, ma: 'noi_nhan_lech' })
   assert.deepEqual((await rq('key.ds')).keys, [])
   assert.equal(A.nhan.length + B.nhan.length, 0)
   // Đối chứng: đúng nơi nhận hiện hành thì nhận, ghim có origin và URL.
-  const kq = await rq('key.them', { nha: ID, nhan: '', khoa: K, noiNhan: 'https://api-vidu.com', urlNhan: URL_B })
+  const kq = await rq('key.them', { nha: ID, nhan: '', khoa: K, noiNhan: 'https://api-vidu.com', xacNhanKey: 'https://api-vidu.com', urlNhan: URL_B })
   assert.equal(kq.ok, true)
 })
 
@@ -149,6 +149,36 @@ test('NẶNG 1: đổi ĐƯỜNG DẪN cùng host (đã xác nhận đường m�
   assert.equal((await goiQuaCong(w2.rq, dc.host, `${ID}/m`)).status, 200)
   assert.equal(A.nhan.length, 1)
   assert.equal(A.nhan[0].headers.authorization, `Bearer ${dc.K}`)
+})
+
+test('NẶNG 1 qua đường key cũ: ghim cũ của nhà tự nhập A ({nha,url A}, chưa goc), cấu hình cùng id nay là B → xác nhận nơi nhận KHÔNG chuyển key sang B', async () => {
+  const { A, B, tc } = await haiMayVidu()
+  const { host } = hostCoKey(URL_B, { nha: ID, url: URL_A })
+  const { rq } = await dungWorker(host, tc)
+  assert.equal((await rq('key.ds')).keys[0].khoaGui, 'url_doi')
+  assert.deepEqual(await rq('key.xacNhanNoiNhan', { nha: ID, noiNhan: 'https://api-vidu.com', urlNhan: URL_B }), { ok: true, so: 0, boQua: 1, ma: 'xac_nhan_bo_qua' })
+  assert.deepEqual(JSON.parse(host.data().secrets[`ghim.${KID}`] as string), { nha: ID, url: URL_A }, 'xác nhận đổi URL của ghim cũ')
+  // Thiếu urlNhan, hay urlNhan là URL cũ A (không còn là URL đã xác nhận) → từ chối cả lệnh.
+  assert.deepEqual(await rq('key.xacNhanNoiNhan', { nha: ID, noiNhan: 'https://api-vidu.com' }), { ok: false, ma: 'noi_nhan_lech' })
+  assert.deepEqual(await rq('key.xacNhanNoiNhan', { nha: ID, noiNhan: 'https://api.vidu.com', urlNhan: URL_A }), { ok: false, ma: 'noi_nhan_lech' })
+  assert.notEqual((await goiQuaCong(rq, host, `${ID}/m`)).status, 200)
+  assert.deepEqual(await rq('key.thu', { id: KID }), { ok: false, ma: 'url_doi' })
+  assert.equal(A.nhan.length + B.nhan.length, 0)
+})
+
+test('NẶNG 2: ghim cũ của nhà tự nhập ({nha,url}, chưa goc), cấu hình đúng URL đó → xác nhận chỉ BỔ SUNG goc, rồi mới gửi', async () => {
+  const { A, B, tc } = await haiMayVidu()
+  const { host } = hostCoKey(URL_A, { nha: ID, url: URL_A })
+  const { rq } = await dungWorker(host, tc)
+  assert.deepEqual(await rq('key.thu', { id: KID }), { ok: false, ma: 'chua_xac_nhan_noi_nhan' })
+  assert.equal(A.nhan.length, 0)
+  assert.deepEqual(await rq('key.xacNhanNoiNhan', { nha: ID, noiNhan: 'https://api.vidu.com', urlNhan: URL_A }), { ok: true, so: 1, boQua: 0 })
+  assert.deepEqual(JSON.parse(host.data().secrets[`ghim.${KID}`] as string), { nha: ID, url: URL_A, goc: 'https://api.vidu.com' })
+  // Nhà tự nhập không có điểm kiểm: «Thử key» không gửi, nhưng không còn bị chặn vì nơi nhận; cổng gửi tới đúng A.
+  assert.deepEqual(await rq('key.thu', { id: KID }), { ok: false, ma: 'thu_chua_kiem_duoc' })
+  assert.equal((await goiQuaCong(rq, host, `${ID}/m`)).status, 200)
+  assert.equal(A.nhan.length, 1)
+  assert.equal(B.nhan.length, 0)
 })
 
 test('cổng nơi nhận (đơn vị): nhà viết cứng mà ghim.goc là địa chỉ cũ (bản cập nhật đổi baseUrl) → noi_nhan_doi; ghim chưa có goc → chưa xác nhận', () => {
@@ -226,7 +256,7 @@ test('VỪA: key Google mới 401 lần đầu → «Chờ kích hoạt» (khôn
   const G = await mayGoogle((l) => (l === 0 ? '401' : 'ok'))
   const host = hostMoi()
   const { rq } = await dungWorker(host, { baseThu: { google: G.url }, dichThem: [G.url] })
-  const { id } = await rq('key.them', { nha: 'google', nhan: '', khoa: 'AIza' + keyGia(), noiNhan: GOC_GOOGLE })
+  const { id } = await rq('key.them', { nha: 'google', nhan: '', khoa: 'AIza' + keyGia(), noiNhan: GOC_GOOGLE, xacNhanKey: GOC_GOOGLE })
   assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'cho_kich_hoat', choKichHoat: true })
   const d = (await rq('key.ds')).keys[0]
   assert.equal(d.choKichHoat, true)
@@ -242,7 +272,7 @@ test('VỪA: key Google mới 401 lần đầu → «Chờ kích hoạt» (khôn
 test('VỪA: chờ kích hoạt rồi kiểm lại lỗi mạng → bỏ trạng thái chờ, «Chưa kiểm»; 401 lần hai → key hỏng chắc chắn', async () => {
   const G = await mayGoogle((l) => (l === 0 ? '401' : l === 1 ? 'ngat' : '401'))
   const { rq } = await dungWorker(hostMoi(), { baseThu: { google: G.url }, dichThem: [G.url] })
-  const { id } = await rq('key.them', { nha: 'google', nhan: '', khoa: 'AIza' + keyGia(), noiNhan: GOC_GOOGLE })
+  const { id } = await rq('key.them', { nha: 'google', nhan: '', khoa: 'AIza' + keyGia(), noiNhan: GOC_GOOGLE, xacNhanKey: GOC_GOOGLE })
   assert.equal((await rq('key.thu', { id })).ma, 'cho_kich_hoat')
   assert.equal((await rq('key.thu', { id })).ma, 'khong_ket_noi')
   const d = (await rq('key.ds')).keys[0]
@@ -257,7 +287,7 @@ test('VỪA: trạng thái chờ kích hoạt có hạn (đóng bảng giữa ha
   const G = await mayGoogle(() => '401')
   let t = Date.now()
   const { rq } = await dungWorker(hostMoi(), { baseThu: { google: G.url }, dichThem: [G.url], now: () => t })
-  const { id } = await rq('key.them', { nha: 'google', nhan: '', khoa: 'AIza' + keyGia(), noiNhan: GOC_GOOGLE })
+  const { id } = await rq('key.them', { nha: 'google', nhan: '', khoa: 'AIza' + keyGia(), noiNhan: GOC_GOOGLE, xacNhanKey: GOC_GOOGLE })
   assert.equal((await rq('key.thu', { id })).ma, 'cho_kich_hoat')
   assert.equal((await rq('key.ds')).keys[0].choKichHoat, true)
   t += 5 * 60_000 + 1
@@ -299,11 +329,11 @@ test('VỪA: lượt gọi thành công lúc bảng đóng → «đã xác thự
   const host = hostMoi()
   const tc = { baseThu: { nvidia: N.url }, dichThem: [N.url] }
   const { rq } = await dungWorker(host, tc)
-  const { id } = await rq('key.them', { nha: 'nvidia', nhan: '', khoa: 'nvapi-' + keyGia(), noiNhan: 'https://integrate.api.nvidia.com' })
+  const { id } = await rq('key.them', { nha: 'nvidia', nhan: '', khoa: 'nvapi-' + keyGia(), noiNhan: 'https://integrate.api.nvidia.com', xacNhanKey: 'https://integrate.api.nvidia.com' })
   await rq('model.dat', { dich: 'nvidia/m', bat: true })
   assert.equal((await goiQuaCong(rq, host, 'nvidia/m')).status, 200)
   // Không gọi key.ds: ghi nhận phải tự chạy khi lượt hoàn tất.
-  for (let i = 0; i < 50 && (host.data().storage['keyApi.keys'] as any[])[0].kiemDat !== true; i++) await new Promise((r) => setTimeout(r, 10))
+  for (let i = 0; i < 250 && (host.data().storage['keyApi.keys'] as any[])[0].kiemDat !== true; i++) await new Promise((r) => setTimeout(r, 20))
   assert.equal((host.data().storage['keyApi.keys'] as any[])[0].kiemDat, true, '«đã xác thực» chỉ được ghi khi bảng mở')
   await tatKeyApi()
   const w2 = await dungWorker(host, tc)

@@ -1015,6 +1015,16 @@
   "test_chay_voi_co_I_qua_ong_in_huong_dan_khong_chet"
  ],
  "py-utf8-2: dat_utf8 không đổi mã": [
-  "test_dat_utf8_luong_cp1252_in_duoc_tieng_viet"
+  "test_dat_utf8_luong_cp1252_in_duoc_tieng_viet",
+  "test_chay_voi_co_I_qua_ong_in_huong_dan_khong_chet"
+ ],
+ "nn-21: xác nhận key cũ nhà tự nhập đổi URL của ghim": [
+  "NẶNG 1 qua đường key cũ: ghim cũ của nhà tự nhập A ({nha,url A}, chưa goc), cấu hình cùng id nay là B → xác nhận nơi nhận KHÔNG chuyển key sang B"
+ ],
+ "nn-22: bảng gửi xác nhận riêng của key khi chưa tích ô": [
+  "NẶNG fail-closed: key không rõ tiền tố dưới Groq → phải đánh dấu «Tôi chắc: gửi key tới api.groq.com» mới bấm được; trước đó Groq nhận 0"
+ ],
+ "nn-23: worker không đòi xác nhận riêng cho key không rõ tiền tố": [
+  "NẶNG fail-closed: gọi thẳng worker sai nhà bị từ chối (không dựa vào bảng)"
  ]
 }

@@ -34,8 +34,9 @@ nhánh miễn xác nhận (tiền tố khớp dương; nhà tự nhập đã xá
 > yêu cầu có key, nên không thể «tự tính origin từ URL» (ca cố ý sai của phản biện).
 >
 > **BB-4.** Không có nhánh miễn xác nhận. `key.them` luôn đòi `noiNhan` (origin) và, với nhà tự nhập, `urlNhan`;
-> worker so với cấu hình TRONG khóa ghi rồi mới ghi ghim. Tiền tố khớp dương chỉ quyết bảng có hiện thêm ô
-> «Tôi chắc» hay không; worker không xét tiền tố để miễn.
+> worker so với cấu hình TRONG khóa ghi rồi mới ghi ghim. Key KHÔNG khớp dương tiền tố của nhà (kể cả nhà tự nhập) còn phải
+> có `xacNhanKey` = origin, bảng chỉ gửi khi anh đã tích ô «Tôi chắc…»; worker tự đòi (bản 3, sau phản biện trước khi báo
+> xong). Tiền tố khớp dương không miễn gì, chỉ bớt một bước hỏi.
 
 Mã lỗi riêng, tới được người dùng và phép thử: `chua_xac_nhan_noi_nhan` (ghim chưa có `goc`), `noi_nhan_doi` (cấu
 hình hiện hành khác nơi nhận đã gắn), `noi_nhan_lech` (`key.them`/xác nhận gửi nơi nhận khác cấu hình). «Thử key» trả
@@ -155,3 +156,25 @@ Phản biện Opus chỉ đọc (20/12/2026, chỉ thấy tài liệu này, hai 
 | N6 | Sửa ô khi đang lưu làm mất kết quả lượt cũ | Báo kết quả lượt cũ ở thông báo đầu bảng |
 | N7 | `daDuoc` qua storage thừa và giả được; `quenLoi` vẫn xóa chuỗi lỗi khi 200 hỏng | Bỏ `daDuoc` khỏi `nap`, ghi `kiemDat` qua worker lúc hoàn tất; dời `quenLoi` về lúc hoàn tất |
 | N8 | Có cách gọn hơn hai lớp | Theo: một lớp phiếu + so trong khóa ghi |
+
+## 9. Phản biện trước khi báo xong và security-review (20/12/2026)
+
+**security-review** (tác tử Opus chỉ đọc, dải 7be7e8c..9ad08be): không có lỗ hổng đạt ngưỡng tin cậy 8/10. Đã soát: móc phép
+thử (`doiDich`, `baseThu`, `gocThu`) không với tới khi chạy thật; `Authorization` chỉ gắn qua phiếu; storage sửa/khôi phục
+lệch; nhà tự nhập trùng id; `key.xacNhanNoiNhan`; lộ bí mật qua trường/nhật ký mới.
+
+**Phản biện Opus chỉ đọc** (dải 7be7e8c..e9e2c7b): **SỬA**, 3 VỪA, 5 NHẸ. Xử lý:
+
+| Phản biện nêu | Xử lý |
+|---|---|
+| VỪA: ca `py-utf8-2` sẽ ra lỗi công cụ (phép thử ném lỗi → `ERROR`, không `FAIL`) | Phép thử bắt `UnicodeEncodeError` rồi `self.fail`; mong đợi thêm tên phép thử chạy qua ống |
+| VỪA: nhánh «ghim cũ có `url` chỉ bổ sung `goc`» chưa có phép thử/ca cố ý sai | Hai phép thử hai máy giả (ghim cũ url A, cấu hình B → so 0, ghim không đổi, A/B nhận 0; cấu hình đúng A → chỉ bổ sung `goc`); ca `nn-21` |
+| VỪA: xác nhận riêng cho key không rõ tiền tố chỉ còn ở bảng | Trường `xacNhanKey` (bảng chỉ gửi khi đã tích ô), worker đòi khi tiền tố không khớp dương; ca `nn-22` (bảng gửi khi chưa tích), `nn-23` (worker bỏ đòi) |
+| NHẸ: ảnh Cloudflare chưa chụp lại | Đã chụp lại `them-3-cf-360.png` (anh thu nhỏ Orca), qua kiểm ảnh, đã xem |
+| NHẸ: `nap()` bỏ `daDuoc`; ghi `kiemDat` mỗi lượt | Giữ không nạp `daDuoc` từ storage (phản biện phương án N7: giả được); chỉ gọi `danhDauKiem` khi key còn `kiemDat === false`. Ghi lỗi thì `key.ds` ghi lại khi bảng mở (còn trong phiên) |
+| NHẸ: phiếu bị từ chối giữa chọn ứng viên và gửi → mã gộp, đã đếm lượt | `chayLuot` xét `xetGui` TRƯỚC khi đếm, bị chặn thì thử ứng viên kế (lớp ném trong `goiMot` giữ làm chốt cuối) |
+| NHẸ: `chuoi.ds` lỗi thoáng qua làm xóa nháp với lý do sai | `kiemBanNhap` không làm gì khi lần tải lỗi (nút đã tắt) |
+| NHẸ: chờ ghi `kiemDat` 500 ms có thể chập chờn trên CI | Chờ tới 5 giây |
+
+Không thêm ca cố ý sai cho hai NHẸ «xét phiếu trước khi đếm» và «không xóa nháp khi tải lỗi»: chỉ lộ khi cấu hình đổi đúng
+giữa hai bước của một lượt, hay khi lệnh tải lỗi; ghi lại ở đây thay vì giả lập không ổn định.

@@ -6,7 +6,7 @@ import { BoChe, coManhTrong, manhCua, maskKey } from './che'
 import type { KeyCong } from './cong'
 import { canTaiKhoan, DS_NHA, laGocHopLe, laNha, MAU_ID_KHAC, MAU_TAI_KHOAN, originCua, type GhimKey, type IdNha } from './nha-cung-cap'
 import { donCu, LoiGhi, type KhoGhi, type Viet } from './json-thuan'
-import { nhaCuaTienTo } from './tien-to-key'
+import { khopTienTo, nhaCuaTienTo } from './tien-to-key'
 
 export type HostKho = { has(method: string): boolean; call(method: string, params?: unknown): Promise<unknown> }
 export type BiMat = { get(k: string): Promise<string | null>; set(k: string, v: string): Promise<void>; delete(k: string): Promise<void> }
@@ -328,7 +328,7 @@ export class KhoKey {
    *  đã hiện cho bản nháp (anh xác nhận); `o.urlNhan`: (nhà tự nhập) URL bảng đã hiện. KHÔNG có nhánh miễn (BB-4): thiếu
    *  hay khác cấu hình → không nhận key (docs/PHUONG-AN-NOI-NHAN-KEY.md). */
   them(
-    o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown; taiKhoan?: unknown; noiNhan?: unknown; urlNhan?: unknown },
+    o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown; taiKhoan?: unknown; noiNhan?: unknown; urlNhan?: unknown; xacNhanKey?: unknown },
     urlNha: (nha: string) => string | null = () => null,
     gocNha: (nha: string) => string | null = () => null
   ): Promise<{ ok: true; id: string } | { ok: false; ma: string }> {
@@ -336,7 +336,7 @@ export class KhoKey {
   }
 
   private async themThat(
-    o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown; taiKhoan?: unknown; noiNhan?: unknown; urlNhan?: unknown },
+    o: { nha: unknown; nhan: unknown; khoa: unknown; duAn?: unknown; gioiHanNgay?: unknown; taiKhoan?: unknown; noiNhan?: unknown; urlNhan?: unknown; xacNhanKey?: unknown },
     w: Viet,
     urlNha: (nha: string) => string | null,
     gocNha: (nha: string) => string | null
@@ -384,6 +384,9 @@ export class KhoKey {
     const goc = gocNha(o.nha)
     if (!goc || !laGocHopLe(goc) || o.noiNhan !== goc) return { ok: false, ma: 'noi_nhan_lech' }
     if (urlGhim !== undefined && o.urlNhan !== urlGhim) return { ok: false, ma: 'noi_nhan_lech' }
+    // Key KHÔNG khớp dương tiền tố của nhà (kể cả nhà tự nhập): còn phải có xác nhận RIÊNG cho key này (ô «Tôi chắc…» trên
+    // bảng, gửi `xacNhanKey` = origin). Worker tự xét, không tin bảng đã tính đúng (phản biện Opus trước khi báo xong, VỪA).
+    if (!khopTienTo(o.khoa, o.nha) && o.xacNhanKey !== goc) return { ok: false, ma: 'can_xac_nhan_noi_nhan' }
     const khoa = o.khoa
     // Dữ liệu đã lưu có chữ chứa mảnh của key mới: không nhận key (không sửa dữ liệu). Đọc lỗi: không nhận.
     const manh = manhCua(khoa)

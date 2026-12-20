@@ -295,7 +295,9 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
         chuoi: () => chuoi,
         nganSach: () => nganSach,
         // Lượt gọi hoàn tất hợp lệ: ghi «đã xác thực» ngay (không chờ bảng đọc danh sách; khởi động lại không mất).
-        daXacThuc: (id: string) => void kho.danhDauKiem(id).then((ok) => ok && baoDoi(), () => {})
+        daXacThuc: (id: string) => {
+          if (kho.ds().find((m) => m.id === id)?.kiemDat === false) void kho.danhDauKiem(id).then((ok) => ok && baoDoi(), () => {})
+        }
       },
       goiRa,
       che,
@@ -414,7 +416,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     })
 
   xu('key.ds', async () => ({ khoa: kho.baoVe.ok ? null : (kho.baoVe as { lyDo: string }).lyDo, keys: dongKey() }))
-  xu('key.them', async (i: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number; taiKhoan?: string; noiNhan?: string; urlNhan?: string }) => {
+  xu('key.them', async (i: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number; taiKhoan?: string; noiNhan?: string; urlNhan?: string; xacNhanKey?: string }) => {
     // Trọn gói dưới khóa ghi: dữ liệu đã lưu có mảnh của key mới thì không nhận key (không dọn gì sau đó).
     // Nhà tự nhập: URL đã xác nhận (theo kho bí mật) tính trong khóa ghi của kho; chưa xác nhận → không nhận key.
     const kq = await kho.them(

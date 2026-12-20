@@ -405,8 +405,11 @@ class TestInTiengViet(unittest.TestCase):
         b = io.BytesIO()
         l = io.TextIOWrapper(b, encoding='cp1252')
         g.dat_utf8(l)
-        l.write('Dùng: «Đường nội bộ»')
-        l.flush()
+        try:
+            l.write('Dùng: «Đường nội bộ»')
+            l.flush()
+        except UnicodeEncodeError as e:
+            self.fail(f'luồng cp1252 vẫn không in được tiếng Việt: {e}')
         self.assertEqual(b.getvalue().decode('utf-8'), 'Dùng: «Đường nội bộ»')
 
     def test_chay_voi_co_I_qua_ong_in_huong_dan_khong_chet(self):

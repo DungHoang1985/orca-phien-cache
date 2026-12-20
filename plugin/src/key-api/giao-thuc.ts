@@ -84,7 +84,7 @@ export type TrangThaiCong = {
 declare module 'orca' {
   interface PluginRequests {
     'key.ds': { output: { khoa: string | null; keys: DongKey[] } }
-    'key.them': { input: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number; taiKhoan?: string; noiNhan?: string; urlNhan?: string }; output: KetQua }
+    'key.them': { input: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number; taiKhoan?: string; noiNhan?: string; urlNhan?: string; xacNhanKey?: string }; output: KetQua }
     'key.xacNhanNoiNhan': { input: { nha: string; noiNhan: string; urlNhan?: string }; output: KetQua }
     'key.xoa': { input: { id: string }; output: KetQua }
     'key.gioiHan': { input: { id: string; gioiHanNgay: number | null }; output: KetQua }

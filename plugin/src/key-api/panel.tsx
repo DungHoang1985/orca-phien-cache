@@ -346,7 +346,8 @@ export function banNhapKhop(n: NhaBang | null): boolean {
  *  (không chỉ đổi giá trị hiển thị; xác nhận hẹp Codex PR #17, NẶNG). Nhà đang chọn không còn thì về bước 1. */
 export function kiemBanNhap(): void {
   const ds = read(chuoiAtom)?.nha
-  if (!ds) return
+  // Chưa tải hay lần tải gần nhất lỗi: không kết luận gì (nút «Kiểm và lưu» đã tắt vì `banNhapKhop`), không xóa nháp.
+  if (!ds || read(chuoiLoi)) return
   const n = nhaChonDuoc(ds).find((x) => x.id === read(nhaNhap)) ?? null
   if (!n && read(themBuoc) !== 1) {
     roiBuocNhap()
@@ -372,13 +373,15 @@ async function kiemVaLuu(): Promise<void> {
   const khoa = read(khoaNhap).trim()
   // Nơi nhận gửi kèm: ĐÚNG nơi nhận của bản nháp (nhà, origin, URL lúc dán). Worker so với cấu hình trong khóa ghi.
   const nhap = read(banNhap)
+  // Xác nhận riêng cho key không rõ tiền tố: CHỈ khi anh đã tích ô «Tôi chắc…» (worker đòi trường này khi tiền tố không khớp).
+  const xacNhan = read(noiNhanXacNhan)
   // Xóa ô nhập NGAY, cả khi thêm thất bại.
   set(khoaNhap, '')
   set(noiNhanXacNhan, '')
   set(banNhap, null)
   try {
     const nha = read(chuoiAtom)?.nha.find((n) => n.id === read(nhaNhap))
-    const kq = await yeuCau('key.them', { nha: nhap?.nha ?? read(nhaNhap), nhan: read(nhanNhap), khoa, duAn: read(duAnNhap) || undefined, taiKhoan: nha?.canTaiKhoan ? read(taiKhoanNhap).trim() : undefined, noiNhan: nhap?.goc, urlNhan: nhap?.url ?? undefined }).catch(
+    const kq = await yeuCau('key.them', { nha: nhap?.nha ?? read(nhaNhap), nhan: read(nhanNhap), khoa, duAn: read(duAnNhap) || undefined, taiKhoan: nha?.canTaiKhoan ? read(taiKhoanNhap).trim() : undefined, noiNhan: nhap?.goc, urlNhan: nhap?.url ?? undefined, xacNhanKey: xacNhan || undefined }).catch(
       (): KetQua => ({ ok: false, ma: 'loi_noi_bo' })
     )
     let thu: { ok: boolean; ma?: string; chacSai?: boolean; choKichHoat?: boolean } | null = null

@@ -785,6 +785,8 @@ export class Cong {
         biDongThoi = true
         continue
       }
+      // Cổng nơi nhận xét lại TRƯỚC khi đếm (cấu hình có thể đổi từ lúc chọn ứng viên): bị chặn thì bỏ ứng viên, thử ứng viên kế.
+      if (!xetGui(u.key).ok) continue
       // Tăng bộ đếm TRƯỚC khi gọi.
       dem++
       t.luot++

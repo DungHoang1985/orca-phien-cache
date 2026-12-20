@@ -5,6 +5,15 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 20/12/2026 ~12:40 — PR #17: sửa tận gốc «key gửi sai nơi nhận» (task_22eb691111f6)
+Phiên sau: kiểm lại trạng thái thật (`gh pr checks 17`, `git log -3`) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review, engineering:architecture.
+- Lời giao `%LOCALAPPDATA%/thuy-coi/giao-viec/sua-pr17-goc-noi-nhan-key.md`; báo cáo `kq-codex-xac-nhan-hep-pr17.md` (2 NẶNG, 5 VỪA, 2 NHẸ) + 1 NHẸ Thủy Còi (goi_cong.py chết khi in tiếng Việt).
+- Phương án + 2 lượt phản biện Opus + security-review: `docs/PHUONG-AN-NOI-NHAN-KEY.md`.
+- Bất biến: ghim `ghim.<idKey>` = {nha, goc (origin), url?}; key chỉ rời tiến trình bằng phiếu `phieuGui` (nha-cung-cap.ts), `goiRa` chỉ nhận phiếu. `key.them` luôn đòi `noiNhan` (+`urlNhan` nhà tự nhập, +`xacNhanKey` khi tiền tố không khớp dương). Key cũ (ghim không `goc`) bị khóa tới khi anh bấm «Xác nhận: gửi … key <Nhà> tới <host>» (`key.xacNhanNoiNhan`). Bản nháp bảng gắn nơi nhận lúc dán (`banNhap`), nhà đổi thì xóa nháp.
+- Phép thử đổi máy giả: `tc.baseThu`/`tc.gocThu` → `goiRa.doiDich` SAU khi xét phiếu; `cfg.baseUrl` đã bỏ (phép kiểm tĩnh cấm).
+- Phép thử mới `plugin/src/key-api/noi-nhan.test.tsx`; ca cố ý sai `nn-1..23`, `py-utf8-1/2`; bỏ `p9-3`, `p9-22` (đoạn tự chuyển đổi ghim đã gỡ).
+- Ảnh: chụp lại `them-3-cf-360.png` (anh thu nhỏ Orca 20/12).
+
 ## BÀN GIAO 20/12/2026 — PR #17 sửa theo kiểm mù Codex (task_3c778579817f)
 Phiên sau: kiểm lại trạng thái thật (`gh pr checks 17`, `git log -1`). Kỹ năng nên gọi: orchestration, security-review.
 - Lời giao `%LOCALAPPDATA%/thuy-coi/giao-viec/sua-pr17-sau-kiem-mu-codex.md`; báo cáo Codex `kq-codex-kiem-mu-key-api-pr17.md` (2 NẶNG, 5 VỪA, 3 NHẸ).

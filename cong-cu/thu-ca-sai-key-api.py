@@ -604,12 +604,15 @@ CA: list[tuple] = [
     ('nn-12: kết quả lượt cũ bị bỏ khi anh đã sửa ô', 'plugin', K + 'panel.tsx', '      set(thongBao, { tone: cau.tone, chu: `Key bạn bấm «Kiểm và lưu» trước đó: ${cau.chu}` })', '      void cau'),
     ('nn-13: xét cấm model / gần hạn mức trước đã kiểm', 'plugin', K + 'panel.tsx', '  if (d.daKiem === false) {\n    const them = d.nghiModel', '  if (d.daKiem === false && !d.nghiModel && !d.cham90) {\n    const them = d.nghiModel'),
     ('nn-14: đánh dấu thành công ngay khi nhận tiêu đề 2xx', 'plugin', K + 'cong.ts', '      try {\n        if (stream) await this.chuyenLuong(', '      this.xongHopLe(u)\n      try {\n        if (stream) await this.chuyenLuong('),
-    ('nn-15: chỉ ghi đã xác thực khi bảng mở', 'plugin', K + 'worker-key.ts', '        daXacThuc: (id: string) => void kho.danhDauKiem(id).then((ok) => ok && baoDoi(), () => {})\n', ''),
+    ('nn-15: chỉ ghi đã xác thực khi bảng mở', 'plugin', K + 'worker-key.ts', '          if (kho.ds().find((m) => m.id === id)?.kiemDat === false) void kho.danhDauKiem(id).then((ok) => ok && baoDoi(), () => {})\n', ''),
     ('nn-16: chờ kích hoạt không có hạn', 'plugin', K + 'worker-key.ts', 'const dangChoKH = (id: string) => (choKH.get(id) ?? 0) > now()', 'const dangChoKH = (id: string) => choKH.has(id)'),
     ('nn-17: cổng dùng key đang chờ kích hoạt', 'plugin', K + 'worker-key.ts', 'keys: () => kho.keyCong().filter((k) => !dangChoKH(k.id)),', 'keys: () => kho.keyCong(),'),
     ('nn-18: kiểm lại lỗi mạng giữ trạng thái chờ', 'plugin', K + 'worker-key.ts', '    const laKiemLai = choKH.delete(id)', '    const laKiemLai = choKH.has(id)'),
     ('nn-19: dữ liệu ảnh thiếu cờ điểm kiểm', 'plugin', K + 'du-lieu-chup.ts', ', coDiemKiem: coDiemKiemMau(id), ...them', ', ...them'),
     ('nn-20: cổng báo key hỏng khi key chưa xác nhận nơi nhận', 'plugin', K + 'cong.ts', '      if (!uv.ds.length && uv.chuaXacNhan) {', '      if (false) {'),
+    ('nn-21: xác nhận key cũ nhà tự nhập đổi URL của ghim', 'plugin', K + 'kho-key.ts', '(url !== undefined && g.url !== url)', '(false)'),
+    ('nn-22: bảng gửi xác nhận riêng của key khi chưa tích ô', 'plugin', K + 'panel.tsx', [('const chuaXacNhan = canXacNhan && (!n.goc || read(noiNhanXacNhan) !== n.goc)', 'const chuaXacNhan = false'), ('xacNhanKey: xacNhan || undefined }', 'xacNhanKey: nhap?.goc }')], ''),
+    ('nn-23: worker không đòi xác nhận riêng cho key không rõ tiền tố', 'plugin', K + 'kho-key.ts', "    if (!khopTienTo(o.khoa, o.nha) && o.xacNhanKey !== goc) return { ok: false, ma: 'can_xac_nhan_noi_nhan' }\n", ''),
 ]
 
 
