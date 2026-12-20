@@ -1149,12 +1149,15 @@ def chay(ca: tuple, mong: list[str] | None = None, them_doi: list[tuple[str, str
         doc_ra = lambda: open(ra_txt, 'rb').read().decode('utf-8', 'replace')
         try:
             if lenh is None:
-                # Chạy TỪNG tệp thử như script (`-m unittest` dưới `-I` không nhập được mô-đun, gặp 17/12/2026).
+                # Chạy TỪNG tệp thử như script (`-m unittest` dưới `-I` không nhập được mô-đun, gặp 17/12/2026). Chạy ĐỦ cả hai tệp
+                # và gộp đầu ra: dừng sau tệp đầu trượt thì phép thử mong đợi ở tệp sau không được chạy — ca py RST ra «lỗi công cụ»
+                # khi tệp đầu chỉ có một ngoại lệ RST theo thời điểm (CI 113e48b, nhóm 3).
                 ma, ra = 0, ''
                 for tep_thu in ('test_goi_cong.py', 'test_vong1.py'):
+                    m = chay_lenh([sys.executable, '-I', os.path.join(dich, tep_thu)], dich, 180)
+                    ra += doc_ra()
                     if ma == 0:
-                        ma = chay_lenh([sys.executable, '-I', os.path.join(dich, tep_thu)], dich, 180)
-                        ra = doc_ra()
+                        ma = m
             else:
                 ma = chay_lenh(lenh, dich, 180)
                 ra = doc_ra()

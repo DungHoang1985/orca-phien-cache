@@ -348,6 +348,13 @@ async function mayDieuKhien(kich: (lan: number) => Kich) {
 const GOC_GOOGLE = 'https://generativelanguage.googleapis.com'
 const themGoogle = (rq: (t: string, i?: unknown) => Promise<any>) => rq('key.them', { nha: 'google', nhan: '', khoa: 'AIza' + keyGia(), noiNhan: GOC_GOOGLE })
 const themGroq = (rq: (t: string, i?: unknown) => Promise<any>) => rq('key.them', { nha: 'groq', nhan: '', khoa: 'gsk_' + keyGia(), noiNhan: 'https://api.groq.com' })
+/** Như `themGroq` nhưng trượt NGAY khi thêm key không được (bản đổi làm hỏng key.them thì phép thử không chờ máy giả tới hết
+ *  giờ: nhiều lần chờ 15 giây cộng lại vượt trần 180 giây mỗi ca cố ý sai — CI 113e48b, xh-9h và lb-4 QUÁ GIỜ). */
+const themGroqChac = async (rq: (t: string, i?: unknown) => Promise<any>) => {
+  const kq = await themGroq(rq)
+  assert.ok(kq?.ok && typeof kq.id === 'string', `phép thử suông: thêm key không được: ${JSON.stringify(kq)}`)
+  return kq as { ok: true; id: string }
+}
 const ngu = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 test('VỪA (cắt phạm vi lần 5): mọi 401 như nhau — key Google vừa tạo trả 401 ở giây 0, 59, 60, 61 đều «bị từ chối», không trạng thái «lần đầu»; 200 sau đó → đạt; không ai tự gửi lại, không xóa, không tắt key', async () => {
@@ -755,7 +762,7 @@ test('NẶNG (xác nhận hẹp Codex lần 6): lệnh tự xin xóa của bản
   const tc = { baseThu: { groq: G.url }, dichThem: [G.url] }
   const host = hostMoi()
   const w1 = await dungWorker(host, tc)
-  const { id } = await themGroq(w1.rq)
+  const { id } = await themGroqChac(w1.rq)
   assert.deepEqual(await w1.rq('key.thu', { id }), { ok: false, ma: 'key_hong' })
   assert.deepEqual(await w1.rq('key.thu', { id }), { ok: true })
   // Tải lại worker cùng kho (thế hệ trong bộ nhớ về 0: `theHe: 0` của lệnh cũ «trùng»).
@@ -844,7 +851,7 @@ async function mayHaiDuong(models: { st: number; giu?: boolean }[], chat: { st: 
     giu[laModels ? 'models' : 'chat'].push(tra)
   })
   const cho = async (duong: 'models' | 'chat') => {
-    for (let i = 0; i < 750 && giu[duong].length === 0; i++) await ngu(20)
+    for (let i = 0; i < 250 && giu[duong].length === 0; i++) await ngu(20)
     if (giu[duong].length === 0) throw new Error(`không có lượt ${duong} nào tới máy giả`)
   }
   return Object.assign(M, { giu, cho })
@@ -854,7 +861,7 @@ test('VỪA (kiểm mù Duet lượt cuối): «Thử key» ĐẠT về chậm, 
   const M = await mayHaiDuong([{ st: 200, giu: true }, { st: 200 }], [{ st: 401 }])
   const host = hostMoi()
   const { rq } = await dungWorker(host, { baseThu: { groq: M.url }, dichThem: [M.url] })
-  const { id } = await themGroq(rq)
+  const { id } = await themGroqChac(rq)
   await rq('model.dat', { dich: 'groq/m', bat: true })
   const pThu = rq('key.thu', { id })
   await M.cho('models')
@@ -880,7 +887,7 @@ test('VỪA (Antigravity, PR #17 lần 7): «Thử key» nhận 200 mà thân đ
     setTimeout(() => r.destroy(), 20)
   })
   const { rq } = await dungWorker(hostMoi(), { baseThu: { groq: M.url }, dichThem: [M.url] })
-  const { id } = await themGroq(rq)
+  const { id } = await themGroqChac(rq)
   assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'khong_ket_noi' }, 'thân đứt giữa chừng vẫn coi là ĐẠT')
   assert.equal((await rq('key.ds')).keys[0].daKiem, false, 'thân đứt mà vẫn ghi «đã xác thực»')
   dut = false
@@ -899,7 +906,7 @@ test('VỪA (Antigravity, PR #17 lần 7): «Thử key» đang chờ thì cổng
     )
     await cho
     const rq = (t: string, i?: unknown) => (w.request as any)(t, i, KP)
-    const { id } = await themGroq(rq)
+    const { id } = await themGroqChac(rq)
     const p = rq('key.thu', { id })
     await coHan(G.giu.vao, 'lượt thử không tới máy giả')
     if (doi) {
@@ -920,7 +927,7 @@ test('VỪA (Antigravity, PR #17 lần 7): đổi giới hạn ngày hay xác nh
   for (const doi of [false, 'gioiHan', 'noiNhan'] as const) {
     const G = await mayDieuKhien((l) => (l === 0 ? { giu: 'tieuDe', st: 200 } : 'ok'))
     const { rq } = await dungWorker(hostMoi(), { baseThu: { groq: G.url }, dichThem: [G.url] })
-    const { id } = await themGroq(rq)
+    const { id } = await themGroqChac(rq)
     const p = rq('key.thu', { id })
     await coHan(G.giu.vao, 'lượt thử không tới máy giả')
     if (doi === 'gioiHan') assert.equal((await rq('key.gioiHan', { id, gioiHanNgay: 10 })).ok, true)
@@ -938,7 +945,7 @@ test('NHẸ (phản biện PR #17 lần 7): «Thử key» phân loại theo CÙN
   let than: unknown = { error: { message: 'Insufficient balance, please top up' } }
   const M = await mayGia((_q, r) => traJson(r, 401, than))
   const { rq } = await dungWorker(hostMoi(), { baseThu: { groq: M.url }, dichThem: [M.url] })
-  const { id } = await themGroq(rq)
+  const { id } = await themGroqChac(rq)
   assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'nha_402' })
   than = { error: 'x' }
   assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'key_hong' })
@@ -951,7 +958,7 @@ test('VỪA (Antigravity tại 86ad746): «Thử key» #1 đang chờ, lượt c
     const M = await mayHaiDuong([{ st: cu, giu: true }, { st: 200 }], [{ st: 401 }])
     const host = hostMoi()
     const { rq } = await dungWorker(host, { baseThu: { groq: M.url }, dichThem: [M.url] })
-    const { id } = await themGroq(rq)
+    const { id } = await themGroqChac(rq)
     await rq('model.dat', { dich: 'groq/m', bat: true })
     const p1 = rq('key.thu', { id })
     await M.cho('models')
@@ -976,7 +983,7 @@ test('VỪA (Antigravity tại 86ad746): «Thử key» #1 đang chờ, lượt c
 test('VỪA (Antigravity tại 86ad746): «Thử key» đúng lúc cổng đang khởi động lại (cổng cũ đã đóng, cổng mới chưa có) → luot_het, KHÔNG gửi key, không báo ĐẠT; xong khởi động lại thì thử được', async () => {
   const G = await mayDieuKhien(() => 'ok')
   const W = await dungWorkerGiuGhi(hostMoi(), { baseThu: { groq: G.url }, dichThem: [G.url] }, 'keyApi.trangThai')
-  const { id } = await themGroq(W.rq)
+  const { id } = await themGroqChac(W.rq)
   // Giữ lần ghi trạng thái cuối của cổng cũ (dongVaLuu): trong lúc đó không có cổng nào.
   W.giu()
   const cu = congHienTai()
