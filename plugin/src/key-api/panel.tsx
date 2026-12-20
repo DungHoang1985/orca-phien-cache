@@ -425,7 +425,7 @@ export function cauTong(
   if (!k) return null
   if (k.khoa || c?.khoa) return { tone: 'danger', cau: 'Kho key đang bị khóa: chưa dùng được key nào.', phu: chu(k.khoa ?? c?.khoa) }
   const ds = k.keys.filter((d) => !d.choXoa)
-  if (ds.length === 0) return { tone: 'danger', cau: 'Bạn chưa có key nào dùng được.', phu: 'Thêm key đầu tiên ở thẻ «Key» (làm theo «Cách dùng»).' }
+  if (ds.length === 0) return { tone: 'danger', cau: 'Bạn chưa có key nào dùng được.', phu: 'Thêm key đầu tiên ở thẻ «Key»: làm theo 3 bước của khung «Thêm key».' }
   const m = ds.map((d) => ({ d, m: mauKey(d) }))
   const dung = m.filter((x) => dungNgay(x.d, x.m)).length
   const tuHoi = m.filter((x) => x.m.nhom === 'vang' && x.d.nghiDen)
@@ -764,10 +764,13 @@ function ThemKey({ khoaKho, dsNha }: { khoaKho: string | null; dsNha: NhaBang[] 
           ))}
           <Text size="sm" muted>Chữ trên trang có thể khác đôi chút; không tìm thấy thì bấm «Chọn nhà khác».</Text>
           <Text size="sm" muted>Key giống mật khẩu: không gửi cho ai, chỉ dán vào ô ở bước 3.</Text>
+          {/* Mỗi nút một hàng: hai nút chung hàng tràn ngang ở 360 px (ảnh thật 20/12/2026, «Chọn nhà khác» bị cắt). */}
           <Row gap="xs">
             <Button size="sm" tone="accent" onPress={() => set(themBuoc, 3)}>
               Đã chép key, sang bước dán
             </Button>
+          </Row>
+          <Row gap="xs">
             <Button size="sm" variant="ghost" onPress={() => set(themBuoc, 1)}>
               Chọn nhà khác
             </Button>

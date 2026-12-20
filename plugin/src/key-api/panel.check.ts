@@ -86,6 +86,7 @@ const requests = (them: Record<string, unknown> = {}) =>
     ...them
   }) as any
 
+const chuaCoKey = requests({ 'key.ds': { khoa: null, keys: [] }, 'cong.trangThai': { ...cong, dangNghe: false, diaChi: null, coToken: false, luotHomNay: 0, conTong: 2000 } })
 const the = (ten: string, them: Record<string, unknown> = {}) => ({ plugin: { 'keyApi.theMoDau': ten, ...them } })
 const moHet = { 'keyApi.ncMo': { cong: true, chuoi: true, nhaKhac: true, tin: true } }
 
@@ -114,15 +115,12 @@ export default defineCheck({
   'nang-cao-nha-khac': { requests: requests(), persisted: the('nang-cao', { 'keyApi.ncMo': { nhaKhac: true } }) },
   'nang-cao-tin': { requests: requests(), persisted: the('nang-cao', { 'keyApi.ncMo': { tin: true } }) },
   'nang-cao-loi': { requests: requests({ 'cong.trangThai': { ...cong, dangNghe: false, diaChi: null, loi: 'cong_dang_ban' } }), persisted: the('nang-cao', { 'keyApi.ncMo': { cong: true } }) },
-  // Bước 3 (DE-XUAT.md §4.1): trình hướng dẫn thêm key. Bước 1 là ảnh «key-rong» (chưa có key) và «key».
-  'them-2': { requests: requests(), persisted: the('key', { 'keyApi.themBuoc': 2, 'keyApi.themNha': 'groq' }) },
-  'them-2-mistral': { requests: requests(), persisted: the('key', { 'keyApi.themBuoc': 2, 'keyApi.themNha': 'mistral' }) },
-  'them-3': { requests: requests(), persisted: the('key', { 'keyApi.themBuoc': 3, 'keyApi.themNha': 'groq' }) },
-  'them-3-cf': { requests: requests(), persisted: the('key', { 'keyApi.themBuoc': 3, 'keyApi.themNha': 'cloudflare' }) },
-  'them-3-rong': {
-    requests: requests({ 'key.ds': { khoa: null, keys: [] }, 'cong.trangThai': { ...cong, dangNghe: false, diaChi: null, coToken: false, luotHomNay: 0, conTong: 2000 } }),
-    persisted: the('key', { 'keyApi.themBuoc': 3, 'keyApi.themNha': 'google' })
-  },
+  // Bước 3 (DE-XUAT.md §4.1): trình hướng dẫn thêm key. Bước 1 là ảnh «key-rong». Dữ liệu chưa có key: ảnh chỉ có 912 px
+  // đầu, có danh sách key thì trình hướng dẫn nằm ngoài ảnh (ảnh thật 20/12/2026).
+  'them-2': { requests: chuaCoKey, persisted: the('key', { 'keyApi.themBuoc': 2, 'keyApi.themNha': 'groq' }) },
+  'them-2-mistral': { requests: chuaCoKey, persisted: the('key', { 'keyApi.themBuoc': 2, 'keyApi.themNha': 'mistral' }) },
+  'them-3': { requests: chuaCoKey, persisted: the('key', { 'keyApi.themBuoc': 3, 'keyApi.themNha': 'groq' }) },
+  'them-3-cf': { requests: chuaCoKey, persisted: the('key', { 'keyApi.themBuoc': 3, 'keyApi.themNha': 'cloudflare' }) },
   'km': { requests: requests(), persisted: the('km') },
   'km-tin': { requests: requests(), persisted: the('km', { 'keyApi.tinMo': true }) },
   'km-tat': { requests: requests({ 'km.ds': { bat: false, tin: [], loc: trangThaiLocRong() } }), persisted: the('km', { 'keyApi.tinMo': true }) }
