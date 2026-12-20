@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mẫu thiết kế — tab Key API (bấm thử, không có key thật)</title>
+<style>
+  :root {
+    --nen: #16171a; --the: #1f2125; --the2: #26292e; --vien: #33363c; --chu: #e8e9eb; --mo: #a3a7ae;
+    --xanh: #3fb950; --xanh-nen: #12301b; --vang: #e3b341; --vang-nen: #3a2e0f; --do: #f47067; --do-nen: #3d1715;
+    --nhan: #6cb6ff; --nhan-nen: #10263f; --bo: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--nen); color: var(--chu); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  body { padding: 12px; }
+  .ghi-mau { max-width: 1100px; margin: 0 auto 10px; font-size: 13px; color: var(--mo); border: 1px dashed var(--vien); border-radius: var(--bo); padding: 6px 10px; }
+  .khung { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 6px; }
+  h3 { font-size: 15px; margin: 0; }
+  p { margin: 4px 0; }
+  .mo { color: var(--mo); font-size: 14px; }
+  button, .nut { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--vien); background: var(--the2); color: var(--chu); padding: 8px 14px; min-height: 40px; }
+  button:hover { border-color: #555a62; }
+  button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--nhan); outline-offset: 2px; }
+  .chinh { background: #2f6fd1; border-color: #2f6fd1; color: #fff; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .tien { list-style: none; padding: 0; margin: 8px 0; } .tien li { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; }
+  .tien .ai { font-size: 12px; white-space: nowrap; }
+  .chinh:hover { background: #3a7be0; }
+  .nhe { background: transparent; }
+  .nho { padding: 4px 10px; min-height: 32px; font-size: 14px; }
+  input[type=text], input[type=password] { width: 100%; font: inherit; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--vien); background: #121316; color: var(--chu); }
+  label { display: block; font-weight: 600; margin: 8px 0 4px; }
+  .the { background: var(--the); border: 1px solid var(--vien); border-radius: var(--bo); padding: 14px; margin: 10px 0; }
+  .hang { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .gian { justify-content: space-between; }
+  .cham { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
+  .c-xanh { background: var(--xanh); } .c-vang { background: var(--vang); } .c-do { background: var(--do); } .c-xam { background: #6b7079; }
+  .hh { display: inline-block; font-size: 13px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--vien); white-space: nowrap; }
+  .hh-xanh { background: var(--xanh-nen); border-color: #2a6b38; color: #8fe0a0; }
+  .hh-vang { background: var(--vang-nen); border-color: #7a5d17; color: #f2d27a; }
+  .hh-do { background: var(--do-nen); border-color: #7f2b26; color: #ffa39c; }
+  .hh-nhan { background: var(--nhan-nen); border-color: #23508a; color: #a8d2ff; }
+  .tab { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--vien); margin: 12px 0 4px; overflow-x: auto; }
+  .tab button { flex: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 8px 12px; white-space: nowrap; color: var(--mo); }
+  .tab button[aria-selected=true] { color: var(--chu); border-bottom-color: var(--nhan); font-weight: 600; }
+  .so { display: inline-block; min-width: 20px; text-align: center; font-size: 12px; background: var(--do); color: #fff; border-radius: 999px; padding: 0 6px; margin-left: 4px; }
+  .tong { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: var(--bo); background: var(--xanh-nen); border: 1px solid #2a6b38; }
+  .tong.vang { background: var(--vang-nen); border-color: #7a5d17; }
+  .tong .lon { font-size: 17px; font-weight: 600; }
+  .buoc { display: flex; gap: 6px; margin: 8px 0 12px; }
+  .buoc span { flex: 1; height: 5px; border-radius: 3px; background: var(--vien); }
+  .buoc span.xong { background: var(--nhan); }
+  .luoi { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .chon { text-align: left; display: block; width: 100%; padding: 12px; border-radius: var(--bo); }
+  .chon[aria-pressed=true] { border-color: var(--nhan); background: var(--nhan-nen); }
+  .dieu-kien { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; font-size: 14px; margin: 6px 0; }
+  ol.huong { margin: 6px 0; padding-left: 22px; } ol.huong li { margin: 3px 0; }
+  details { margin-top: 8px; } summary { cursor: pointer; color: var(--nhan); font-size: 14px; min-height: 32px; display: flex; align-items: center; }
+  .ky-thuat { font-family: Consolas, monospace; font-size: 13px; color: var(--mo); background: #121316; border-radius: 6px; padding: 8px; margin-top: 6px; white-space: pre-wrap; word-break: break-word; }
+  .ket { padding: 12px; border-radius: var(--bo); margin-top: 10px; }
+  .ket.tot { background: var(--xanh-nen); border: 1px solid #2a6b38; } .ket.xau { background: var(--do-nen); border: 1px solid #7f2b26; }
+  .loc button[aria-pressed=true] { background: var(--nhan-nen); border-color: var(--nhan); }
+  .an { display: none !important; }
+  .canh-ben { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 900px) { .canh-ben { grid-template-columns: 1.1fr 1fr; } }
+  .muc-key { display: flex; gap: 10px; align-items: flex-start; }
+  .muc-key .giua { flex: 1; min-width: 0; }
+  .ds-check li { list-style: none; margin: 4px 0; } .ds-check { padding: 0; margin: 6px 0; }
+  .ghi-tu-dong { font-size: 13px; color: var(--mo); display: flex; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+<div class="ghi-mau">MẪU THIẾT KẾ tĩnh — số liệu và key đều giả (dạng «…a1b2»), bấm thử được, không gọi mạng. Đề xuất đầy đủ: <code>thiet-ke/key-api-ux/DE-XUAT.md</code>.</div>
+<div class="khung">
+
+  <!-- ===== Câu tổng: luôn ở đầu ===== -->
+  <div class="tong vang" id="tong" role="status">
+    <span class="cham c-vang" style="width:16px;height:16px"></span>
+    <div>
+      <div class="lon" id="tong-cau">Bạn có 3 key, 2 key đang dùng được. Còn một bước: cài vào dự án (thẻ «OpenCode»).</div>
+      <div class="mo" id="tong-phu">1 key đang nghỉ (tự dùng lại lúc 14:30), 1 key cần bạn thay — xem bên dưới.</div>
+    </div>
+  </div>
+
+  <div class="tab" role="tablist" aria-label="Key API">
+    <button role="tab" aria-selected="true" data-tab="key">Key của tôi</button>
+    <button role="tab" aria-selected="false" data-tab="lay" aria-label="Key miễn phí, 2 điều mới">Key miễn phí<span class="so" aria-hidden="true">2</span></button>
+    <button role="tab" aria-selected="false" data-tab="dung">OpenCode</button>
+    <button role="tab" aria-selected="false" data-tab="nang">Nâng cao</button>
+  </div>
+
+  <!-- ===== THẺ 1: KEY CỦA TÔI ===== -->
+  <section data-the="key">
+    <div class="hang gian" style="margin-top:8px">
+      <h2 style="margin:0">Key của tôi</h2>
+      <button class="chinh" data-mo-wizard>+ Thêm key</button>
+    </div>
+
+    <div class="the muc-key">
+      <span class="cham c-xanh" style="margin-top:6px"></span>
+      <div class="giua">
+        <div class="hang gian"><h3>Google AI Studio · …a1b2</h3><span class="hh hh-xanh">Dùng được</span></div>
+        <p class="mo">Hôm nay đã dùng 12 lượt. Miễn phí lâu dài.</p>
+        <details><summary>Xem chi tiết</summary>
+          <div class="ky-thuat">Nhãn: Google 1 · Nhà: generativelanguage.googleapis.com
+Hạn mức đã dùng: nhà này không cho biết · Lỗi 429 hôm nay: 0
+Kiểm lần cuối: 09:12 — đạt</div>
+          <div class="hang" style="margin-top:8px"><button class="nho">Kiểm lại</button><button class="nho">Tạm tắt</button><button class="nho">Giới hạn lượt/ngày…</button><button class="nho" style="color:var(--do)">Xóa key</button></div>
+        </details>
+      </div>
+    </div>
+
+    <div class="the muc-key">
+      <span class="cham c-vang" style="margin-top:6px"></span>
+      <div class="giua">
+        <div class="hang gian"><h3>Groq · …9f3c</h3><span class="hh hh-vang">Đang nghỉ</span></div>
+        <p>Hết lượt miễn phí tạm thời. <b>Tự dùng lại lúc 14:30</b> — bạn không cần làm gì. Trong lúc chờ, plugin dùng key khác.</p>
+        <details><summary>Xem chi tiết</summary>
+          <div class="ky-thuat">Mã: 429 (nhà cung cấp báo hết hạn mức) · 3 lần hôm nay
+Lỗi lặp lại thì chờ lâu hơn (5 → 60 phút)</div>
+        </details>
+      </div>
+    </div>
+
+    <div class="the muc-key">
+      <span class="cham c-do" style="margin-top:6px"></span>
+      <div class="giua">
+        <div class="hang gian"><h3>OpenRouter · …77de</h3><span class="hh hh-do">Key không dùng được</span></div>
+        <p>Trang OpenRouter từ chối key này: có thể key đã bị xóa hoặc chép thiếu.</p>
+        <p class="mo">Cách xử lý: mở trang key của OpenRouter, tạo key mới rồi bấm «Thay key».</p>
+        <div class="hang" style="margin-top:6px"><button class="chinh nho" data-mo-wizard="openrouter">Thay key</button><button class="nho">Mở trang key của OpenRouter ↗</button></div>
+        <details><summary>Xem chi tiết</summary><div class="ky-thuat">Mã: key_hong (401) · 09:40 hôm nay</div></details>
+      </div>
+    </div>
+
+    <!-- Trình hướng dẫn thêm key -->
+    <div class="the an" id="wizard" aria-live="polite">
+      <div class="hang gian"><h2 style="margin:0">Thêm key — <span id="wz-ten-buoc">Bước 1/3: Chọn nơi lấy key</span></h2><button class="nhe nho" data-dong-wizard>Đóng</button></div>
+      <div class="buoc" aria-hidden="true"><span class="xong"></span><span></span><span></span></div>
+
+      <div data-wz="1">
+        <p>Chưa biết chọn nhà nào? Chọn ô có chữ <b>«Nên chọn»</b>: miễn phí lâu dài, không cần thẻ ngân hàng.</p>
+        <div class="luoi" id="wz-nha"></div>
+      </div>
+
+      <div data-wz="2" class="an">
+        <p>Làm theo các bước dưới đây trên trang <b id="wz2-ten"></b> (mở ở trình duyệt của bạn):</p>
+        <ol class="huong" id="wz2-buoc"></ol>
+        <div class="hang" style="margin:10px 0"><button class="chinh" id="wz2-mo">Mở trang lấy key ↗</button><span class="mo">Trang chính chủ: <span id="wz2-mien"></span></span></div>
+        <p class="mo">Đã chép được key? Bấm «Tiếp».</p>
+        <div class="hang"><button data-wz-lui>Quay lại</button><button class="chinh" data-wz-toi>Tiếp</button></div>
+      </div>
+
+      <div data-wz="3" class="an">
+        <label for="o-key">Dán key vào đây (Ctrl+V)</label>
+        <input id="o-key" type="password" autocomplete="off" placeholder="Key chỉ lưu trong kho bí mật mã hóa của Orca">
+        <p class="mo">Thử: dán <code>AIza-mau-dung</code> (đạt), <code>sai</code> (sai định dạng), <code>gsk_mau</code> (key của Groq, khác nhà đang chọn).</p>
+        <details><summary>Tùy chọn thêm (không bắt buộc)</summary>
+          <label for="o-nhan">Tên gợi nhớ</label><input id="o-nhan" type="text" placeholder="Để trống: tự đặt «Google 2»">
+        </details>
+        <div class="hang" style="margin-top:10px"><button data-wz-lui>Quay lại</button><button class="chinh" id="wz3-kiem">Kiểm và lưu</button></div>
+        <div id="wz3-ket"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== THẺ 2: LẤY KEY MIỄN PHÍ ===== -->
+  <section data-the="lay" class="an">
+    <div class="the" style="border-color:#23508a">
+      <div class="ghi-tu-dong"><span class="cham c-xanh"></span>Tự cập nhật mỗi tuần — lần gần nhất: Thứ Hai 15/12/2026. Lần tới: 22/12. Bạn không cần bấm gì.</div>
+      <p style="margin-top:6px"><b>2 điều mới:</b> «Nebius» tặng $1 tín dụng (mới) · «Novita AI» khuyến mại <b>hết hạn sau 5 ngày</b>.</p>
+    </div>
+
+    <div class="the an" id="tu-dong" aria-live="polite" style="border-color:var(--nhan)">
+      <div class="hang gian"><h2 style="margin:0" id="td-ten">Đang đăng ký giúp bạn</h2><button class="nhe nho" id="td-dung">Dừng lại</button></div>
+      <p class="mo">Máy tự làm các bước dưới, dùng tài khoản của chính bạn. Gọi bạn ở các bước ghi «BẠN BẤM». Trang chặn trình duyệt tự động thì chuyển sang hướng dẫn tay, không lách.</p>
+      <ol class="tien" id="td-buoc"></ol>
+      <div id="td-goi"></div>
+    </div>
+
+    <p style="margin-top:12px"><b>Bạn cần AI để làm gì?</b> Chọn để xem nên đăng ký nhà nào trước:</p>
+    <div class="hang loc" role="group" aria-label="Nhu cầu">
+      <button aria-pressed="true" data-nhu="tat">Tất cả</button>
+      <button aria-pressed="false" data-nhu="ma">Viết mã</button>
+      <button aria-pressed="false" data-nhu="tv">Trả lời tiếng Việt</button>
+      <button aria-pressed="false" data-nhu="dai">Đọc tài liệu dài</button>
+    </div>
+    <p class="mo">Xếp theo lợi ích cho bạn: miễn phí lâu dài, không cần thẻ lên đầu; tín dụng tặng một lần xếp sau; nhà bạn đã có key xếp cuối.</p>
+    <div id="ds-km"></div>
+
+    <details class="the"><summary>Đã hết hoặc không còn miễn phí (6 nhà) — ẩn cho gọn</summary>
+      <p class="mo">Mistral, GitHub Models, Hugging Face, Together AI, DeepSeek, xAI: không còn gói miễn phí dùng được (kiểm 18/12/2026). Meta Model API: khuyến mại đã hết.</p>
+    </details>
+    <details class="the"><summary>Tin khuyến mại mới từ mạng (chưa kiểm, chỉ để tham khảo)</summary>
+      <p class="mo">Tin lấy từ kênh RSS và danh mục cộng đồng, chưa ai kiểm chứng. Plugin chỉ cho mở link trang chính chủ; trang lạ hiện dạng chữ.</p>
+      <div class="ky-thuat">«10 API AI miễn phí cho lập trình viên 2026» · DEVKIT AI · 2 ngày trước
+Tên miền nhắc tới: aistudio.google.com (chính chủ), api.airforce (bị chặn: trong danh sách trang xấu)</div>
+    </details>
+  </section>
+
+  <!-- ===== THẺ 3: DÙNG VỚI OPENCODE ===== -->
+  <section data-the="dung" class="an">
+    <div class="the">
+      <h2>Kiểm tra nhanh</h2>
+      <ul class="ds-check">
+        <li><span class="hh hh-xanh">✓</span> Có ít nhất một key dùng được (2 key)</li>
+        <li><span class="hh hh-xanh">✓</span> Đường nội bộ cho OpenCode đang chạy trên máy này</li>
+        <li><span class="hh hh-vang">!</span> Chưa cài vào dự án nào — làm Bước 1 bên dưới</li>
+      </ul>
+    </div>
+    <div class="the">
+      <h2>Bước 1 — Cài vào dự án (làm một lần cho mỗi dự án)</h2>
+      <p>Bấm nút, chọn thư mục dự án. Plugin tự thêm phần cấu hình; tệp cũ được sao lưu, không bị ghi đè.</p>
+      <div class="hang"><button class="chinh" id="nut-cai">Chọn thư mục dự án…</button><button class="nho">Hoặc chép phần cấu hình để tự dán</button></div>
+      <div id="cai-ket"></div>
+    </div>
+    <div class="the">
+      <h2>Bước 2 — Mở OpenCode (mỗi lần dùng)</h2>
+      <p>Bấm nút: plugin mở một cửa sổ lệnh của Orca ngay trong thư mục dự án đã cài và chạy OpenCode.</p>
+      <div class="hang"><button class="chinh" id="nut-chep">Mở OpenCode cho D:\du-an-cua-toi</button><span id="chep-ket" class="mo"></span></div>
+      <details><summary>Tự chạy bằng tay (khi nút trên không dùng được)</summary>
+        <p class="mo">Mở PowerShell trong thư mục dự án, dán lệnh rồi nhấn Enter. Đường dẫn tự điền theo máy của bạn.</p>
+        <div class="ky-thuat" style="color:var(--chu)">python "&lt;thư mục phien-cache&gt;\cong-cu\key-api\goi_cong.py" --cong 3101 opencode -- opencode</div>
+        <button class="nho">Chép lệnh</button>
+      </details>
+    </div>
+    <div class="the">
+      <h2>Kiểu AI (không bắt buộc)</h2>
+      <p class="mo">Plugin tự đổi sang model khác khi một model hết lượt. Muốn thì chọn kiểu việc:</p>
+      <div class="hang loc" role="group" aria-label="Kiểu AI">
+        <button aria-pressed="true">Tự chọn (nên dùng)</button><button aria-pressed="false">Viết mã</button><button aria-pressed="false">Tiếng Việt</button><button aria-pressed="false">Đọc dài</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== THẺ 4: NÂNG CAO ===== -->
+  <section data-the="nang" class="an">
+    <p class="mo" style="margin-top:8px">Phần này dành cho khi cần chỉnh sâu. Bình thường bạn không cần mở.</p>
+    <details class="the"><summary>Đường nội bộ cho OpenCode (cổng 127.0.0.1:3101, mã truy cập)</summary>
+      <p>Đang chạy. Còn 1.940 trên 2.000 lượt hôm nay.</p>
+      <div class="hang"><button class="nho">Đổi mã truy cập</button><button class="nho" style="color:var(--do)">Thu hồi mã truy cập</button></div>
+    </details>
+    <details class="the"><summary>Giới hạn lượt mỗi ngày (chống tốn lượt ngoài ý muốn)</summary>
+      <div class="hang"><label style="flex:1">Mỗi key<input type="text" value="500"></label><label style="flex:1">Mỗi nhà<input type="text" value="1000"></label><label style="flex:1">Tất cả<input type="text" value="2000"></label></div>
+    </details>
+    <details class="the"><summary>Thứ tự đổi model (danh sách xoay)</summary>
+      <p class="mo">Thứ tự hiện tại của «Tự chọn»: Gemini 3.8 Flash → GLM 5.3 (qua OpenRouter) → Llama 3.3 70B (Groq). Kéo để đổi thứ tự…</p>
+    </details>
+    <details class="the"><summary>Nhà cung cấp khác (tự nhập địa chỉ)</summary><p class="mo">Biểu mẫu tên nhà, địa chỉ https://…/v1, xác nhận gửi key — giữ nguyên như hiện tại.</p></details>
+    <details class="the"><summary>Gỡ chặn tên miền</summary><p class="mo">Chỉ dùng khi chắc một trang bị chặn nhầm.</p></details>
+  </section>
+</div>
+
+<script>
+// ===== Dữ liệu giả cho mẫu =====
+const NHA = [
+  { id: 'google', ten: 'Google AI Studio (Gemini)', loi: 'Miễn phí lâu dài. Khoảng 500 câu hỏi/ngày với Flash-Lite.', the: 'khong', sdt: 'tuy', vn: 'co', mien: 'aistudio.google.com', nen: true, viec: ['ma','tv','dai','anh'], co: true,
+    buoc: ['Đăng nhập bằng tài khoản Google của bạn.', 'Bấm «Create API key» (Tạo key).', 'Nếu được hỏi dự án, chọn «Create in new project».', 'Bấm biểu tượng chép bên cạnh key.'] },
+  { id: 'openrouter', ten: 'OpenRouter', loi: 'Miễn phí lâu dài với các model có chữ «free». Khoảng 50 câu hỏi/ngày.', the: 'khong', sdt: 'khong', vn: 'co', mien: 'openrouter.ai', nen: true, viec: ['ma','tv','dai'], co: true,
+    buoc: ['Đăng nhập (Google, GitHub hoặc email).', 'Bấm «Create Key».', 'Đặt tên bất kỳ, bấm «Create».', 'Chép key ngay — trang chỉ hiện một lần.'] },
+  { id: 'groq', ten: 'Groq', loi: 'Miễn phí lâu dài, trả lời rất nhanh. Khoảng 1.000 câu hỏi/ngày.', the: 'khong', sdt: 'khong', vn: 'co', mien: 'console.groq.com', nen: true, viec: ['ma','tv'], co: true,
+    buoc: ['Đăng nhập (Google hoặc email).', 'Vào mục «API Keys», bấm «Create API Key».', 'Chép key.'] },
+  { id: 'zai', tuDong: true, ten: 'Z.ai (GLM)', loi: 'Miễn phí lâu dài với GLM Flash. Chưa rõ giới hạn lượt.', the: 'khong', sdt: 'chua', vn: 'chua', mien: 'z.ai', nen: false, viec: ['ma','tv','anh'],
+    buoc: ['Đăng ký tài khoản bằng email.', 'Vào «API Keys», bấm «Create».', 'Chép key.'] },
+  { id: 'nvidia', tuDong: true, ten: 'NVIDIA NIM', loi: 'Miễn phí để thử nghiệm, khoảng 40 câu hỏi/phút.', the: 'khong', sdt: 'tuy', vn: 'chua', mien: 'build.nvidia.com', nen: false, viec: ['ma','dai'],
+    buoc: ['Đăng ký NVIDIA Developer (miễn phí).', 'Có thể phải nhận mã qua tin nhắn điện thoại.', 'Vào «API Keys», bấm «Generate».', 'Chép key.'] },
+  { id: 'nebius', tuDong: true, ten: 'Nebius Token Factory', loi: 'Tặng $1 tín dụng một lần (mới).', the: 'khong', sdt: 'chua', vn: 'chua', mien: 'tokenfactory.nebius.com', nen: false, viec: ['ma','dai'], moi: true, mot_lan: true,
+    buoc: ['Đăng ký tài khoản.', 'Vào «API keys», tạo key.', 'Chép key.'] },
+  { id: 'novita', ten: 'Novita AI', loi: 'Khuyến mại tín dụng có hạn.', the: 'co', sdt: 'chua', vn: 'chua', mien: 'novita.ai', nen: false, viec: ['ma'], hetSau: 5, mot_lan: true, chuaHoTro: true,
+    buoc: ['Đăng ký tài khoản.', 'Có thể phải thêm thẻ ngân hàng.', 'Tạo key.'] },
+];
+const CHU_DK = {
+  the: { khong: ['Không cần thẻ ngân hàng', 'hh-xanh'], co: ['Cần thẻ ngân hàng', 'hh-do'], tuy: ['Có thể cần thẻ', 'hh-vang'], chua: ['Chưa rõ có cần thẻ', 'hh-vang'] },
+  sdt: { khong: ['Không cần số điện thoại', 'hh-xanh'], tuy: ['Có thể cần số điện thoại', 'hh-vang'], chua: ['Chưa rõ có cần số điện thoại', 'hh-vang'] },
+  vn: { co: ['Dùng được ở Việt Nam', 'hh-xanh'], chua: ['Chưa rõ có dùng được ở Việt Nam', 'hh-vang'] },
+};
+const daDangKy = new Set(['zai']);
+let nhu = 'tat';
+
+// Điểm lợi ích: miễn phí lâu dài, không thẻ, dùng được ở VN lên đầu; sắp hết hạn được cộng nếu không đòi thẻ;
+// đã có key hay plugin chưa hỗ trợ xuống cuối.
+function diem(n) {
+  return (n.nen ? 40 : 0) + (n.mot_lan ? 0 : 30) + (n.the === 'khong' ? 20 : n.the === 'co' ? -20 : 0) + (n.sdt === 'khong' ? 5 : 0)
+    + (n.vn === 'co' ? 5 : 0) + (n.moi ? 5 : 0) + (n.hetSau && n.the !== 'co' ? 10 : 0) + (daDangKy.has(n.id) ? 15 : 0)
+    - (n.co ? 200 : 0) - (n.chuaHoTro ? 100 : 0);
+}
+function hh(cap) { return `<span class="hh ${cap[1]}">${cap[0]}</span>`; }
+
+function veKm() {
+  const ds = NHA.filter(n => nhu === 'tat' || n.viec.includes(nhu))
+    .sort((a, b) => diem(b) - diem(a));
+  document.getElementById('ds-km').innerHTML = ds.map(n => {
+    const tt = n.co ? hh(['Đã có key', 'hh-xanh']) : daDangKy.has(n.id) ? hh(['Đã đăng ký, chưa dán key', 'hh-nhan']) : '';
+    const nhan = [n.nen && !n.co ? hh(['Nên chọn', 'hh-nhan']) : '', n.moi ? hh(['Mới', 'hh-nhan']) : '', n.hetSau ? hh([`Hết hạn sau ${n.hetSau} ngày`, 'hh-vang']) : ''].join(' ');
+    return `<div class="the">
+      <div class="hang gian"><h3>${n.ten}</h3><span class="hang">${nhan} ${tt}</span></div>
+      <p>${n.loi}</p>
+      <div class="hang" style="margin:6px 0">${hh(CHU_DK.the[n.the])} ${hh(CHU_DK.sdt[n.sdt])} ${hh(CHU_DK.vn[n.vn])}</div>
+      ${n.chuaHoTro ? '<p class="mo">Plugin chưa dùng được key của nhà này (chỉ để bạn biết).</p>' : ''}
+      ${n.co ? '<p class="mo">Bạn đã có key của nhà này: xem ở thẻ «Key của tôi».</p>' : `
+      <details><summary>Cách tự đăng ký bằng tay (${n.buoc.length} bước)</summary>
+        <ol class="huong">${n.buoc.map(b => `<li>${b}</li>`).join('')}</ol>
+        <p class="mo">Dù đăng ký tay hay «Đăng ký giúp tôi», ô xác minh «Tôi không phải người máy», ô đồng ý điều khoản và màn hình cấp quyền tài khoản Google luôn do bạn bấm.</p>
+      </details>
+      <div class="hang" style="margin-top:8px">
+        ${daDangKy.has(n.id) ? `<button class="chinh nho">Tạo key giúp tôi trên tài khoản đã có</button>` : n.tuDong ? `<button class="chinh nho" data-tu-dong="${n.id}">Đăng ký giúp tôi</button><button class="nho">Tự đăng ký ↗</button>` : '<button class="chinh nho">Đăng ký ↗</button>'}
+        ${n.chuaHoTro ? '' : `<button class="nho" data-mo-wizard="${n.id}" data-buoc="3">Tôi đã có key → Dán key</button>`}
+        ${daDangKy.has(n.id) ? '' : `<button class="nhe nho" data-dk="${n.id}">Đánh dấu đã đăng ký</button>`}
+      </div>`}
+      <details><summary>Xem chi tiết</summary><div class="ky-thuat">Nguồn: ${n.mien} · kiểm 18/12/2026 · trang đăng ký: https://${n.mien}</div></details>
+    </div>`;
+  }).join('') || '<p class="mo">Chưa có nhà nào hợp nhu cầu này.</p>';
+}
+
+// ===== Thẻ =====
+document.querySelectorAll('[role=tab]').forEach(t => t.onclick = () => {
+  document.querySelectorAll('[role=tab]').forEach(x => x.setAttribute('aria-selected', x === t));
+  document.querySelectorAll('section[data-the]').forEach(s => s.classList.toggle('an', s.dataset.the !== t.dataset.tab));
+});
+document.querySelectorAll('[data-nhu]').forEach(b => b.onclick = () => {
+  nhu = b.dataset.nhu;
+  document.querySelectorAll('[data-nhu]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  veKm();
+});
+document.addEventListener('click', e => {
+  const dk = e.target.closest('[data-dk]');
+  if (dk) { daDangKy.add(dk.dataset.dk); veKm(); }
+});
+
+// ===== Trình hướng dẫn =====
+let wzNha = null, wzBuoc = 1;
+function veWz() {
+  document.querySelectorAll('[data-wz]').forEach(d => d.classList.toggle('an', +d.dataset.wz !== wzBuoc));
+  document.querySelectorAll('.buoc span').forEach((s, i) => s.classList.toggle('xong', i < wzBuoc));
+  document.getElementById('wz-ten-buoc').textContent = ['Bước 1/3: Chọn nơi lấy key', 'Bước 2/3: Lấy key trên trang của họ', 'Bước 3/3: Dán key'][wzBuoc - 1];
+  const n = NHA.find(x => x.id === wzNha);
+  document.getElementById('wz-nha').innerHTML = NHA.filter(x => !x.chuaHoTro).map(x => `<button class="chon" aria-pressed="${x.id === wzNha}" data-chon="${x.id}"><b>${x.ten}</b> ${x.nen ? hh(['Nên chọn', 'hh-nhan']) : ''}<br><span class="mo">${x.loi}</span><br>${hh(CHU_DK.the[x.the])}</button>`).join('');
+  if (n) {
+    document.getElementById('wz2-ten').textContent = n.ten;
+    document.getElementById('wz2-mien').textContent = n.mien;
+    document.getElementById('wz2-buoc').innerHTML = n.buoc.map(b => `<li>${b}</li>`).join('') + '<li>Quay lại đây, bấm «Tiếp».</li>';
+  }
+}
+function moWz(id, buoc) {
+  wzNha = id || null; wzBuoc = buoc ? +buoc : (id ? 2 : 1);
+  document.querySelector('[data-tab=key]').click();
+  document.getElementById('wizard').classList.remove('an');
+  document.getElementById('wz3-ket').innerHTML = ''; document.getElementById('o-key').value = '';
+  veWz(); document.getElementById('wizard').scrollIntoView({ block: 'start' });
+}
+document.addEventListener('click', e => {
+  const m = e.target.closest('[data-mo-wizard]'); if (m) moWz(m.dataset.moWizard, m.dataset.buoc);
+  const c = e.target.closest('[data-chon]'); if (c) { wzNha = c.dataset.chon; wzBuoc = 2; veWz(); }
+  if (e.target.closest('[data-wz-toi]')) { wzBuoc++; veWz(); }
+  if (e.target.closest('[data-wz-lui]')) { wzBuoc--; veWz(); }
+  if (e.target.closest('[data-dong-wizard]')) document.getElementById('wizard').classList.add('an');
+});
+document.getElementById('wz3-kiem').onclick = () => {
+  const v = document.getElementById('o-key').value.trim();
+  document.getElementById('o-key').value = '';
+  const n = NHA.find(x => x.id === wzNha) || NHA[0];
+  let html;
+  if (v.startsWith('gsk_') && n.id !== 'groq') html = `<div class="ket xau"><b>Key này của Groq, không phải ${n.ten}.</b><p>Bạn muốn lưu vào Groq không?</p><div class="hang"><button class="chinh nho">Lưu vào Groq</button><button class="nho" data-wz-lui>Dán key khác</button></div></div>`;
+  else if (v.length < 12) html = `<div class="ket xau"><b>Chưa lưu: key bị thiếu hoặc dán nhầm chữ khác.</b><p>Quay lại trang ${n.mien}, bấm nút chép bên cạnh key rồi dán lại. Ô đã được xóa để key không nằm trên màn hình.</p><details><summary>Xem chi tiết</summary><div class="ky-thuat">Mã: key_sai_dinh_dang (cần 12–512 ký tự, không khoảng trắng)</div></details></div>`;
+  else html = `<div class="ket tot"><b>✓ Dùng được.</b> Đã lưu key ${n.ten} vào kho bí mật mã hóa của Orca (bảng chỉ hiện 4 ký tự cuối) và đưa vào danh sách xoay. Bạn không phải làm gì thêm.<div class="hang" style="margin-top:8px"><button class="nho" data-dong-wizard>Xong</button><button class="nho" data-mo-wizard>Thêm key khác</button></div></div>`;
+  document.getElementById('wz3-ket').innerHTML = html;
+};
+// ===== Mô phỏng «Đăng ký giúp tôi» (chỉ là hoạt cảnh, không gọi mạng) =====
+const TD = [
+  ['may', 'Mở trang đăng ký chính chủ trong trình duyệt riêng của plugin'],
+  ['may', 'Điền email của bạn vào ô đăng ký'],
+  ['anh', 'Bạn bấm ô xác minh «Tôi không phải người máy» và ô «Đồng ý điều khoản» (nếu trang hỏi)'],
+  ['anh', 'Bạn mở thư xác minh trong Gmail và bấm đường dẫn trong thư'],
+  ['may', 'Vào trang quản lý, tạo key tên «phien-cache»'],
+  ['may', 'Cất key vào kho bí mật mã hóa của Orca, tự kiểm key'],
+  ['may', 'Đưa key vào danh sách xoay'],
+];
+let tdBuoc = 0, tdHen = null;
+function veTd(nha) {
+  document.getElementById('td-buoc').innerHTML = TD.map(([ai, chu], i) => {
+    const dau = i < tdBuoc ? '<span class="hh hh-xanh">✓</span>' : i === tdBuoc ? (ai === 'anh' ? '<span class="hh hh-vang">Chờ bạn</span>' : '<span class="hh hh-nhan">Đang làm</span>') : '<span class="hh">Chờ</span>';
+    return `<li>${dau}<span style="flex:1">${chu}</span><span class="ai mo">${ai === 'anh' ? 'BẠN BẤM' : 'máy làm'}</span></li>`;
+  }).join('');
+  const goi = document.getElementById('td-goi');
+  if (tdBuoc >= TD.length) goi.innerHTML = `<div class="ket tot"><b>✓ Xong.</b> Key ${nha.ten} dùng được và đã vào danh sách xoay.</div>`;
+  else if (TD[tdBuoc][0] === 'anh') goi.innerHTML = `<div class="ket" style="background:var(--vang-nen);border:1px solid #7a5d17"><b>Cần bạn một bước:</b> ${TD[tdBuoc][1].replace(/^Bạn /, '')}. Máy không làm bước này thay bạn.<div class="hang" style="margin-top:8px"><button class="chinh nho" id="td-mo">Mở cửa sổ xác minh</button><button class="nho" id="td-xong">Tôi đã bấm xong</button></div></div>`;
+  else goi.innerHTML = '';
+}
+function chayTd(nha) {
+  clearTimeout(tdHen);
+  if (tdBuoc >= TD.length || TD[tdBuoc][0] === 'anh') return veTd(nha);
+  veTd(nha); tdHen = setTimeout(() => { tdBuoc++; chayTd(nha); }, 700);
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tu-dong]');
+  if (t) { const n = NHA.find(x => x.id === t.dataset.tuDong); tdBuoc = 0; document.getElementById('td-ten').textContent = `Đang đăng ký ${n.ten} giúp bạn`; document.getElementById('tu-dong').classList.remove('an'); document.getElementById('tu-dong').scrollIntoView({ block: 'start' }); document.getElementById('tu-dong').dataset.nha = n.id; chayTd(n); }
+  if (e.target.id === 'td-xong') { tdBuoc++; chayTd(NHA.find(x => x.id === document.getElementById('tu-dong').dataset.nha)); }
+  if (e.target.id === 'td-dung') { clearTimeout(tdHen); document.getElementById('tu-dong').classList.add('an'); }
+});
+document.getElementById('nut-cai').onclick = () => {
+  document.getElementById('cai-ket').innerHTML = '<div class="ket tot"><b>✓ Đã cài vào D:\\du-an-cua-toi.</b> Tệp cũ đã sao lưu thành opencode.json.bak-19-12.</div>';
+};
+document.getElementById('nut-chep').onclick = () => { document.getElementById('chep-ket').textContent = '✓ Đã mở OpenCode trong cửa sổ lệnh của Orca.'; };
+
+veKm(); veWz();
+function theoHash() {
+  const [t, x] = (location.hash.slice(1) || 'key').split(':');
+  document.querySelector(`[data-tab=${t}]`)?.click();
+  document.getElementById('wizard').classList.add('an');
+  if (x === 'wz') moWz(null); if (x === 'wz3') moWz('google', 3);
+}
+addEventListener('hashchange', theoHash); theoHash();
+</script>
+</body>
+</html>
