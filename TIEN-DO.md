@@ -9,7 +9,12 @@ Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi
 Viết 21/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17`) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, ux-ui-audit (khi soát ảnh).
 - `gop_py`: tệp thoát lỗi chỉ coi `FAILED (…)` là tổng kết (in `OK` rồi chết lạ vẫn là tệp chết); mẫu tự kiểm + `GopPy.test_in_ok_roi_chet_la_van_la_tep_chet`; đã kiểm regex cũ làm mẫu tự kiểm báo sai.
 - noi-nhan: phép thử «#1 đang chờ, cổng 401, #2» chờ #2 xong rồi mới thả #1 (thứ tự cố định); bản sai dùng chung thì thả #1 trong `finally` (nn-104 không treo).
-- Còn lại: CI xanh đúng SHA; chụp lại ảnh tab Key API (headless / desktop riêng), đính vào PR; không gộp PR.
+- CI a6a2fb9 xanh 20/20 (run 50664111319).
+- ẢNH CHƯA CHỤP (Thủy Còi cho để lượt sau): `orca plugin shot --scenario` vẽ bên trong cửa sổ Orca nên CHỈ chạy khi cửa sổ Orca đang THU NHỎ (cửa sổ hiện thì từ chối: «needs the window hidden or minimized»); Orca chỉ chạy một bản nên không dùng được desktop riêng. Không tự thu nhỏ cửa sổ của anh. Đã canh 30 phút (chỉ đọc) mà cửa sổ không thu nhỏ lần nào.
+- CÁCH CHỤP LƯỢT SAU: nhờ Thủy Còi xin anh Dũng thu nhỏ Orca và để yên ~5 phút, rồi chạy
+  `python -I cong-cu/canh-chup-anh-key-api.py thiet-ke/key-api-ux/anh-that-buoc3 --phut 30`
+  (chỉ đọc trạng thái cửa sổ 20 giây/lần; thu nhỏ thì chụp các ảnh còn thiếu qua `chup-anh-key-api.py`, mỗi ảnh qua `kiem_anh_that.py`; cửa sổ hiện lại thì chờ). Bộ 15 kịch bản mặc định: key:360, key:720, key-xanh:360, key-rong:360, key-rong:720, key-loi-kho:360, them-2:360, them-2:720, them-2-mistral:360, them-3:360, them-3:720, them-3-cf:360, opencode:360, nang-cao:360, km:360. Xong thì MỞ XEM từng ảnh (ux-ui-audit), sửa README.md cạnh ảnh, commit, đính ảnh vào PR #17 (bình luận) và cập nhật thân PR tóm tắt các lượt kiểm mù đã đạt.
+- Còn lại: chụp ảnh như trên; không gộp PR.
 
 ## BÀN GIAO 21/12/2026 — PR #17: các NHẸ của xác nhận hẹp Neon + Helium tại e4376f9 (cả hai ĐẠT) (task_864a9e55acf0)
 Viết 21/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration.
