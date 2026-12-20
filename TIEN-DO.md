@@ -30,7 +30,7 @@ Kỹ năng nên gọi: orchestration (worker), ux-ui-audit (khi chụp được 
     - xh-9s: phép thử chỉ lỗi lần gọi đầu;
     - p12-3: chưa phép thử nào đi đường đồng hồ mặc định;
     - RST: thân 60 KB vừa bộ đệm socket.
-  - Ca thứ 9, «protection: bỏ nhánh status»: trên CI `kho-key.test.ts` hết bộ nhớ (node OOM), trên máy trượt đúng. Xem lượt CI sau.
+  - Ca thứ 9, «protection: bỏ nhánh status»: trên CI `kho-key.test.ts` hết bộ nhớ (node OOM), trên máy trượt đúng. Nghi do `assert.equal(congHienTai(), null)` in cả đối tượng cổng khi trượt; đã đổi sang so `=== null` (chờ CI xác nhận).
   - Chặn bằng máy thêm:
     - tên mong đợi phải là phép thử có thật (lb-3 trỏ tên đã đổi);
     - đoạn mới phải cân ngoặc với đoạn cũ (lỗi cú pháp lần hai).

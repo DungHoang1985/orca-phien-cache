@@ -72,7 +72,9 @@ test('protection: thiếu phương thức, ném lỗi, hay khác os-keyring: key
 test('worker: protection = unavailable thì cổng KHÔNG listen và bảng thấy lý do khóa', async () => {
   const { w } = await dungWorker({ protection: { status: 'unavailable' } })
   try {
-    assert.equal(congHienTai(), null)
+    // So `=== null`, không đưa cả đối tượng cổng vào assert: trượt thì node in toàn bộ cổng (máy chủ, socket) làm thông
+    // báo, tốn bộ nhớ tới mức runner CI hết bộ nhớ (ca cố ý sai «protection: bỏ nhánh status», CI 20/12/2026).
+    assert.equal(congHienTai() === null, true, 'cổng đang chạy')
     const tt = await w.request('cong.trangThai', undefined, KEY_PANEL)
     assert.equal(tt.khoa, 'khong_bao_ve')
     assert.equal(tt.dangNghe, false)
@@ -236,7 +238,7 @@ test('deactivate: cổng đóng, nối lại bị từ chối', async () => {
   const port = congHienTai()!.diaChi!.port
   await w.deactivate()
   await cho(20)
-  assert.equal(congHienTai(), null)
+  assert.equal(congHienTai() === null, true, 'cổng đang chạy')
   const noi = await new Promise<boolean>((ok) => {
     const s = net.connect(port, '127.0.0.1', () => {
       s.destroy()
