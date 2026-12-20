@@ -119,6 +119,9 @@ Trả số key đã xác nhận và số bỏ qua. Bảng gửi lại đúng ori
   không là bằng chứng.
 - DNS của tên máy đã xác nhận đổi IP: ngoài phạm vi (origin là tên máy; nhà tự nhập đã có kiểm IP công cộng lúc nối).
 - Chuyển hướng 3xx: `goiRa` vẫn từ chối mọi chuyển hướng (không theo), nên key không đi tới origin khác qua 3xx.
+- Cổng xét `phienConDung` đồng bộ ngay trước khi gửi, nhưng `goiRa` còn phân giải DNS và bắt tay TCP/TLS trước khi ghi
+  tiêu đề mang key: key bị tắt trong vài mili giây đó vẫn tới nhà (phản biện Opus lần 5, NHẸ). Chấp nhận: lần gửi đã bắt đầu,
+  đích vẫn là nơi nhận đã xác nhận qua `phieuGui`, và kết quả của lần gửi đó không được áp (§10).
 
 ## 7. Bảng 9 điểm của xác nhận hẹp tại 7be7e8c
 
@@ -200,5 +203,6 @@ key khác), còn toàn bộ trạng thái bất đồng bộ dễ sai biến m�
 | Điểm áp duy nhất | `apKetQua(id, phien, ap)`: ngay lúc áp xét phiên còn chạy (`the === phien.st`, `dangChay`, chưa hủy) và thế hệ chưa đổi, key còn và không chờ xóa; sai thì KHÔNG chạy `ap` (không ghi đã kiểm, không cho nghỉ, không đặt dấu 401) và trả `da_tat` / `luot_het`. Ghi `kiemDat`, cho nghỉ / hết nghỉ (`ghiThuKey`), dấu 401 đầu: CHỈ bên trong `ap`. |
 | Đọc thân | Đọc thân phản hồi bị hủy (tắt plugin, quá giờ) → dừng, không áp. |
 | Dùng chung lần gửi | «Thử key» trùng id dùng chung lần đang gửi CHỈ khi cùng phiên và cùng thế hệ. |
-| Không đường tắt | `key.ds` chỉ đọc «đã xác thực» từ kho (`kiemDat`), không suy hay ghi từ cờ `daDuoc` trong bộ nhớ của cổng. Bảng tự xin xóa key sau 401 chắc sai («Kiểm và lưu») gửi kèm `theHe` của lần thử; thế hệ đã đổi thì `key.xoa` trả `luot_het`, key còn. Cổng lọc trạng thái của key đã xóa khi lưu (`xuat`): lượt còn bay về sau không dựng lại mục đó. |
+| Không đường tắt | `key.ds` chỉ đọc «đã xác thực» từ kho (`kiemDat`), không suy hay ghi từ cờ `daDuoc` trong bộ nhớ của cổng. Bảng tự xin xóa key sau 401 chắc sai («Kiểm và lưu») gửi kèm `theHe` của lần thử; thế hệ đã đổi thì `key.xoa` trả `luot_het`, key còn. Cổng lọc trạng thái của key đã xóa khi lưu (`xuat`): lượt còn bay về sau không dựng lại mục đó. Bảng tự xin xóa mang cờ `tuDong`: thiếu hay sai kiểu `theHe` thì không xóa. |
+| Cổng | Phản hồi của nhà gây trạng thái RIÊNG của key (nghỉ vì bị từ chối 401/403 hay cấm model, «lỗi gần nhất», quên chuỗi lỗi khi gọi được) chỉ áp khi `phienConDung` còn đúng NGAY LÚC ÁP (phản biện Opus lần 5). Ngoài điểm áp, có chủ ý: hạn mức là sự thật phía nhà (429, 5xx, nghỉ theo nhóm/dự án, đếm 429, hạn mức đọc từ tiêu đề) — bỏ thì cổng dồn gọi vào nhà; và cờ `daDuoc` (cổng đã thấy một lượt hoàn tất hợp lệ), không hiện, không ai được suy «đã xác thực» từ nó (ca cố ý sai nn-63, nn-64). |
 | Bảng | Nhãn «Thử key» theo lượt bấm của từng id: kết quả của lượt cũ về sau không ghi đè nhãn của lượt mới. |

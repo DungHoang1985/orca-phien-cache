@@ -322,7 +322,7 @@ CA: list[tuple] = [
     ('p11-2: nghỉ lỗi key không có trần', 'plugin', K + 'loi.ts', 'Math.min(NGHI_LOI_KEY_GOC_MS * 2 ** Math.max(0, lan - 1), NGHI_LOI_KEY_TRAN_MS)', 'NGHI_LOI_KEY_GOC_MS * 2 ** Math.max(0, lan - 1)'),
     ('p11-3: coi 401 như 429', 'plugin', K + 'loi.ts', "  if (isKeyAuthError(err)) return { ma: 'key_hong', phamVi: 'key', ...loiKey }\n", "  if (isKeyAuthError(err)) return { ma: 'nha_429', phamVi: 'capNhom', denLuc: now + (err.retryAfterMs ?? PHUT), thuTiep: true }\n"),
     ('p11-4: lượt song song cũng nhân đôi', 'plugin', K + 'cong.ts', '    if (c.lan === 0 || this.kepHan(c) <= m) {\n', '    if (true) {\n'),
-    ('p11-5: gọi được không đếm lại từ đầu', 'plugin', K + 'cong.ts', '    this.quenLoi(u.key.id, u.model)\n', ''),
+    ('p11-5: gọi được không đếm lại từ đầu', 'plugin', K + 'cong.ts', '    if (this.conDung(u)) this.quenLoi(u.key.id, u.model)\n', ''),
     ('p11-6: bộ đếm lỗi không nạp lại', 'plugin', K + 'cong.ts', 'ch.lan = Math.floor(so(x.lan))', 'ch.lan = 0'),
     ('p11-7: «Thử key» bị từ chối không cho key nghỉ', 'plugin', K + 'worker-key.ts', "        st.cong?.ghiThuKey(keyThu, keyHong ? 'key_hong' : 'nha_402')\n", ''),
     ('p11-8: bảng không nói giờ dùng lại', 'plugin', K + 'panel.tsx', 'chép thiếu). Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Key sai', 'chép thiếu). Tạm nghỉ. Key sai'),
@@ -547,7 +547,7 @@ CA: list[tuple] = [
     # Bước 3 (20/12/2026): trình hướng dẫn thêm key 3 bước, «Kiểm và lưu», hỏi lại khi key của nhà khác.
     ('b3-1: không hỏi lại khi key trông như của nhà khác', 'plugin', K + 'panel.tsx', '  const lech = nhaLech(o, n.id, dsNha)', '  const lech = null as NhaBang | null'),
     ('b3-2: «Kiểm và lưu» không gọi key.thu', 'plugin', K + 'panel.tsx', '      thu = await thuKey()\n      // Chỉ 401 CHẮC sai', "      thu = { ok: false, ma: 'thu_chua_kiem_duoc' }\n      // Chỉ 401 CHẮC sai"),
-    ('b3-3: key bị nhà từ chối vẫn nằm trong kho', 'plugin', K + 'panel.tsx', "      if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id, theHe: thu.theHe }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))\n", ''),
+    ('b3-3: key bị nhà từ chối vẫn nằm trong kho', 'plugin', K + 'panel.tsx', "      if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id, theHe: thu.theHe, tuDong: true }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))\n", ''),
     ('b3-4: worker không trả id key vừa lưu', 'plugin', K + 'worker-key.ts', '    return maToken ? { ok: true, id: kq.id, maToken } : { ok: true, id: kq.id }', '    return maToken ? { ok: true, maToken } : { ok: true }'),
     ('b3-5: nhà không cho kiểm trước mà báo «Dùng được»', 'plugin', K + 'panel.tsx', "  if (thu?.ok) return { tone: token ? 'warning' : 'success'", "  if (thu?.ok || thu?.ma === 'thu_chua_kiem_duoc') return { tone: token ? 'warning' : 'success'"),
     ('b3-6: đang hỏi lại mà nút «Kiểm và lưu» vẫn bấm được', 'plugin', K + 'panel.tsx', 'const tat = !!khoaKho || !o.trim() || !!lech || dang', 'const tat = !!khoaKho || !o.trim() || dang'),
@@ -568,7 +568,7 @@ CA: list[tuple] = [
     # Phản biện Opus (20/12/2026): chỉ 401 mới tự bỏ key; bỏ đúng key vừa lưu; nhà tự nhập mất xác nhận thì về bước 1.
     ('b3-19: bảng tự bỏ key cả khi 403', 'plugin', K + 'panel.tsx', "if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa", "if (thu.ma === 'key_hong' && kq.id) xoa"),
     ('b3-20: worker coi 403 là chắc sai', 'plugin', K + 'worker-key.ts', "        if (keyHong && r.status === 401) return { ok: false, ma: 'key_hong', chacSai: true, theHe: phien.theHe }", "        if (keyHong) return { ok: false, ma: 'key_hong', chacSai: true, theHe: phien.theHe }"),
-    ('b3-21: bỏ nhầm key đầu tiên của nhà thay key vừa lưu', 'plugin', K + 'panel.tsx', "xoa = await yeuCau('key.xoa', { id: kq.id, theHe: thu.theHe })", "xoa = await yeuCau('key.xoa', { id: read(keysAtom)?.keys.find((x) => x.nha === read(nhaNhap))?.id ?? '', theHe: thu.theHe })"),
+    ('b3-21: bỏ nhầm key đầu tiên của nhà thay key vừa lưu', 'plugin', K + 'panel.tsx', "xoa = await yeuCau('key.xoa', { id: kq.id, theHe: thu.theHe, tuDong: true })", "xoa = await yeuCau('key.xoa', { id: read(keysAtom)?.keys.find((x) => x.nha === read(nhaNhap))?.id ?? '', theHe: thu.theHe, tuDong: true })"),
     ('b3-22: nhà tự nhập mất xác nhận vẫn mở bước 3', 'plugin', K + 'panel.tsx', [('  const nha = nhaChonDuoc(dsNha).find((x) => x.id === read(nhaNhap)) ?? null', '  const nha = dsNha.find((x) => x.id === read(nhaNhap)) ?? null'), ('  const n = nhaChonDuoc(ds).find((x) => x.id === read(nhaNhap)) ?? null', '  const n = ds.find((x) => x.id === read(nhaNhap)) ?? null')], ''),
     # Kiểm mù Codex PR #17 (20/12/2026).
     ('b4-1: bỏ tiền tố Google dạng mới AQ.', 'plugin', K + 'tien-to-key.ts', "google: ['AIza', 'AQ.']", "google: ['AIza']"),
@@ -584,7 +584,7 @@ CA: list[tuple] = [
     ('b4-11: worker không ghi đã xác thực khi Thử key đạt', 'plugin', K + 'worker-key.ts', '        await kho.danhDauKiem(id).catch(() => false)\n', ''),
     ('b4-12: câu bước 3 nói gửi đi kiểm cả khi nhà không có điểm kiểm', 'plugin', K + 'panel.tsx', "          {n.coDiemKiem === false\n", "          {false\n"),
     # Phản biện Opus 2 (20/12/2026).
-    ('b4-13: lượt gửi bị lỗi tính là đã xác thực', 'plugin', K + 'cong.ts', "    this.tk(id).daDuoc = true\n", ''),
+    ('b4-13: lượt gửi bị lỗi tính là đã xác thực', 'plugin', K + 'cong.ts', "    this.tk(u.key.id).daDuoc = true\n", ''),
     ('b4-14: key đã lưu mang tiền tố nhà khác vẫn gửi', 'plugin', K + 'nha-cung-cap.ts', "  if (key.khoa !== undefined && tienToLech(key.khoa, key.nha)) return { ok: false, lyDo: 'tien_to_lech' }", "  if (false) return { ok: false, lyDo: 'tien_to_lech' }"),
     # Thủy Còi 20/12/2026: goi_cong.py chết khi in tiếng Việt trên console/ống cp1252 (python -I bỏ qua PYTHONIOENCODING).
     ('py-utf8-1: goi_cong.py không đổi luồng ra sang UTF-8', 'py', 'goi_cong.py', '    dat_utf8()\n    try:', '    try:'),
@@ -641,8 +641,14 @@ CA: list[tuple] = [
     ('nn-65: cổng không xét lại phiên / thế hệ ngay trước khi gửi ứng viên kế', 'plugin', K + 'cong.ts', '      if (this.nguon.phienConDung && !this.nguon.phienConDung(u.key.id, u.phien)) continue\n', ''),
     ('nn-66: cổng chụp phiên lúc gửi thay vì lúc chọn ứng viên', 'plugin', K + 'cong.ts', [('        ds.push({ key, model: d.model, dich: x, phien: this.nguon.phienGui?.(key.id) })', '        ds.push({ key, model: d.model, dich: x })'), ('      if (this.nguon.phienConDung && !this.nguon.phienConDung(u.key.id, u.phien)) continue\n', '      u.phien = this.nguon.phienGui?.(u.key.id)\n      if (this.nguon.phienConDung && !this.nguon.phienConDung(u.key.id, u.phien)) continue\n')], ''),
     ('nn-67: bản lưu dựng lại trạng thái của key đã xóa', 'plugin', K + 'cong.ts', '    for (const id of this.daBo) delete o.keys[id]\n    for (const k of Object.keys(o.nghi)) if (cuaKeyBo(k)) delete o.nghi[k]\n', ''),
-    ('nn-68: key.xoa tự xin không so thế hệ', 'plugin', K + 'worker-key.ts', "    if (typeof i.theHe === 'number' && i.theHe !== theHeCua(String(i.id))) return { ok: false, ma: 'luot_het' }\n", ''),
+    ('nn-68: key.xoa tự xin không so thế hệ', 'plugin', K + 'worker-key.ts', "    if (tuXin && !(Number.isInteger(i.theHe) && i.theHe === theHeCua(String(i.id)))) return { ok: false, ma: 'luot_het' }\n", ''),
     ('nn-69: tắt / bật không tăng thế hệ SAU khi ghi', 'plugin', K + 'worker-key.ts', '    const ok = await kho.bat(String(i.id), i.bat === true)\n    tangTheHe(String(i.id))\n', '    const ok = await kho.bat(String(i.id), i.bat === true)\n'),
+    # Phản biện Opus lần 5 (tại b88da4c): cổng áp phản hồi riêng của key không qua phiên chụp; bảng tự xin xóa thiếu thế hệ.
+    ('nn-70: cổng cho key nghỉ vì bị từ chối khi key đã đổi trạng thái', 'plugin', K + 'cong.ts', '      if (this.conDung(u)) this.nghiLoiKey(u.key, u.model, qd.phamVi, qd.ma as LyDoKey)', '      this.nghiLoiKey(u.key, u.model, qd.phamVi, qd.ma as LyDoKey)'),
+    ('nn-71: cổng ghi «lỗi gần nhất» khi key đã đổi trạng thái', 'plugin', K + 'cong.ts', '      if (this.conDung(u)) t.maLoi = maCuoi', '      t.maLoi = maCuoi'),
+    ('nn-72: cổng quên chuỗi lỗi khi key đã đổi trạng thái', 'plugin', K + 'cong.ts', '    if (this.conDung(u)) this.quenLoi(u.key.id, u.model)', '    this.quenLoi(u.key.id, u.model)'),
+    ('nn-73: key.xoa tự xin thiếu thế hệ vẫn xóa', 'plugin', K + 'worker-key.ts', '    const tuXin = i.tuDong === true || i.theHe !== undefined', "    const tuXin = typeof i.theHe === 'number'"),
+    ('nn-74: bảng tự xin xóa không mang thế hệ của lần thử', 'plugin', K + 'panel.tsx', "{ id: kq.id, theHe: thu.theHe, tuDong: true }", "{ id: kq.id, tuDong: true }"),
     # Phản biện Opus trước khi báo xong (lần 3).
 ]
 

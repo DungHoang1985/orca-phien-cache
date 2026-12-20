@@ -406,17 +406,26 @@ export class Cong {
     return !!c && (c.lan > 0 || this.kepHan(c, g) > g)
   }
 
+  /** Phiên/thế hệ chụp lúc chọn ứng viên còn đúng NGAY LÚC ÁP phản hồi (key chưa tắt/bật/xóa, plugin chưa tắt). Trạng thái
+   *  riêng của key do phản hồi gây ra (nghỉ vì bị từ chối, «lỗi gần nhất», quên chuỗi lỗi) chỉ áp khi đúng (§10). */
+  private conDung(u: UngVien): boolean {
+    return !this.nguon.phienConDung || this.nguon.phienConDung(u.key.id, u.phien)
+  }
+
   /** Key vừa gọi được: đếm lỗi lại từ đầu, bỏ «lỗi gần nhất». Hạn đang chạy giữ nguyên (lượt song song). */
   private quenLoi(id: string, model: string): void {
     for (const k of [`k:${id}`, `p:${id}|${model}`]) for (const c of Object.values(this.dot.get(k) ?? {})) c.lan = 0
     this.tk(id).maLoi = null
-    this.tk(id).daDuoc = true
   }
 
   /** Lượt gọi HOÀN TẤT hợp lệ (đã trả khách trọn câu trả lời / luồng có kết thúc): lúc này mới quên chuỗi lỗi, ghi
    *  «đã được» và báo worker ghi `kiemDat` (xác nhận hẹp Codex PR #17, VỪA: từng đặt ngay khi nhận tiêu đề 2xx). */
   private xongHopLe(u: UngVien): void {
-    this.quenLoi(u.key.id, u.model)
+    // Quên chuỗi lỗi chỉ khi key chưa đổi trạng thái từ lúc chọn ứng viên (§10; phản biện Opus lần 5).
+    if (this.conDung(u)) this.quenLoi(u.key.id, u.model)
+    // `daDuoc`: chỉ là SỰ THẬT «cổng đã thấy một lượt hoàn tất hợp lệ» (như số lượt), không qua điểm áp; không ai được suy
+    // «đã xác thực» từ cờ này (key.ds chỉ đọc `kiemDat` trong kho: ca cố ý sai nn-63, nn-64).
+    this.tk(u.key.id).daDuoc = true
     try {
       this.nguon.daXacThuc?.(u.key.id, u.phien)
     } catch {}
@@ -808,7 +817,7 @@ export class Cong {
       thuLaiCuoi = kq.status === 429 ? kq.retryAfterMs : undefined
       // Cấm một model (403) không phải key hỏng: khách và bảng cùng nhận mã riêng.
       maCuoi = kq.hienThi ?? kq.ma
-      t.maLoi = maCuoi
+      if (this.conDung(u)) t.maLoi = maCuoi
       if (!kq.thuTiep) break
     }
     if (dem === 0) {
@@ -899,8 +908,11 @@ export class Cong {
     if (r.status === 429) this.tk(u.key.id).so429++
     if (!qd) return { ma: r.status >= 400 && r.status < 500 ? 'yeu_cau_sai' : 'nha_5xx', status: r.status, retryAfterMs, thuTiep: false }
     // `luyThua` chỉ đi với hai lý do xác thực (loi.ts `quyetDinhNghi`).
-    if (qd.luyThua) this.nghiLoiKey(u.key, u.model, qd.phamVi, qd.ma as LyDoKey)
-    else this.nghiPhamVi(u.key, u.model, qd.phamVi, qd.denLuc, qd.ma)
+    // Key bị nhà từ chối (401/403, cấm model): trạng thái của RIÊNG key, chỉ áp khi key chưa đổi trạng thái từ lúc chọn
+    // (§10). Hạn mức (429, 5xx, nghỉ theo nhóm/dự án) là sự thật phía nhà: vẫn ghi để không dồn gọi vào nhà.
+    if (qd.luyThua) {
+      if (this.conDung(u)) this.nghiLoiKey(u.key, u.model, qd.phamVi, qd.ma as LyDoKey)
+    } else this.nghiPhamVi(u.key, u.model, qd.phamVi, qd.denLuc, qd.ma)
     this.log(`[cong] ${u.key.nha} ${qd.ma} ${r.status}`)
     // Quyền thử tiếp chỉ theo mã HTTP, tách khỏi việc phân loại nội dung lỗi (điểm 11).
     const hienThi = qd.luyThua && qd.phamVi === 'cap' ? ('model_cam' as const) : undefined

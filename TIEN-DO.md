@@ -5,6 +5,13 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 20/12/2026 ~17:00 — PR #17: phép thử cho phản biện Opus lần 4 + phản biện cuối (lần 5) (task_16d9d98d9591)
+Viết 20/12/2026 ~17:00. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review.
+- b88da4c: phép thử + ca cố ý sai nn-63..69 cho 5 điểm phản biện lần 4. Phát hiện phép thử «lượt cổng về sau khi tắt» đạt SUÔNG (máy giả trả `{"data":[]}` cho chat nên cổng không bao giờ coi là thành công; nn-60 HỞ ở CI 1a33ae6 nhóm 12): máy giả nay trả thân chat hợp lệ cắt đôi, thêm đối chứng. nn-58 bị lần tăng thế hệ SAU khi ghi che: thêm kịch bản phản hồi về trong lúc đang ghi lệnh tắt (`dungWorkerGiuGhi`).
+- Phản biện Opus chỉ đọc lần 5 (tại b88da4c): SỬA, 1 VỪA + 3 NHẸ, đã sửa hết: cổng chỉ áp trạng thái RIÊNG của key (nghỉ 401/403, «lỗi gần nhất», quên chuỗi lỗi) khi `phienConDung` đúng lúc áp (`Cong.conDung`); hạn mức 429/5xx và cờ `daDuoc` có chủ ý ngoài điểm áp (§10); `key.xoa` tự xin mang `tuDong`, thiếu/sai kiểu `theHe` → luot_het; biến thể 401 cho «xóa key khi lượt đang bay»; cửa sổ DNS/TLS ghi vào §6 (chấp nhận). Ca nn-70..74; sửa đoạn p11-5, b4-13, b3-3, b3-21, nn-68.
+- Chạy nhanh trên máy (qua cho_may): noi-nhan+panel-that+vong1+cong 126/126; tsc sạch; `--kiem-doan` 490 ca; các ca mới đều trượt khi chạy nhanh. Công cụ chạy nhanh từng tệp / từng ca: chép src/key-api sang src/key-api-thu, chỉ giữ tệp thử cần (script tạm trong scratchpad phiên này, chưa đưa vào repo).
+- Còn lại: chờ CI xanh đúng SHA đầu nhánh; không gộp.
+
 ## BÀN GIAO 20/12/2026 (tối) — PR #17 xác nhận hẹp Codex lần 4: một điểm áp theo thế hệ — DỪNG vì ngữ cảnh 850K (task từ ctx_7b2a400138b9)
 Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) TRƯỚC khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review (phần key), phản biện Opus chỉ đọc.
 - Lời giao: Codex xác nhận hẹp lần 4 (`%LOCALAPPDATA%/thuy-coi/giao-viec/kq-codex-xac-nhan-hep-4-pr17.md`: 3 VỪA, 2 NHẸ). Anh Dũng chốt 20/12: BỎ HẲN tự kiểm lại key Google.

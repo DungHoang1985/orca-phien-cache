@@ -84,7 +84,7 @@ declare module 'orca' {
     'key.ds': { output: { khoa: string | null; keys: DongKey[] } }
     'key.them': { input: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number; taiKhoan?: string; noiNhan?: string; urlNhan?: string; xacNhanKey?: string }; output: KetQua }
     'key.xacNhanNoiNhan': { input: { nha: string; noiNhan: string; urlNhan?: string; ids: string[] }; output: KetQua }
-    'key.xoa': { input: { id: string; theHe?: number }; output: KetQua }
+    'key.xoa': { input: { id: string; theHe?: number; tuDong?: boolean }; output: KetQua }
     'key.gioiHan': { input: { id: string; gioiHanNgay: number | null }; output: KetQua }
     'key.bat': { input: { id: string; bat: boolean }; output: KetQua }
     'key.thu': { input: { id: string }; output: KetQua }

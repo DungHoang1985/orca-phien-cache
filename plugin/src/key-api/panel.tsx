@@ -413,7 +413,7 @@ export async function kiemVaLuu(): Promise<void> {
       const thuKey = () => (kq.id ? yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : Promise.resolve({ ok: false, ma: 'loi_noi_bo' }))
       thu = await thuKey()
       // Chỉ 401 CHẮC sai mới tự bỏ key; key Google mới 401 lần đầu (`cho_kich_hoat`) và kết quả bị bỏ (`luot_het`) thì giữ key.
-      if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id, theHe: thu.theHe }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+      if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id, theHe: thu.theHe, tuDong: true }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
     }
     // Chỉ hiện ngay dưới nút; lượt nhập đã đổi (anh quay lại, đổi nhà, dán key khác) thì không đè lên biểu mẫu mới.
     const cau = cauKiemVaLuu(kq, thu, xoa, nha?.ten ?? 'Nhà cung cấp')

@@ -552,8 +552,8 @@ test('VỪA (phản biện Opus lần 4): «Thử key» xen vào lúc đang ghi 
   assert.equal((await W.rq('key.ds')).keys.find((x: any) => x.id === id2).daKiem, false)
 })
 
-/** Máy giả cho cổng: lượt `/chat/completions` đầu tiên giữ tiêu đề tới khi thả rồi trả 429; các lượt sau trả 200. */
-async function mayGiu429() {
+/** Máy giả cho cổng: lượt `/chat/completions` đầu tiên giữ tiêu đề tới khi thả rồi trả `st` (mặc định 429); các lượt sau trả 200. */
+async function mayGiu429(st = 429) {
   let baoVao = () => {}
   const vao = new Promise<void>((r) => (baoVao = r))
   let tha: (() => void) | null = null
@@ -561,7 +561,7 @@ async function mayGiu429() {
   const M = await mayGia((q, r) => {
     if (q.url?.endsWith('/models')) return traJson(r, 200, { data: [] })
     if (lan++ > 0) return traJson(r, 200, choiceOk())
-    tha = () => traJson(r, 429, { error: 'rate limit' })
+    tha = () => traJson(r, st, { error: st === 429 ? 'rate limit' : 'invalid api key' })
     baoVao()
   })
   return Object.assign(M, { vao, tha: () => tha!(), soChat: () => M.nhan.filter((n) => n.url.endsWith('/chat/completions')).length })
@@ -592,9 +592,10 @@ test('VỪA (phản biện Opus lần 4): chuỗi 2 ứng viên — key 2 bị t
   }
 })
 
-test('NHẸ (phản biện Opus lần 4): xóa key khi lượt cổng đang bay, lượt về sau (429) → bản lưu trạng thái KHÔNG dựng lại mục của key đã xóa; đối chứng không xóa thì có', async () => {
+test('NHẸ (phản biện Opus lần 4): xóa key khi lượt cổng đang bay, lượt về sau (429 hay 401) → bản lưu trạng thái KHÔNG dựng lại mục của key đã xóa; đối chứng không xóa thì có', async () => {
+  for (const st of [429, 401])
   for (const xoa of [false, true]) {
-    const N = await mayGiu429()
+    const N = await mayGiu429(st)
     const host = hostMoi()
     const { rq } = await dungWorker(host, { baseThu: { nvidia: N.url }, dichThem: [N.url] })
     const { id } = await rq('key.them', { nha: 'nvidia', nhan: '', khoa: 'nvapi-' + keyGia(), noiNhan: 'https://integrate.api.nvidia.com', xacNhanKey: 'https://integrate.api.nvidia.com' })
@@ -606,9 +607,57 @@ test('NHẸ (phản biện Opus lần 4): xóa key khi lượt cổng đang bay,
     await coHan(p, 'lượt gọi không xong').catch(() => null)
     await tatKeyApi()
     const luu = JSON.stringify(host.data().storage['keyApi.trangThai'] ?? null)
-    assert.equal(luu.includes(id), !xoa, xoa ? `bản lưu còn trạng thái của key đã xóa: ${luu}` : `đối chứng: bản lưu không có trạng thái của key: ${luu}`)
+    assert.equal(luu.includes(id), !xoa, xoa ? `${st}: bản lưu còn trạng thái của key đã xóa: ${luu}` : `${st}: đối chứng: bản lưu không có trạng thái của key: ${luu}`)
     await donDep()
   }
+})
+
+/** Máy giả cho cổng theo kịch bản từng lượt `/chat/completions`: `giu` = giữ tiêu đề tới khi thả. */
+async function mayKich(ds: { st: number; giu?: boolean }[]) {
+  let lan = 0
+  const giu = { tha: null as (() => void) | null, vao: Promise.resolve(), bao: () => {} }
+  const M = await mayGia((q, r) => {
+    if (q.url?.endsWith('/models')) return traJson(r, 200, { data: [] })
+    const k = ds[Math.min(lan++, ds.length - 1)]
+    const tra = () => (k.st === 200 ? traJson(r, 200, choiceOk()) : traJson(r, k.st, { error: { message: k.st === 401 ? 'invalid api key' : 'bad request' } }))
+    if (!k.giu) return tra()
+    giu.tha = tra
+    giu.bao()
+  })
+  return Object.assign(M, { giu, cho: () => (giu.vao = new Promise<void>((r) => (giu.bao = r))) })
+}
+
+test('VỪA (phản biện Opus lần 5): lượt CỔNG đã gửi, key bị tắt rồi bật lại, nhà trả 401 → không cho nghỉ, không ghi «lỗi gần nhất»; trả 200 → không xóa «lỗi gần nhất» cũ; đối chứng không đổi thì áp', async () => {
+  for (const st of [401, 200])
+    for (const doi of [false, true]) {
+      const ten = `${st}/${doi ? 'tắt→bật' : 'đối chứng'}`
+      // 200: lượt đầu 400 để có «lỗi gần nhất» (không nghỉ), lượt hai giữ rồi trả 200.
+      const N = await mayKich(st === 401 ? [{ st: 401, giu: true }] : [{ st: 400 }, { st: 200, giu: true }])
+      const host = hostMoi()
+      const { rq } = await dungWorker(host, { baseThu: { nvidia: N.url }, dichThem: [N.url] })
+      const { id } = await rq('key.them', { nha: 'nvidia', nhan: '', khoa: 'nvapi-' + keyGia(), noiNhan: 'https://integrate.api.nvidia.com', xacNhanKey: 'https://integrate.api.nvidia.com' })
+      await rq('model.dat', { dich: 'nvidia/m', bat: true })
+      if (st === 200) {
+        await goiQuaCong(rq, host, 'nvidia/m')
+        assert.ok((await rq('key.ds')).keys[0].maLoi, `${ten}: lượt 400 không để lại «lỗi gần nhất» (phép thử suông)`)
+      }
+      const vao = N.cho()
+      const p = goiQuaCong(rq, host, 'nvidia/m')
+      await coHan(vao, `${ten}: lượt gọi không tới máy giả`)
+      if (doi) {
+        await rq('key.bat', { id, bat: false })
+        await rq('key.bat', { id, bat: true })
+      }
+      N.giu.tha!()
+      await coHan(p, `${ten}: lượt gọi không xong`).catch(() => null)
+      const d = (await rq('key.ds')).keys[0]
+      if (st === 401) {
+        assert.equal(d.nghiDen === null, doi, `${ten}: nghỉ vì bị từ chối ${doi ? 'bị áp sau khi key đổi trạng thái' : 'không được áp (phép thử suông)'}`)
+        assert.equal(d.maLoi === null, doi, `${ten}: «lỗi gần nhất» ${doi ? 'bị ghi sau khi key đổi trạng thái' : 'không được ghi'}`)
+      } else assert.equal(d.maLoi === null, !doi, `${ten}: «lỗi gần nhất» ${doi ? 'bị xóa bởi lượt về sau khi key đổi trạng thái' : 'không được xóa khi lượt thành công'}`)
+      await tatKeyApi()
+      await donDep()
+    }
 })
 
 test('VỪA (phản biện Opus lần 4): bảng tự xin xóa sau 401 mang thế hệ CŨ (key đã đổi trạng thái từ lần thử đó) → luot_het, key còn; đúng thế hệ thì xóa', async () => {
@@ -622,7 +671,11 @@ test('VỪA (phản biện Opus lần 4): bảng tự xin xóa sau 401 mang th�
   assert.deepEqual(await rq('key.xoa', { id, theHe: k1.theHe }), { ok: false, ma: 'luot_het' }, 'xóa theo lần thử cũ dù key đã đổi trạng thái')
   assert.ok((await rq('key.ds')).keys.some((x: any) => x.id === id), 'key bị xóa theo thế hệ cũ')
   const k2 = await rq('key.thu', { id })
-  assert.equal((await rq('key.xoa', { id, theHe: k2.theHe })).ok, true)
+  // Phản biện Opus lần 5 (NHẸ): bảng tự xin (`tuDong`) mà thiếu thế hệ hay sai kiểu → không xóa.
+  for (const sai of [{}, { theHe: String(k2.theHe) }, { theHe: null }, { theHe: k2.theHe + 0.5 }])
+    assert.deepEqual(await rq('key.xoa', { id, tuDong: true, ...sai }), { ok: false, ma: 'luot_het' }, `tự xin xóa ${JSON.stringify(sai)} vẫn xóa`)
+  assert.ok((await rq('key.ds')).keys.some((x: any) => x.id === id))
+  assert.equal((await rq('key.xoa', { id, theHe: k2.theHe, tuDong: true })).ok, true)
   assert.ok(!(await rq('key.ds')).keys.some((x: any) => x.id === id))
 })
 

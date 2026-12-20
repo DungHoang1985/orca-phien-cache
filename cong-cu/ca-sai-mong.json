@@ -1096,12 +1096,27 @@
   "VỪA (phản biện Opus lần 4): chuỗi 2 ứng viên — key 2 bị tắt (hay tắt rồi bật) trong lúc key 1 đang gọi, key 1 trả 429 → cổng KHÔNG gửi key 2 theo ảnh chụp lúc chọn ứng viên; đối chứng không đổi thì gửi"
  ],
  "nn-67: bản lưu dựng lại trạng thái của key đã xóa": [
-  "NHẸ (phản biện Opus lần 4): xóa key khi lượt cổng đang bay, lượt về sau (429) → bản lưu trạng thái KHÔNG dựng lại mục của key đã xóa; đối chứng không xóa thì có"
+  "NHẸ (phản biện Opus lần 4): xóa key khi lượt cổng đang bay, lượt về sau (429 hay 401) → bản lưu trạng thái KHÔNG dựng lại mục của key đã xóa; đối chứng không xóa thì có"
  ],
  "nn-68: key.xoa tự xin không so thế hệ": [
   "VỪA (phản biện Opus lần 4): bảng tự xin xóa sau 401 mang thế hệ CŨ (key đã đổi trạng thái từ lần thử đó) → luot_het, key còn; đúng thế hệ thì xóa"
  ],
  "nn-69: tắt / bật không tăng thế hệ SAU khi ghi": [
   "VỪA (phản biện Opus lần 4): «Thử key» xen vào lúc đang ghi lệnh tắt (bắt đầu hay phản hồi về trong lúc ghi) → kết quả không được áp (thế hệ tăng TRƯỚC và SAU khi ghi)"
+ ],
+ "nn-70: cổng cho key nghỉ vì bị từ chối khi key đã đổi trạng thái": [
+  "VỪA (phản biện Opus lần 5): lượt CỔNG đã gửi, key bị tắt rồi bật lại, nhà trả 401 → không cho nghỉ, không ghi «lỗi gần nhất»; trả 200 → không xóa «lỗi gần nhất» cũ; đối chứng không đổi thì áp"
+ ],
+ "nn-71: cổng ghi «lỗi gần nhất» khi key đã đổi trạng thái": [
+  "VỪA (phản biện Opus lần 5): lượt CỔNG đã gửi, key bị tắt rồi bật lại, nhà trả 401 → không cho nghỉ, không ghi «lỗi gần nhất»; trả 200 → không xóa «lỗi gần nhất» cũ; đối chứng không đổi thì áp"
+ ],
+ "nn-72: cổng quên chuỗi lỗi khi key đã đổi trạng thái": [
+  "VỪA (phản biện Opus lần 5): lượt CỔNG đã gửi, key bị tắt rồi bật lại, nhà trả 401 → không cho nghỉ, không ghi «lỗi gần nhất»; trả 200 → không xóa «lỗi gần nhất» cũ; đối chứng không đổi thì áp"
+ ],
+ "nn-73: key.xoa tự xin thiếu thế hệ vẫn xóa": [
+  "VỪA (phản biện Opus lần 4): bảng tự xin xóa sau 401 mang thế hệ CŨ (key đã đổi trạng thái từ lần thử đó) → luot_het, key còn; đúng thế hệ thì xóa"
+ ],
+ "nn-74: bảng tự xin xóa không mang thế hệ của lần thử": [
+  "bước 3: nhà từ chối key (401) → «Chưa lưu», key bị bỏ khỏi kho, ô key trống; xem chi tiết có mã gốc"
  ]
 }

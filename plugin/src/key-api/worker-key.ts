@@ -464,9 +464,11 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     // `id` (mã ngẫu nhiên của dòng key, không phải key): bảng «Kiểm và lưu» gọi `key.thu` ngay trên đúng key vừa lưu.
     return maToken ? { ok: true, id: kq.id, maToken } : { ok: true, id: kq.id }
   })
-  xu('key.xoa', async (i: { id: string; theHe?: number }) => {
-    // Xóa do bảng TỰ xin sau 401 chắc sai («Kiểm và lưu»): chỉ khi key chưa đổi trạng thái từ lần thử đó.
-    if (typeof i.theHe === 'number' && i.theHe !== theHeCua(String(i.id))) return { ok: false, ma: 'luot_het' }
+  xu('key.xoa', async (i: { id: string; theHe?: number; tuDong?: boolean }) => {
+    // Xóa do bảng TỰ xin sau 401 chắc sai («Kiểm và lưu», `tuDong`): chỉ khi mang đúng thế hệ của lần thử đó (thiếu, sai
+    // kiểu hay đã đổi trạng thái từ đó → không xóa). Nút Xóa của anh không mang `tuDong`/`theHe`.
+    const tuXin = i.tuDong === true || i.theHe !== undefined
+    if (tuXin && !(Number.isInteger(i.theHe) && i.theHe === theHeCua(String(i.id)))) return { ok: false, ma: 'luot_het' }
     // Xóa key: thế hệ mới, kết quả của mọi lần gửi trước không được áp.
     tangTheHe(String(i.id))
     const kq = await kho.xoa(String(i.id))
