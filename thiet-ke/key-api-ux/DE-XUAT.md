@@ -18,7 +18,7 @@ Tab hiện tại bày **cách máy chạy** (cổng, token, chuỗi, nhóm dự 
 1. đầu tab là **một câu tổng**, ví dụ «Bạn có 3 key, 2 key đang dùng được. OpenCode sẵn sàng.»;
 2. thêm key qua **trình hướng dẫn 3 bước**, nút «Kiểm và lưu» trả lời «Dùng được» hoặc nói lý do bằng lời thường kèm cách xử lý;
 3. mọi chi tiết kỹ thuật vào **«Xem chi tiết»** và thẻ **«Nâng cao»**;
-4. thẻ khuyến mại đổi thành **«Key miễn phí»**: tự cập nhật theo lịch, tự lọc và xếp theo lợi ích, có nút **«Đăng ký giúp tôi»**. Máy làm phần lặp lại được, anh bấm captcha, điều khoản và cấp quyền. Anh Dũng chốt hướng này ngày 19/12, xem §5. Phản biện Opus chỉ ra phần đăng ký tự động cần đo thử trước khi hứa, xem §5.2 và §8.
+4. thẻ khuyến mại đổi thành **«Miễn phí»**: tự cập nhật theo lịch, tự lọc và xếp theo lợi ích, có nút **«Đăng ký giúp tôi»**. Máy làm phần lặp lại được, anh bấm captcha, điều khoản và cấp quyền. Anh Dũng chốt hướng này ngày 19/12, xem §5. Phản biện Opus chỉ ra phần đăng ký tự động cần đo thử trước khi hứa, xem §5.2 và §8.
 
 ---
 
@@ -97,8 +97,10 @@ Rút ra 5 nguyên tắc cho thiết kế:
 │ ● Bạn có 3 key, 2 key đang dùng được. OpenCode sẵn sàng.          │
 │   1 key đang nghỉ vì hết lượt tạm thời, tự dùng lại lúc 14:30.    │
 └────────────────────────────────────────────────────────────────────┘
-[ Key của tôi ] [ Key miễn phí ②] [ OpenCode ] [ Nâng cao ]
+[ Key ] [ Miễn phí ②] [ OpenCode ] [ Nâng cao ]
 ```
+
+Nhãn thẻ đổi ngày 20/12/2026 (Thủy Còi chấp nhận, PR #16 bước 2): «Key của tôi» → «Key», «Key miễn phí» → «Miễn phí». Lý do: ảnh thật ở 360 px cho thấy thanh thẻ tràn, thẻ «Nâng cao» bị cắt. Mục 7.2 còn nhắc nhãn cũ vì ghi lại lần phản biện trên mẫu cũ.
 
 Quy tắc câu tổng (tính từ dữ liệu `key.ds` và `cong.trangThai` đang có):
 - **Xanh «Sẵn sàng»:** có ≥ 1 key dùng được, đường nội bộ đang chạy, đã cài vào ≥ 1 dự án, và không key nào cần anh xử lý.
@@ -150,7 +152,7 @@ Phần còn lại vào «Xem chi tiết»: số 429, % hạn mức, mã lỗi, K
 Gồm toàn bộ phần thẻ «Cổng» và «Chuỗi» hiện có, «Nhà khác», «Gỡ chặn tên miền», ngân sách lượt/ngày. Mỗi mục là một khung thu gọn, đầu thẻ có câu «Bình thường bạn không cần mở». Nút «Thu hồi mã truy cập» ghi rõ hậu quả: «OpenCode đang mở sẽ mất kết nối tới khi chạy lại lệnh ở Bước 2.»
 **Mặc định an toàn:** «Cho phép chuyển sang nhà khác khi lỗi» **tắt**. Hiện đã như vậy (`nhomDuPhong: null`, THIET-KE §1.4), Muse đề nghị giữ. Chỉ bật khi anh bấm, kèm câu cảnh báo đang có.
 
-## 5. «Key miễn phí»: khuyến mại tự động tối đa
+## 5. «Miễn phí»: khuyến mại tự động tối đa
 
 ### 5.0 Quyết định 19/12/2026 thay ranh giới cũ
 
@@ -176,7 +178,7 @@ Thiết kế dưới đây theo quyết định mới. Các ranh giới vẫn gi
 | Lọc còn hạn / sắp hết / đã hết | **Máy** | Dùng `loaiHienThi`, `expires`. Mục đã hết và «không còn miễn phí» gom vào một khung thu gọn. | — |
 | Xếp theo lợi ích, đánh dấu «Nên chọn» | **Máy** | Điểm theo §5.3 | — |
 | Đánh dấu «Đã có key» | **Máy** | So mục khuyến mại với nhà của key đã lưu (cần thêm trường `nha_id` vào dữ liệu) | — |
-| Nhắc khuyến mại mới / sắp hết hạn (≤ 7 ngày) | **Máy** | Số đỏ trên thẻ «Key miễn phí» + câu ở khung đầu thẻ. Có thể thêm thông báo hệ thống (Q4). | — |
+| Nhắc khuyến mại mới / sắp hết hạn (≤ 7 ngày) | **Máy** | Số đỏ trên thẻ «Miễn phí» + câu ở khung đầu thẻ. Có thể thêm thông báo hệ thống (Q4). | — |
 | Mở trang đăng ký chính chủ | **Máy** | Một **script tất định** (không phải AI) điều khiển trình duyệt bằng hồ sơ **tạm**, xóa phiên sau mỗi lần chạy, trừ khi anh chọn giữ (Q9). Chỉ mở tên miền chính chủ trong mã, xét lại blocklist lúc mở. | một cửa sổ trên desktop của anh, chỉ lượt anh bấm, xong thì đóng (Q1) |
 | Bấm «Đăng nhập bằng Google/GitHub» nếu nhà có | **ANH BẤM** | Anh tự đăng nhập và tự bấm màn hình cấp quyền OAuth. Chưa kiểm: Google có chặn đăng nhập trong trình duyệt bị điều khiển hay không («This browser or app may not be secure»). Phải đo thử một nhà trước khi hứa. | — |
 | Điền email, tên | **Máy** | Từ thông tin anh nhập một lần trong «Nâng cao» | — |
@@ -253,7 +255,7 @@ Chuyển xuống khung thu gọn cuối thẻ: «Tin khuyến mại mới từ m
 ## 6. Thứ tự làm (mỗi bước một PR, có kiểm mù)
 
 1. **Lời thường + «Xem chi tiết»** (chỉ đổi bảng): bảng thuật ngữ §1.2, gộp trạng thái §4.2, câu tổng §3. Rủi ro thấp, lợi nhiều.
-2. **Bố cục 4 thẻ mới**: Key của tôi / Key miễn phí / OpenCode / Nâng cao. Chuyển Cổng, Chuỗi, Nhà khác, Gỡ chặn vào Nâng cao. Mặc định tắt «chuyển nhà khi lỗi».
+2. **Bố cục 4 thẻ mới**: Key / Miễn phí / OpenCode / Nâng cao. Chuyển Cổng, Chuỗi, Nhà khác, Gỡ chặn vào Nâng cao. Mặc định tắt «chuyển nhà khi lỗi».
 3. **Trình hướng dẫn thêm key** 3 bước + «Kiểm và lưu» (gọi `key.them` rồi `key.thu`) + hỏi lại khi key là của nhà khác.
 4. **Dữ liệu khuyến mại thành tệp dữ liệu** + khóa mới §5.5 + xếp điểm + lọc nhu cầu + «Đã có key» + nhắc trên thẻ.
 5. **Lịch cập nhật danh mục hằng tuần** (Q5) + hiện «lần gần nhất / lần tới» trên thẻ.
@@ -317,7 +319,7 @@ Anh Dũng trả lời Q1, Q2. Các câu còn lại do Thủy Còi quyết theo t
 | Q1 Cửa sổ trình duyệt | Mở **một** cửa sổ trình duyệt trên desktop của anh, **chỉ** cho lượt anh tự bấm «Đăng ký giúp tôi» (ngoại lệ quy tắc không chiếm màn hình, chỉ lượt đó). Xong thì đóng. Mọi bước khác vẫn chạy không cửa sổ. | §5.1: bỏ phương án desktop ẩn cho lượt đăng ký. Script tự đóng cửa sổ khi xong, khi lỗi hay khi anh bấm «Dừng lại». |
 | Q2 Gmail | Cấp `gmail.readonly` để máy tự đọc thư xác minh. Chỉ đọc thư khớp người gửi **và** tiêu đề của nhà cung cấp trong khung thời gian của lượt đăng ký. Không lưu, không ghi log nội dung thư khác. Token OAuth cất trong Credential Manager. Có nút «Thu hồi quyền Gmail». Anh tự tạo dự án OAuth trên Google Cloud theo hướng dẫn từng bước trong tab. Chưa có quyền thì rơi về «anh tự bấm link». | §5.1 hàng Gmail đổi thành **Máy** (khi đã cấp quyền). Giữ ba điều kiện của phản biện: DKIM/SPF đúng tên miền, link khớp `khop()`, không chuyển hướng. Thêm mục «Hướng dẫn tạo quyền Gmail» ở Nâng cao. |
 | Q3 | Có: ghi `opencode.json` kèm sao lưu bản cũ, mở terminal Orca. | §4.3 giữ nguyên. |
-| Q4 | Chấm đỏ trên thẻ «Key miễn phí», không thông báo hệ thống. | §5.1 hàng «Nhắc». |
+| Q4 | Chấm đỏ trên thẻ «Miễn phí», không thông báo hệ thống. | §5.1 hàng «Nhắc». |
 | Q5 | Thủy Còi chạy lịch cập nhật danh mục hằng tuần, không cần anh duyệt trước khi hiện. | §5.1 hàng «Cập nhật danh mục». Luật kiểm khóa/kiểu và «chỉ chữ hiển thị» (§5.5) vẫn giữ. |
 | Q6 | Bật sẵn công tắc «Tải tin khuyến mại». | Đổi giá trị mặc định trong cài đặt plugin (bước 4). |
 | Q7 | Gộp Cổng, Chuỗi vào Nâng cao. | §4.4, bước 2. |
