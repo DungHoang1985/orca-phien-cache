@@ -142,7 +142,9 @@ test('kho bị khóa: bảng hiện lý do, nút Thêm và Đổi token bị t�
   // Thẻ Key (mở đầu): trình hướng dẫn nói lý do ngay từ bước 1; tới bước 3 thì nút «Kiểm và lưu» tắt.
   assert.ok(panel.find({ type: 'Callout', text: /^Tạm chưa thêm được key/ }), 'bước 1 không nói vì sao chưa thêm được key')
   await denBuocDan(panel, 'OpenRouter')
-  await panel.type({ label: 'Key' }, keyGia())
+  // Key đúng tiền tố OpenRouter: chỉ còn kho khóa làm nút tắt (không lẫn với ô xác nhận tên máy).
+  await panel.type({ label: 'Key' }, 'sk-or-v1-' + keyGia())
+  assert.equal(panel.find({ type: 'Checkbox' }), null)
   assert.equal(panel.find({ type: 'Button', text: 'Kiểm và lưu' })?.props.disabled, true)
   assert.ok(panel.find({ type: 'Callout', text: /^Tạm chưa thêm được key/ }), 'bước 3 không nói vì sao nút tắt')
   await moNangCao(panel, 'cong')
@@ -1013,6 +1015,8 @@ test('bước 3: Cloudflare thiếu Account ID (32 ký tự hex) thì nút «Ki�
   panel = await mount(panelModule, { host: host({ 'chuoi.ds': { models: [], chuoi: {}, nha: [NHA_BANG('cloudflare', 'Cloudflare Workers AI', { canTaiKhoan: true })] } }) })
   await denBuocDan(panel, 'Cloudflare Workers AI')
   await panel.type({ label: 'Key' }, keyGia())
+  // Xác nhận tên máy trước: chỉ còn Account ID làm nút tắt.
+  await xacNhanNeuCan(panel)
   const nut = () => panel!.find({ type: 'Button', text: 'Kiểm và lưu' })
   assert.equal(nut()?.disabled, true, 'thiếu Account ID mà nút vẫn bật')
   assert.ok(panel.find({ type: 'Text', text: /đủ 32 ký tự/ }), 'nút tắt mà không nói vì sao')
