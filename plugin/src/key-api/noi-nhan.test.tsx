@@ -970,10 +970,16 @@ test('VỪA (Antigravity tại 86ad746): «Thử key» #1 đang chờ, lượt c
     const soModels = () => M.nhan.filter((n) => n.url.endsWith('/models')).length
     for (let i = 0; i < 150 && soModels() < 2; i++) await ngu(20)
     const guiMoi = soModels()
-    // Thả #1 TRƯỚC khi kết luận: không thì #2 dùng chung #1 sẽ treo tới hết giờ.
-    M.giu.models.shift()!()
+    // #2 gửi lượt mới: chờ #2 XONG rồi mới thả #1 (thứ tự về cố định: #1 về sau #2 — không chập chờn dưới tải; xác nhận hẹp Helium
+    // tại 18b706b, NHẸ). #2 dùng chung #1 (bản sai): thả #1 trước khi kết luận, không thì #2 treo tới hết giờ.
+    let kq2: unknown
+    try {
+      if (guiMoi === 2) kq2 = await coHan(p2, `${cu}: lượt #2 không xong`)
+    } finally {
+      M.giu.models.shift()!()
+    }
     assert.equal(guiMoi, 2, `${cu}: «Thử key» bấm sau lần 401 dùng chung lượt thử bắt đầu trước đó, không gửi lượt mới`)
-    assert.deepEqual(await coHan(p2, `${cu}: lượt #2 không xong`), { ok: true }, `${cu}: lượt #2 (sau 401) không đạt`)
+    assert.deepEqual(kq2, { ok: true }, `${cu}: lượt #2 (sau 401) không đạt`)
     // #1 về SAU #2 đã đạt: 401 cũ hết hiệu lực → luot_het (không «bị từ chối»); 200 cũ → key vẫn đạt.
     assert.deepEqual(await coHan(p1, `${cu}: lượt #1 không xong`), cu === 401 ? { ok: false, ma: 'luot_het' } : { ok: true }, `${cu}: kết quả lượt thử cũ về muộn`)
     const d = (await rq('key.ds')).keys[0]

@@ -5,6 +5,12 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 21/12/2026 (sau) — PR #17: 2 NHẸ Helium tại 18b706b + chụp ảnh duyệt (task_ef17060b80ab)
+Viết 21/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17`) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, ux-ui-audit (khi soát ảnh).
+- `gop_py`: tệp thoát lỗi chỉ coi `FAILED (…)` là tổng kết (in `OK` rồi chết lạ vẫn là tệp chết); mẫu tự kiểm + `GopPy.test_in_ok_roi_chet_la_van_la_tep_chet`; đã kiểm regex cũ làm mẫu tự kiểm báo sai.
+- noi-nhan: phép thử «#1 đang chờ, cổng 401, #2» chờ #2 xong rồi mới thả #1 (thứ tự cố định); bản sai dùng chung thì thả #1 trong `finally` (nn-104 không treo).
+- Còn lại: CI xanh đúng SHA; chụp lại ảnh tab Key API (headless / desktop riêng), đính vào PR; không gộp PR.
+
 ## BÀN GIAO 21/12/2026 — PR #17: các NHẸ của xác nhận hẹp Neon + Helium tại e4376f9 (cả hai ĐẠT) (task_864a9e55acf0)
 Viết 21/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration.
 - Lời từ chối của lượt thử cũ (cổng không áp) → `luot_het`, không báo đổi (Helium 1 = Neon). Ca nn-111; phép thử kiểm kết quả #1 về muộn.

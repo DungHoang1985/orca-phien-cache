@@ -996,7 +996,8 @@ def gop_py(phan: list[tuple[str, int, str]]) -> tuple[int, str]:
     ma, ra = 0, ''
     for ten, m, r in phan:
         ra += f'\n===== {ten} (mã {m}) =====\n' + r
-        if m != 0 and not re.search(r'^(?:OK|FAILED \((?:failures|errors)=\d+)', r, re.M):
+        # Thoát lỗi thì CHỈ tổng kết `FAILED (…)` là hợp lệ: in `OK` rồi chết lạ vẫn là tệp chết (xác nhận hẹp Helium tại 18b706b).
+        if m != 0 and not re.search(r'^FAILED \((?:failures|errors)=\d+', r, re.M):
             ra += f'\n{DAU_TEP_CHET}: {ten}\n'
         if ma == 0:
             ma = m
@@ -1089,6 +1090,8 @@ def tu_kiem() -> list[str]:
     truot_a = 'FAIL: test_a (__main__.X.test_a)\nFAILED (failures=1)\n'
     if phan_loai('py', *gop_py([('a.py', 1, 'Traceback\nRuntimeError: x\n'), ('b.py', 1, truot_a)]), ['test_a']) != LOI_CONG_CU:
         loi.append('phân loại SAI: một tệp thử Python chết lạ bị tệp kia trượt đúng tên che mất')
+    if phan_loai('py', *gop_py([('a.py', 1, 'Ran 3 tests\nOK\nTraceback\nRuntimeError: x\n'), ('b.py', 1, truot_a)]), ['test_a']) != LOI_CONG_CU:
+        loi.append('phân loại SAI: tệp thử Python in OK rồi chết lạ (mã thoát lỗi) bị coi là có tổng kết')
     if phan_loai('py', *gop_py([('a.py', 0, 'Ran 3 tests\nOK\n'), ('b.py', 1, truot_a)]), ['test_a']) != BAT_DUNG:
         loi.append('phân loại SAI: gộp hai tệp thử Python (một đạt, một trượt đúng tên) không ra bắt đúng')
     if phan_loai('py', *gop_py([('a.py', 1, 'FAIL: test_b (__main__.X.test_b)\nFAILED (failures=1)\n'), ('b.py', 1, truot_a)]), ['test_a']) != BAT_DUNG:

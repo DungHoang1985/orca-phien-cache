@@ -40,6 +40,12 @@ class GopPy(unittest.TestCase):
         self.assertEqual(m.phan_loai('py', ma, ra, ['test_a']), m.LOI_CONG_CU)
         self.assertIn('===== test_vong1.py', ra)
 
+    def test_in_ok_roi_chet_la_van_la_tep_chet(self):
+        # Xác nhận hẹp Helium tại 18b706b: tệp in `OK` rồi chết lạ (mã thoát lỗi) không được coi là có tổng kết hợp lệ.
+        ma, ra = m.gop_py([('test_goi_cong.py', 1, 'Ran 3 tests\nOK\n' + self.CHET), ('test_vong1.py', 1, self.TRUOT_A)])
+        self.assertIn(m.DAU_TEP_CHET, ra)
+        self.assertEqual(m.phan_loai('py', ma, ra, ['test_a']), m.LOI_CONG_CU)
+
     def test_doi_chung_cach_gop_cu_che_mat_tep_chet(self):
         # Cách cũ: nối thẳng hai đầu ra → bắt đúng (che mất tệp chết). Phép kiểm mới phải khác kết quả này.
         self.assertEqual(m.phan_loai('py', 1, self.CHET + self.TRUOT_A, ['test_a']), m.BAT_DUNG)
