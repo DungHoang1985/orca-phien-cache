@@ -1120,7 +1120,8 @@ test('NẶNG 2: key từ bản cũ chưa xác nhận nơi nhận → khung vàng
   let nhan: unknown = null
   panel = await mount(panelModule, {
     host: host({
-      'key.ds': { khoa: null, keys: [DONG({ khoaGui: 'chua_xac_nhan_noi_nhan', daKiem: true })] },
+      // Hai key bị khóa vì thiếu dữ liệu (nhà không còn, thiếu Account ID) KHÔNG nằm trong khung xác nhận.
+      'key.ds': { khoa: null, keys: [DONG({ khoaGui: 'chua_xac_nhan_noi_nhan', daKiem: true }), DONG({ id: 'c', nha: 'cloudflare', khoaGui: 'thieu_tai_khoan' }), DONG({ id: 'd', nha: 'khac-cu-com', khoaGui: 'nha_khong_co' })] },
       'chuoi.ds': { models: [], chuoi: {}, nha: [NHA_BANG('groq', 'Groq')] },
       'key.xacNhanNoiNhan': (i: unknown) => ((nhan = i), { ok: true, so: 1, boQua: 0 })
     })
@@ -1178,11 +1179,14 @@ test('VỪA (xác nhận hẹp lần 2): câu báo sau «Xác nhận: gửi … 
 })
 
 test('VỪA (xác nhận hẹp lần 2): «Thử key» gặp lúc chờ kích hoạt → nhãn CHỜ KÍCH HOẠT (không «LỖI»); khung key đang chờ thì nút «Thử key» tắt', async () => {
+  let daBam = false
+  let xong = false
   panel = await mount(panelModule, {
     host: host({
-      'key.ds': { khoa: null, keys: [DONG({ nha: 'google', daKiem: false }), DONG({ id: 'b', nha: 'google', nhan: 'google 2', che: '…efgh', daKiem: false, choKichHoat: true })] },
+      // Dòng đầu: sau khi bấm thì worker báo đang chờ; `xong` = lượt kiểm lại của worker đã có kết quả.
+      'key.ds': () => ({ khoa: null, keys: [DONG({ nha: 'google', daKiem: xong, choKichHoat: daBam && !xong }), DONG({ id: 'b', nha: 'google', nhan: 'google 2', che: '…efgh', daKiem: false, choKichHoat: true })] }),
       'chuoi.ds': { models: [], chuoi: {}, nha: [NHA_BANG('google', 'Google')] },
-      'key.thu': () => ({ ok: false, ma: 'cho_kich_hoat', choKichHoat: true, conMs: 60_000 })
+      'key.thu': () => ((daBam = true), { ok: false, ma: 'cho_kich_hoat', choKichHoat: true, conMs: 60_000 })
     })
   })
   await panel.select({ type: 'Tabs' }, 'key')
@@ -1195,4 +1199,9 @@ test('VỪA (xác nhận hẹp lần 2): «Thử key» gặp lúc chờ kích ho
   assert.ok(s.includes('CHỜ KÍCH HOẠT'), '«Thử key» trong lúc chờ kích hoạt không báo đang chờ')
   assert.equal(s.includes('"LỖI"'), false, '«Thử key» trong lúc chờ kích hoạt báo LỖI')
   assert.ok(s.includes('plugin tự kiểm lại sau khoảng một phút'))
+  // Lượt kiểm lại của worker xong: nhãn chờ biến mất, khung key nói kết quả (không hai câu ngược nhau).
+  xong = true
+  await panel.post('keyApi.doi', { luc: Date.now() })
+  await panel.settled()
+  assert.equal(JSON.stringify(panel.tree()).includes('CHỜ KÍCH HOẠT'), false, 'nhãn chờ kích hoạt còn sau khi lượt kiểm lại xong')
 })

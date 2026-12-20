@@ -1003,7 +1003,8 @@
   "VỪA: key Google mới 401 lần đầu → «Chờ kích hoạt» (không «Key không dùng được», cổng không dùng key); worker tự kiểm lại, 200 → đạt"
  ],
  "nn-18: kiểm lại lỗi mạng giữ trạng thái chờ": [
-  "VỪA: chờ kích hoạt rồi kiểm lại lỗi mạng → bỏ trạng thái chờ, «Chưa kiểm»; 401 lần sau lại chờ, lượt kiểm lại 401 → key hỏng chắc chắn"
+  "VỪA (phản biện Opus): bảng hỏi kết quả SAU khi lượt kiểm lại đã xong → nhận đúng kết quả đã giữ (200 và 401), không gửi thêm lượt nào",
+  "VỪA (xác nhận hẹp lần 2): lưu gặp 503, sau đó bấm tay «Thử key» gặp 401 → chờ kích hoạt, worker TỰ kiểm lại (không cần bảng) và ghi kết quả"
  ],
  "nn-19: dữ liệu ảnh thiếu cờ điểm kiểm": [
   "NHẸ: ảnh Cloudflare — câu bước 3 vẽ từ CHÍNH dữ liệu kịch bản chụp nói «chỉ gửi khi dùng» (Cloudflare không có điểm kiểm)"
@@ -1060,5 +1061,20 @@
  ],
  "nn-34: câu «Lưu vào …» không nêu tên máy nhận mới": [
   "NHẸ: key mang tiền tố của nhà khác → câu hỏi nêu TÊN MÁY sẽ nhận key trước khi bấm «Lưu vào …»"
+ ],
+ "nn-35: khung xác nhận liệt kê cả key thiếu dữ liệu": [
+  "NẶNG 2: key từ bản cũ chưa xác nhận nơi nhận → khung vàng đầu thẻ Key, mỗi nhà một nút; bấm gửi đúng origin bảng đang hiện"
+ ],
+ "nn-36: bảng hỏi kết quả mà không có mục thì worker gửi lại": [
+  "VỪA (phản biện Opus): bảng hỏi kết quả SAU khi lượt kiểm lại đã xong → nhận đúng kết quả đã giữ (200 và 401), không gửi thêm lượt nào"
+ ],
+ "nn-37: xóa kết quả lượt kiểm lại ngay khi xong": [
+  "VỪA (phản biện Opus): bảng hỏi kết quả SAU khi lượt kiểm lại đã xong → nhận đúng kết quả đã giữ (200 và 401), không gửi thêm lượt nào"
+ ],
+ "nn-38: hai «Thử key» đồng thời cùng gửi": [
+  "VỪA (phản biện Opus): hai «Thử key» đồng thời khi phản hồi 401 đầu còn chưa về → chỉ MỘT lần gửi, chỉ MỘT lượt kiểm lại"
+ ],
+ "nn-39: nhãn chờ kích hoạt còn sau khi lượt kiểm lại xong": [
+  "VỪA (xác nhận hẹp lần 2): «Thử key» gặp lúc chờ kích hoạt → nhãn CHỜ KÍCH HOẠT (không «LỖI»); khung key đang chờ thì nút «Thử key» tắt"
  ]
 }

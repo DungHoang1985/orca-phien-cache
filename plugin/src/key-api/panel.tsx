@@ -1277,12 +1277,13 @@ function TabKey() {
               {/* Key chờ xóa / mất trong kho: «Thử key» chắc chắn báo lỗi «Không còn mục này», không mời bấm. */}
               {d.choXoa || d.matKhoa ? null : (
                 // Đang chờ kích hoạt: worker tự kiểm lại; không mời bấm lặp.
-                <Button size="sm" variant="outline" disabled={!!d.choKichHoat} onPress={() => thuKey(d.id)}>
+                <Button size="sm" variant="outline" disabled={!!d.choKichHoat || !!read(thuKq)[d.id]?.dang} onPress={() => thuKey(d.id)}>
                   Thử key
                 </Button>
               )}
             </Row>
-            {read(thuKq)[d.id] ? <NhanThu t={read(thuKq)[d.id]} /> : null}
+            {/* Nhãn «CHỜ KÍCH HOẠT» chỉ khi key VẪN đang chờ: lượt kiểm lại của worker xong thì khung key nói kết quả. */}
+            {read(thuKq)[d.id] && !(read(thuKq)[d.id].choKH && !d.choKichHoat) ? <NhanThu t={read(thuKq)[d.id]} /> : null}
             {xoaNgoai ? nutXoa : null}
             <Collapsible title={`Xem chi tiết — ${d.nhan} ${d.che}`} open={!!read(chiTietMo)[d.id]} onChange={(v) => set(chiTietMo, { ...read(chiTietMo), [d.id]: v })}>
               <Stack gap="xs">
