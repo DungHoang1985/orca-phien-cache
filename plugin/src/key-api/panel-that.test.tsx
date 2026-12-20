@@ -17,7 +17,6 @@ let panel: TestPanel | undefined
 const daChep: string[] = []
 afterEach(async () => {
   panelModule.dongHoBang.now = () => Date.now()
-  panelModule.choKichHoat.ms = 60_000
   panel?.unmount()
   panel = undefined
   await tatKeyApi()
@@ -510,7 +509,7 @@ test('bước 2: worker mới cài, mở «Nâng cao» → mọi chuỗi gợi �
 async function haiMay(traGoogle: () => number = () => 200) {
   const G = await mayGia((_q, r) => traJson(r, traGoogle(), { data: [] }))
   const Q = await mayGia((_q, r) => traJson(r, 200, { data: [] }))
-  return { G, Q, tc: { baseThu: { google: G.url, groq: Q.url }, dichThem: [G.url, Q.url] } }
+  return { G, Q, tc: { baseThu: { google: G.url, groq: Q.url }, dichThem: [G.url, Q.url], kichHoatMs: 0 } }
 }
 
 test('NẶNG fail-closed: chọn Groq, dán key Google dạng mới «AQ.» → hỏi lại, Groq nhận 0; «Lưu vào Google…» thì chỉ Google nhận', async () => {
@@ -575,7 +574,6 @@ test('VỪA: dán key ở bước 3, quay lại bước 2 rồi tiến tới →
 })
 
 test('VỪA: key Google mới trả 401 lần đầu rồi 200 (đang kích hoạt) → chờ, kiểm lại, GIỮ key', async () => {
-  panelModule.choKichHoat.ms = 0
   let lan = 0
   const { G, tc } = await haiMay(() => (lan++ === 0 ? 401 : 200))
   const { w, p } = await dung(tc)
@@ -587,7 +585,6 @@ test('VỪA: key Google mới trả 401 lần đầu rồi 200 (đang kích ho�
 })
 
 test('VỪA: key Google trả 401 cả sau khi chờ → bỏ key, nói «Chưa lưu»', async () => {
-  panelModule.choKichHoat.ms = 0
   const { G, tc } = await haiMay(() => 401)
   const { w, p } = await dung(tc)
   await danVaLuu(p, 'AIza' + keyGia(), 'Google AI Studio (Gemini)')

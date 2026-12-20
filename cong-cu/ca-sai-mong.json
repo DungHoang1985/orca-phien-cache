@@ -997,13 +997,13 @@
   "VỪA: lượt gọi thành công lúc bảng đóng → «đã xác thực» ghi ngay (không chờ bảng đọc danh sách), còn sau khởi động lại"
  ],
  "nn-16: chờ kích hoạt không có hạn": [
-  "VỪA: trạng thái chờ kích hoạt có hạn (đóng bảng giữa hai lượt kiểm) → hết hạn thì về «Chưa kiểm», cổng dùng lại"
+  "VỪA: trạng thái chờ kích hoạt có hạn → hết hạn thì về «Chưa kiểm», cổng dùng lại"
  ],
  "nn-17: cổng dùng key đang chờ kích hoạt": [
-  "VỪA: key Google mới 401 lần đầu → «Chờ kích hoạt» (không «Key không dùng được», cổng không dùng key); kiểm lại 200 → đạt"
+  "VỪA: key Google mới 401 lần đầu → «Chờ kích hoạt» (không «Key không dùng được», cổng không dùng key); worker tự kiểm lại, 200 → đạt"
  ],
  "nn-18: kiểm lại lỗi mạng giữ trạng thái chờ": [
-  "VỪA: chờ kích hoạt rồi kiểm lại lỗi mạng → bỏ trạng thái chờ, «Chưa kiểm»; 401 lần hai → key hỏng chắc chắn"
+  "VỪA: chờ kích hoạt rồi kiểm lại lỗi mạng → bỏ trạng thái chờ, «Chưa kiểm»; 401 lần sau lại chờ, lượt kiểm lại 401 → key hỏng chắc chắn"
  ],
  "nn-19: dữ liệu ảnh thiếu cờ điểm kiểm": [
   "NHẸ: ảnh Cloudflare — câu bước 3 vẽ từ CHÍNH dữ liệu kịch bản chụp nói «chỉ gửi khi dùng» (Cloudflare không có điểm kiểm)"
@@ -1022,9 +1022,43 @@
   "NẶNG 1 qua đường key cũ: ghim cũ của nhà tự nhập A ({nha,url A}, chưa goc), cấu hình cùng id nay là B → xác nhận nơi nhận KHÔNG chuyển key sang B"
  ],
  "nn-22: bảng gửi xác nhận riêng của key khi chưa tích ô": [
-  "NẶNG fail-closed: key không rõ tiền tố dưới Groq → phải đánh dấu «Tôi chắc: gửi key tới api.groq.com» mới bấm được; trước đó Groq nhận 0"
+  "NHẸ (xác nhận hẹp lần 2): hàm lưu chỉ gửi xác nhận riêng của key (xacNhanKey) khi ô «Tôi chắc…» ĐÃ tích — kiểm thẳng dữ liệu gửi key.them"
  ],
  "nn-23: worker không đòi xác nhận riêng cho key không rõ tiền tố": [
   "NẶNG fail-closed: gọi thẳng worker sai nhà bị từ chối (không dựa vào bảng)"
+ ],
+ "nn-24: «Thử key» trong phút chờ kích hoạt vẫn gửi key": [
+  "VỪA (xác nhận hẹp lần 2): trong phút chờ bấm «Thử key» liền, kể cả khi lượt kiểm lại đang chờ phản hồi → KHÔNG gửi thêm, không kết luận hỏng; chỉ lượt kiểm lại của worker quyết"
+ ],
+ "nn-25: worker không tự kiểm lại sau 401 đầu": [
+  "VỪA (xác nhận hẹp lần 2): lưu gặp 503, sau đó bấm tay «Thử key» gặp 401 → chờ kích hoạt, worker TỰ kiểm lại (không cần bảng) và ghi kết quả"
+ ],
+ "nn-26: bảng bỏ lý do khóa nhà không còn / thiếu Account ID": [
+  "VỪA: key cũ Cloudflare thiếu Account ID, hay key nhà tự nhập đã mất cấu hình → khung key đỏ đúng lý do, «Thử key» cùng lý do, không có trong nút xác nhận"
+ ],
+ "nn-27: «Thử key» đổi lý do nhà không còn / thiếu Account ID": [
+  "VỪA: key cũ Cloudflare thiếu Account ID, hay key nhà tự nhập đã mất cấu hình → khung key đỏ đúng lý do, «Thử key» cùng lý do, không có trong nút xác nhận"
+ ],
+ "nn-28: lỗi ghi khi xác nhận tính là key bỏ qua": [
+  "VỪA (xác nhận hẹp lần 2): xác nhận 2 key mà ghi lỗi 1 → báo 1 đã xác nhận, 1 chưa ghi được (KHÔNG tính là key bỏ qua); bấm lại thì xong",
+  "NẶNG 2 (xác nhận hẹp PR #17): xác nhận nơi nhận mà GHI ghim lỗi → không đặt ghim trong bộ nhớ, 0 yêu cầu; hết lỗi thì xác nhận lại được"
+ ],
+ "nn-29: không ghi được key nào vẫn báo xác nhận thành công": [
+  "NẶNG 2 (xác nhận hẹp PR #17): xác nhận nơi nhận mà GHI ghim lỗi → không đặt ghim trong bộ nhớ, 0 yêu cầu; hết lỗi thì xác nhận lại được"
+ ],
+ "nn-30: lỗi ghi khi xác nhận lại khuyên xóa key": [
+  "VỪA (xác nhận hẹp lần 2): câu báo sau «Xác nhận: gửi … key» theo đúng số — không ghi được key nào thì mời bấm lại, không bảo xóa key"
+ ],
+ "nn-31: nút «Thử key» không tắt khi đang chờ kích hoạt": [
+  "VỪA (xác nhận hẹp lần 2): «Thử key» gặp lúc chờ kích hoạt → nhãn CHỜ KÍCH HOẠT (không «LỖI»); khung key đang chờ thì nút «Thử key» tắt"
+ ],
+ "nn-32: «Thử key» lúc chờ kích hoạt báo LỖI": [
+  "VỪA (xác nhận hẹp lần 2): «Thử key» gặp lúc chờ kích hoạt → nhãn CHỜ KÍCH HOẠT (không «LỖI»); khung key đang chờ thì nút «Thử key» tắt"
+ ],
+ "nn-33: mất nhà đang chọn xóa nháp mà không báo": [
+  "NHẸ: nhà tự nhập đang chọn bị xóa khi đang có key nháp ở bước 3 → về bước 1 VÀ báo đã xóa key nháp"
+ ],
+ "nn-34: câu «Lưu vào …» không nêu tên máy nhận mới": [
+  "NHẸ: key mang tiền tố của nhà khác → câu hỏi nêu TÊN MÁY sẽ nhận key trước khi bấm «Lưu vào …»"
  ]
 }

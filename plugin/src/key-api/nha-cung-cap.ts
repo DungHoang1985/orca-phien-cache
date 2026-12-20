@@ -246,11 +246,13 @@ export function phieuGui(key: { nha: IdNha; taiKhoan?: string; ghim?: GhimKey | 
   PHIEU.add(phieu)
   return { ok: true, phieu }
 }
-/** Vì sao key không được gửi (bảng hiện tại dòng key); null: gửi được, hay lý do không do nơi nhận (nhà không còn, thiếu
- *  mã tài khoản: bảng nói ở chỗ khác). Cùng một hàm với cổng (`xetGui`): bảng và cổng không lệch nhau. */
-export function lyDoKhoaGui(key: { nha: IdNha; taiKhoan?: string; ghim?: GhimKey | null; khoa?: string }): Exclude<LyDoKhoaGui, 'nha_khong_co' | 'thieu_tai_khoan'> | null {
+/** Vì sao key không được gửi (bảng hiện tại dòng key); null: gửi được. Cùng một hàm với cổng (`xetGui`): bảng và cổng không
+ *  lệch nhau. */
+export function lyDoKhoaGui(key: { nha: IdNha; taiKhoan?: string; ghim?: GhimKey | null; khoa?: string }): LyDoKhoaGui | null {
   const x = xetGui(key)
-  return x.ok || x.lyDo === 'nha_khong_co' || x.lyDo === 'thieu_tai_khoan' ? null : x.lyDo
+  // Giữ MỌI lý do, kể cả nhà không còn và thiếu mã tài khoản (xác nhận hẹp Codex lần 2 PR #17, VỪA: hai lý do này từng bị bỏ
+  // nên key bị chặn vẫn hiện «Dùng được»).
+  return x.ok ? null : x.lyDo
 }
 
 /** CHỈ PHÉP THỬ: đổi URL thật sang máy chủ giả SAU khi phiếu đã xét (goi-ra.ts `doiDich`). `baseThu`: theo nhà (gốc cấu
@@ -274,6 +276,8 @@ export function doiDichThu(baseThu: Readonly<Record<string, string>> = {}, gocTh
 export const KICH_HOAT_CHAM: ReadonlySet<string> = new Set(['google'])
 /** Trạng thái «chờ kích hoạt» của một key giữ tối đa chừng này (đóng bảng giữa hai lượt kiểm: hết hạn thì về «Chưa kiểm»). */
 export const HAN_CHO_KICH_HOAT_MS = 5 * 60_000
+/** Worker chờ chừng này rồi tự kiểm lại key Google mới vừa trả 401 lần đầu. */
+export const KICH_HOAT_MS = 60_000
 export const canTaiKhoan = (id: IdNha) => !!nhaCua(id)?.baseUrl.includes(CHO_TAI_KHOAN)
 
 /** URL thuộc tên máy của một nhà tự nhập: goiRa phải kiểm IP lúc kết nối (DNS có thể trỏ về máy nội bộ). */

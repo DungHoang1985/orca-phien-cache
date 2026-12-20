@@ -27,6 +27,7 @@ import {
   dsNhaDayDu,
   doiDichThu,
   HAN_CHO_KICH_HOAT_MS,
+  KICH_HOAT_MS,
   KICH_HOAT_CHAM,
   gocCuaNha,
   idTuHost,
@@ -72,6 +73,8 @@ export type TuyChonKeyApi = {
   ghiCred?: GhiCred
   /** Đích thêm cho goiRa (chỉ phép thử: máy chủ giả). */
   dichThem?: string[]
+  /** Chỉ phép thử: thời gian worker chờ key Google mới kích hoạt trước lượt kiểm lại (mặc định ~1 phút). */
+  kichHoatMs?: number
   /** CHỈ PHÉP THỬ: đổi URL thật của nhà sang máy chủ giả SAU khi phiếu gửi đã xét (theo nhà / theo origin). */
   baseThu?: Record<string, string>
   gocThu?: Record<string, string>
@@ -121,10 +124,12 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   const kho = new KhoKey(orca, luuTru, che, tc.ghiCred ?? taoGhiCred(), now)
   napDu = () => kho.napDu
   const st: The = { cong: null, hen: [], dangChay: true, song: new AbortController(), dongVaLuu: async () => {} }
-  /** Key Google mới trả 401 lần đầu: id → hết hạn chờ kích hoạt (giờ `now`). Trong lúc chờ: không báo hỏng, cổng không
-   *  dùng key; lần kiểm lại quyết (xác nhận hẹp Codex PR #17, VỪA). Chỉ trong bộ nhớ, có hạn. */
-  const choKH = new Map<string, number>()
-  const dangChoKH = (id: string) => (choKH.get(id) ?? 0) > now()
+  /** Key Google mới trả 401 lần đầu: id → {hạn, lượt kiểm lại DUY NHẤT do worker tự hẹn}. Trong lúc chờ (kể cả lúc lượt kiểm
+   *  lại đang chờ phản hồi): không gửi thêm gì, không báo hỏng, cổng không dùng key; chỉ lượt kiểm lại quyết (xác nhận hẹp
+   *  Codex lần 2 PR #17, VỪA: bấm «Thử key» trong phút chờ từng kết luận hỏng ngay). Chỉ trong bộ nhớ, có hạn. */
+  const choKH = new Map<string, { han: number; den: number; ket: Promise<KqThu> }>()
+  const dangChoKH = (id: string) => (choKH.get(id)?.han ?? 0) > now()
+  const kichHoatMs = tc.kichHoatMs ?? KICH_HOAT_MS
   the = st
 
   const batTai = async () => (await orca.settings.get('taiTinKhuyenMai')) === true
@@ -460,8 +465,20 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     baoDoi()
     return ok ? { ok } : { ok, ma: 'khong_co' }
   })
-  xu('key.thu', async (i: { id: string }) => {
-    const id = String(i.id)
+  type KqThu = { ok: boolean; ma?: string; chacSai?: boolean; choKichHoat?: boolean; conMs?: number }
+  /** Chờ `ms`, xong sớm khi plugin tắt. */
+  const choHuy = (ms: number) =>
+    new Promise<void>((ok) => {
+      const h = setTimeout(xong, ms)
+      function xong() {
+        clearTimeout(h)
+        st.song.signal.removeEventListener('abort', xong)
+        ok()
+      }
+      st.song.signal.addEventListener('abort', xong, { once: true })
+    })
+  /** «Thử key» (và lượt kiểm sau «Kiểm và lưu»): MỘT lần gửi tới điểm kiểm của nhà. `laKiemLai`: lượt kiểm lại sau 401 đầu. */
+  const thuMot = async (id: string, laKiemLai: boolean): Promise<KqThu> => {
     const k = kho.khoaCua(id)
     if (!k) return { ok: false, ma: 'khong_co' }
     // Chỉ điểm kiểm CÓ xác thực mới cho ra ĐẠT; nhà không có (kể cả nhà tự nhập) thì không gửi key đi, báo «chưa kiểm được».
@@ -470,10 +487,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     // Cổng nơi nhận (phiếu gửi, cùng luật với cổng nội bộ): ghim chưa xác nhận nơi nhận, nơi nhận đổi, ghim lệch, nhà tự
     // nhập chưa xác nhận hay đổi URL → không gửi, trả đúng lý do.
     const pg = phieuGui(k, diem ?? '')
-    if (!pg.ok) return { ok: false, ma: kho.ghimHongCua(id) ? 'ghim_hong' : pg.lyDo === 'nha_khong_co' || pg.lyDo === 'thieu_tai_khoan' ? 'nha_chua_xac_nhan' : pg.lyDo }
+    if (!pg.ok) return { ok: false, ma: kho.ghimHongCua(id) ? 'ghim_hong' : pg.lyDo }
     if (!diem) return { ok: false, ma: 'thu_chua_kiem_duoc' }
-    // Lần kiểm lại sau 401 đầu (đang chờ kích hoạt): lượt này quyết, trạng thái chờ bỏ ngay (lỗi mạng → «Chưa kiểm»).
-    const laKiemLai = choKH.delete(id)
     const ctl = new AbortController()
     const h = setTimeout(() => ctl.abort(), 15_000)
     // Tắt plugin thì hủy ngay (điểm 14).
@@ -492,11 +507,22 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
         return { ok: true }
       }
       // Key MỚI (chưa từng được xác thực) của nhà kích hoạt chậm trả 401 lần đầu: chưa kết luận hỏng, không cho nghỉ «bị từ
-      // chối», chờ rồi kiểm lại (bảng lo việc chờ; đóng bảng thì hết hạn và về «Chưa kiểm»).
+      // chối». Worker TỰ hẹn một lượt kiểm lại sau ~1 phút (dù bảng đóng hay đây là «Thử key» bấm tay); khóa theo id giữ tới
+      // khi lượt đó có kết quả, mọi lần hỏi trong lúc chờ không gửi gì.
       if (r.status === 401 && !laKiemLai && KICH_HOAT_CHAM.has(k.nha) && kho.ds().find((m) => m.id === id)?.kiemDat === false) {
-        choKH.set(id, now() + HAN_CHO_KICH_HOAT_MS)
+        const ket = (async (): Promise<KqThu> => {
+          await choHuy(kichHoatMs)
+          try {
+            return st.song.signal.aborted ? { ok: false, ma: 'da_tat' } : await thuMot(id, true)
+          } finally {
+            choKH.delete(id)
+            baoDoi()
+          }
+        })()
+        ket.catch(() => {})
+        choKH.set(id, { han: now() + HAN_CHO_KICH_HOAT_MS, den: now() + kichHoatMs, ket })
         baoDoi()
-        return { ok: false, ma: 'cho_kich_hoat', choKichHoat: true }
+        return { ok: false, ma: 'cho_kich_hoat', choKichHoat: true, conMs: kichHoatMs }
       }
       const keyHong = r.status === 401 || r.status === 403 || (r.status === 400 && nha?.ma400LaKeyHong === true)
       // 404/405: nhà không có điểm kiểm đó: không kết luận key hỏng.
@@ -514,6 +540,17 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       clearTimeout(h)
       st.song.signal.removeEventListener('abort', tat)
     }
+  }
+  xu('key.thu', async (i: { id: string; cho?: boolean }) => {
+    const id = String(i.id)
+    const e = choKH.get(id)
+    if (e && e.han > now()) {
+      // Đang chờ kích hoạt: KHÔNG gửi thêm. `cho`: («Kiểm và lưu») đợi kết quả lượt kiểm lại của worker; bấm tay: báo đang chờ.
+      if (i.cho === true) return await e.ket
+      return { ok: false, ma: 'cho_kich_hoat', choKichHoat: true, conMs: Math.max(0, e.den - now()) }
+    }
+    if (e) choKH.delete(id)
+    return thuMot(id, false)
   })
 
   // Xác nhận nơi nhận cho key từ bản cũ (ghim chưa có `goc`), theo nhà (docs/PHUONG-AN-NOI-NHAN-KEY.md §4).
@@ -523,8 +560,12 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       return n?.tuNhap && n.daXacNhan ? n.baseUrl : null
     })
     baoDoi()
-    // Có key bỏ qua (ghim hỏng, tiền tố nhà khác, URL khác, ghi lỗi…): thành công CÓ ĐIỀU KIỆN, bảng nói rõ.
-    return kq.ok && kq.boQua ? { ...kq, ma: 'xac_nhan_bo_qua' } : kq
+    if (!kq.ok) return kq
+    // Không ghi được key nào: CHƯA xác nhận (mời bấm lại, không bảo xóa key). Ghi được một phần, hay có key không xác nhận được
+    // (ghim hỏng, tiền tố nhà khác, URL khác): thành công CÓ ĐIỀU KIỆN, bảng nói đúng số (xác nhận hẹp Codex lần 2, VỪA).
+    if (kq.so === 0 && kq.loiGhi > 0) return { ok: false, ma: 'xac_nhan_ghi_loi', so: 0, boQua: kq.boQua, loiGhi: kq.loiGhi }
+    if (kq.loiGhi > 0) return { ...kq, ma: 'xac_nhan_mot_phan' }
+    return kq.boQua ? { ...kq, ma: 'xac_nhan_bo_qua' } : kq
   })
 
   xu('chuoi.ds', async () => ({

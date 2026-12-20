@@ -520,12 +520,12 @@ export class KhoKey {
    *  Trong khóa ghi: `noiNhan` phải bằng origin cấu hình hiện hành (`gocNha`), nhà tự nhập thêm `urlNhan` bằng URL đã xác
    *  nhận (`urlNha`). Từng key: không chờ xóa, đọc được, ghim (kho bí mật, hay ghim trong bộ nhớ của key vắng ghim có tiền
    *  tố khớp dương) không hỏng, đúng nhà, không mang tiền tố nhà khác; ghim có `url` thì `url` phải bằng `urlNhan` — CHỈ
-   *  bổ sung `goc`, không bao giờ đổi `url`. Không đạt: bỏ qua key đó (đếm `boQua`). Ghi lỗi: bỏ qua, ghim cũ giữ nguyên. */
+   *  bổ sung `goc`, không bao giờ đổi `url`. Không đạt: bỏ qua key đó (đếm `boQua`). Ghi lỗi: đếm `loiGhi`, ghim cũ giữ nguyên (bấm lại được). */
   xacNhanNoiNhan(
     o: { nha: unknown; noiNhan: unknown; urlNhan?: unknown },
     gocNha: (nha: string) => string | null,
     urlNha: (nha: string) => string | null
-  ): Promise<{ ok: true; so: number; boQua: number } | { ok: false; ma: string }> {
+  ): Promise<{ ok: true; so: number; boQua: number; loiGhi: number } | { ok: false; ma: string }> {
     return this.luuTru.doc(async () => {
       if (!(await this.kiemBaoVe()).ok) return { ok: false, ma: 'kho_khoa' }
       if (!this.napDu) return { ok: false, ma: 'nap_thieu' }
@@ -538,6 +538,8 @@ export class KhoKey {
       if (url !== undefined && o.urlNhan !== url) return { ok: false, ma: 'noi_nhan_lech' }
       let so = 0
       let boQua = 0
+      // Ghi kho bí mật lỗi (thường tạm thời): đếm RIÊNG, khác key không xác nhận được (dữ liệu hỏng) — bấm lại là được.
+      let loiGhi = 0
       for (const m of this.meta) {
         if (m.nha !== nha || m.choXoa) continue
         const k = this.khoa.get(m.id)
@@ -557,10 +559,10 @@ export class KhoKey {
           this.ghim.set(m.id, moi)
           so++
         } catch {
-          boQua++
+          loiGhi++
         }
       }
-      return { ok: true, so, boQua }
+      return { ok: true, so, boQua, loiGhi }
     })
   }
 

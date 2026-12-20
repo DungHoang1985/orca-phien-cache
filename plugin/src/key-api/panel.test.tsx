@@ -1139,3 +1139,60 @@ test('NHẸ: ảnh Cloudflare — câu bước 3 vẽ từ CHÍNH dữ liệu k�
   assert.ok(s.includes('Nhà này không có cách kiểm key trước: key chỉ được gửi tới api.cloudflare.com khi dùng'), 'ảnh Cloudflare nói sẽ gửi đi kiểm')
   assert.equal(s.includes('rồi gửi tới api.cloudflare.com để kiểm'), false)
 })
+
+test('NHẸ (xác nhận hẹp lần 2): hàm lưu chỉ gửi xác nhận riêng của key (xacNhanKey) khi ô «Tôi chắc…» ĐÃ tích — kiểm thẳng dữ liệu gửi key.them', async () => {
+  const goi: any[] = []
+  panel = await mount(panelModule, {
+    host: host({ 'chuoi.ds': { models: [], chuoi: {}, nha: [NHA_BANG('groq', 'Groq')] }, 'key.them': (i: unknown) => (goi.push(i), { ok: false, ma: 'nhan_sai' }) })
+  })
+  await panel.select({ type: 'Tabs' }, 'key')
+  await denBuocDan(panel, 'Groq')
+  await panel.type({ label: 'Key' }, keyGia())
+  assert.ok(panel.find({ type: 'Checkbox', label: 'Tôi chắc: gửi key tới api.groq.example' }))
+  // Gọi thẳng hàm lưu khi ô CHƯA tích (bỏ qua việc nút bị tắt): không được kèm xacNhanKey.
+  await panelModule.kiemVaLuu()
+  await panel.settled()
+  assert.equal(goi.length, 1)
+  assert.equal(goi[0].noiNhan, 'https://api.groq.example')
+  assert.equal(goi[0].xacNhanKey, undefined, 'bảng gửi xác nhận riêng của key khi anh chưa tích ô')
+  await panel.type({ label: 'Key' }, keyGia())
+  await xacNhanNeuCan(panel)
+  await panelModule.kiemVaLuu()
+  await panel.settled()
+  assert.equal(goi[1].xacNhanKey, 'https://api.groq.example')
+})
+
+test('VỪA (xác nhận hẹp lần 2): câu báo sau «Xác nhận: gửi … key» theo đúng số — không ghi được key nào thì mời bấm lại, không bảo xóa key', () => {
+  const n = { ten: 'Groq', host: 'api.groq.com' }
+  const loi = panelModule.cauXacNhan({ ok: false, ma: 'xac_nhan_ghi_loi', so: 0, boQua: 0, loiGhi: 1 }, n)
+  assert.equal(loi.tone, 'danger')
+  assert.ok(loi.chu.includes('1 key chưa ghi được') && loi.chu.includes('bấm lại'), loi.chu)
+  assert.equal(loi.chu.includes('Đã xác nhận'), false)
+  assert.equal(loi.chu.includes('xóa key đó'), false)
+  const motPhan = panelModule.cauXacNhan({ ok: true, ma: 'xac_nhan_mot_phan', so: 1, boQua: 0, loiGhi: 1 }, n)
+  assert.equal(motPhan.tone, 'warning')
+  assert.ok(motPhan.chu.startsWith('Đã xác nhận 1 key Groq') && motPhan.chu.includes('1 key chưa ghi được'), motPhan.chu)
+  const boQua = panelModule.cauXacNhan({ ok: true, ma: 'xac_nhan_bo_qua', so: 1, boQua: 1, loiGhi: 0 }, n)
+  assert.ok(boQua.chu.includes('1 key không xác nhận được') && boQua.chu.includes('xóa key đó rồi lưu lại'), boQua.chu)
+  assert.equal(panelModule.cauXacNhan({ ok: true, so: 2, boQua: 0, loiGhi: 0 }, n).tone, 'success')
+})
+
+test('VỪA (xác nhận hẹp lần 2): «Thử key» gặp lúc chờ kích hoạt → nhãn CHỜ KÍCH HOẠT (không «LỖI»); khung key đang chờ thì nút «Thử key» tắt', async () => {
+  panel = await mount(panelModule, {
+    host: host({
+      'key.ds': { khoa: null, keys: [DONG({ nha: 'google', daKiem: false }), DONG({ id: 'b', nha: 'google', nhan: 'google 2', che: '…efgh', daKiem: false, choKichHoat: true })] },
+      'chuoi.ds': { models: [], chuoi: {}, nha: [NHA_BANG('google', 'Google')] },
+      'key.thu': () => ({ ok: false, ma: 'cho_kich_hoat', choKichHoat: true, conMs: 60_000 })
+    })
+  })
+  await panel.select({ type: 'Tabs' }, 'key')
+  const nut = panel.findAll({ type: 'Button', text: 'Thử key' })
+  assert.equal(nut.length, 2)
+  assert.equal(nut[1].props.disabled, true, 'key đang chờ kích hoạt vẫn mời bấm «Thử key»')
+  assert.notEqual(nut[0].props.disabled, true)
+  await panel.press(nut[0])
+  const s = JSON.stringify(panel.tree())
+  assert.ok(s.includes('CHỜ KÍCH HOẠT'), '«Thử key» trong lúc chờ kích hoạt không báo đang chờ')
+  assert.equal(s.includes('"LỖI"'), false, '«Thử key» trong lúc chờ kích hoạt báo LỖI')
+  assert.ok(s.includes('plugin tự kiểm lại sau khoảng một phút'))
+})
