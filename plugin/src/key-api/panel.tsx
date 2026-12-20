@@ -152,7 +152,8 @@ export const MA_CHU: Record<string, string> = {
   xac_nhan_ghi_loi: 'Chưa xác nhận được key nào: kho bí mật của Orca lỗi khi ghi (thường là tạm thời). Bấm lại nút xác nhận sau ít phút; không cần xóa key.',
   xac_nhan_mot_phan: 'Đã xác nhận một phần: vài key chưa ghi được vào kho bí mật (lỗi tạm thời). Bấm lại nút xác nhận sau ít phút.',
   xac_nhan_bo_qua: 'Đã xác nhận một phần: vài key không xác nhận được (thông tin nơi nhận hỏng, key mang phần đầu của nhà khác, hay địa chỉ đã đổi). Các key đó vẫn bị khóa: xóa rồi lưu lại.',
-  cho_kich_hoat: 'Key mới tạo có thể cần khoảng một phút để kích hoạt: plugin tự kiểm lại sau khoảng một phút, bạn không cần bấm lại.',
+  cho_kich_hoat: 'Key mới tạo có thể cần khoảng một phút để kích hoạt: bảng tự kiểm lại sau khoảng một phút (để bảng mở), bạn không cần bấm lại.',
+  luot_het: 'Lượt kiểm lại không còn (key vừa được thử lại, tạm tắt, xóa, hay quá 5 phút chờ): không kết luận gì từ lượt đó. Xem nhãn của key; cần thì bấm «Thử key».',
   key_sk_tron: 'Key bắt đầu bằng «sk-» là dạng key của OpenAI, DeepSeek hay Alibaba, không phải của nhà đang chọn (Alibaba nhận dạng key này; key OpenAI, DeepSeek thì plugin chưa hỗ trợ).',
   key_dang_bien: 'Bạn đã dán cả tên biến (dạng TÊN_BIẾN=…). Chỉ dán phần key phía sau dấu =.',
   key_dang_bearer: 'Bạn đã dán cả chữ «Bearer». Chỉ dán phần key phía sau.',
@@ -396,7 +397,7 @@ export async function kiemVaLuu(): Promise<void> {
     const kq = await yeuCau('key.them', { nha: nhap?.nha ?? read(nhaNhap), nhan: read(nhanNhap), khoa, duAn: read(duAnNhap) || undefined, taiKhoan: nha?.canTaiKhoan ? read(taiKhoanNhap).trim() : undefined, noiNhan: nhap?.goc, urlNhan: nhap?.url ?? undefined, xacNhanKey: xacNhan || undefined }).catch(
       (): KetQua => ({ ok: false, ma: 'loi_noi_bo' })
     )
-    let thu: { ok: boolean; ma?: string; chacSai?: boolean; choKichHoat?: boolean; conMs?: number } | null = null
+    let thu: { ok: boolean; ma?: string; chacSai?: boolean; choKichHoat?: boolean; conMs?: number; luotCho?: number } | null = null
     let xoa: { ok: boolean; ma?: string } | null = null
     if (kq.ok) {
       if (cungLuot()) {
@@ -405,12 +406,12 @@ export async function kiemVaLuu(): Promise<void> {
       }
       const thuKey = () => (kq.id ? yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : Promise.resolve({ ok: false, ma: 'loi_noi_bo' }))
       thu = await thuKey()
-      // Worker báo đang chờ kích hoạt (key Google mới, 401 lần đầu): chờ rồi kiểm lại; chỉ lần hai quyết.
-      if (thu.choKichHoat) {
+      // Worker báo đang chờ kích hoạt (key Google mới, 401 lần đầu): đợi phía bảng rồi hỏi theo MÃ LƯỢT (§10); chỉ lượt kiểm
+      // lại quyết. Lượt không còn (`luot_het`: key đã được thử lại, tắt, xóa, quá hạn) thì không tự xóa key theo kết quả cũ.
+      for (let lan = 0; thu.choKichHoat && thu.luotCho !== undefined && lan < 3; lan++) {
         if (cungLuot()) set(ketQuaLuu, { tone: 'neutral', chu: `${nha?.ten ?? 'Nhà cung cấp'} trả 401: key mới tạo có thể cần khoảng một phút để kích hoạt. Đang chờ rồi kiểm lại…` })
-        // Worker tự hẹn MỘT lượt kiểm lại (giữ khóa theo id); bảng chỉ đợi tới lúc đó rồi hỏi KẾT QUẢ lượt đó, không gửi lại.
         await choKichHoat.cho(thu.conMs ?? 0)
-        thu = await yeuCau('key.thu', { id: kq.id!, cho: true }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+        thu = await yeuCau('key.thu', { id: kq.id!, luotCho: thu.luotCho }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
       }
       if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
     }
@@ -491,7 +492,7 @@ export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; th
   if (d.khoaGui)
     return { nhom: 'do', tone: 'danger', chu: 'Cần bạn xử lý', them: d.khoaGui === 'nha_chua_xac_nhan' ? 'Nhà chưa xác nhận địa chỉ nhận key (thẻ «Nâng cao», mục «Nhà khác (tự nhập)»).' : chu(d.khoaGui) }
   // Key Google mới vừa trả 401 lần đầu: đang chờ kích hoạt, chưa kết luận hỏng (xác nhận hẹp Codex PR #17, VỪA).
-  if (d.choKichHoat && d.bat) return { nhom: 'vang', tone: 'warning', chu: 'Chờ kích hoạt', them: 'Key mới tạo có thể cần khoảng một phút để kích hoạt: plugin đang chờ rồi kiểm lại, bạn không cần xóa key.' }
+  if (d.choKichHoat && d.bat) return { nhom: 'vang', tone: 'warning', chu: 'Chờ kích hoạt', them: 'Key mới tạo có thể cần khoảng một phút để kích hoạt: bảng tự kiểm lại sau khoảng một phút (để bảng mở), bạn không cần xóa key.' }
   if (!d.bat) return { nhom: 'xam', tone: 'neutral', chu: 'Tạm tắt', them: 'Bạn đã tạm tắt key này. Bấm «Bật lại» để dùng.' }
   if (d.nghiDen && d.nghiVi === 'nha_402')
     return { nhom: 'do', tone: 'danger', chu: 'Cần nạp tiền', them: `Nhà cung cấp báo cần thanh toán. Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Chờ không tự khỏi: hãy nạp tiền ở trang của họ hoặc dùng key khác.`, chiTiet: LAU_HON }
@@ -767,9 +768,16 @@ function TabOpenCode() {
 
 async function thuKey(id: string): Promise<void> {
   set(thuKq, { ...read(thuKq), [id]: { ok: false, chu: 'đang thử…', dang: true } })
-  const kq = await yeuCau('key.thu', { id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
-  // «Chưa kiểm được» (nhà không có điểm kiểm cần xác thực) và «chờ kích hoạt» KHÔNG phải ĐẠT, cũng không phải LỖI.
-  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc', choKH: kq.ma === 'cho_kich_hoat' } })
+  let kq: KetQua = await yeuCau('key.thu', { id }).catch((): KetQua => ({ ok: false, ma: 'loi_noi_bo' }))
+  // Gặp lúc chờ kích hoạt: hiện «CHỜ KÍCH HOẠT», đợi phía bảng rồi hỏi theo mã lượt (worker không tự hẹn giờ: §10).
+  for (let lan = 0; kq.choKichHoat && kq.luotCho !== undefined && lan < 3; lan++) {
+    set(thuKq, { ...read(thuKq), [id]: { ok: false, chu: chu('cho_kich_hoat'), choKH: true } })
+    await tai()
+    await choKichHoat.cho(kq.conMs ?? 0)
+    kq = await yeuCau('key.thu', { id, luotCho: kq.luotCho }).catch((): KetQua => ({ ok: false, ma: 'loi_noi_bo' }))
+  }
+  // «Chưa kiểm được» (nhà không có điểm kiểm cần xác thực), «chờ kích hoạt» và «lượt đã hết» KHÔNG phải ĐẠT, cũng không phải LỖI.
+  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' || kq.ma === 'luot_het', choKH: kq.ma === 'cho_kich_hoat' } })
   // «Thử key» có thể cho key nghỉ hay hết nghỉ: vẽ lại bảng.
   await tai()
 }
@@ -864,8 +872,9 @@ export function cauXacNhan(kq: KetQua, n: { ten: string; host: string }): { tone
   if (!phan.length) phan.push('Không còn key nào của nhà này cần xác nhận.')
   return { tone: so && !loiGhi && !boQua ? 'success' : so ? 'warning' : 'danger', chu: phan.join(' ') }
 }
-async function xacNhanTheoNha(n: NhaBang): Promise<void> {
-  const kq = await yeuCau('key.xacNhanNoiNhan', { nha: n.id, noiNhan: n.goc ?? '', urlNhan: n.tuNhap ? (n.baseUrl ?? undefined) : undefined }).catch((): KetQua => ({ ok: false, ma: 'loi_noi_bo' }))
+/** `ids`: ĐÚNG các key nút đang nêu (anh đã thấy); worker chỉ ghi cho các id này và tự xét lại từng key (xác nhận hẹp lần 3, NẶNG). */
+async function xacNhanTheoNha(n: NhaBang, ids: string[]): Promise<void> {
+  const kq = await yeuCau('key.xacNhanNoiNhan', { nha: n.id, noiNhan: n.goc ?? '', urlNhan: n.tuNhap ? (n.baseUrl ?? undefined) : undefined, ids }).catch((): KetQua => ({ ok: false, ma: 'loi_noi_bo' }))
   set(thongBao, cauXacNhan(kq, n))
   await tai()
 }
@@ -886,7 +895,7 @@ export function XacNhanKeyCu({ keys, dsNha }: { keys: DongKey[]; dsNha: NhaBang[
               <Button
                 size="sm"
                 tone="accent"
-                onPress={() => void xacNhanTheoNha(n)}
+                onPress={() => void xacNhanTheoNha(n, cho.filter((d) => d.nha === n.id).map((d) => d.id))}
               >
                 {`Xác nhận: gửi ${so} key ${n.ten} tới ${n.host}`}
               </Button>

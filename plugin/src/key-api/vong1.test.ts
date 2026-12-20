@@ -115,7 +115,7 @@ const MAU_DAU_VAO: Record<string, (k: string) => unknown> = {
   'key.xoa': (k) => ({ id: k }),
   'key.bat': (k) => ({ id: k, bat: true }),
   'key.thu': (k) => ({ id: k }),
-  'key.xacNhanNoiNhan': (k) => ({ nha: k, noiNhan: k, urlNhan: k }),
+  'key.xacNhanNoiNhan': (k) => ({ nha: k, noiNhan: k, urlNhan: k, ids: [k] }),
   'key.gioiHan': (k) => ({ id: k, gioiHanNgay: 5 }),
   'chuoi.ds': () => undefined,
   'chuoi.dat': (k) => ({ ten: k.slice(0, 20).toLowerCase(), dich: [`groq/${k}`], nhomDuPhong: null }),

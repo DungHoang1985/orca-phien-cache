@@ -321,11 +321,11 @@ test('NẶNG 2 (xác nhận hẹp PR #17): key nhà có sẵn lưu từ bản tr
   // Không tự ghi gì vào kho bí mật (tiền tố không phải xác nhận).
   assert.equal(kq.host.data().secrets[`ghim.${KID}`], undefined)
   // Xác nhận sai origin → từ chối, vẫn 0 yêu cầu.
-  assert.deepEqual(await kq.w.request('key.xacNhanNoiNhan', { nha: 'groq', noiNhan: 'https://api.groq.co' }, KEY_PANEL), { ok: false, ma: 'noi_nhan_lech' })
+  assert.deepEqual(await kq.w.request('key.xacNhanNoiNhan', { nha: 'groq', noiNhan: 'https://api.groq.co', ids: [KID] }, KEY_PANEL), { ok: false, ma: 'noi_nhan_lech' })
   assert.deepEqual(await kq.w.request('key.thu', { id: KID }, KEY_PANEL), { ok: false, ma: 'chua_xac_nhan_noi_nhan' })
   assert.equal(kq.A.nhan.length, 0)
   // Xác nhận đúng origin → ghim có `goc`, gửi được.
-  assert.deepEqual(await kq.w.request('key.xacNhanNoiNhan', { nha: 'groq', noiNhan: 'https://api.groq.com' }, KEY_PANEL), { ok: true, so: 1, boQua: 0, loiGhi: 0 })
+  assert.deepEqual(await kq.w.request('key.xacNhanNoiNhan', { nha: 'groq', noiNhan: 'https://api.groq.com', ids: [KID] }, KEY_PANEL), { ok: true, so: 1, boQua: 0, loiGhi: 0 })
   assert.deepEqual(JSON.parse(kq.host.data().secrets[`ghim.${KID}`] as string), { nha: 'groq', goc: 'https://api.groq.com' })
   assert.deepEqual(await kq.w.request('key.thu', { id: KID }, KEY_PANEL), { ok: true })
   assert.equal(kq.A.nhan.length, 1)
@@ -336,7 +336,7 @@ test('NẶNG 2 (xác nhận hẹp PR #17): ghim cũ chỉ có tên nhà {nha} (k
   assert.equal(kq.nhan, 0, 'ghim chỉ có tên nhà được coi là đã xác nhận nơi nhận')
   assert.equal(kq.khoaGui, 'chua_xac_nhan_noi_nhan')
   assert.deepEqual(kq.thu, { ok: false, ma: 'chua_xac_nhan_noi_nhan' })
-  assert.deepEqual(await kq.w.request('key.xacNhanNoiNhan', { nha: 'groq', noiNhan: 'https://api.groq.com' }, KEY_PANEL), { ok: true, so: 1, boQua: 0, loiGhi: 0 })
+  assert.deepEqual(await kq.w.request('key.xacNhanNoiNhan', { nha: 'groq', noiNhan: 'https://api.groq.com', ids: [KID] }, KEY_PANEL), { ok: true, so: 1, boQua: 0, loiGhi: 0 })
   assert.deepEqual(await kq.w.request('key.thu', { id: KID }, KEY_PANEL), { ok: true })
 })
 
@@ -383,11 +383,11 @@ test('NẶNG 2 (xác nhận hẹp PR #17): xác nhận nơi nhận mà GHI ghim 
   let hong = true
   const kq = await thuGui({ nhaKey: 'groq', ghim: null, nhaKhac: [], khoa: keyGroq() }, { secretsSetLoi: (k) => hong && k.startsWith('ghim.') })
   assert.equal(kq.nhan, 0)
-  assert.deepEqual(await kq.w.request('key.xacNhanNoiNhan', { nha: 'groq', noiNhan: 'https://api.groq.com' }, KEY_PANEL), { ok: false, ma: 'xac_nhan_ghi_loi', so: 0, boQua: 0, loiGhi: 1 })
+  assert.deepEqual(await kq.w.request('key.xacNhanNoiNhan', { nha: 'groq', noiNhan: 'https://api.groq.com', ids: [KID] }, KEY_PANEL), { ok: false, ma: 'xac_nhan_ghi_loi', so: 0, boQua: 0, loiGhi: 1 })
   assert.deepEqual(await kq.w.request('key.thu', { id: KID }, KEY_PANEL), { ok: false, ma: 'chua_xac_nhan_noi_nhan' })
   assert.equal(kq.A.nhan.length, 0)
   hong = false
-  assert.deepEqual(await kq.w.request('key.xacNhanNoiNhan', { nha: 'groq', noiNhan: 'https://api.groq.com' }, KEY_PANEL), { ok: true, so: 1, boQua: 0, loiGhi: 0 })
+  assert.deepEqual(await kq.w.request('key.xacNhanNoiNhan', { nha: 'groq', noiNhan: 'https://api.groq.com', ids: [KID] }, KEY_PANEL), { ok: true, so: 1, boQua: 0, loiGhi: 0 })
   assert.deepEqual(await kq.w.request('key.thu', { id: KID }, KEY_PANEL), { ok: true })
 })
 
@@ -746,8 +746,8 @@ test('VỪA (xác nhận hẹp lần 2): xác nhận 2 key mà ghi lỗi 1 → b
   let hong = true
   const w = await dungWorker(host, {}, { secretsSetLoi: (k) => hong && k === `ghim.${I2}` })
   const rq = (i: unknown) => w.request('key.xacNhanNoiNhan', i as any, KEY_PANEL)
-  assert.deepEqual(await rq({ nha: 'groq', noiNhan: 'https://api.groq.com' }), { ok: true, so: 1, boQua: 0, loiGhi: 1, ma: 'xac_nhan_mot_phan' })
+  assert.deepEqual(await rq({ nha: 'groq', noiNhan: 'https://api.groq.com', ids: [I1, I2] }), { ok: true, so: 1, boQua: 0, loiGhi: 1, ma: 'xac_nhan_mot_phan' })
   hong = false
-  assert.deepEqual(await rq({ nha: 'groq', noiNhan: 'https://api.groq.com' }), { ok: true, so: 1, boQua: 0, loiGhi: 0 })
+  assert.deepEqual(await rq({ nha: 'groq', noiNhan: 'https://api.groq.com', ids: [I1, I2] }), { ok: true, so: 1, boQua: 0, loiGhi: 0 })
   for (const id of [I1, I2]) assert.equal(JSON.parse(host.data().secrets[`ghim.${id}`] as string).goc, 'https://api.groq.com')
 })

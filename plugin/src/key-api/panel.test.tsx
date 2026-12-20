@@ -1121,7 +1121,7 @@ test('NẶNG 2: key từ bản cũ chưa xác nhận nơi nhận → khung vàng
   panel = await mount(panelModule, {
     host: host({
       // Hai key bị khóa vì thiếu dữ liệu (nhà không còn, thiếu Account ID) KHÔNG nằm trong khung xác nhận.
-      'key.ds': { khoa: null, keys: [DONG({ khoaGui: 'chua_xac_nhan_noi_nhan', daKiem: true }), DONG({ id: 'c', nha: 'cloudflare', khoaGui: 'thieu_tai_khoan' }), DONG({ id: 'd', nha: 'khac-cu-com', khoaGui: 'nha_khong_co' })] },
+      'key.ds': { khoa: null, keys: [DONG({ khoaGui: 'chua_xac_nhan_noi_nhan', daKiem: true }), DONG({ id: 'c', nha: 'groq', khoaGui: 'tien_to_lech' }), DONG({ id: 'd', nha: 'khac-cu-com', khoaGui: 'nha_khong_co' })] },
       'chuoi.ds': { models: [], chuoi: {}, nha: [NHA_BANG('groq', 'Groq')] },
       'key.xacNhanNoiNhan': (i: unknown) => ((nhan = i), { ok: true, so: 1, boQua: 0 })
     })
@@ -1129,7 +1129,8 @@ test('NẶNG 2: key từ bản cũ chưa xác nhận nơi nhận → khung vàng
   await panel.select({ type: 'Tabs' }, 'key')
   assert.ok(JSON.stringify(panel.tree()).includes('1 key lưu từ bản cũ chưa xác nhận nơi nhận'))
   await panel.press({ type: 'Button', text: 'Xác nhận: gửi 1 key Groq tới api.groq.example' })
-  assert.deepEqual(nhan, { nha: 'groq', noiNhan: 'https://api.groq.example' })
+  // Đúng các key nút nêu: key cùng nhà nhưng bị chặn vì lý do khác (c) không nằm trong danh sách gửi đi.
+  assert.deepEqual(nhan, { nha: 'groq', noiNhan: 'https://api.groq.example', ids: ['a'] })
 })
 
 test('NHẸ: ảnh Cloudflare — câu bước 3 vẽ từ CHÍNH dữ liệu kịch bản chụp nói «chỉ gửi khi dùng» (Cloudflare không có điểm kiểm)', async () => {
@@ -1198,10 +1199,27 @@ test('VỪA (xác nhận hẹp lần 2): «Thử key» gặp lúc chờ kích ho
   const s = JSON.stringify(panel.tree())
   assert.ok(s.includes('CHỜ KÍCH HOẠT'), '«Thử key» trong lúc chờ kích hoạt không báo đang chờ')
   assert.equal(s.includes('"LỖI"'), false, '«Thử key» trong lúc chờ kích hoạt báo LỖI')
-  assert.ok(s.includes('plugin tự kiểm lại sau khoảng một phút'))
+  assert.ok(s.includes('bảng tự kiểm lại sau khoảng một phút'))
   // Lượt kiểm lại của worker xong: nhãn chờ biến mất, khung key nói kết quả (không hai câu ngược nhau).
   xong = true
   await panel.post('keyApi.doi', { luc: Date.now() })
   await panel.settled()
   assert.equal(JSON.stringify(panel.tree()).includes('CHỜ KÍCH HOẠT'), false, 'nhãn chờ kích hoạt còn sau khi lượt kiểm lại xong')
+})
+
+test('VỪA (xác nhận hẹp lần 3): dòng key gặp chờ kích hoạt → bảng tự hỏi lại THEO MÃ LƯỢT sau phút chờ, rồi hiện kết quả', async () => {
+  const goi: any[] = []
+  panel = await mount(panelModule, {
+    host: host({
+      'key.ds': { khoa: null, keys: [DONG({ nha: 'google', daKiem: false })] },
+      'chuoi.ds': { models: [], chuoi: {}, nha: [NHA_BANG('google', 'Google')] },
+      'key.thu': (i: any) => (goi.push(i), i.luotCho === 7 ? { ok: true } : { ok: false, ma: 'cho_kich_hoat', choKichHoat: true, conMs: 0, luotCho: 7 })
+    })
+  })
+  await panel.select({ type: 'Tabs' }, 'key')
+  await panel.press({ type: 'Button', text: 'Thử key' })
+  for (let i = 0; i < 50 && goi.length < 2; i++) await new Promise((r) => setTimeout(r, 10))
+  await panel.settled()
+  assert.deepEqual(goi, [{ id: 'a' }, { id: 'a', luotCho: 7 }], 'bảng không hỏi lại theo mã lượt')
+  assert.ok(JSON.stringify(panel.tree()).includes('ĐẠT: key dùng được'))
 })

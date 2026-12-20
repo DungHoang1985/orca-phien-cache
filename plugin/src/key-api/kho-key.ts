@@ -4,7 +4,7 @@
 // Không handler nào trả key đầy đủ: `ds()` trả bản che; phần không bí mật để trong storage.
 import { BoChe, coManhTrong, manhCua, maskKey } from './che'
 import type { KeyCong } from './cong'
-import { canTaiKhoan, DS_NHA, laGocHopLe, laNha, MAU_ID_KHAC, MAU_TAI_KHOAN, originCua, type GhimKey, type IdNha } from './nha-cung-cap'
+import { canTaiKhoan, DS_NHA, laGocHopLe, laNha, MAU_ID_KHAC, MAU_TAI_KHOAN, originCua, xetGui, type GhimKey, type IdNha } from './nha-cung-cap'
 import { donCu, LoiGhi, type KhoGhi, type Viet } from './json-thuan'
 import { khopTienTo, nhaCuaTienTo } from './tien-to-key'
 
@@ -522,7 +522,7 @@ export class KhoKey {
    *  tố khớp dương) không hỏng, đúng nhà, không mang tiền tố nhà khác; ghim có `url` thì `url` phải bằng `urlNhan` — CHỈ
    *  bổ sung `goc`, không bao giờ đổi `url`. Không đạt: bỏ qua key đó (đếm `boQua`). Ghi lỗi: đếm `loiGhi`, ghim cũ giữ nguyên (bấm lại được). */
   xacNhanNoiNhan(
-    o: { nha: unknown; noiNhan: unknown; urlNhan?: unknown },
+    o: { nha: unknown; noiNhan: unknown; urlNhan?: unknown; ids?: unknown },
     gocNha: (nha: string) => string | null,
     urlNha: (nha: string) => string | null
   ): Promise<{ ok: true; so: number; boQua: number; loiGhi: number } | { ok: false; ma: string }> {
@@ -536,12 +536,20 @@ export class KhoKey {
       const url = laNhaTuNhap(nha) ? urlNha(nha) : undefined
       if (url === null) return { ok: false, ma: 'nha_chua_xac_nhan' }
       if (url !== undefined && o.urlNhan !== url) return { ok: false, ma: 'noi_nhan_lech' }
+      // CHỈ các key anh đã thấy trên nút (danh sách id bảng gửi); key cùng nhà ngoài danh sách không bao giờ bị ghi (xác nhận
+      // hẹp Codex lần 3, NẶNG: vòng ghi từng duyệt cả nhà, ghi cả key đang bị chặn vì thiếu Account ID).
+      if (!Array.isArray(o.ids) || !o.ids.length || o.ids.length > 500 || o.ids.some((x) => typeof x !== 'string')) return { ok: false, ma: 'khong_co' }
+      const ids = [...new Set(o.ids as string[])]
       let so = 0
       let boQua = 0
       // Ghi kho bí mật lỗi (thường tạm thời): đếm RIÊNG, khác key không xác nhận được (dữ liệu hỏng) — bấm lại là được.
       let loiGhi = 0
-      for (const m of this.meta) {
-        if (m.nha !== nha || m.choXoa) continue
+      for (const id of ids) {
+        const m = this.meta.find((x) => x.id === id)
+        if (!m || m.nha !== nha || m.choXoa) {
+          boQua++
+          continue
+        }
         const k = this.khoa.get(m.id)
         const g = this.ghim.get(m.id)
         if (!g || laGocHopLe(g.goc)) {
@@ -550,6 +558,12 @@ export class KhoKey {
         }
         const tt = k ? nhaCuaTienTo(k) : null
         if (!k || this.ghimHong.has(m.id) || g.nha !== nha || (tt !== null && tt !== nha) || (url !== undefined && g.url !== url)) {
+          boQua++
+          continue
+        }
+        // Xét lại bằng CÙNG luật với bảng (`xetGui`, gồm Account ID): chỉ key mà lý do khóa DUY NHẤT là «chưa xác nhận nơi nhận».
+        const xg = xetGui({ nha: m.nha, taiKhoan: m.taiKhoan, ghim: g, khoa: k })
+        if (xg.ok || xg.lyDo !== 'chua_xac_nhan_noi_nhan') {
           boQua++
           continue
         }

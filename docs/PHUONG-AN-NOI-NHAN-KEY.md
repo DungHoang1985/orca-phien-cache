@@ -178,3 +178,22 @@ lệch; nhà tự nhập trùng id; `key.xacNhanNoiNhan`; lộ bí mật qua tr�
 
 Không thêm ca cố ý sai cho hai NHẸ «xét phiếu trước khi đếm» và «không xóa nháp khi tải lỗi»: chỉ lộ khi cấu hình đổi đúng
 giữa hai bước của một lượt, hay khi lệnh tải lỗi; ghi lại ở đây thay vì giả lập không ổn định.
+
+## 10. Mô hình trạng thái «chờ kích hoạt» key Google (xác nhận hẹp Codex lần 3, 20/12/2026)
+
+Lần thứ hai phần này bị bắt lỗi (lần 2: bấm thử trong phút chờ; lần 3: lượt tự kiểm lại còn chạy sau khi tắt key, hết
+hạn, hay bị thay, và mất kết quả khi bấm xen). Gốc chung: worker có **hẹn giờ tự gửi** sống độc lập với các lối ra (tắt,
+xóa, hết hạn, lượt mới), và kết quả không gắn với lượt nào. Phương án chọn: **bỏ hẹn giờ phía worker**, mỗi lượt chờ có
+**mã lượt**; chỉ khi có người hỏi sau phút chờ mới gửi, mọi lối ra đều xóa mục, kết quả chỉ áp khi lượt còn hiện hành.
+Đơn giản hơn phương án giữ hẹn giờ (không phải hủy bộ hẹn giờ ở từng lối ra), và đủ yêu cầu: bảng (Kiểm và lưu, hay
+dòng key sau «Thử key») đợi phía mình rồi hỏi theo mã lượt; bảng đóng thì không ai gửi, hết hạn 5 phút key về «Chưa kiểm».
+
+| | |
+|---|---|
+| Mục | `choKH[id] = { luot, den, han, ket?, xong? }` — `luot` số tăng dần; `den` = lúc được kiểm lại; `han` = hết hiệu lực (5 phút). |
+| Ai tạo | MỘT lần gửi thường (không phải kiểm lại) nhận 401 đầu của key Google chưa từng xác thực. Tạo mục mới thì mục cũ (nếu có) bị thay. |
+| Trong phút chờ (`now < den`) | Không gửi gì: «Thử key» và hỏi theo mã lượt đều trả `cho_kich_hoat` kèm `luotCho`, `conMs`. Cổng không dùng key. |
+| Lượt kiểm lại | Người hỏi đầu tiên sau `den` (bảng với đúng `luotCho`, hay bấm tay) chạy; các lời hỏi khác dùng chung `ket`. Ngay trước khi gửi: mục phải còn là mục hiện hành của id, chưa quá `han`, key còn, đang bật, không chờ xóa. Sau khi có phản hồi: lại xét như vậy — không còn thì KHÔNG áp gì (không đánh dấu đã kiểm, không cho nghỉ), trả `luot_het`. |
+| Kết quả | Giữ ở `xong` của đúng mục đó. Bảng hỏi theo mã lượt nhận `xong` (rồi bỏ mục). Mã lượt không khớp / mục không còn → `luot_het` (mã riêng; bảng không tự xóa key theo kết quả cũ). |
+| Ai hủy | «Tạm tắt» và «Xóa» key: xóa mục. Hết hạn: xét khi truy cập (không có gì tự chạy nên không cần hủy hẹn giờ). Bấm thử tay khi lượt đã có kết quả: kết quả mới thay, mục bị bỏ. Lượt mới (401 đầu mới): thay mục. Bật lại key không làm sống lại mục cũ. |
+| Khóa gửi | Lần gửi thường theo id dùng chung một promise (`dangThu`); lượt kiểm lại dùng chung `ket`. |

@@ -234,7 +234,7 @@ CA: list[tuple] = [
     ('lb-7: không cắt khoảng trắng khi dán key', 'plugin', K + 'panel.tsx', '  const khoa = read(khoaNhap).trim()', '  const khoa = read(khoaNhap)'),
     ('lb-8: nhận key mang tiền tố của nhà khác', 'plugin', K + 'kho-key.ts', "    if (nhaTienTo && nhaTienTo !== o.nha) return { ok: false, ma: 'key_khac_nha' }\n", ''),
     ('lb-9: chuỗi mặc định vẫn trỏ model đã bị gỡ', 'plugin', K + 'worker-key.ts', '    if (md && md.pb !== PHIEN_BAN_CHUOI && !daNangCu && MAC_DINH_CU.some(', '    if (false && MAC_DINH_CU.some('),
-    ('lb-6: «Thử key» không báo ĐẠT/LỖI', 'plugin', K + 'panel.tsx', "  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc', choKH: kq.ma === 'cho_kich_hoat' } })", '  void kq'),
+    ('lb-6: «Thử key» không báo ĐẠT/LỖI', 'plugin', K + 'panel.tsx', "  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' || kq.ma === 'luot_het', choKH: kq.ma === 'cho_kich_hoat' } })", '  void kq'),
     # Sửa theo kiểm mù PR #7 (18/12/2026).
     ('lb-10: «Thử key» quay về GET /models (OpenRouter trả 200 cho key bịa)', 'plugin', K + 'worker-key.ts', '    const diem = nha?.diemThu\n', "    const diem = '/models'\n"),
     ('lb-11: OpenRouter dùng /models làm điểm kiểm', 'plugin', K + 'nha-cung-cap.ts', "trungGian: true, diemThu: '/key' }", "trungGian: true, diemThu: '/models' }"),
@@ -607,15 +607,15 @@ CA: list[tuple] = [
     ('nn-15: chỉ ghi đã xác thực khi bảng mở', 'plugin', K + 'worker-key.ts', '          if (kho.ds().find((m) => m.id === id)?.kiemDat === false) void kho.danhDauKiem(id).then((ok) => ok && baoDoi(), () => {})\n', ''),
     ('nn-16: chờ kích hoạt không có hạn', 'plugin', K + 'worker-key.ts', '    return !!e && !e.xong && e.han > now()', '    return !!e && !e.xong'),
     ('nn-17: cổng dùng key đang chờ kích hoạt', 'plugin', K + 'worker-key.ts', 'keys: () => kho.keyCong().filter((k) => !dangChoKH(k.id)),', 'keys: () => kho.keyCong(),'),
-    ('nn-18: kiểm lại lỗi mạng giữ trạng thái chờ', 'plugin', K + 'worker-key.ts', '            muc.xong = kq\n', ''),
+    ('nn-18: kiểm lại lỗi mạng giữ trạng thái chờ', 'plugin', K + 'worker-key.ts', '        e.xong = kq\n', ''),
     ('nn-19: dữ liệu ảnh thiếu cờ điểm kiểm', 'plugin', K + 'du-lieu-chup.ts', ', coDiemKiem: coDiemKiemMau(id), ...them', ', ...them'),
     ('nn-20: cổng báo key hỏng khi key chưa xác nhận nơi nhận', 'plugin', K + 'cong.ts', '      if (!uv.ds.length && uv.chuaXacNhan) {', '      if (false) {'),
     ('nn-21: xác nhận key cũ nhà tự nhập đổi URL của ghim', 'plugin', K + 'kho-key.ts', '(url !== undefined && g.url !== url)', '(false)'),
     ('nn-22: bảng gửi xác nhận riêng của key khi chưa tích ô', 'plugin', K + 'panel.tsx', 'xacNhanKey: xacNhan || undefined }', 'xacNhanKey: nhap?.goc }'),
     ('nn-23: worker không đòi xác nhận riêng cho key không rõ tiền tố', 'plugin', K + 'kho-key.ts', "    if (!khopTienTo(o.khoa, o.nha) && o.xacNhanKey !== goc) return { ok: false, ma: 'can_xac_nhan_noi_nhan' }\n", ''),
     # Xác nhận hẹp Codex lần 2 PR #17 tại 09537d6.
-    ('nn-24: «Thử key» trong phút chờ kích hoạt vẫn gửi key', 'plugin', K + 'worker-key.ts', '    if (e && !e.xong && e.han > now()) {', '    if (false) {'),
-    ('nn-25: worker không tự kiểm lại sau 401 đầu', 'plugin', K + 'worker-key.ts', "            kq = st.song.signal.aborted ? { ok: false, ma: 'da_tat' } : await thuMot(id, true)", "            kq = st.song.signal.aborted ? { ok: false, ma: 'da_tat' } : { ok: false, ma: 'khong_ket_noi' }"),
+    ('nn-24: «Thử key» trong phút chờ kích hoạt vẫn gửi key', 'plugin', K + 'worker-key.ts', '      if (now() < e.den) return traCho(e)\n      return await kiemLai(id, e)', '      return await kiemLai(id, e)'),
+    ('nn-25: worker không tự kiểm lại sau 401 đầu', 'plugin', K + 'worker-key.ts', '      const kq = await thuMot(id, true, conDung)', "      const kq: KqThu = { ok: false, ma: 'khong_ket_noi' }"),
     ('nn-26: bảng bỏ lý do khóa nhà không còn / thiếu Account ID', 'plugin', K + 'nha-cung-cap.ts', '  return x.ok ? null : x.lyDo', "  return x.ok || x.lyDo === 'nha_khong_co' || x.lyDo === 'thieu_tai_khoan' ? null : x.lyDo"),
     ('nn-27: «Thử key» đổi lý do nhà không còn / thiếu Account ID', 'plugin', K + 'worker-key.ts', "    if (!pg.ok) return { ok: false, ma: kho.ghimHongCua(id) ? 'ghim_hong' : pg.lyDo }", "    if (!pg.ok) return { ok: false, ma: kho.ghimHongCua(id) ? 'ghim_hong' : pg.lyDo === 'nha_khong_co' || pg.lyDo === 'thieu_tai_khoan' ? 'nha_chua_xac_nhan' : pg.lyDo }"),
     ('nn-28: lỗi ghi khi xác nhận tính là key bỏ qua', 'plugin', K + 'kho-key.ts', '          loiGhi++\n', '          boQua++\n'),
@@ -627,10 +627,20 @@ CA: list[tuple] = [
     ('nn-34: câu «Lưu vào …» không nêu tên máy nhận mới', 'plugin', K + 'panel.tsx', "`Bấm «Lưu vào ${lech.ten}»: key sẽ được gửi tới ${lech.host}${lech.coDiemKiem === false ? ' khi dùng' : ' để kiểm'}.`", '`Bấm «Lưu vào ${lech.ten}».`'),
     # Phản biện Opus trước khi báo xong (lần 2).
     ('nn-35: khung xác nhận liệt kê cả key thiếu dữ liệu', 'plugin', K + 'panel.tsx', "const cho = keys.filter((d) => !d.choXoa && d.khoaGui === 'chua_xac_nhan_noi_nhan')", 'const cho = keys.filter((d) => !d.choXoa && !!d.khoaGui)'),
-    ('nn-36: bảng hỏi kết quả mà không có mục thì worker gửi lại', 'plugin', K + 'worker-key.ts', "      if (!e) return { ok: false, ma: 'thu_chua_kiem_duoc' }\n", '      if (!e) return thuMot(id, false)\n'),
-    ('nn-37: xóa kết quả lượt kiểm lại ngay khi xong', 'plugin', K + 'worker-key.ts', '            muc.xong = kq\n', '            choKH.delete(id)\n'),
+    ('nn-36: bảng hỏi kết quả mà không có mục thì worker gửi lại', 'plugin', K + 'worker-key.ts', "      if (!e || e.luot !== i.luotCho) return { ok: false, ma: 'luot_het' }", '      if (!e || e.luot !== i.luotCho) return thuMot(id, false)'),
+    ('nn-37: xóa kết quả lượt kiểm lại ngay khi xong', 'plugin', K + 'worker-key.ts', '        e.xong = kq\n', '        choKH.delete(id)\n'),
     ('nn-38: hai «Thử key» đồng thời cùng gửi', 'plugin', K + 'worker-key.ts', '    if (dang) return await dang\n', ''),
     ('nn-39: nhãn chờ kích hoạt còn sau khi lượt kiểm lại xong', 'plugin', K + 'panel.tsx', '!(read(thuKq)[d.id].choKH && !d.choKichHoat)', 'true'),
+    # Xác nhận hẹp Codex lần 3 PR #17 tại 2819731 (mô hình chờ kích hoạt theo mã lượt, docs §10; nút xác nhận theo id).
+    ('nn-40: «Tạm tắt» không hủy lượt chờ kích hoạt', 'plugin', K + 'worker-key.ts', [('    if (i.bat !== true) choKH.delete(String(i.id))\n', ''), ('      return conHieuLuc(id, e) && !!m && m.bat && !m.choXoa', '      return conHieuLuc(id, e) && !!m && !m.choXoa')], ''),
+    ('nn-41: phản hồi của lượt đã hủy / quá hạn vẫn được áp', 'plugin', K + 'worker-key.ts', "      if (!conDung()) return { ok: false, ma: 'luot_het' }\n", ''),
+    ('nn-42: bấm thử sau khi lượt có kết quả không thay lượt cũ', 'plugin', K + 'worker-key.ts', '    if (e) choKH.delete(id)\n    // Lần gửi thường đang chạy', '    // Lần gửi thường đang chạy'),
+    ('nn-43: lượt chờ quá hạn vẫn chạy / vẫn áp', 'plugin', K + 'worker-key.ts', [('    if (e && e.han <= now() && !e.ket) {', '    if (false) {'), ('const conHieuLuc = (id: string, e: MucCho) => choKH.get(id) === e && e.han > now()', 'const conHieuLuc = (id: string, e: MucCho) => choKH.get(id) === e')], ''),
+    ('nn-44: xác nhận ghim cả key cùng nhà ngoài danh sách nút', 'plugin', K + 'kho-key.ts', '      for (const id of ids) {\n        const m = this.meta.find((x) => x.id === id)', '      for (const m0 of this.meta.filter((x) => x.nha === nha)) {\n        const m = m0'),
+    ('nn-45: xác nhận không xét lại điều kiện từng key (Account ID)', 'plugin', K + 'kho-key.ts', "        if (xg.ok || xg.lyDo !== 'chua_xac_nhan_noi_nhan') {", '        if (xg.ok && false) {'),
+    ('nn-46: nút xác nhận gửi cả key cùng nhà bị chặn vì lý do khác', 'plugin', K + 'panel.tsx', 'cho.filter((d) => d.nha === n.id).map((d) => d.id)', 'keys.filter((d) => d.nha === n.id).map((d) => d.id)'),
+    ('nn-47: «Kiểm và lưu» không hỏi lại theo mã lượt', 'plugin', K + 'panel.tsx', "        thu = await yeuCau('key.thu', { id: kq.id!, luotCho: thu.luotCho }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))", '        break'),
+    ('nn-48: dòng key không hỏi lại theo mã lượt', 'plugin', K + 'panel.tsx', "    kq = await yeuCau('key.thu', { id, luotCho: kq.luotCho }).catch((): KetQua => ({ ok: false, ma: 'loi_noi_bo' }))", '    break'),
 ]
 
 
