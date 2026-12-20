@@ -42,7 +42,11 @@ export const coManh = (v: unknown, bm: string[]) => {
   return [...new Set(bm.flatMap((b) => manhCua(b).filter((m) => ds.some((t) => t.includes(m)))))]
 }
 /** Bí mật ĐÃ NHẬN lúc này: mọi giá trị trong kho bí mật (key.* và cong.token). */
-const daNhan = (host: ReturnType<typeof mockHost>) => Object.values(host.data().secrets ?? {}).filter((v): v is string => typeof v === 'string')
+// Chỉ key.* và cong.token: ghim.* / xacnhan.* là nơi nhận công khai (tên nhà, origin, URL), không phải bí mật.
+const daNhan = (host: ReturnType<typeof mockHost>) =>
+  Object.entries(host.data().secrets ?? {})
+    .filter(([k, v]) => typeof v === 'string' && (k.startsWith('key.') || k === 'cong.token'))
+    .map(([, v]) => v as string)
 
 type Moc = {
   /** Giữ lần ghi storage của khóa này (sau khi KhoGhi đã kiểm) tới khi `tha()`. */
@@ -146,7 +150,7 @@ test('Codex lần 4 ca 1: km.goChan(mnopqrstuvwx.example) đang ghi thì thêm K
   const b = await dungWorker(host, { giuGhi: 'keyApi.km.loc' })
   const go = b.rq('km.goChan', { domain: 'mnopqrstuvwx.example' })
   await Promise.race([b.daGiu, cho(2000).then(() => assert.fail('không giữ được lần ghi/nhận key'))])
-  const them = b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'k', khoa: K })
+  const them = b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'k', khoa: K })
   await cho(100)
   assert.equal(daNhan(host).includes(K), false, 'K vào kho bí mật trong lúc lần ghi khác đang dở')
   b.tha()
@@ -160,7 +164,7 @@ test('Codex lần 4 ca 1: km.goChan(mnopqrstuvwx.example) đang ghi thì thêm K
 test('Codex lần 4 ca 1 (chiều ngược): K đang nhận (giữ secrets.set) thì goChan qua kiểm nhập: lần ghi bị KhoGhi từ chối', async () => {
   const host = hostMoi()
   const b = await dungWorker(host, { giuSecret: K })
-  const them = b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'k', khoa: K })
+  const them = b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'k', khoa: K })
   await Promise.race([b.daGiu, cho(2000).then(() => assert.fail('không giữ được lần ghi/nhận key'))])
   const go = b.rq('km.goChan', { domain: 'mnopqrstuvwx.example' })
   await cho(50)
@@ -177,14 +181,14 @@ test('Codex lần 4 ca 2: chuỗi mnopqrstuvwx có trước thì K bị từ ch�
   const host = hostMoi()
   const b = await dungWorker(host)
   assert.equal((await b.rq('chuoi.dat', { ten: 'mnopqrstuvwx', dich: ['groq/m1'], nhomDuPhong: null })).ok, true)
-  assert.deepEqual(await b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'k', khoa: K }), { ok: false, ma: 'key_trung_du_lieu' })
+  assert.deepEqual(await b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'k', khoa: K }), { ok: false, ma: 'key_trung_du_lieu' })
   await b.w.deactivate()
   // Chiều ngược, có đua: K giữ ở secrets.set, chuỗi khác dính mảnh qua kiểm nhập rồi chờ khóa.
   const K2 = 'ZyXwVuTsRqPo9876'
   const host2 = hostMoi()
   const b2 = await dungWorker(host2, { giuSecret: K2 })
   const token = await tokenCua(b2.rq, host2)
-  const them = b2.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'k', khoa: K2 })
+  const them = b2.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'k', khoa: K2 })
   await Promise.race([b2.daGiu, cho(2000).then(() => assert.fail('không giữ được lần nhận key'))])
   const dat = b2.rq('chuoi.dat', { ten: 'zyxwvutsrq', dich: ['groq/m1'], nhomDuPhong: null })
   await cho(50)
@@ -227,9 +231,9 @@ test('Codex lần 4 ca 3: nhà trả K viết thường, mảnh MNopQRst, K tác
     r.end(ca.phan.map(ev).join('') + 'data: [DONE]\n\n')
   })
   const host = hostMoi()
-  const b = await dungWorker(host, {}, { cfg: { baseUrl: { groq: A.url } }, dichThem: [A.url] })
+  const b = await dungWorker(host, {}, { baseThu: { groq: A.url }, dichThem: [A.url] })
   try {
-    assert.equal((await b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'k', khoa: K })).ok, true)
+    assert.equal((await b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'k', khoa: K })).ok, true)
     assert.equal((await b.rq('model.dat', { dich: 'groq/m1', bat: true })).ok, true)
     const token = await tokenCua(b.rq, host)
     for (const c of cac) {
@@ -254,9 +258,9 @@ test('phản biện lần 2 (NẶNG 1): tên hàm và id công cụ tách qua nh
     r.end(phan.map(ev).join('') + 'data: [DONE]\n\n')
   })
   const host = hostMoi()
-  const b = await dungWorker(host, {}, { cfg: { baseUrl: { groq: A.url } }, dichThem: [A.url] })
+  const b = await dungWorker(host, {}, { baseThu: { groq: A.url }, dichThem: [A.url] })
   try {
-    assert.equal((await b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'k', khoa: K })).ok, true)
+    assert.equal((await b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'k', khoa: K })).ok, true)
     assert.equal((await b.rq('model.dat', { dich: 'groq/m1', bat: true })).ok, true)
     const token = await tokenCua(b.rq, host)
     for (const p of [
@@ -314,7 +318,7 @@ test('Codex lần 4 ca 4b: cong.token luôn đọc lỗi: chữ mới bị từ 
   const b = await dungWorker(host, { secretsGet: (k) => (k === 'cong.token' ? 'loi' : null) })
   assert.deepEqual(await b.rq('model.dat', { dich: 'groq/mot-model-moi', bat: true }), { ok: false, ma: 'nap_thieu' })
   assert.deepEqual(await b.rq('chuoi.dat', { ten: 'chuoi-moi', dich: ['groq/m1'], nhomDuPhong: null }), { ok: false, ma: 'nap_thieu' })
-  assert.deepEqual(await b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'b', khoa: 'qqqqqqqqqqqqq1' }), { ok: false, ma: 'nap_thieu' })
+  assert.deepEqual(await b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'b', khoa: 'qqqqqqqqqqqqq1' }), { ok: false, ma: 'nap_thieu' })
   const ds = await b.rq('chuoi.ds')
   assert.equal(JSON.stringify(ds).includes('mot-model-moi') || JSON.stringify(ds).includes('chuoi-moi'), false, 'bộ nhớ đổi dù lần ghi bị từ chối')
   assert.deepEqual(await b.rq('key.bat', { id: ID, bat: false }), { ok: true })
@@ -377,9 +381,9 @@ test('nạp thiếu (một key mất), key khác vẫn chạy: trạng thái c�
   const host = hostMoi({
     storage: { 'keyApi.keys': [{ id: ID, nha: 'groq', nhan: 'a', duoi: 'UVwx', bat: true, them: 1 }, { id: ID2, nha: 'groq', nhan: 'b', duoi: 'Gh12', bat: true, them: 2 }], 'keyApi.models': { 'groq/m1': true } },
     // Key không tiền tố: ghim có sẵn (bản PR #8; key cũ không ghim, không tiền tố bị khóa gửi — xác nhận hẹp PR #8, B1).
-    secrets: { [`key.${ID2}`]: K2, [`ghim.${ID2}`]: JSON.stringify({ nha: 'groq' }), 'cong.token': 'tokenGiaDaiHon16kyTu' }
+    secrets: { [`key.${ID2}`]: K2, [`ghim.${ID2}`]: JSON.stringify({ nha: 'groq', goc: 'https://api.groq.com' }), 'cong.token': 'tokenGiaDaiHon16kyTu' }
   })
-  const tc = { cfg: { baseUrl: { groq: A.url } }, dichThem: [A.url] }
+  const tc = { baseThu: { groq: A.url }, dichThem: [A.url] }
   try {
     const b = await dungWorker(host, {}, tc)
     assert.equal((await b.rq('key.ds')).keys[0].matKhoa, true)
@@ -452,7 +456,7 @@ test('Codex lần 4 ca 5: tên miền chặn mnopqrst.example có trong bản t�
   }
   const host = hostMoi({ storage: { 'keyApi.km.loc': loc } })
   const b = await dungWorker(host)
-  assert.deepEqual(await b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'k', khoa: K }), { ok: false, ma: 'key_trung_du_lieu' })
+  assert.deepEqual(await b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'k', khoa: K }), { ok: false, ma: 'key_trung_du_lieu' })
   assert.deepEqual(host.data().storage['keyApi.km.loc'], loc)
   const st = (await b.rq('km.ds')).loc as TrangThaiLoc
   assert.equal(xepMau('https://mnopqrst.example/', st, now).mau, 'do')
@@ -466,7 +470,7 @@ test('ca 5 (bản tải mới): K đã nhận, blocklist mới có tên miền d
     String(url) === KM_URL.blocklist ? new Response('- domain: mnopqrst.example\n- domain: cu.example\n', { status: 200 }) : new Response('x', { status: 404 })) as typeof fetch
   try {
     const b = await dungWorker(host)
-    assert.equal((await b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'k', khoa: K })).ok, true)
+    assert.equal((await b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'k', khoa: K })).ok, true)
     await b.rq('km.kiem', { ep: true })
     const st = host.data().storage['keyApi.km.loc'] as TrangThaiLoc
     assert.deepEqual(st.lanTai?.ok, false)
@@ -486,10 +490,10 @@ test('Codex lần 4 ca 6: key abcGioiHanNgayXYZ, gioiHanNgay=1: 200 rồi 429; k
   const K6 = 'abcGioiHanNgayXYZ'
   const A = await mayGia((_q, r) => traJson(r, 200, choiceOk('ok')))
   const host = hostMoi()
-  const tc = { cfg: { baseUrl: { groq: A.url } }, dichThem: [A.url] }
+  const tc = { baseThu: { groq: A.url }, dichThem: [A.url] }
   try {
     const b = await dungWorker(host, {}, tc)
-    assert.deepEqual((await b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'k', khoa: K6, gioiHanNgay: 1 })).ok, true)
+    assert.deepEqual((await b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'k', khoa: K6, gioiHanNgay: 1 })).ok, true)
     assert.equal((host.data().storage['keyApi.keys'] as any)[0].gioiHanNgay, 1)
     assert.equal((await b.rq('model.dat', { dich: 'groq/m1', bat: true })).ok, true)
     const token = await tokenCua(b.rq, host)
@@ -515,10 +519,10 @@ test('Codex lần 4 ca 7: tin cũ có tiêu đề K, storage.keys() lỗi: thêm
   const moc: Moc = {}
   const b = await dungWorker(host, moc)
   moc.keysLoi = true
-  assert.deepEqual(await b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'k', khoa: K }), { ok: false, ma: 'quet_loi' })
+  assert.deepEqual(await b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'k', khoa: K }), { ok: false, ma: 'quet_loi' })
   assert.equal(daNhan(host).includes(K), false)
   moc.keysLoi = false
-  assert.deepEqual(await b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'k', khoa: K }), { ok: false, ma: 'key_trung_du_lieu' })
+  assert.deepEqual(await b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'k', khoa: K }), { ok: false, ma: 'key_trung_du_lieu' })
   assert.deepEqual(host.data().storage['keyApi.km.tin'], tin)
 })
 
@@ -527,7 +531,7 @@ test('thêm key: ghi danh mục lỗi thì hoàn tác (K không còn trong kho b
   const moc: Moc = { setLoi: (k) => k === 'keyApi.keys' }
   const host = hostMoi()
   const b = await dungWorker(host, moc)
-  assert.equal((await b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'k', khoa: K })).ok, false)
+  assert.equal((await b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'k', khoa: K })).ok, false)
   assert.equal(daNhan(host).includes(K), false)
   moc.setLoi = undefined
   assert.deepEqual(await b.rq('chuoi.dat', { ten: 'mnopqrstuvwx', dich: ['groq/m1'], nhomDuPhong: null }), { ok: true })
@@ -598,7 +602,7 @@ async function motLuot(hat: number): Promise<string[]> {
     const b = await dungWorker(host, moc)
     nguonBan = coTruoc
     if (coTruoc) {
-      await b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: `n ${mot()}`, khoa: `X${Math.floor(r() * 1e9)}abcdefghij`, duAn: mot() })
+      await b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: `n ${mot()}`, khoa: `X${Math.floor(r() * 1e9)}abcdefghij`, duAn: mot() })
       await b.rq('model.dat', { dich: `groq/${mot()}`, bat: true })
       await b.rq('chuoi.dat', { ten: th(), dich: [`groq/${mot()}`], nhomDuPhong: null })
       await b.rq('km.goChan', { domain: `${th()}.com` })
@@ -612,8 +616,8 @@ async function motLuot(hat: number): Promise<string[]> {
     const nen = moc.giuGhi === 'keyApi.models' ? b.rq('model.dat', { dich: `groq/${ten()}`, bat: true }) : moc.giuGhi === 'keyApi.km.loc' ? b.rq('km.goChan', { domain: `${ten().toLowerCase()}.com` }) : b.rq('km.kiem', {})
     await Promise.race([b.daGiu, cho(2000)])
     if (!b.daGiuXay()) lot.push(`không giữ được lần ghi ${moc.giuGhi}`)
-    const pK = b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'k', khoa: KK })
-    const pY = b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'y', khoa: `Y${Math.floor(r() * 1e9)}mnopqrstuvwxyz` })
+    const pK = b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'k', khoa: KK })
+    const pY = b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'y', khoa: `Y${Math.floor(r() * 1e9)}mnopqrstuvwxyz` })
     await cho(30)
     b.tha()
     moc.giuGhi = null
@@ -737,7 +741,7 @@ test('từ công khai: đủ mã lỗi cổng (MA_HTTP) và mọi tên trường
     String(url) === KM_URL.blocklist ? new Response('- domain: a.example\n', { status: 200 }) : String(url) === KM_URL.watchlist ? new Response('watched:\n  - domains: [b.example]\n    checked_on: 2026-12-01\n', { status: 200 }) : String(url) === KM_URL.rss ? new Response('<feed><entry><id>yt:1</id><title>t</title><published>2026-12-17T00:00:00Z</published></entry></feed>', { status: 200 }) : String(url) === KM_URL.freeLlm ? new Response(JSON.stringify({ providers: [{ slug: 'p', free_tier: 'x', website: 'https://p.example/' }] }), { status: 200 }) : String(url) === KM_URL.claw ? new Response(JSON.stringify({ models: [{ id: 'm/1' }] }), { status: 200 }) : new Response('x', { status: 404 })) as typeof fetch
   try {
     const b = await dungWorker(host)
-    await b.rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: 'k', khoa: 'zzzzzzzzzzzz1234', duAn: 'da', gioiHanNgay: 2 })
+    await b.rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: 'k', khoa: 'zzzzzzzzzzzz1234', duAn: 'da', gioiHanNgay: 2 })
     await b.rq('chuoi.dat', { ten: 'c', dich: ['groq/m1'], nhomDuPhong: ['groq'] })
     await b.rq('cong.nganSach', { key: 1, nha: 2, tong: 3 })
     await b.rq('km.goChan', { domain: 'g.example' })

@@ -26,7 +26,7 @@ afterEach(async () => {
 
 const TEN_LENH = [
   'key.ds', 'key.them', 'key.xoa', 'key.gioiHan', 'key.bat', 'key.thu', 'huongDan.chep', 'chuoi.ds', 'chuoi.dat', 'model.dat', 'cong.trangThai', 'cong.doiToken',
-  'cong.thuHoi', 'cong.nganSach', 'km.ds', 'km.kiem', 'km.daXem', 'km.goChan', 'nha.them', 'nha.xacNhan', 'nha.xoa'
+  'cong.thuHoi', 'cong.nganSach', 'km.ds', 'km.kiem', 'km.daXem', 'km.goChan', 'nha.them', 'nha.xacNhan', 'nha.xoa', 'key.xacNhanNoiNhan'
 ]
 
 /** Log không chứa mảnh 8 ký tự nào của key (Thủy Còi 18/12: log chỉ ghi mã). */
@@ -39,7 +39,7 @@ async function dung(tc: TuyChonKeyApi = {}): Promise<{ w: TestWorker; p: TestPan
   // Máy chủ giả mặc định cho MỌI nhà: «Kiểm và lưu» gọi `key.thu` ngay, không được ra mạng thật với key giả.
   const A0 = await mayGia((_q, r) => traJson(r, 200, { data: [] }))
   const goc = Object.fromEntries(DS_NHA.map((n) => [n, A0.url]))
-  tc = { ...tc, cfg: { ...tc.cfg, baseUrl: { ...goc, ...tc.cfg?.baseUrl } }, dichThem: [A0.url, ...(tc.dichThem ?? [])] }
+  tc = { ...tc, baseThu: { ...goc, ...tc.baseThu }, dichThem: [A0.url, ...(tc.dichThem ?? [])] }
   const hw = mockHost({
     capabilities: ['storage:own', 'settings:own', 'secrets:own'],
     results: { 'secrets.protection': { status: 'os-keyring' } },
@@ -98,7 +98,7 @@ test('lưu lỗi → câu tiếng Việt hiện NGAY cạnh nút (không chỉ �
 test('«Thử key» báo ĐẠT / LỖI kèm lý do', async () => {
   let tra = 200
   const A = await mayGia((_q, r) => traJson(r, tra, tra === 200 ? { data: [] } : { error: 'x' }))
-  const { p } = await dung({ cfg: { baseUrl: { openrouter: A.url } }, dichThem: [A.url] })
+  const { p } = await dung({ baseThu: { openrouter: A.url }, dichThem: [A.url] })
   await danVaLuu(p, keyGia(), 'OpenRouter')
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
@@ -149,13 +149,13 @@ test('bước 3: hỏi lại rồi bấm «Xóa ô key» → ô key trống, kh�
 
 test('worker vẫn chặn key của nhà khác (lớp chặn thứ hai, không dựa vào câu hỏi của bảng): key.them trả key_khac_nha', async () => {
   const { w } = await dung()
-  const kq = await (w.request as any)('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: '', khoa: 'sk-or-v1-' + keyGia() }, { panel: 'key-api' })
+  const kq = await (w.request as any)('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: '', khoa: 'sk-or-v1-' + keyGia() }, { panel: 'key-api' })
   assert.deepEqual(kq, { ok: false, ma: 'key_khac_nha' })
 })
 
 test('bước 3: nhà từ chối key (401) → «Chưa lưu», key bị bỏ khỏi kho, ô key trống; xem chi tiết có mã gốc', async () => {
   const A = await mayGia((_q, r) => traJson(r, 401, { error: 'x' }))
-  const { w, p } = await dung({ cfg: { baseUrl: { groq: A.url } }, dichThem: [A.url] })
+  const { w, p } = await dung({ baseThu: { groq: A.url }, dichThem: [A.url] })
   const k = 'gsk_' + keyGia()
   await danVaLuu(p, k, 'Groq')
   const s = chuCua(p)
@@ -180,7 +180,7 @@ test('bước 3: nhà không cho kiểm trước (NVIDIA) → «Đã lưu. Nhà 
 
 test('bước 3: kiểm lỗi mạng (không phải key sai) → key vẫn lưu, câu nói chưa kiểm được và bấm «Thử key» sau', async () => {
   const A = await mayGia((_q, r) => traJson(r, 503, { error: 'x' }))
-  const { w, p } = await dung({ cfg: { baseUrl: { groq: A.url } }, dichThem: [A.url] })
+  const { w, p } = await dung({ baseThu: { groq: A.url }, dichThem: [A.url] })
   await danVaLuu(p, 'gsk_' + keyGia(), 'Groq')
   const s = chuCua(p)
   assert.ok(s.includes('Đã lưu, nhưng chưa kiểm được') && s.includes('Thử key'))
@@ -221,7 +221,7 @@ async function mayOpenRouter(keyDung: string) {
 
 test('NẶNG 1: key BỊA ở OpenRouter (/models trả 200 cho mọi ai) → «Kiểm và lưu» KHÔNG báo dùng được; hỏi /key (cần xác thực)', async () => {
   const A = await mayOpenRouter('sk-or-v1-' + keyGia())
-  const { p } = await dung({ cfg: { baseUrl: { openrouter: A.url } }, dichThem: [A.url] })
+  const { p } = await dung({ baseThu: { openrouter: A.url }, dichThem: [A.url] })
   await danVaLuu(p, 'sk-or-v1-' + keyGia(), 'OpenRouter')
   const s = chuCua(p)
   assert.equal(s.includes('Dùng được'), false, 'key bịa mà báo dùng được')
@@ -233,7 +233,7 @@ test('NẶNG 1: key BỊA ở OpenRouter (/models trả 200 cho mọi ai) → «
 test('NẶNG 1: key ĐÚNG ở OpenRouter → «Dùng được»; «Thử key» ở khung key báo ĐẠT', async () => {
   const k = 'sk-or-v1-' + keyGia()
   const A = await mayOpenRouter(k)
-  const { p } = await dung({ cfg: { baseUrl: { openrouter: A.url } }, dichThem: [A.url] })
+  const { p } = await dung({ baseThu: { openrouter: A.url }, dichThem: [A.url] })
   await danVaLuu(p, k, 'OpenRouter')
   assert.ok(chuCua(p).includes('Dùng được. Đã lưu'))
   await p.press({ type: 'Button', text: 'Thử key' })
@@ -243,7 +243,7 @@ test('NẶNG 1: key ĐÚNG ở OpenRouter → «Dùng được»; «Thử key» 
 
 test('NẶNG 1: NVIDIA không có điểm kiểm cần xác thực → «CHƯA KIỂM ĐƯỢC», không ĐẠT, không gửi key đi đâu', async () => {
   const A = await mayGia((_q, r) => traJson(r, 200, { data: [] }))
-  const { p } = await dung({ cfg: { baseUrl: { nvidia: A.url } }, dichThem: [A.url] })
+  const { p } = await dung({ baseThu: { nvidia: A.url }, dichThem: [A.url] })
   await danVaLuu(p, 'nvapi-' + keyGia(), 'NVIDIA NIM')
   await p.press({ type: 'Button', text: 'Thử key' })
   await p.settled()
@@ -255,7 +255,7 @@ test('NẶNG 1: NVIDIA không có điểm kiểm cần xác thực → «CHƯA K
 
 test('NHẸ 1: Google trả 400 khi key sai → «… từ chối key này», không phải «Nhà cung cấp lỗi»', async () => {
   const A = await mayGia((_q, r) => traJson(r, 400, { error: { message: 'API key not valid' } }))
-  const { p } = await dung({ cfg: { baseUrl: { google: A.url } }, dichThem: [A.url] })
+  const { p } = await dung({ baseThu: { google: A.url }, dichThem: [A.url] })
   await danVaLuu(p, 'AIza' + keyGia(), 'Google AI Studio (Gemini)')
   const s = chuCua(p)
   assert.ok(s.includes('Đã lưu, nhưng Google AI Studio (Gemini) từ chối key này'))
@@ -264,7 +264,7 @@ test('NHẸ 1: Google trả 400 khi key sai → «… từ chối key này», kh
 
 test('bước 3: nhà trả 403 (có thể chặn vùng, key vẫn tốt) → GIỮ key, nói hai khả năng; chỉ 401 mới tự bỏ key', async () => {
   const A = await mayGia((_q, r) => traJson(r, 403, { error: 'forbidden' }))
-  const { w, p } = await dung({ cfg: { baseUrl: { groq: A.url } }, dichThem: [A.url] })
+  const { w, p } = await dung({ baseThu: { groq: A.url }, dichThem: [A.url] })
   await danVaLuu(p, 'gsk_' + keyGia(), 'Groq')
   assert.ok(chuCua(p).includes('Đã lưu, nhưng Groq từ chối key này: có thể key sai, hoặc nhà chặn'), 'không nói hai khả năng')
   const ds = (await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any
@@ -274,7 +274,7 @@ test('bước 3: nhà trả 403 (có thể chặn vùng, key vẫn tốt) → GI
 test('bước 3: key mới bị 401 → chỉ bỏ đúng key vừa lưu, key tốt cùng nhà đã có vẫn còn', async () => {
   let tra = 200
   const A = await mayGia((_q, r) => traJson(r, tra, tra === 200 ? { data: [] } : { error: 'x' }))
-  const { w, p } = await dung({ cfg: { baseUrl: { groq: A.url } }, dichThem: [A.url] })
+  const { w, p } = await dung({ baseThu: { groq: A.url }, dichThem: [A.url] })
   const tot = 'gsk_' + keyGia()
   await danVaLuu(p, tot, 'Groq')
   tra = 401
@@ -412,10 +412,10 @@ test('NHẸ 7: bước 2 có nút «Mở trang lấy key» cho nhà đang chọn
 test('Duet 2: nhãn tự đặt không trùng sau khi xóa key giữa chừng (số lớn nhất + 1)', async () => {
   const { w } = await dung()
   const rq = (t: string, i?: unknown) => (w.request as any)(t, i, { panel: 'key-api' })
-  for (let i = 0; i < 2; i++) assert.deepEqual(boId(await rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: '', khoa: 'gsk_' + keyGia() })), { ok: true })
+  for (let i = 0; i < 2; i++) assert.deepEqual(boId(await rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: '', khoa: 'gsk_' + keyGia() })), { ok: true })
   const ds1 = (await rq('key.ds')).keys
   await rq('key.xoa', { id: ds1.find((k: any) => k.nhan === 'groq 1').id })
-  assert.deepEqual(boId(await rq('key.them', { nha: 'groq', noiNhan: 'api.groq.com', nhan: '', khoa: 'gsk_' + keyGia() })), { ok: true })
+  assert.deepEqual(boId(await rq('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', nhan: '', khoa: 'gsk_' + keyGia() })), { ok: true })
   const nhan = (await rq('key.ds')).keys.map((k: any) => k.nhan).sort()
   assert.deepEqual(nhan, ['groq 2', 'groq 3'])
 })
@@ -459,7 +459,7 @@ test('«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; ki�
   let t = Date.parse('2026-12-19T08:00:00Z')
   // Bảng và worker dùng CHUNG đồng hồ giả: kết quả không lệ thuộc ngày chạy (kiểm mù PR #16).
   panelModule.dongHoBang.now = () => t
-  const { p } = await dung({ cfg: { baseUrl: { openrouter: A.url } }, dichThem: [A.url], now: () => t })
+  const { p } = await dung({ baseThu: { openrouter: A.url }, dichThem: [A.url], now: () => t })
   await danVaLuu(p, keyGia(), 'OpenRouter')
   const tt = () => p.findAll({ type: 'Badge' })[0].text
   assert.equal(tt(), 'Dùng được')
@@ -481,7 +481,7 @@ test('worker với đồng hồ giả lùi 2 giờ sau «Thử key» bị 401: k
   let t = Date.parse('2026-12-19T08:00:00Z')
   // Bảng và worker dùng CHUNG đồng hồ giả: kết quả không lệ thuộc ngày chạy (kiểm mù PR #16).
   panelModule.dongHoBang.now = () => t
-  const { p } = await dung({ cfg: { baseUrl: { openrouter: A.url } }, dichThem: [A.url], now: () => t })
+  const { p } = await dung({ baseThu: { openrouter: A.url }, dichThem: [A.url], now: () => t })
   await danVaLuu(p, keyGia(), 'OpenRouter')
   tra = 401
   await p.press({ type: 'Button', text: 'Thử key' })
@@ -509,7 +509,7 @@ test('bước 2: worker mới cài, mở «Nâng cao» → mọi chuỗi gợi �
 async function haiMay(traGoogle: () => number = () => 200) {
   const G = await mayGia((_q, r) => traJson(r, traGoogle(), { data: [] }))
   const Q = await mayGia((_q, r) => traJson(r, 200, { data: [] }))
-  return { G, Q, tc: { cfg: { baseUrl: { google: G.url, groq: Q.url } }, dichThem: [G.url, Q.url] } }
+  return { G, Q, tc: { baseThu: { google: G.url, groq: Q.url }, dichThem: [G.url, Q.url] } }
 }
 
 test('NẶNG fail-closed: chọn Groq, dán key Google dạng mới «AQ.» → hỏi lại, Groq nhận 0; «Lưu vào Google…» thì chỉ Google nhận', async () => {
@@ -549,9 +549,13 @@ test('NẶNG fail-closed: gọi thẳng worker sai nhà bị từ chối (không
   const rq = (i: unknown) => (w.request as any)('key.them', i, { panel: 'key-api' })
   assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: 'AQ.' + 'Z'.repeat(50) }), { ok: false, ma: 'key_khac_nha' })
   assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: keyGia() }), { ok: false, ma: 'can_xac_nhan_noi_nhan' })
-  assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: keyGia(), noiNhan: 'api.google.com' }), { ok: false, ma: 'can_xac_nhan_noi_nhan' })
-  assert.deepEqual(boId(await rq({ nha: 'groq', nhan: '', khoa: keyGia(), noiNhan: 'api.groq.com' })), { ok: true })
-  assert.deepEqual(boId(await rq({ nha: 'groq', nhan: '', khoa: 'gsk_' + keyGia() })), { ok: true })
+  assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: keyGia(), noiNhan: 'https://api.google.com' }), { ok: false, ma: 'noi_nhan_lech' })
+  // Chỉ tên máy (không phải origin) cũng là lệch.
+  assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: keyGia(), noiNhan: 'api.groq.com' }), { ok: false, ma: 'noi_nhan_lech' })
+  assert.deepEqual(boId(await rq({ nha: 'groq', nhan: '', khoa: keyGia(), noiNhan: 'https://api.groq.com' })), { ok: true })
+  // Không nhánh miễn (BB-4): tiền tố khớp dương mà thiếu nơi nhận vẫn bị từ chối.
+  assert.deepEqual(await rq({ nha: 'groq', nhan: '', khoa: 'gsk_' + keyGia() }), { ok: false, ma: 'can_xac_nhan_noi_nhan' })
+  assert.deepEqual(boId(await rq({ nha: 'groq', nhan: '', khoa: 'gsk_' + keyGia(), noiNhan: 'https://api.groq.com' })), { ok: true })
 })
 
 test('VỪA: dán key ở bước 3, quay lại bước 2 rồi tiến tới → ô key trống, nút tắt, key không còn trong cây bảng', async () => {

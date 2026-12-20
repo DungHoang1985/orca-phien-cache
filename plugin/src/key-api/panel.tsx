@@ -61,8 +61,13 @@ const nhaKhacRong = atom(false)
 const tuyChonMo = atom(false)
 /** Đang chạy «Kiểm và lưu» (nút tắt để khỏi bấm hai lần). */
 const dangLuu = atom(false)
-/** Tên máy nhận key anh đã xác nhận cho key không khớp tiền tố của nhà (fail-closed). Không lưu lại. */
+/** Nơi nhận (origin) anh đã xác nhận ở ô «Tôi chắc…» cho key không khớp tiền tố của nhà (fail-closed). Không lưu lại. */
 const noiNhanXacNhan = atom('')
+/** Nơi nhận của BẢN NHÁP: nhà, origin và URL (nhà tự nhập) đang hiện lúc anh dán key (docs/PHUONG-AN-NOI-NHAN-KEY.md §5).
+ *  «Kiểm và lưu» gửi đúng nơi nhận này; nhà đổi/mất/đổi địa chỉ thì bản nháp bị xóa. Không lưu qua lần khởi động. */
+export const banNhap = atom<{ nha: string; goc: string; url: string | null } | null>(null)
+/** Lần tải `chuoi.ds` gần nhất lỗi: dữ liệu nhà có thể cũ, coi như bản nháp lệch (nút «Kiểm và lưu» tắt). */
+const chuoiLoi = atom(false)
 export const nhanNhap = atom('')
 export const khoaNhap = atom('')
 export const duAnNhap = atom('')
@@ -138,7 +143,14 @@ export const MA_CHU: Record<string, string> = {
   key_trung: 'Key này đã có trong danh sách key phía trên: không cần thêm lại.',
   key_khac_nha: 'Key này trông như key của nhà khác (theo phần đầu của key).',
   tien_to_lech: 'Key này mang phần đầu key của một nhà khác (lưu trước khi plugin nhận ra dạng key này): key không được gửi đi. Xóa key rồi thêm lại dưới đúng nhà.',
-  can_xac_nhan_noi_nhan: 'Phần đầu key không giống key quen của nhà này: chưa gửi đi đâu. Đánh dấu ô «Tôi chắc…» để xác nhận tên máy nhận key rồi bấm lại.',
+  can_xac_nhan_noi_nhan: 'Chưa gửi key đi đâu: bảng chưa xác nhận được nơi nhận key. Dán lại key ở bước 3 (đánh dấu ô «Tôi chắc…» nếu bảng hỏi) rồi bấm lại.',
+  noi_nhan_lech: 'Chưa gửi key đi đâu: địa chỉ nhận key của nhà này vừa đổi so với địa chỉ bảng đã hiện cho bạn. Bảng đã tải lại: đọc địa chỉ mới rồi làm lại.',
+  chua_xac_nhan_noi_nhan: 'Key lưu từ bản cũ, chưa xác nhận nơi nhận: key KHÔNG được gửi đi. Bấm nút «Xác nhận…» trong khung vàng đầu thẻ «Key».',
+  noi_nhan_doi: 'Địa chỉ nhận key của nhà này đã đổi so với địa chỉ bạn xác nhận cho key: key KHÔNG được gửi tới địa chỉ mới. Xóa key rồi lưu lại nếu bạn tin địa chỉ mới.',
+  nha_khong_co: 'Nhà của key này không còn trong danh sách: key không được gửi đi. Xóa key nếu không dùng nữa.',
+  thieu_tai_khoan: 'Thiếu hoặc sai Account ID của key này: key không được gửi đi. Xóa key rồi lưu lại kèm Account ID đúng.',
+  xac_nhan_bo_qua: 'Đã xác nhận một phần: vài key không xác nhận được (thông tin nơi nhận hỏng, key mang phần đầu của nhà khác, hay địa chỉ đã đổi). Các key đó vẫn bị khóa: xóa rồi lưu lại.',
+  cho_kich_hoat: 'Key mới tạo có thể cần khoảng một phút để kích hoạt: đang chờ rồi kiểm lại.',
   key_sk_tron: 'Key bắt đầu bằng «sk-» là dạng key của OpenAI, DeepSeek hay Alibaba, không phải của nhà đang chọn (Alibaba nhận dạng key này; key OpenAI, DeepSeek thì plugin chưa hỗ trợ).',
   key_dang_bien: 'Bạn đã dán cả tên biến (dạng TÊN_BIẾN=…). Chỉ dán phần key phía sau dấu =.',
   key_dang_bearer: 'Bạn đã dán cả chữ «Bearer». Chỉ dán phần key phía sau.',
@@ -246,6 +258,8 @@ async function tai(): Promise<void> {
   if (c.status === 'fulfilled') set(congAtom, c.value)
   if (k.status === 'fulfilled') set(keysAtom, k.value)
   if (ch.status === 'fulfilled') set(chuoiAtom, ch.value)
+  set(chuoiLoi, ch.status !== 'fulfilled')
+  kiemBanNhap()
   if (km.status === 'fulfilled') set(kmAtom, { bat: km.value.bat, tin: km.value.tin })
   const loi = [c, k, ch, km].find((x) => x.status === 'rejected') as PromiseRejectedResult | undefined
   if (loi) {
@@ -306,9 +320,8 @@ export function viecTiep(ma: string | undefined): string {
   if (ma === 'key_khac_nha' || ma === 'key_sk_tron') return 'Ô «Key» đã được xóa. Bấm «Quay lại bước 2» rồi «Chọn nhà khác» để chọn đúng nhà của key, rồi dán lại.'
   return DA_XOA_O
 }
-/** Nhà mà key MỚI tạo có thể trả 401 trong khoảng một phút đầu (Google: key cần ~1 phút để kích hoạt): 401 lần đầu thì chờ
- *  rồi kiểm lại, chỉ bỏ key khi vẫn 401 (kiểm mù Codex PR #17, VỪA). `cho` thay được trong phép thử. */
-export const KICH_HOAT_CHAM: ReadonlySet<string> = new Set(['google'])
+/** Thời gian chờ key Google mới kích hoạt (worker báo `choKichHoat` sau 401 lần đầu). `cho` thay được trong phép thử. */
+export { KICH_HOAT_CHAM } from './nha-cung-cap'
 export const choKichHoat = { ms: 60_000, cho: (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms)) }
 /** Lượt nhập: tăng mỗi khi anh rời bước nhập hay sửa ô key; kết quả của lượt cũ không được ghi lên biểu mẫu mới. */
 let luotNhap = 0
@@ -317,7 +330,34 @@ export function roiBuocNhap(): void {
   luotNhap++
   set(khoaNhap, '')
   set(noiNhanXacNhan, '')
+  set(banNhap, null)
   set(ketQuaLuu, null)
+}
+/** Nơi nhận của một nhà trên bảng (để so với bản nháp). */
+const noiCua = (n: NhaBang) => ({ nha: n.id, goc: n.goc ?? '', url: n.tuNhap ? n.baseUrl : null })
+/** Bản nháp còn khớp nhà đang hiện không (cùng nhà, cùng origin, cùng URL với nhà tự nhập; dữ liệu nhà tải được). */
+export function banNhapKhop(n: NhaBang | null): boolean {
+  const b = read(banNhap)
+  if (!b || !n || read(chuoiLoi) || !n.goc) return false
+  const c = noiCua(n)
+  return b.nha === c.nha && b.goc === c.goc && b.url === c.url
+}
+/** Sau mỗi lần tải: nhà của bản nháp không còn, không chọn được, hay đổi địa chỉ → xóa bản nháp và đặt lại bước THẬT
+ *  (không chỉ đổi giá trị hiển thị; xác nhận hẹp Codex PR #17, NẶNG). Nhà đang chọn không còn thì về bước 1. */
+export function kiemBanNhap(): void {
+  const ds = read(chuoiAtom)?.nha
+  if (!ds) return
+  const n = nhaChonDuoc(ds).find((x) => x.id === read(nhaNhap)) ?? null
+  if (!n && read(themBuoc) !== 1) {
+    roiBuocNhap()
+    set(themBuoc, 1)
+  }
+  const b = read(banNhap)
+  if (b && !(b.nha === read(nhaNhap) && banNhapKhop(n))) {
+    roiBuocNhap()
+    if (read(themBuoc) === 3) set(themBuoc, n ? 2 : 1)
+    set(thongBao, { tone: 'warning', chu: `Địa chỉ nhận key của nhà bạn đang chọn vừa đổi (hoặc nhà không còn): bảng đã xóa key nháp, chưa gửi đi đâu. Xem lại địa chỉ rồi dán lại key.` })
+  }
 }
 
 /** «Kiểm và lưu»: `key.them` rồi `key.thu` trên key vừa lưu. Key chỉ đi qua `key.them` (worker cất vào kho bí mật);
@@ -330,16 +370,18 @@ async function kiemVaLuu(): Promise<void> {
   set(ketQuaLuu, { tone: 'neutral', chu: 'Đang lưu và kiểm…' })
   // Bỏ khoảng trắng / xuống dòng thừa ở hai đầu (dán từ trang web hay kèm theo).
   const khoa = read(khoaNhap).trim()
-  const noiNhan = read(noiNhanXacNhan) || undefined
+  // Nơi nhận gửi kèm: ĐÚNG nơi nhận của bản nháp (nhà, origin, URL lúc dán). Worker so với cấu hình trong khóa ghi.
+  const nhap = read(banNhap)
   // Xóa ô nhập NGAY, cả khi thêm thất bại.
   set(khoaNhap, '')
   set(noiNhanXacNhan, '')
+  set(banNhap, null)
   try {
     const nha = read(chuoiAtom)?.nha.find((n) => n.id === read(nhaNhap))
-    const kq = await yeuCau('key.them', { nha: read(nhaNhap), nhan: read(nhanNhap), khoa, duAn: read(duAnNhap) || undefined, taiKhoan: nha?.canTaiKhoan ? read(taiKhoanNhap).trim() : undefined, noiNhan }).catch(
+    const kq = await yeuCau('key.them', { nha: nhap?.nha ?? read(nhaNhap), nhan: read(nhanNhap), khoa, duAn: read(duAnNhap) || undefined, taiKhoan: nha?.canTaiKhoan ? read(taiKhoanNhap).trim() : undefined, noiNhan: nhap?.goc, urlNhan: nhap?.url ?? undefined }).catch(
       (): KetQua => ({ ok: false, ma: 'loi_noi_bo' })
     )
-    let thu: { ok: boolean; ma?: string; chacSai?: boolean } | null = null
+    let thu: { ok: boolean; ma?: string; chacSai?: boolean; choKichHoat?: boolean } | null = null
     let xoa: { ok: boolean; ma?: string } | null = null
     if (kq.ok) {
       if (cungLuot()) {
@@ -348,17 +390,23 @@ async function kiemVaLuu(): Promise<void> {
       }
       const thuKey = () => (kq.id ? yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : Promise.resolve({ ok: false, ma: 'loi_noi_bo' }))
       thu = await thuKey()
-      if (thu.chacSai && nha && KICH_HOAT_CHAM.has(nha.id)) {
-        if (cungLuot()) set(ketQuaLuu, { tone: 'neutral', chu: `${nha.ten} trả 401: key mới tạo có thể cần khoảng một phút để kích hoạt. Đang chờ rồi kiểm lại…` })
+      // Worker báo đang chờ kích hoạt (key Google mới, 401 lần đầu): chờ rồi kiểm lại; chỉ lần hai quyết.
+      if (thu.choKichHoat) {
+        if (cungLuot()) set(ketQuaLuu, { tone: 'neutral', chu: `${nha?.ten ?? 'Nhà cung cấp'} trả 401: key mới tạo có thể cần khoảng một phút để kích hoạt. Đang chờ rồi kiểm lại…` })
         await choKichHoat.cho(choKichHoat.ms)
         thu = await thuKey()
       }
       if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
     }
     // Chỉ hiện ngay dưới nút; lượt nhập đã đổi (anh quay lại, đổi nhà, dán key khác) thì không đè lên biểu mẫu mới.
+    const cau = cauKiemVaLuu(kq, thu, xoa, nha?.ten ?? 'Nhà cung cấp')
     if (cungLuot()) {
       set(thongBao, null)
-      set(ketQuaLuu, cauKiemVaLuu(kq, thu, xoa, nha?.ten ?? 'Nhà cung cấp'))
+      set(ketQuaLuu, cau)
+    } else {
+      // Anh đã sửa ô / rời bước trong lúc chờ: kết quả của key TRƯỚC vẫn phải tới tay (đã lưu? đã tự bỏ sau 401?), nhưng ở
+      // thông báo đầu bảng, không đè lên biểu mẫu mới (phản biện phương án, NHẸ).
+      set(thongBao, { tone: cau.tone, chu: `Key bạn bấm «Kiểm và lưu» trước đó: ${cau.chu}` })
     }
   } finally {
     set(dangLuu, false)
@@ -426,6 +474,8 @@ export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; th
   // Key bị khóa gửi vì nơi nhận lệch ghim trong kho bí mật (kiểm mù PR #8, NẶNG).
   if (d.khoaGui)
     return { nhom: 'do', tone: 'danger', chu: 'Cần bạn xử lý', them: d.khoaGui === 'nha_chua_xac_nhan' ? 'Nhà chưa xác nhận địa chỉ nhận key (thẻ «Nâng cao», mục «Nhà khác (tự nhập)»).' : chu(d.khoaGui) }
+  // Key Google mới vừa trả 401 lần đầu: đang chờ kích hoạt, chưa kết luận hỏng (xác nhận hẹp Codex PR #17, VỪA).
+  if (d.choKichHoat && d.bat) return { nhom: 'vang', tone: 'warning', chu: 'Chờ kích hoạt', them: 'Key mới tạo có thể cần khoảng một phút để kích hoạt: plugin đang chờ rồi kiểm lại, bạn không cần xóa key.' }
   if (!d.bat) return { nhom: 'xam', tone: 'neutral', chu: 'Tạm tắt', them: 'Bạn đã tạm tắt key này. Bấm «Bật lại» để dùng.' }
   if (d.nghiDen && d.nghiVi === 'nha_402')
     return { nhom: 'do', tone: 'danger', chu: 'Cần nạp tiền', them: `Nhà cung cấp báo cần thanh toán. Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Chờ không tự khỏi: hãy nạp tiền ở trang của họ hoặc dùng key khác.`, chiTiet: LAU_HON }
@@ -450,11 +500,15 @@ export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; th
   // Vừa hết giờ nghỉ vì bị từ chối / đòi thanh toán: xét TRƯỚC «gần hết lượt» và «model bị cấm» để khung key và câu tổng
   // nói cùng một điều (kiểm mù PR #12, NHẸ).
   if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { nhom: 'vang', tone: 'warning', chu: 'Chờ thử lại', them: 'Đã hết thời gian nghỉ: lượt gọi kế tiếp sẽ thử lại key này.' }
+  // Chưa từng được nhà xác thực (nhà không có điểm kiểm, kiểm lỗi mạng/429/503): không nói «Dùng được» (kiểm mù Codex PR #17).
+  // Xét TRƯỚC «gần hết lượt» và «model bị cấm»: key chưa xác thực mà bị cấm một model vẫn là «Chưa kiểm» (xác nhận hẹp, VỪA).
+  if (d.daKiem === false) {
+    const them = d.nghiModel ? ` ${d.nghiModel.so} model bị cấm với key này, thử lại lúc ${gioDungLai(d.nghiModel.den)}.` : d.cham90 ? ' Đã dùng từ 90% hạn mức của nhà cung cấp.' : ''
+    return { nhom: 'vang', tone: 'warning', chu: 'Chưa kiểm', them: `Chưa kiểm được key này: lần dùng đầu (OpenCode) sẽ cho biết key tốt hay không.${them}` }
+  }
   if (d.cham90) return { nhom: 'vang', tone: 'warning', chu: 'Gần hết lượt', them: 'Đã dùng từ 90% hạn mức của nhà cung cấp: sắp phải nghỉ, plugin sẽ tự đổi key.' }
   if (d.nghiModel)
     return { nhom: 'vang', tone: 'warning', chu: 'Dùng được', them: `${d.nghiModel.so} model bị cấm với key này, thử lại lúc ${gioDungLai(d.nghiModel.den)}; model khác vẫn chạy.` }
-  // Chưa từng được nhà xác thực (nhà không có điểm kiểm, kiểm lỗi mạng/429/503): không nói «Dùng được» (kiểm mù Codex PR #17).
-  if (d.daKiem === false) return { nhom: 'vang', tone: 'warning', chu: 'Chưa kiểm', them: 'Chưa kiểm được key này: lần dùng đầu (OpenCode) sẽ cho biết key tốt hay không.' }
   return { nhom: 'xanh', tone: 'success', chu: 'Dùng được', them: `Hôm nay đã dùng ${d.luot} lượt.` }
 }
 
@@ -463,8 +517,9 @@ const dangThuLai = (d: DongKey) =>
   d.bat && !d.choXoa && !d.matKhoa && !d.khoaGui && !d.nghiDen && (d.maLoi === 'key_hong' || d.maLoi === 'nha_402')
 /** Key còn gọi được ngay (xanh, hay vàng mà không nghỉ cả key và không phải đang thử lại sau khi bị từ chối). */
 const dungNgay = (d: DongKey, m = mauKey(d)) => d.daKiem !== false && (m.nhom === 'xanh' || (m.nhom === 'vang' && !d.nghiDen && !dangThuLai(d)))
-/** Key chưa từng được nhà xác thực mà không vướng gì khác: chỉ «chưa kiểm», chưa tính là dùng được. */
-const chuaKiem = (d: DongKey, m = mauKey(d)) => d.daKiem === false && m.chu === 'Chưa kiểm'
+/** Key chưa từng được nhà xác thực mà không vướng gì khác (bật, không khóa, không nghỉ cả key): chỉ «chưa kiểm», chưa tính
+ *  là dùng được. Tính từ DỮ LIỆU, không so chữ huy hiệu (xác nhận hẹp Codex PR #17, VỪA). */
+const chuaKiem = (d: DongKey) => d.daKiem === false && d.bat && !d.choXoa && !d.matKhoa && !d.khoaGui && !d.nghiDen
 
 /** Câu tổng đầu thẻ Key (DE-XUAT.md §3). Xét theo thứ tự Đỏ → Vàng → Xanh để mọi ca trộn rơi vào đúng một màu.
  *  Chưa biết anh đã cài vào dự án nào (bước 6 mới có), nên câu xanh không nói «sẵn sàng», chỉ nói đường gọi được. */
@@ -489,7 +544,7 @@ export function cauTong(
   // Câu tổng hiện ở MỌI thẻ (bước 2): lỗi cổng phải nói ở đây cả khi mọi key đang nghỉ, không chỉ hứa «bạn không cần
   // làm gì» (phản biện bước 2: dòng «Cổng chưa chạy» ở thẻ Key cũ đã bỏ).
   const congHong = c && !c.dangNghe ? ` Đường cho OpenCode chưa chạy: ${c.loi ? chu(c.loi) : 'mở thẻ «Nâng cao», mục «Đường nội bộ cho OpenCode» để xem lý do.'}` : ''
-  const soChuaKiem = m.filter((x) => chuaKiem(x.d, x.m)).length
+  const soChuaKiem = m.filter((x) => chuaKiem(x.d)).length
   const chuaKiemCau = soChuaKiem ? ` ${soChuaKiem} key chưa kiểm được: lần dùng đầu sẽ cho biết.` : ''
   if (dung === 0 && tuHoi.length === 0 && soChuaKiem > 0)
     return { tone: 'warning', cau: `Bạn có ${n} key, chưa key nào được nhà cung cấp xác nhận dùng được.`, phu: `${chuaKiemCau.trim()}${xuLy}${thieuToken}${congHong}` }
@@ -499,7 +554,8 @@ export function cauTong(
     return {
       tone: 'danger',
       cau: `Bạn có ${n} key nhưng chưa key nào dùng được.`,
-      phu: canXuLy ? 'Xem các key có nhãn đỏ ở thẻ «Key»: mỗi key nói cách xử lý.' : 'Các key đang tạm tắt: bấm «Bật lại» ở khung của key (thẻ «Key»).'
+      // Chỉ khuyên «Bật lại» khi thật có key đang tắt (xác nhận hẹp Codex PR #17, VỪA).
+      phu: canXuLy ? 'Xem các key có nhãn đỏ ở thẻ «Key»: mỗi key nói cách xử lý.' : ds.some((d) => !d.bat) ? 'Các key đang tạm tắt: bấm «Bật lại» ở khung của key (thẻ «Key»).' : 'Xem nhãn của từng key ở thẻ «Key».'
     }
   if (dung === 0) {
     const som = Math.min(...tuHoi.map((x) => x.d.nghiDen as number))
@@ -769,6 +825,41 @@ function DongNha({ n }: { n: NhaBang }) {
   )
 }
 
+/** Key từ bản cũ, ghim chưa có nơi nhận: mỗi nhà một nút xác nhận (docs/PHUONG-AN-NOI-NHAN-KEY.md §4). Bảng gửi lại đúng
+ *  origin (và URL với nhà tự nhập) nó đang hiện; worker so với cấu hình trong khóa ghi. */
+export function XacNhanKeyCu({ keys, dsNha }: { keys: DongKey[]; dsNha: NhaBang[] }) {
+  const cho = keys.filter((d) => !d.choXoa && d.khoaGui === 'chua_xac_nhan_noi_nhan')
+  if (!cho.length) return null
+  const theoNha = [...new Set(cho.map((d) => d.nha))].map((id) => ({ n: dsNha.find((x) => x.id === id) ?? null, so: cho.filter((d) => d.nha === id).length, id }))
+  return (
+    <Callout tone="warning" title={`${cho.length} key lưu từ bản cũ chưa xác nhận nơi nhận`}>
+      <Stack gap="xs">
+        <Text size="sm">Bản này chỉ gửi mỗi key tới đúng địa chỉ bạn đã xác nhận cho key đó. Các key dưới đây chưa có xác nhận nên tạm KHÔNG được gửi đi. Chỉ xác nhận khi bạn chắc key là của nhà đó.</Text>
+        {theoNha.map(({ n, so, id }) =>
+          n?.goc ? (
+            <Row key={id} gap="xs">
+              <Button
+                size="sm"
+                tone="accent"
+                onPress={() =>
+                  void lenh(
+                    yeuCau('key.xacNhanNoiNhan', { nha: n.id, noiNhan: n.goc!, urlNhan: n.tuNhap ? (n.baseUrl ?? undefined) : undefined }),
+                    `Đã xác nhận: key ${n.ten} chỉ gửi tới ${n.host}.`
+                  )
+                }
+              >
+                {`Xác nhận: gửi ${so} key ${n.ten} tới ${n.host}`}
+              </Button>
+            </Row>
+          ) : (
+            <Text key={id} size="sm" muted>{`${so} key của nhà «${id}» (nhà không còn hoặc chưa xác nhận địa chỉ): xóa key rồi lưu lại.`}</Text>
+          )
+        )}
+      </Stack>
+    </Callout>
+  )
+}
+
 /** Trình hướng dẫn thêm key 3 bước (DE-XUAT.md §4.1, bước 3 của §6). */
 function ThemKey({ khoaKho, dsNha }: { khoaKho: string | null; dsNha: NhaBang[] }) {
   // Chỉ nhà chọn được ở bước 1: nhà tự nhập vừa mất xác nhận (đổi địa chỉ) thì quay về bước 1 (phản biện Opus, NHẸ).
@@ -858,10 +949,12 @@ function ThemKey({ khoaKho, dsNha }: { khoaKho: string | null; dsNha: NhaBang[] 
   const dang = read(dangLuu)
   // Cloudflare: thiếu Account ID thì chặn nút ngay (không để bấm rồi mới báo lỗi).
   const thieuTk = n.canTaiKhoan && !MAU_TK.test(read(taiKhoanNhap).trim())
-  // Fail-closed: key không khớp dương tiền tố của chính nhà này thì phải xác nhận tên máy nhận trước khi gửi.
-  const canXacNhan = !!o.trim() && !lech && !n.tuNhap && !khopTienTo(o.trim(), n.id)
-  const chuaXacNhan = canXacNhan && read(noiNhanXacNhan) !== n.host
-  const tat = !!khoaKho || !o.trim() || !!lech || dang || thieuTk || chuaXacNhan
+  // Fail-closed: key không khớp dương tiền tố của chính nhà này (kể cả nhà tự nhập) thì phải xác nhận nơi nhận trước khi gửi.
+  const canXacNhan = !!o.trim() && !lech && !khopTienTo(o.trim(), n.id)
+  const chuaXacNhan = canXacNhan && (!n.goc || read(noiNhanXacNhan) !== n.goc)
+  // Bản nháp phải gắn đúng nơi nhận đang hiện (dữ liệu nhà tải được); lệch thì không gửi.
+  const nhapLech = !!o.trim() && !banNhapKhop(n)
+  const tat = !!khoaKho || !o.trim() || !!lech || dang || thieuTk || chuaXacNhan || nhapLech
   return (
     <Card title={`Bước 3/3: dán key ${n.ten}`}>
       <Stack gap="xs">
@@ -878,11 +971,15 @@ function ThemKey({ khoaKho, dsNha }: { khoaKho: string | null; dsNha: NhaBang[] 
           value={o}
           maxLength={512}
           onChange={(v) => {
-            // Sửa ô là lượt nhập mới: bỏ xác nhận tên máy và kết quả cũ (kết quả cũ không nói về key mới).
+            // Sửa ô là lượt nhập mới: bỏ xác nhận nơi nhận và kết quả cũ (kết quả cũ không nói về key mới), KỂ CẢ khi lượt
+            // trước đang chạy (dòng «đang xử lý» riêng theo `dangLuu`; kết quả lượt trước báo ở đầu bảng).
             luotNhap++
             set(khoaNhap, v)
             set(noiNhanXacNhan, '')
-            if (!read(dangLuu)) set(ketQuaLuu, null)
+            set(ketQuaLuu, null)
+            // Bản nháp gắn với nơi nhận đang hiện LÚC DÁN (docs/PHUONG-AN-NOI-NHAN-KEY.md §5); ô trống thì bỏ.
+            if (!v) set(banNhap, null)
+            else if (!read(banNhap) && !read(chuoiLoi) && n.goc) set(banNhap, noiCua(n))
           }}
         />
         {n.canTaiKhoan ? (
@@ -899,13 +996,16 @@ function ThemKey({ khoaKho, dsNha }: { khoaKho: string | null; dsNha: NhaBang[] 
                   disabled={!!khoaKho || dang}
                   onPress={() => {
                     set(nhaNhap, lech.id)
+                    // Bản nháp gắn lại với nơi nhận của nhà đích (tiền tố khớp dương của nhà đó; câu trên đã nêu tên nhà).
+                    set(banNhap, lech.goc && !read(chuoiLoi) ? noiCua(lech) : null)
+                    set(noiNhanXacNhan, '')
                     // Nhà đích cần Account ID: chỉ đổi nhà, để anh điền ô đó rồi tự bấm «Kiểm và lưu».
-                    if (!lech.canTaiKhoan) void kiemVaLuu()
+                    if (!lech.canTaiKhoan && read(banNhap)) void kiemVaLuu()
                   }}
                 >
                   {`Lưu vào ${lech.ten}`}
                 </Button>
-                <Button size="sm" variant="ghost" onPress={() => set(khoaNhap, '')}>
+                <Button size="sm" variant="ghost" onPress={roiBuocNhap}>
                   Xóa ô key
                 </Button>
               </Row>
@@ -918,7 +1018,7 @@ function ThemKey({ khoaKho, dsNha }: { khoaKho: string | null; dsNha: NhaBang[] 
               <Text size="sm">
                 {`Phần đầu key không giống key quen của ${n.ten}${TIEN_TO_NHA[n.id] ? ` (thường bắt đầu bằng ${TIEN_TO_NHA[n.id].join(' hoặc ')})` : ''}. Chỉ gửi khi bạn chắc đây là key của ${n.ten}: key sẽ được gửi tới ${n.host}.`}
               </Text>
-              <Checkbox label={`Tôi chắc: gửi key tới ${n.host}`} checked={read(noiNhanXacNhan) === n.host} onChange={(v) => set(noiNhanXacNhan, v ? n.host : '')} />
+              <Checkbox label={`Tôi chắc: gửi key tới ${n.host}`} checked={!!n.goc && read(noiNhanXacNhan) === n.goc} onChange={(v) => set(noiNhanXacNhan, v && n.goc ? n.goc : '')} />
             </Stack>
           </Callout>
         ) : null}
@@ -946,6 +1046,7 @@ function ThemKey({ khoaKho, dsNha }: { khoaKho: string | null; dsNha: NhaBang[] 
           </Button>
         </Row>
         {dang && !kq ? <Text size="sm" muted>Đang lưu và kiểm key trước đó (có thể tới khoảng một phút): chờ xong rồi bấm.</Text> : null}
+        {nhapLech && !dang ? <Text size="sm" tone="warning">Dữ liệu nhà chưa tải được hoặc địa chỉ nhận key vừa đổi: xóa ô key rồi dán lại.</Text> : null}
         {khoaKho ? null : dang ? null : lech ? null : !o.trim() ? <Text size="sm" muted>Nút «Kiểm và lưu» bật khi ô «Key» có chữ: dán key vào ô trên.</Text> : thieuTk ? <Text size="sm" muted>Nút «Kiểm và lưu» bật khi ô «Account ID» đủ 32 ký tự (chữ số và chữ a–f).</Text> : null}
         {kq ? <Callout tone={kq.tone}>{kq.chu}</Callout> : null}
         {kq?.ma ? (
@@ -1188,6 +1289,7 @@ function TabKey() {
     })
   return (
     <Stack gap="sm">
+      <XacNhanKeyCu keys={k.keys} dsNha={ch?.nha ?? []} />
       {dsKey}
       {k.keys.length === 0 ? <EmptyState title="Chưa có key" description="Làm theo 3 bước bên dưới: chọn nhà, lấy key trên trang của họ, dán key." icon="plug" /> : null}
       <ThemKey khoaKho={k.khoa} dsNha={ch?.nha ?? []} />

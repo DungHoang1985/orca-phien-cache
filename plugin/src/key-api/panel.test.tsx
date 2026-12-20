@@ -9,6 +9,7 @@ import { HUONG_DAN_NHA } from './them-key'
 import { hostMau, NHA } from './nha-cung-cap'
 import { xepNha } from './them-key'
 import { coChuCam } from './chu-cam'
+import { chuoiDs as CHUOI_MAU } from './du-lieu-chup'
 
 let panel: TestPanel | undefined
 afterEach(() => {
@@ -47,7 +48,7 @@ function host(them: Record<string, unknown> = {}, store: Record<string, unknown>
         khoa: null,
         keys: [{ id: 'a', nha: 'groq', nhan: 'Groq 1', che: '…wxyz', bat: true, them: NOW, phanTram: 95, so429: 2, luot: 95, maLoi: 'nha_429', nghiDen: NOW + 60_000, cham90: true }]
       },
-      'chuoi.ds': { models: [{ dich: 'openrouter/m:free', bat: true }], chuoi: { 'mac-dinh': { dich: ['openrouter/m:free'], nhomDuPhong: null } }, nha: [{ id: 'openrouter', ten: 'OpenRouter', trungGian: true, linkKey: 'https://openrouter.ai/keys' }] },
+      'chuoi.ds': { models: [{ dich: 'openrouter/m:free', bat: true }], chuoi: { 'mac-dinh': { dich: ['openrouter/m:free'], nhomDuPhong: null } }, nha: [{ id: 'openrouter', ten: 'OpenRouter', trungGian: true, linkKey: 'https://openrouter.ai/keys', goc: 'https://api.openrouter.example' }] },
       'km.ds': { bat: true, tin, loc: locTot },
       ...them
     } as any
@@ -168,8 +169,8 @@ function hostGhi(them: Record<string, unknown> = {}) {
       ],
       chuoi: { 'mac-dinh': { dich: ['openrouter/m:free'], nhomDuPhong: null } },
       nha: [
-        { id: 'openrouter', ten: 'OpenRouter', trungGian: true, linkKey: 'https://openrouter.ai/keys' },
-        { id: 'groq', ten: 'Groq', trungGian: false, linkKey: 'https://console.groq.com/keys' }
+        { id: 'openrouter', ten: 'OpenRouter', trungGian: true, linkKey: 'https://openrouter.ai/keys', goc: 'https://api.openrouter.example' },
+        { id: 'groq', ten: 'Groq', trungGian: false, linkKey: 'https://console.groq.com/keys', goc: 'https://api.groq.example' }
       ]
     },
     'chuoi.dat': ghi('chuoi.dat'),
@@ -196,7 +197,7 @@ test('chọn model thứ hai trong ba, thêm vào chuỗi, bấm thêm lần n�
     'chuoi.ds': () => ({
       models: ['openrouter/m:free', 'groq/a', 'groq/b', 'groq/c'].map((dich) => ({ dich, bat: true })),
       chuoi: { 'mac-dinh': { ...chuoi, dich: [...chuoi.dich] } },
-      nha: [{ id: 'groq', ten: 'Groq', trungGian: false, linkKey: 'https://console.groq.com/keys' }]
+      nha: [{ id: 'groq', ten: 'Groq', trungGian: false, linkKey: 'https://console.groq.com/keys', goc: 'https://api.groq.example' }]
     }),
     'chuoi.dat': (input: { dich: string[] }) => {
       nhan.push(input.dich)
@@ -224,7 +225,7 @@ test('điểm 13: bật dự phòng gửi nhóm nhận gồm mọi nhà trong ch
         { dich: 'groq/llama', bat: true }
       ],
       chuoi: { c: { dich: ['openrouter/m:free', 'groq/llama'], nhomDuPhong: ['openrouter', 'groq'] } },
-      nha: [{ id: 'groq', ten: 'Groq', trungGian: false, linkKey: 'https://console.groq.com/keys' }]
+      nha: [{ id: 'groq', ten: 'Groq', trungGian: false, linkKey: 'https://console.groq.com/keys', goc: 'https://api.groq.example' }]
     }
   })
   panel = await mount(panelModule, { host: h })
@@ -611,7 +612,7 @@ test('nút «Mở trang lấy key» ở key đỏ: mở link chính chủ qua mo
       models: [],
       chuoi: {},
       nha: [
-        { id: 'openrouter', ten: 'OpenRouter', trungGian: true, linkKey: 'https://openrouter.ai/keys' },
+        { id: 'openrouter', ten: 'OpenRouter', trungGian: true, linkKey: 'https://openrouter.ai/keys', goc: 'https://api.openrouter.example' },
         { id: 'tu-nhap-1', ten: 'Nhà tôi', trungGian: false, tuNhap: true, daXacNhan: true, linkKey: 'https://nha-toi.example/keys' }
       ]
     }
@@ -913,7 +914,7 @@ test('đồng hồ bảng: mở link và thẻ Miễn phí theo dongHoBang; mã 
 // ---------- Bước 3 (DE-XUAT.md §4.1, §6): trình hướng dẫn thêm key 3 bước ----------
 
 const NHA_BANG = (id: string, ten: string, them: Record<string, unknown> = {}) =>
-  ({ id, ten, trungGian: false, linkKey: `https://${id}.example/keys`, ghiChu: null, tuNhap: false, daXacNhan: true, host: `api.${id}.example`, baseUrl: null, urlDaXacNhan: null, canTaiKhoan: false, ...them }) as any
+  ({ id, ten, trungGian: false, linkKey: `https://${id}.example/keys`, ghiChu: null, tuNhap: false, daXacNhan: true, host: `api.${id}.example`, goc: `https://api.${id}.example`, baseUrl: null, urlDaXacNhan: null, canTaiKhoan: false, ...them }) as any
 
 test('bước 3: câu «Kiểm và lưu» theo từng kết quả kiểm (lời thường, mã gốc riêng)', () => {
   const c = panelModule.cauKiemVaLuu
@@ -1073,7 +1074,12 @@ test('Codex PR #17: kết quả lưu của lượt cũ không đè biểu mẫu 
   await panel.type({ label: 'Tên gợi nhớ (tùy chọn)' }, 'nhan-moi')
   await panel.press({ type: 'Button', text: 'Kiểm và lưu' })
   await panel.settled()
-  assert.equal(JSON.stringify(panel.tree()).includes('Dùng được. Đã lưu'), false, 'kết quả lượt cũ ghi lên biểu mẫu mới')
+  const cay = JSON.stringify(panel.tree())
+  // Kết quả lượt cũ KHÔNG nằm dưới nút của biểu mẫu mới (không có nút «Thêm key khác»), nhưng vẫn tới tay anh ở thông báo
+  // đầu bảng, ghi rõ là của key bấm trước đó (phản biện phương án nơi nhận, NHẸ).
+  assert.equal(panel.find({ type: 'Button', text: 'Thêm key khác' }), null, 'kết quả lượt cũ ghi lên biểu mẫu mới')
+  assert.equal(cay.split('Dùng được. Đã lưu').length - 1, 1, 'kết quả lượt cũ ghi lên biểu mẫu mới hoặc bị mất')
+  assert.ok(cay.includes('Key bạn bấm «Kiểm và lưu» trước đó: Dùng được. Đã lưu'), 'kết quả lượt cũ bị mất')
   assert.equal(panel.valueOf({ label: 'Tên gợi nhớ (tùy chọn)' }), 'nhan-moi', 'lượt cũ xóa ô của biểu mẫu mới')
 })
 
@@ -1088,4 +1094,48 @@ test('Codex PR #17: key chưa được nhà xác thực → «Chưa kiểm», kh
   assert.equal(dong.ok, null)
   // Đối chứng: đã xác thực thì dùng được.
   assert.equal(panelModule.mauKey({ ...k, daKiem: true }).chu, 'Dùng được')
+})
+
+// ——— Xác nhận hẹp Codex PR #17 tại 7be7e8c ———
+
+const DONG = (them: Record<string, unknown> = {}) =>
+  ({ id: 'a', nha: 'groq', nhan: 'groq 1', che: '…abcd', bat: true, them: NOW, matKhoa: false, phanTram: null, so429: 0, luot: 0, maLoi: null, nghiDen: null, cham90: false, nghiVi: null, nghiModel: null, thuDuoc: true, khoaGui: null, daKiem: false, ...them }) as any
+
+test('VỪA: key bật, CHƯA xác thực, bị cấm một model (hay gần hạn mức) → «Chưa kiểm», câu tổng không khuyên «Bật lại»', () => {
+  const c = { khoa: null, dangNghe: true, diaChi: '127.0.0.1:3101', loi: null, coToken: true } as any
+  for (const them of [{ nghiModel: { so: 1, den: NOW + 60_000 } }, { cham90: true }, { nghiModel: { so: 1, den: NOW + 60_000 }, cham90: true }]) {
+    const k = DONG(them)
+    assert.equal(panelModule.mauKey(k).chu, 'Chưa kiểm', JSON.stringify(them))
+    const t = panelModule.cauTong({ khoa: null, keys: [k] }, c)!
+    assert.equal(`${t.cau} ${t.phu ?? ''}`.includes('Bật lại'), false, 'khuyên «Bật lại» cho key đang bật')
+    assert.equal(t.cau.includes('đang dùng được'), false)
+  }
+  // Đối chứng: key thật sự tắt thì vẫn khuyên bật lại; đã xác thực + cấm model thì «Dùng được».
+  const tat = panelModule.cauTong({ khoa: null, keys: [DONG({ bat: false, daKiem: true })] }, c)!
+  assert.ok(`${tat.cau} ${tat.phu ?? ''}`.includes('Bật lại'))
+  assert.equal(panelModule.mauKey(DONG({ daKiem: true, nghiModel: { so: 1, den: NOW + 60_000 } })).chu, 'Dùng được')
+})
+
+test('NẶNG 2: key từ bản cũ chưa xác nhận nơi nhận → khung vàng đầu thẻ Key, mỗi nhà một nút; bấm gửi đúng origin bảng đang hiện', async () => {
+  let nhan: unknown = null
+  panel = await mount(panelModule, {
+    host: host({
+      'key.ds': { khoa: null, keys: [DONG({ khoaGui: 'chua_xac_nhan_noi_nhan', daKiem: true })] },
+      'chuoi.ds': { models: [], chuoi: {}, nha: [NHA_BANG('groq', 'Groq')] },
+      'key.xacNhanNoiNhan': (i: unknown) => ((nhan = i), { ok: true, so: 1, boQua: 0 })
+    })
+  })
+  await panel.select({ type: 'Tabs' }, 'key')
+  assert.ok(JSON.stringify(panel.tree()).includes('1 key lưu từ bản cũ chưa xác nhận nơi nhận'))
+  await panel.press({ type: 'Button', text: 'Xác nhận: gửi 1 key Groq tới api.groq.example' })
+  assert.deepEqual(nhan, { nha: 'groq', noiNhan: 'https://api.groq.example' })
+})
+
+test('NHẸ: ảnh Cloudflare — câu bước 3 vẽ từ CHÍNH dữ liệu kịch bản chụp nói «chỉ gửi khi dùng» (Cloudflare không có điểm kiểm)', async () => {
+  panel = await mount(panelModule, { host: host({ 'chuoi.ds': CHUOI_MAU }) })
+  await panel.select({ type: 'Tabs' }, 'key')
+  await denBuocDan(panel, 'Cloudflare Workers AI')
+  const s = JSON.stringify(panel.tree())
+  assert.ok(s.includes('Nhà này không có cách kiểm key trước: key chỉ được gửi tới api.cloudflare.com khi dùng'), 'ảnh Cloudflare nói sẽ gửi đi kiểm')
+  assert.equal(s.includes('rồi gửi tới api.cloudflare.com để kiểm'), false)
 })

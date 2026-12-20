@@ -14,7 +14,7 @@ import { BoChe } from './che'
 import { DungLuot, LoiDinhDang } from './dung-lai'
 import { docThan, LoiGoiRa, type GoiRa } from './goi-ra'
 import { cham90, choThuTiep, docHanMuc, parseRetryAfterMs, parseStatedRetryMs, phanTramDung, quyetDinhNghi, retryAfterSeconds, NGHI_LOI_KEY_TRAN_MS, thoiNghiLoiKey, type CuaSo, type MaLoi, type PhamVi } from './loi'
-import { gocGuiKey, nhaCua, tachDich, type GhimKey, type IdNha } from './nha-cung-cap'
+import { nhaCua, phieuGui, tachDich, xetGui, type GhimKey, type IdNha } from './nha-cung-cap'
 
 /** Key trong bộ nhớ worker (khóa đầy đủ chỉ ở đây, không bao giờ trả ra). */
 export type KeyCong = { id: string; nha: IdNha; khoa: string; bat: boolean; duAn?: string; gioiHanNgay?: number; taiKhoan?: string; ghim?: GhimKey | null }
@@ -28,6 +28,8 @@ export interface NguonCong {
   models(): ReadonlySet<string>
   chuoi(): Readonly<Record<string, Chuoi>>
   nganSach(): { key: number; nha: number; tong: number }
+  /** Lượt gọi của key vừa HOÀN TẤT hợp lệ (nhà xác thực key): worker ghi `kiemDat` ngay, không chờ bảng mở. */
+  daXacThuc?(id: string): void
 }
 
 export type CauHinhCong = {
@@ -37,8 +39,6 @@ export type CauHinhCong = {
   dongThoiTong: number
   dongThoiKey: number
   thanToiDa: number
-  /** Ghi đè base_url (chỉ ở phép thử: trỏ sang máy chủ giả). */
-  baseUrl?: Partial<Record<IdNha, string>>
 }
 
 export const CAU_HINH_MAC_DINH: Omit<CauHinhCong, 'cong'> = {
@@ -71,6 +71,9 @@ const MA_HTTP: Record<string, number> = {
   khong_ro_ket_qua: 502,
   chuyen_huong: 502,
   ip_noi_bo: 502,
+  chua_xac_nhan_noi_nhan: 403,
+  noi_nhan_doi: 403,
+  noi_nhan_lech: 403,
   nha_tra_sai_dinh_dang: 502,
   khach_ngat: 499,
   loi_noi_bo: 500,
@@ -406,6 +409,15 @@ export class Cong {
     this.tk(id).daDuoc = true
   }
 
+  /** Lượt gọi HOÀN TẤT hợp lệ (đã trả khách trọn câu trả lời / luồng có kết thúc): lúc này mới quên chuỗi lỗi, ghi
+   *  «đã được» và báo worker ghi `kiemDat` (xác nhận hẹp Codex PR #17, VỪA: từng đặt ngay khi nhận tiêu đề 2xx). */
+  private xongHopLe(u: UngVien): void {
+    this.quenLoi(u.key.id, u.model)
+    try {
+      this.nguon.daXacThuc?.(u.key.id)
+    } catch {}
+  }
+
   /** Kết quả «Thử key» trên bảng: bị từ chối thì key nghỉ như khi gọi thật; kiểm đạt thì xóa trọn chuỗi «key bị từ
    *  chối», còn hạn hay đã hết (giữ 402: điểm kiểm key không chứng minh được đã thanh toán; giữ 429 và cặp key/model). */
   ghiThuKey(key: KeyCong, ma: LyDoKey | null): void {
@@ -623,14 +635,9 @@ export class Cong {
     })
   }
 
-  /** Gốc URL gửi key này (null: không được gửi). Phép thử ghi đè bằng `cfg.baseUrl` nhưng vẫn qua cổng gocGuiKey. */
-  private gocCua(key: KeyCong): string | null {
-    const goc = gocGuiKey(key)
-    return goc === null ? null : (this.cfg.baseUrl?.[key.nha] ?? goc)
-  }
 
   /** Danh sách ứng viên đã bỏ trùng, theo luật chọn đích §6.3. Null: đích không rõ. */
-  ungVien(modelKhach: unknown): { ds: UngVien[]; nhaDau: IdNha } | null {
+  ungVien(modelKhach: unknown): { ds: UngVien[]; nhaDau: IdNha; chuaXacNhan?: boolean } | null {
     const models = this.nguon.models()
     let dich: string[]
     let nhaChoPhep: Set<IdNha>
@@ -651,20 +658,26 @@ export class Cong {
     const nhaDau = tachDich(dich[0])!.nha
     const ds: UngVien[] = []
     const da = new Set<string>()
+    let chuaXacNhan = false
     for (const x of dich) {
       const d = tachDich(x)
       if (!d || !models.has(x) || !nhaChoPhep.has(d.nha)) continue
       for (const key of this.nguon.keys()) {
         if (key.nha !== d.nha || !key.bat) continue
-        // Nhà không còn, nhà tự nhập chưa được anh xác nhận tên miền, hay thiếu mã tài khoản: không gửi key này.
-        if (!this.gocCua(key)) continue
+        // Cổng nơi nhận (xetGui, cùng luật với phieuGui): ghim chưa xác nhận nơi nhận, nơi nhận đổi, nhà không còn, nhà tự
+        // nhập chưa xác nhận, thiếu mã tài khoản → không gửi key này. Chưa xác nhận: nhớ để trả mã riêng cho khách.
+        const xg = xetGui(key)
+        if (!xg.ok) {
+          if (xg.lyDo === 'chua_xac_nhan_noi_nhan') chuaXacNhan = true
+          continue
+        }
         const k = `${key.id}|${d.model}`
         if (da.has(k)) continue
         da.add(k)
         ds.push({ key, model: d.model, dich: x })
       }
     }
-    return { ds, nhaDau }
+    return chuaXacNhan ? { ds, nhaDau, chuaXacNhan } : { ds, nhaDau }
   }
 
   async chat(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -702,6 +715,11 @@ export class Cong {
       if (!uv) {
         this.ghi('model_khong_ro')
         return this.traLoi(res, 'model_khong_ro')
+      }
+      // Key có, nhưng chưa key nào được anh xác nhận nơi nhận (key từ bản cũ): nói đúng thế, không báo «key hỏng».
+      if (!uv.ds.length && uv.chuaXacNhan) {
+        this.ghi('chua_xac_nhan_noi_nhan')
+        return this.traLoi(res, 'chua_xac_nhan_noi_nhan', uv.nhaDau)
       }
       const stream = yc.stream === true
       await this.chayLuot(yc, uv.ds, uv.nhaDau, stream, String(yc.model), ctl, () => lyDoNgat, res, hetGio)
@@ -809,8 +827,9 @@ export class Cong {
     hetGio: ReturnType<typeof setTimeout>
   ): Promise<'xong' | { ma: MaLoi; status: number; retryAfterMs?: number; thuTiep: boolean; hienThi?: 'model_cam' }> {
     const nha = nhaCua(u.key.nha)
-    const base = this.gocCua(u.key)
-    if (!nha || !base) throw new LoiLuot('loi_noi_bo', u.key.nha)
+    // Phiếu gửi: cổng nơi nhận xét lại NGAY trước khi gửi (cấu hình có thể đổi từ lúc chọn ứng viên).
+    const pg = phieuGui(u.key, '/chat/completions')
+    if (!nha || !pg.ok) throw new LoiLuot(pg.ok ? 'loi_noi_bo' : pg.lyDo === 'chua_xac_nhan_noi_nhan' ? 'chua_xac_nhan_noi_nhan' : 'noi_nhan_doi', u.key.nha)
     const than = JSON.stringify({ ...yc, model: u.model, stream })
     this.dongThoi++
     this.dongThoiTheoKey.set(u.key.id, (this.dongThoiTheoKey.get(u.key.id) ?? 0) + 1)
@@ -820,7 +839,7 @@ export class Cong {
     }
     let r: Response
     try {
-      r = await this.goiRa(`${base}/chat/completions`, { khoa: u.key.khoa, than, accept: stream ? 'text/event-stream' : 'application/json', signal: ctl.signal })
+      r = await this.goiRa(pg.phieu.url, { phieu: pg.phieu, than, accept: stream ? 'text/event-stream' : 'application/json', signal: ctl.signal })
     } catch (e) {
       tha()
       if (ctl.signal.aborted) throw new LoiLuot(lyDo() === 'khach_ngat' ? 'khach_ngat' : 'khong_ro_ket_qua', u.key.nha)
@@ -828,6 +847,8 @@ export class Cong {
       // Tên máy nhà tự nhập phân giải ra địa chỉ nội bộ: bị chặn TRƯỚC khi kết nối, chưa gửi gì (xác nhận hẹp PR #8, NHẸ:
       // từng gộp vào «nhà đã nhận yêu cầu nhưng không rõ kết quả»).
       if (e instanceof LoiGoiRa && e.ma === 'ip_noi_bo') throw new LoiLuot('ip_noi_bo', u.key.nha)
+      // Phiếu bị goiRa từ chối: chưa mở kết nối, chưa gửi gì.
+      if (e instanceof LoiGoiRa && e.ma === 'noi_nhan_lech') throw new LoiLuot('noi_nhan_lech', u.key.nha)
       // Đã gửi rồi mất kết nối, chưa có mã HTTP: không thử key/nhà khác (nhà trước có thể đã tính phí).
       throw new LoiLuot('khong_ro_ket_qua', u.key.nha)
     }
@@ -839,7 +860,7 @@ export class Cong {
       else this.tk(u.key.id).hanMuc = hm
     }
     if (r.status >= 200 && r.status < 300) {
-      this.quenLoi(u.key.id, u.model)
+      // KHÔNG coi là thành công ở đây: thân có thể hỏng hay luồng bị cắt. `xongHopLe` chạy khi lượt hoàn tất hợp lệ.
       try {
         if (stream) await this.chuyenLuong(r, u, modelKhach, ctl, lyDo, res, hetGio)
         else await this.traDayDu(r, u, modelKhach, ctl, lyDo, res, hetGio)
@@ -903,6 +924,7 @@ export class Cong {
     this.dauHeader(res, 200, 'application/json', u.key.nha)
     res.end(JSON.stringify(out))
     this.ghi('ok')
+    this.xongHopLe(u)
   }
 
   /**
@@ -931,6 +953,7 @@ export class Cong {
       if (cuoi) gui(cuoi)
       res.end('data: [DONE]\n\n')
       this.ghi('ok')
+      this.xongHopLe(u)
     }
     const guiLoi = (ma: string) => {
       // Chưa gửi byte nào: trả lỗi JSON tự dựng qua đường lỗi chung (không gọi thêm lần nào: đã có 2xx).

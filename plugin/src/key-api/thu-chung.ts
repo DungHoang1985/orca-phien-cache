@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { BoChe } from './che'
 import { Cong, type Chuoi, type KeyCong, type NguonCong, CAU_HINH_MAC_DINH, type CauHinhCong } from './cong'
 import { taoGoiRa } from './goi-ra'
-import type { IdNha } from './nha-cung-cap'
+import { dichNha, doiDichThu, type IdNha } from './nha-cung-cap'
 import { KhoKey, type BiMat, type GhiCred, type HostKho } from './kho-key'
 import { KhoGhi } from './json-thuan'
 import type { TestPanel } from 'orca/testing'
@@ -131,6 +131,8 @@ export async function dungCong(o: {
   mono?: () => number
   /** Đồng hồ khởi động (chạy cả lúc máy ngủ); mặc định = đồng hồ đơn điệu (máy không ngủ). */
   khoiDong?: () => number
+  /** Cổng báo lượt gọi hoàn tất hợp lệ (worker ghi `kiemDat`). */
+  daXacThuc?: (id: string) => void
 }): Promise<BoThu> {
   const che = new BoChe()
   const token = { gia: tokenGia() as string | null }
@@ -146,10 +148,12 @@ export async function dungCong(o: {
     keys: () => keys,
     models: () => models,
     chuoi: () => chuoi,
-    nganSach: () => nganSach
+    nganSach: () => nganSach,
+    daXacThuc: o.daXacThuc
   }
-  const goiRa = taoGoiRa(() => Object.values(o.baseUrl) as string[])
-  const cong = new Cong({ ...CAU_HINH_MAC_DINH, cong: 0, baseUrl: o.baseUrl, ...o.cfg }, nguon, goiRa, che, o.now ?? Date.now, (s) => logs.push(che.day(s)), undefined, o.mono ?? o.now, o.khoiDong ?? o.mono ?? o.now)
+  // URL thật của nhà qua cổng nơi nhận rồi mới đổi sang máy giả (goi-ra.ts `doiDich`, chỉ phép thử).
+  const goiRa = taoGoiRa(dichNha, { doiDich: doiDichThu(o.baseUrl as Record<string, string>), dichThu: () => Object.values(o.baseUrl) as string[] })
+  const cong = new Cong({ ...CAU_HINH_MAC_DINH, cong: 0, ...o.cfg }, nguon, goiRa, che, o.now ?? Date.now, (s) => logs.push(che.day(s)), undefined, o.mono ?? o.now, o.khoiDong ?? o.mono ?? o.now)
   await cong.nghe()
   const dong = async () => {
     DANG_MO.delete(dong)
@@ -206,7 +210,22 @@ export const maLoiCua = (t: TraVe) => {
 }
 
 /** Key như kho cấp cho cổng: có ghim nhà trong kho bí mật (thiếu ghim thì cổng không gửi: kiểm mù PR #8, NẶNG). */
-export const keyCua = (nha: IdNha, id: string, them: Partial<KeyCong> = {}): KeyCong => ({ id, nha, khoa: keyGia(), bat: true, ghim: { nha }, ...them })
+/** Nơi nhận của các nhà, viết CỐ ĐỊNH (không gọi hàm của mã chạy thật: phép thử cổng nơi nhận không được tự đúng vòng). */
+export const GOC_THU: Readonly<Record<string, string>> = {
+  google: 'https://generativelanguage.googleapis.com',
+  groq: 'https://api.groq.com',
+  nvidia: 'https://integrate.api.nvidia.com',
+  openrouter: 'https://openrouter.ai',
+  cerebras: 'https://api.cerebras.ai',
+  mistral: 'https://api.mistral.ai',
+  zai: 'https://api.z.ai',
+  cloudflare: 'https://api.cloudflare.com',
+  sambanova: 'https://api.sambanova.ai',
+  cohere: 'https://api.cohere.ai',
+  alibaba: 'https://dashscope-intl.aliyuncs.com',
+  nebius: 'https://api.tokenfactory.nebius.com'
+}
+export const keyCua = (nha: IdNha, id: string, them: Partial<KeyCong> = {}): KeyCong => ({ id, nha, khoa: keyGia(), bat: true, ghim: { nha, goc: GOC_THU[nha] }, ...them })
 
 /** KhoKey cho phép thử đơn vị: dựng kho ghi (KhoGhi) quanh storage giả như worker làm. */
 export function khoKeyThu(
