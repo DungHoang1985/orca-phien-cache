@@ -1100,7 +1100,8 @@
   "NẶNG 2: key từ bản cũ chưa xác nhận nơi nhận → khung vàng đầu thẻ Key, mỗi nhà một nút; bấm gửi đúng origin bảng đang hiện"
  ],
  "nn-47: «Kiểm và lưu» không hỏi lại theo mã lượt": [
-  "VỪA: key Google mới trả 401 lần đầu rồi 200 (đang kích hoạt) → chờ, kiểm lại, GIỮ key"
+  "VỪA: key Google trả 401 cả sau khi chờ → bỏ key, nói «Chưa lưu»",
+  "VỪA: đang chờ kiểm lại (Google 401 lần đầu) mà gõ key mới → câu chờ cũ mất ngay; xong lượt cũ thì không còn câu chờ, kết quả lượt cũ báo ở đầu bảng"
  ],
  "nn-48: dòng key không hỏi lại theo mã lượt": [
   "VỪA (xác nhận hẹp lần 3): dòng key gặp chờ kích hoạt → bảng tự hỏi lại THEO MÃ LƯỢT sau phút chờ, rồi hiện kết quả"

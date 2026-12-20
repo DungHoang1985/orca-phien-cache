@@ -610,7 +610,7 @@ CA: list[tuple] = [
     ('nn-18: kiểm lại lỗi mạng giữ trạng thái chờ', 'plugin', K + 'worker-key.ts', '        e.xong = kq\n', ''),
     ('nn-19: dữ liệu ảnh thiếu cờ điểm kiểm', 'plugin', K + 'du-lieu-chup.ts', ', coDiemKiem: coDiemKiemMau(id), ...them', ', ...them'),
     ('nn-20: cổng báo key hỏng khi key chưa xác nhận nơi nhận', 'plugin', K + 'cong.ts', '      if (!uv.ds.length && uv.chuaXacNhan) {', '      if (false) {'),
-    ('nn-21: xác nhận key cũ nhà tự nhập đổi URL của ghim', 'plugin', K + 'kho-key.ts', '(url !== undefined && g.url !== url)', '(false)'),
+    ('nn-21: xác nhận key cũ nhà tự nhập đổi URL của ghim', 'plugin', K + 'kho-key.ts', [('(url !== undefined && g.url !== url)', '(false)'), ("        if (xg.ok || xg.lyDo !== 'chua_xac_nhan_noi_nhan') {", "        if (xg.ok || (xg.lyDo !== 'chua_xac_nhan_noi_nhan' && xg.lyDo !== 'url_doi')) {")], ''),
     ('nn-22: bảng gửi xác nhận riêng của key khi chưa tích ô', 'plugin', K + 'panel.tsx', 'xacNhanKey: xacNhan || undefined }', 'xacNhanKey: nhap?.goc }'),
     ('nn-23: worker không đòi xác nhận riêng cho key không rõ tiền tố', 'plugin', K + 'kho-key.ts', "    if (!khopTienTo(o.khoa, o.nha) && o.xacNhanKey !== goc) return { ok: false, ma: 'can_xac_nhan_noi_nhan' }\n", ''),
     # Xác nhận hẹp Codex lần 2 PR #17 tại 09537d6.
@@ -622,7 +622,7 @@ CA: list[tuple] = [
     ('nn-29: không ghi được key nào vẫn báo xác nhận thành công', 'plugin', K + 'worker-key.ts', "    if (kq.so === 0 && kq.loiGhi > 0) return { ok: false, ma: 'xac_nhan_ghi_loi', so: 0, boQua: kq.boQua, loiGhi: kq.loiGhi }\n", ''),
     ('nn-30: lỗi ghi khi xác nhận lại khuyên xóa key', 'plugin', K + 'panel.tsx', 'vẫn bị khóa, bấm lại nút xác nhận sau ít phút, không cần xóa key.', 'vẫn bị khóa, xóa key đó rồi lưu lại.'),
     ('nn-31: nút «Thử key» không tắt khi đang chờ kích hoạt', 'plugin', K + 'panel.tsx', 'disabled={!!d.choKichHoat || ', 'disabled={'),
-    ('nn-32: «Thử key» lúc chờ kích hoạt báo LỖI', 'plugin', K + 'panel.tsx', "choKH: kq.ma === 'cho_kich_hoat' }", 'choKH: false }'),
+    ('nn-32: «Thử key» lúc chờ kích hoạt báo LỖI', 'plugin', K + 'panel.tsx', "  // «Chưa kiểm được» (nhà không có điểm kiểm cần xác thực), «chờ kích hoạt» và «lượt đã hết» KHÔNG phải ĐẠT, cũng không phải LỖI.\n  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' || kq.ma === 'luot_het', choKH: kq.ma === 'cho_kich_hoat' } })", "  // «Chưa kiểm được» (nhà không có điểm kiểm cần xác thực), «chờ kích hoạt» và «lượt đã hết» KHÔNG phải ĐẠT, cũng không phải LỖI.\n  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' || kq.ma === 'luot_het', choKH: false } })"),
     ('nn-33: mất nhà đang chọn xóa nháp mà không báo', 'plugin', K + 'panel.tsx', '      if (coNhap) bao()\n', ''),
     ('nn-34: câu «Lưu vào …» không nêu tên máy nhận mới', 'plugin', K + 'panel.tsx', "`Bấm «Lưu vào ${lech.ten}»: key sẽ được gửi tới ${lech.host}${lech.coDiemKiem === false ? ' khi dùng' : ' để kiểm'}.`", '`Bấm «Lưu vào ${lech.ten}».`'),
     # Phản biện Opus trước khi báo xong (lần 2).
@@ -687,6 +687,12 @@ def lech_ngoac(cu: str, moi: str) -> str:
     return ' '.join(k for k, a, b in zip('(){}[]'[::2], chenh(cu), chenh(moi)) if a != b)
 
 
+# Ca mà đoạn cần đổi CỐ Ý xuất hiện nhiều lần, nơi đầu đúng là nơi muốn đổi (đã soát tay 20/12/2026):
+# - p8-9: nơi đầu là bộ chọn URL của `key.them` (nơi thứ hai, của `key.xacNhanNoiNhan`, có ca riêng nn-2/nn-21);
+# - b1-26, b1-27: ca quét chữ, đổi lần xuất hiện đầu là đủ để phép quét chữ cấm trượt.
+MOC_LAP_CO_CHU_Y = {'p8-9: thêm key nhà tự nhập chưa xác nhận', 'b1-26: tệp .json trong docs/ nói «kho mật khẩu»', 'b1-27: cap_nhat_khuyen_mai.py nói «kho mật khẩu»'}
+
+
 def loi_doan(ca: tuple, s: str) -> str | None:
     """Lý do ca HỎNG trên nội dung tệp `s` (áp lần lượt từng chỗ đổi như lúc chạy thật), None nếu dùng được."""
     ten = ca[0]
@@ -696,6 +702,10 @@ def loi_doan(ca: tuple, s: str) -> str | None:
         if lech_ngoac(c, m):
             # Gặp 20/12/2026 (lần hai, sau py v1-15): `lb-24` đổi nửa đầu câu lệnh, bản đổi thừa «} })» nên lỗi cú pháp.
             return f'đoạn mới lệch ngoặc so với đoạn cũ ({lech_ngoac(c, m)}): bản đổi sẽ lỗi cú pháp'
+        if s.count(c) > 1 and ten not in MOC_LAP_CO_CHU_Y:
+            # Gặp 20/12/2026 (lần hai, CI PR #17 nhóm 12): `nn-32` có đoạn cần đổi xuất hiện hai nơi; công cụ đổi nơi ĐẦU (hàm
+            # khác) nên phép thử vẫn đạt (HỞ giả). Đoạn cần đổi phải DUY NHẤT trong tệp; dùng thêm dòng bên cạnh cho đủ phân biệt.
+            return f'đoạn cần đổi xuất hiện {s.count(c)} lần trong tệp (chỉ đổi nơi đầu): thêm dòng bên cạnh cho duy nhất'
         if chi_trung_chu_thich(s, c) and 'ghi công' not in ten:
             # Gặp 17/12/2026: ca `redirect: 'follow'` đổi nhầm chữ trong chú thích nên phép kiểm vẫn đạt.
             return 'đoạn cần đổi chỉ trúng chú thích'
@@ -745,6 +755,7 @@ CA_HONG_MAU = [
     ('mẫu: chỉ trúng chú thích', 'plugin', K + 'goi-ra.ts', "//  2. luôn `redirect: 'manual'`", ''),
     ('mẫu: đoạn mới lệch ngoặc', 'plugin', K + 'panel.tsx', "return set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: 'Giới hạn", "return set(thongBao, { tone: 'danger', chu: 'Giới hạn"),
     ('mẫu: ca py làm hỏng cú pháp', 'py', 'test_goi_cong.py', '            self._thu_muc.cleanup()\n', ''),
+    ('mẫu: đoạn cần đổi không duy nhất', 'plugin', K + 'panel.tsx', "choKH: kq.ma === 'cho_kich_hoat' }", 'choKH: false }'),
 ]
 
 
