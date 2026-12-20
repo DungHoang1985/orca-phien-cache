@@ -397,5 +397,25 @@ class TestCongTuCaiDat(unittest.TestCase):
         self.assertEqual(thay, {})
 
 
+
+class TestInTiengViet(unittest.TestCase):
+    """Thủy Còi 20/12/2026: `python -I goi_cong.py --help` và lệnh `hoi` in tiếng Việt chết UnicodeEncodeError cp1252."""
+
+    def test_dat_utf8_luong_cp1252_in_duoc_tieng_viet(self):
+        b = io.BytesIO()
+        l = io.TextIOWrapper(b, encoding='cp1252')
+        g.dat_utf8(l)
+        l.write('Dùng: «Đường nội bộ»')
+        l.flush()
+        self.assertEqual(b.getvalue().decode('utf-8'), 'Dùng: «Đường nội bộ»')
+
+    def test_chay_voi_co_I_qua_ong_in_huong_dan_khong_chet(self):
+        # Ống (pipe) dưới `-I`: Python dùng mã trang của hệ (cp1252 trên máy CI Windows), không đọc PYTHONIOENCODING.
+        r = subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'goi_cong.py'), '--help'], capture_output=True, timeout=60, creationflags=0x08000000)
+        self.assertEqual(r.returncode, 2, r.stderr.decode('utf-8', 'replace')[-300:])
+        self.assertIn('Dùng: goi_cong.py', r.stdout.decode('utf-8'))
+        self.assertNotIn(b'UnicodeEncodeError', r.stderr)
+
+
 if __name__ == '__main__':
     unittest.main()

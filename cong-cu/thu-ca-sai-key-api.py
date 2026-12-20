@@ -586,6 +586,9 @@ CA: list[tuple] = [
     # Phản biện Opus 2 (20/12/2026).
     ('b4-13: lượt gửi bị lỗi tính là đã xác thực', 'plugin', K + 'cong.ts', "    this.tk(id).daDuoc = true\n", ''),
     ('b4-14: key đã lưu mang tiền tố nhà khác vẫn gửi', 'plugin', K + 'nha-cung-cap.ts', "  if (key.khoa !== undefined && tienToLech(key.khoa, key.nha)) return { ok: false, lyDo: 'tien_to_lech' }", "  if (false) return { ok: false, lyDo: 'tien_to_lech' }"),
+    # Thủy Còi 20/12/2026: goi_cong.py chết khi in tiếng Việt trên console/ống cp1252 (python -I bỏ qua PYTHONIOENCODING).
+    ('py-utf8-1: goi_cong.py không đổi luồng ra sang UTF-8', 'py', 'goi_cong.py', '    dat_utf8()\n    try:', '    try:'),
+    ('py-utf8-2: dat_utf8 không đổi mã', 'py', 'goi_cong.py', "            doi(encoding='utf-8', errors='replace')", '            pass'),
     # Xác nhận hẹp Codex PR #17 tại 7be7e8c: một cổng nơi nhận (docs/PHUONG-AN-NOI-NHAN-KEY.md).
     ('nn-1: key.them miễn xác nhận nơi nhận khi tiền tố khớp', 'plugin', K + 'kho-key.ts', "    if (o.noiNhan === undefined || o.noiNhan === '') return { ok: false, ma: 'can_xac_nhan_noi_nhan' }", "    if (nhaCuaTienTo(o.khoa) === o.nha) o.noiNhan = gocNha(o.nha) ?? undefined\n    if (o.noiNhan === undefined || o.noiNhan === '') return { ok: false, ma: 'can_xac_nhan_noi_nhan' }"),
     ('nn-2: nhà tự nhập miễn xác nhận nơi nhận của key', 'plugin', K + 'kho-key.ts', [("    if (o.noiNhan === undefined || o.noiNhan === '') return { ok: false, ma: 'can_xac_nhan_noi_nhan' }", "    if ((o.noiNhan === undefined || o.noiNhan === '') && urlGhim === undefined) return { ok: false, ma: 'can_xac_nhan_noi_nhan' }"), ("    if (!goc || !laGocHopLe(goc) || o.noiNhan !== goc) return { ok: false, ma: 'noi_nhan_lech' }\n    if (urlGhim !== undefined && o.urlNhan !== urlGhim) return { ok: false, ma: 'noi_nhan_lech' }\n", "    if (urlGhim === undefined && (!goc || !laGocHopLe(goc) || o.noiNhan !== goc)) return { ok: false, ma: 'noi_nhan_lech' }\n")], ''),

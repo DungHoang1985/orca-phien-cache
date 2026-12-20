@@ -1010,5 +1010,11 @@
  ],
  "nn-20: cổng báo key hỏng khi key chưa xác nhận nơi nhận": [
   "NẶNG 2 (xác nhận hẹp PR #17): key nhà có sẵn lưu từ bản trước, KHÔNG có ghim, tiền tố đúng nhà → KHÔNG tự xác nhận: 0 yêu cầu tới khi anh xác nhận nơi nhận"
+ ],
+ "py-utf8-1: goi_cong.py không đổi luồng ra sang UTF-8": [
+  "test_chay_voi_co_I_qua_ong_in_huong_dan_khong_chet"
+ ],
+ "py-utf8-2: dat_utf8 không đổi mã": [
+  "test_dat_utf8_luong_cp1252_in_duoc_tieng_viet"
  ]
 }
