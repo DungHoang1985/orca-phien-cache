@@ -692,8 +692,9 @@ function DongNha({ n }: { n: NhaBang }) {
   const hd = huongDanCua(n.id)
   return (
     <Stack gap="xs">
+      {/* Tên một dòng riêng: chung hàng với huy hiệu thì ở 360 px tên bị bóp thành cột, vỡ từng chữ (ảnh thật 20/12/2026). */}
+      <Text weight="semibold">{n.ten}</Text>
       <Row gap="xs">
-        <Text weight="semibold">{n.ten}</Text>
         {hd?.nenChon ? <Badge tone="accent">Nên chọn</Badge> : null}
         {hd ? <Badge tone={THE_CHU[hd.the].tone}>{THE_CHU[hd.the].chu}</Badge> : null}
         {n.tuNhap ? <Badge tone="neutral">Tự nhập</Badge> : null}
@@ -1089,7 +1090,7 @@ function TabKey() {
       {dsKey}
       {k.keys.length === 0 ? <EmptyState title="Chưa có key" description="Làm theo 3 bước bên dưới: chọn nhà, lấy key trên trang của họ, dán key." icon="plug" /> : null}
       <ThemKey khoaKho={k.khoa} dsNha={ch?.nha ?? []} />
-      <Text size="sm" muted>Có key dùng được rồi thì dùng với OpenCode: mở thẻ «OpenCode».</Text>
+      {k.keys.length > 0 ? <Text size="sm" muted>Có key dùng được rồi thì dùng với OpenCode: mở thẻ «OpenCode».</Text> : null}
     </Stack>
   )
 }

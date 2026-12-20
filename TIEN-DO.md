@@ -39,7 +39,7 @@ Kỹ năng nên gọi: orchestration (worker), ux-ui-audit (khi chụp được 
   - VỪA 2: đo trên CI, nhóm lâu nhất 32 phút, dưới trần 50.
   - Đã sửa 4 NHẸ; giữ câu chữ đã qua Muse.
 - Nhãn thẻ trong `DE-XUAT.md` (PR #11): đã sửa ở commit `d4e081e` trên `thiet-ke-ux-key-api`.
-- **Chưa xong:** ảnh thật bước 3. `orca plugin shot --scenario` từ chối vì cửa sổ Orca của anh đang mở; đã có kịch bản `them-2`, `them-2-mistral`, `them-3`, `them-3-cf`, `them-3-rong` trong `panel.check.ts`, chụp bằng `cong-cu/chup-anh-key-api.py thiet-ke/key-api-ux/anh-that-buoc3 …` khi cửa sổ thu nhỏ.
+- Ảnh thật bước 3: 8 ảnh ở `thiet-ke/key-api-ux/anh-that-buoc3/` (360/720 px, chụp lúc anh thu nhỏ Orca, đã soát từng ảnh). Ảnh lộ 2 lỗi đã sửa: hai nút bước 2 tràn ngang; tên nhà ở bước 1 bị bóp thành cột.
 
 ## BÀN GIAO 20/12/2026 ~01:30 — PR #16 sửa sau kiểm mù Neon (task_9df7047ea415)
 Viết 20/12/2026 ~01:30 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log -3 origin/key-api-ux-buoc2`, `gh pr checks 16`) trước khi làm tiếp.
