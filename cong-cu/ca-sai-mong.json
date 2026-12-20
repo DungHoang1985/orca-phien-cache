@@ -1104,5 +1104,23 @@
  ],
  "nn-48: dòng key không hỏi lại theo mã lượt": [
   "VỪA (xác nhận hẹp lần 3): dòng key gặp chờ kích hoạt → bảng tự hỏi lại THEO MÃ LƯỢT sau phút chờ, rồi hiện kết quả"
+ ],
+ "nn-49: lượt cũ không xét còn là lượt hiện hành": [
+  "VỪA (xác nhận hẹp lần 3): phản hồi của lượt CŨ về sau khi đã có lượt MỚI → không được áp, không xóa lượt mới; lượt mới vẫn hỏi được"
+ ],
+ "nn-50: dọn mục không xét chủ sau lượt kiểm lại": [
+  "VỪA (xác nhận hẹp lần 3): phản hồi của lượt CŨ về sau khi đã có lượt MỚI → không được áp, không xóa lượt mới; lượt mới vẫn hỏi được"
+ ],
+ "nn-51: mã lượt bắt đầu lại từ 0 mỗi lần kích hoạt": [
+  "NHẸ (phản biện Opus): mã lượt không lặp lại sau khi plugin tải lại → bảng cũ hỏi theo mã của phiên trước nhận «lượt hết»"
+ ],
+ "nn-52: lần gửi thường không xét lại trạng thái bật": [
+  "NHẸ (phản biện Opus): «Tạm tắt» khi lần «Thử key» thường còn chờ phản hồi → 401 về sau KHÔNG mở lượt chờ, không áp gì; bật lại không có lượt nào sống"
+ ],
+ "nn-53: bảng mở lại không nối vòng hỏi theo mã lượt": [
+  "NHẸ (phản biện Opus): bảng mở lại khi key đang chờ kích hoạt → tự nối vòng hỏi theo mã lượt (không để key kẹt «Chờ kích hoạt»)"
+ ],
+ "nn-54: hết vòng chờ vẫn hứa tự kiểm lại": [
+  "NHẸ (phản biện Opus): «Kiểm và lưu» hết vòng chờ mà key vẫn chưa kích hoạt, hay lượt không còn → câu báo không hứa «tự kiểm lại», chỉ cách bấm «Thử key»"
  ]
 }

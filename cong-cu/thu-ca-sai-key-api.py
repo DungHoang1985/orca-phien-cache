@@ -546,7 +546,7 @@ CA: list[tuple] = [
      't = glHop && klSo !== null ? theoLuu(0) : Math.max(0, gNay - g0, coCon ? daLuu : 0)', 't = Math.max(0, gNay - g0, coCon ? daLuu : 0)'),
     # Bước 3 (20/12/2026): trình hướng dẫn thêm key 3 bước, «Kiểm và lưu», hỏi lại khi key của nhà khác.
     ('b3-1: không hỏi lại khi key trông như của nhà khác', 'plugin', K + 'panel.tsx', '  const lech = nhaLech(o, n.id, dsNha)', '  const lech = null as NhaBang | null'),
-    ('b3-2: «Kiểm và lưu» không gọi key.thu', 'plugin', K + 'panel.tsx', '      thu = await thuKey()\n      // Worker báo', "      thu = { ok: false, ma: 'thu_chua_kiem_duoc' }\n      // Worker báo"),
+    ('b3-2: «Kiểm và lưu» không gọi key.thu', 'plugin', K + 'panel.tsx', '        thu = await thuKey()\n        // Worker báo', "        thu = { ok: false, ma: 'thu_chua_kiem_duoc' }\n        // Worker báo"),
     ('b3-3: key bị nhà từ chối vẫn nằm trong kho', 'plugin', K + 'panel.tsx', "      if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))\n", ''),
     ('b3-4: worker không trả id key vừa lưu', 'plugin', K + 'worker-key.ts', '    return maToken ? { ok: true, id: kq.id, maToken } : { ok: true, id: kq.id }', '    return maToken ? { ok: true, maToken } : { ok: true }'),
     ('b3-5: nhà không cho kiểm trước mà báo «Dùng được»', 'plugin', K + 'panel.tsx', "  if (thu?.ok) return { tone: token ? 'warning' : 'success'", "  if (thu?.ok || thu?.ma === 'thu_chua_kiem_duoc') return { tone: token ? 'warning' : 'success'"),
@@ -639,8 +639,15 @@ CA: list[tuple] = [
     ('nn-44: xác nhận ghim cả key cùng nhà ngoài danh sách nút', 'plugin', K + 'kho-key.ts', '      for (const id of ids) {\n        const m = this.meta.find((x) => x.id === id)', '      for (const m0 of this.meta.filter((x) => x.nha === nha)) {\n        const m = m0'),
     ('nn-45: xác nhận không xét lại điều kiện từng key (Account ID)', 'plugin', K + 'kho-key.ts', "        if (xg.ok || xg.lyDo !== 'chua_xac_nhan_noi_nhan') {", '        if (xg.ok && false) {'),
     ('nn-46: nút xác nhận gửi cả key cùng nhà bị chặn vì lý do khác', 'plugin', K + 'panel.tsx', 'cho.filter((d) => d.nha === n.id).map((d) => d.id)', 'keys.filter((d) => d.nha === n.id).map((d) => d.id)'),
-    ('nn-47: «Kiểm và lưu» không hỏi lại theo mã lượt', 'plugin', K + 'panel.tsx', "        thu = await yeuCau('key.thu', { id: kq.id!, luotCho: thu.luotCho }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))", '        break'),
+    ('nn-47: «Kiểm và lưu» không hỏi lại theo mã lượt', 'plugin', K + 'panel.tsx', '          thu = await hoiTheoLuot(kq.id, thu)\n', ''),
     ('nn-48: dòng key không hỏi lại theo mã lượt', 'plugin', K + 'panel.tsx', "    kq = await yeuCau('key.thu', { id, luotCho: kq.luotCho }).catch((): KetQua => ({ ok: false, ma: 'loi_noi_bo' }))", '    break'),
+    # Phản biện Opus trước khi báo xong (lần 3).
+    ('nn-49: lượt cũ không xét còn là lượt hiện hành', 'plugin', K + 'worker-key.ts', 'const conHieuLuc = (id: string, e: MucCho) => choKH.get(id) === e && e.han > now()', 'const conHieuLuc = (id: string, e: MucCho) => e.han > now()'),
+    ('nn-50: dọn mục không xét chủ sau lượt kiểm lại', 'plugin', K + 'worker-key.ts', '      const kq = await kiemLai(id, e)\n      if (choKH.get(id) === e) choKH.delete(id)', '      const kq = await kiemLai(id, e)\n      choKH.delete(id)'),
+    ('nn-51: mã lượt bắt đầu lại từ 0 mỗi lần kích hoạt', 'plugin', K + 'worker-key.ts', 'let demLuot = Math.floor(Math.random() * 1e9)', 'let demLuot = 0'),
+    ('nn-52: lần gửi thường không xét lại trạng thái bật', 'plugin', K + 'worker-key.ts', '      return !!m && !m.choXoa && m.bat === batLucGui', '      return true'),
+    ('nn-53: bảng mở lại không nối vòng hỏi theo mã lượt', 'plugin', K + 'panel.tsx', '    noiVongCho(k.value.keys)\n', ''),
+    ('nn-54: hết vòng chờ vẫn hứa tự kiểm lại', 'plugin', K + 'panel.tsx', "  if (thu?.ma === 'cho_kich_hoat')\n    return", '  if (false)\n    return'),
 ]
 
 

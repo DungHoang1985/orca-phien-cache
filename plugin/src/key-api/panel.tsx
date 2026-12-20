@@ -259,7 +259,10 @@ async function tai(): Promise<void> {
   // Từng lệnh riêng: một lệnh lỗi không làm trống cả bảng (trước đây Promise.all: một lỗi là mọi thẻ hiện «Đang tải…»).
   const [c, k, ch, km] = await Promise.allSettled([yeuCau('cong.trangThai'), yeuCau('key.ds'), yeuCau('chuoi.ds'), yeuCau('km.ds')])
   if (c.status === 'fulfilled') set(congAtom, c.value)
-  if (k.status === 'fulfilled') set(keysAtom, k.value)
+  if (k.status === 'fulfilled') {
+    set(keysAtom, k.value)
+    noiVongCho(k.value.keys)
+  }
   if (ch.status === 'fulfilled') set(chuoiAtom, ch.value)
   set(chuoiLoi, ch.status !== 'fulfilled')
   kiemBanNhap()
@@ -291,6 +294,12 @@ export function cauKiemVaLuu(
   if (thu?.ok) return { tone: token ? 'warning' : 'success', chu: `Dùng được. Đã lưu vào kho bí mật mã hóa của Orca.${token}`, ma, xong: true, dungDuoc: true }
   if (thu?.ma === 'thu_chua_kiem_duoc')
     return { tone: 'warning', chu: `Đã lưu. Nhà này không cho thử key trước, nên chỉ biết key tốt hay không ở lần dùng đầu tiên.${token}`, ma, xong: true }
+  // Hết các vòng chờ mà key vẫn chưa kích hoạt: KHÔNG còn ai tự kiểm lại (phản biện Opus, NHẸ: câu từng hứa «tự kiểm lại»).
+  if (thu?.ma === 'cho_kich_hoat')
+    return { tone: 'warning', chu: `Đã lưu. ${tenNha} chưa kích hoạt xong key sau mấy phút chờ: bấm «Thử key» ở khung của key sau ít phút.${token}`, ma, xong: true }
+  // Lượt kiểm lại không còn (key vừa được thử lại, tắt, xóa, quá hạn): giữ key, không kết luận từ lượt đó.
+  if (thu?.ma === 'luot_het')
+    return { tone: 'warning', chu: `Đã lưu. Lượt kiểm lại không còn (key vừa được thử lại, tạm tắt hay quá hạn chờ): xem nhãn của key; cần thì bấm «Thử key».${token}`, ma, xong: true }
   if (thu?.ma === 'key_hong' && !thu.chacSai)
     // 403 hay 400 (Google): có thể key sai, có thể nhà chặn vùng hay tổ chức; key tốt mà xóa thì không lấy lại được (nhiều
     // trang chỉ hiện key một lần), nên GIỮ key và nói rõ hai khả năng.
@@ -399,21 +408,26 @@ export async function kiemVaLuu(): Promise<void> {
     )
     let thu: { ok: boolean; ma?: string; chacSai?: boolean; choKichHoat?: boolean; conMs?: number; luotCho?: number } | null = null
     let xoa: { ok: boolean; ma?: string } | null = null
-    if (kq.ok) {
-      if (cungLuot()) {
-        set(nhanNhap, '')
-        set(taiKhoanNhap, '')
+    // Giữ chỗ vòng hỏi của key vừa lưu NGAY khi có id: lần tải do sự kiện không mở vòng thứ hai cho cùng key.
+    if (kq.ok && kq.id) dangHoi.add(kq.id)
+    try {
+      if (kq.ok) {
+        if (cungLuot()) {
+          set(nhanNhap, '')
+          set(taiKhoanNhap, '')
+        }
+        const thuKey = () => (kq.id ? yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : Promise.resolve({ ok: false, ma: 'loi_noi_bo' }))
+        thu = await thuKey()
+        // Worker báo đang chờ kích hoạt (key Google mới, 401 lần đầu): đợi phía bảng rồi hỏi theo MÃ LƯỢT (§10); chỉ lượt kiểm
+        // lại quyết. Lượt không còn (`luot_het`: key đã được thử lại, tắt, xóa, quá hạn) thì không tự xóa key theo kết quả cũ.
+        if (thu.choKichHoat && kq.id) {
+          if (cungLuot()) set(ketQuaLuu, { tone: 'neutral', chu: `${nha?.ten ?? 'Nhà cung cấp'} trả 401: key mới tạo có thể cần khoảng một phút để kích hoạt. Đang chờ rồi kiểm lại…` })
+          thu = await hoiTheoLuot(kq.id, thu)
+        }
+        if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
       }
-      const thuKey = () => (kq.id ? yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : Promise.resolve({ ok: false, ma: 'loi_noi_bo' }))
-      thu = await thuKey()
-      // Worker báo đang chờ kích hoạt (key Google mới, 401 lần đầu): đợi phía bảng rồi hỏi theo MÃ LƯỢT (§10); chỉ lượt kiểm
-      // lại quyết. Lượt không còn (`luot_het`: key đã được thử lại, tắt, xóa, quá hạn) thì không tự xóa key theo kết quả cũ.
-      for (let lan = 0; thu.choKichHoat && thu.luotCho !== undefined && lan < 3; lan++) {
-        if (cungLuot()) set(ketQuaLuu, { tone: 'neutral', chu: `${nha?.ten ?? 'Nhà cung cấp'} trả 401: key mới tạo có thể cần khoảng một phút để kích hoạt. Đang chờ rồi kiểm lại…` })
-        await choKichHoat.cho(thu.conMs ?? 0)
-        thu = await yeuCau('key.thu', { id: kq.id!, luotCho: thu.luotCho }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
-      }
-      if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa = await yeuCau('key.xoa', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' }))
+    } finally {
+      if (kq.id) dangHoi.delete(kq.id)
     }
     // Chỉ hiện ngay dưới nút; lượt nhập đã đổi (anh quay lại, đổi nhà, dán key khác) thì không đè lên biểu mẫu mới.
     const cau = cauKiemVaLuu(kq, thu, xoa, nha?.ten ?? 'Nhà cung cấp')
@@ -766,15 +780,45 @@ function TabOpenCode() {
   )
 }
 
-async function thuKey(id: string): Promise<void> {
-  set(thuKq, { ...read(thuKq), [id]: { ok: false, chu: 'đang thử…', dang: true } })
-  let kq: KetQua = await yeuCau('key.thu', { id }).catch((): KetQua => ({ ok: false, ma: 'loi_noi_bo' }))
-  // Gặp lúc chờ kích hoạt: hiện «CHỜ KÍCH HOẠT», đợi phía bảng rồi hỏi theo mã lượt (worker không tự hẹn giờ: §10).
+/** Id đang có vòng hỏi theo mã lượt (dòng key, «Kiểm và lưu», hay nối lại khi tải): không mở vòng thứ hai cho cùng id. */
+const dangHoi = new Set<string>()
+/** Đợi phía bảng rồi hỏi kết quả THEO MÃ LƯỢT (worker không tự hẹn giờ: §10), tối đa 3 vòng. */
+async function hoiTheoLuot(id: string, kq: KetQua): Promise<KetQua> {
   for (let lan = 0; kq.choKichHoat && kq.luotCho !== undefined && lan < 3; lan++) {
-    set(thuKq, { ...read(thuKq), [id]: { ok: false, chu: chu('cho_kich_hoat'), choKH: true } })
-    await tai()
     await choKichHoat.cho(kq.conMs ?? 0)
     kq = await yeuCau('key.thu', { id, luotCho: kq.luotCho }).catch((): KetQua => ({ ok: false, ma: 'loi_noi_bo' }))
+  }
+  return kq
+}
+/** Bảng mở lại / tải lại khi key đang chờ kích hoạt: tự nối vòng hỏi theo mã lượt (vòng chờ cũ đã mất cùng bảng cũ). */
+function noiVongCho(keys: DongKey[]): void {
+  for (const d of keys) {
+    if (!d.choKichHoat || d.choLuot === undefined || dangHoi.has(d.id)) continue
+    dangHoi.add(d.id)
+    set(thuKq, { ...read(thuKq), [d.id]: { ok: false, chu: chu('cho_kich_hoat'), choKH: true } })
+    void hoiTheoLuot(d.id, { ok: false, ma: 'cho_kich_hoat', choKichHoat: true, luotCho: d.choLuot, conMs: d.choConMs ?? 0 })
+      .then((kq) => {
+        set(thuKq, { ...read(thuKq), [d.id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' || kq.ma === 'luot_het', choKH: kq.ma === 'cho_kich_hoat' } })
+        return tai()
+      })
+      .finally(() => dangHoi.delete(d.id))
+  }
+}
+
+async function thuKey(id: string): Promise<void> {
+  set(thuKq, { ...read(thuKq), [id]: { ok: false, chu: 'đang thử…', dang: true } })
+  dangHoi.add(id)
+  let kq: KetQua
+  try {
+    kq = await yeuCau('key.thu', { id }).catch((): KetQua => ({ ok: false, ma: 'loi_noi_bo' }))
+    // Gặp lúc chờ kích hoạt: hiện «CHỜ KÍCH HOẠT», đợi phía bảng rồi hỏi theo mã lượt.
+    if (kq.choKichHoat) {
+      set(thuKq, { ...read(thuKq), [id]: { ok: false, chu: chu('cho_kich_hoat'), choKH: true } })
+      await tai()
+      kq = await hoiTheoLuot(id, kq)
+    }
+  } finally {
+    dangHoi.delete(id)
   }
   // «Chưa kiểm được» (nhà không có điểm kiểm cần xác thực), «chờ kích hoạt» và «lượt đã hết» KHÔNG phải ĐẠT, cũng không phải LỖI.
   set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' || kq.ma === 'luot_het', choKH: kq.ma === 'cho_kich_hoat' } })

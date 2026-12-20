@@ -1223,3 +1223,27 @@ test('VỪA (xác nhận hẹp lần 3): dòng key gặp chờ kích hoạt → 
   assert.deepEqual(goi, [{ id: 'a' }, { id: 'a', luotCho: 7 }], 'bảng không hỏi lại theo mã lượt')
   assert.ok(JSON.stringify(panel.tree()).includes('ĐẠT: key dùng được'))
 })
+
+test('NHẸ (phản biện Opus): bảng mở lại khi key đang chờ kích hoạt → tự nối vòng hỏi theo mã lượt (không để key kẹt «Chờ kích hoạt»)', async () => {
+  const goi: any[] = []
+  let xong = false
+  panel = await mount(panelModule, {
+    host: host({
+      'key.ds': () => ({ khoa: null, keys: [DONG({ nha: 'google', daKiem: xong, ...(xong ? {} : { choKichHoat: true, choLuot: 9, choConMs: 0 }) })] }),
+      'chuoi.ds': { models: [], chuoi: {}, nha: [NHA_BANG('google', 'Google')] },
+      'key.thu': (i: any) => (goi.push(i), i.luotCho === 9 ? ((xong = true), { ok: true }) : { ok: false, ma: 'khong_co' })
+    })
+  })
+  for (let i = 0; i < 100 && !goi.length; i++) await new Promise((r) => setTimeout(r, 10))
+  await panel.settled()
+  assert.deepEqual(goi, [{ id: 'a', luotCho: 9 }], 'bảng mở lại không nối vòng hỏi theo mã lượt')
+})
+
+test('NHẸ (phản biện Opus): «Kiểm và lưu» hết vòng chờ mà key vẫn chưa kích hoạt, hay lượt không còn → câu báo không hứa «tự kiểm lại», chỉ cách bấm «Thử key»', () => {
+  const them = { ok: true, id: 'x' }
+  const cho = panelModule.cauKiemVaLuu(them, { ok: false, ma: 'cho_kich_hoat' }, null, 'Google')
+  assert.ok(cho.chu.startsWith('Đã lưu. Google chưa kích hoạt xong key') && cho.chu.includes('bấm «Thử key»'), cho.chu)
+  assert.equal(cho.chu.includes('tự kiểm lại'), false)
+  const het = panelModule.cauKiemVaLuu(them, { ok: false, ma: 'luot_het' }, null, 'Google')
+  assert.ok(het.chu.startsWith('Đã lưu. Lượt kiểm lại không còn'), het.chu)
+})

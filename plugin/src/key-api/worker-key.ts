@@ -129,7 +129,8 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
    *  lượt mới, bấm thử sau khi có kết quả) xóa mục; kết quả chỉ áp khi lượt còn hiện hành (xác nhận hẹp Codex lần 3). */
   type MucCho = { luot: number; den: number; han: number; ket?: Promise<KqThu>; xong?: KqThu }
   const choKH = new Map<string, MucCho>()
-  let demLuot = 0
+  // Mã lượt bắt đầu ngẫu nhiên mỗi lần kích hoạt: vòng chờ của bảng từ phiên trước không khớp nhầm lượt mới (phản biện Opus).
+  let demLuot = Math.floor(Math.random() * 1e9)
   /** Mục còn là lượt hiện hành của id và chưa quá hạn. */
   const conHieuLuc = (id: string, e: MucCho) => choKH.get(id) === e && e.han > now()
   /** Đang chờ = lượt CHƯA có kết quả và chưa quá hạn (cổng không dùng key, khung key «Chờ kích hoạt»). */
@@ -428,7 +429,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       // Đã có lượt gọi THÀNH CÔNG mà chưa ghi «đã xác thực»: ghi một lần (không chờ). Không dùng `luot` (đếm lượt gửi).
       if (tt?.daDuoc && m.kiemDat === false) void kho.danhDauKiem(m.id).catch(() => {})
       // Key cũ (trước khi có trường): không biết, coi như đã kiểm; key mới thêm có `kiemDat: false` tới khi nhà xác thực.
-      return { ...m, daKiem: m.kiemDat !== false || !!tt?.daDuoc, khoaGui: kho.ghimHongCua(m.id) ? 'ghim_hong' : lyDoKhoaGui({ nha: m.nha, taiKhoan: m.taiKhoan, ghim: kho.ghimCua(m.id), khoa: kho.khoaCua(m.id)?.khoa }), choKichHoat: dangChoKH(m.id), phanTram: tt?.phanTram ?? null, so429: tt?.so429 ?? 0, luot: tt?.luot ?? 0, maLoi: tt?.maLoi ?? null, nghiDen: tt?.nghiDen ?? null, cham90: tt?.cham90 ?? false, nghiVi: tt?.nghiVi ?? null, nghiModel: tt?.nghiModel ?? null, thuDuoc: !!nhaCua(m.nha)?.diemThu }
+      return { ...m, daKiem: m.kiemDat !== false || !!tt?.daDuoc, khoaGui: kho.ghimHongCua(m.id) ? 'ghim_hong' : lyDoKhoaGui({ nha: m.nha, taiKhoan: m.taiKhoan, ghim: kho.ghimCua(m.id), khoa: kho.khoaCua(m.id)?.khoa }), choKichHoat: dangChoKH(m.id), ...(dangChoKH(m.id) ? { choLuot: choKH.get(m.id)!.luot, choConMs: Math.max(0, choKH.get(m.id)!.den - now()) } : {}), phanTram: tt?.phanTram ?? null, so429: tt?.so429 ?? 0, luot: tt?.luot ?? 0, maLoi: tt?.maLoi ?? null, nghiDen: tt?.nghiDen ?? null, cham90: tt?.cham90 ?? false, nghiVi: tt?.nghiVi ?? null, nghiModel: tt?.nghiModel ?? null, thuDuoc: !!nhaCua(m.nha)?.diemThu }
     })
 
   xu('key.ds', async () => ({ khoa: kho.baoVe.ok ? null : (kho.baoVe as { lyDo: string }).lyDo, keys: dongKey() }))
@@ -590,7 +591,13 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     // Lần gửi thường đang chạy cho cùng id: dùng chung, không gửi thêm.
     const dang = dangThu.get(id)
     if (dang) return await dang
-    const p = thuMot(id, false)
+    // Lần gửi thường: phản hồi về mà key đã bị xóa / chờ xóa / đổi trạng thái bật trong lúc chờ → không áp gì, không mở lượt chờ.
+    const m0 = kho.ds().find((x) => x.id === id)
+    const batLucGui = m0?.bat
+    const p = thuMot(id, false, () => {
+      const m = kho.ds().find((x) => x.id === id)
+      return !!m && !m.choXoa && m.bat === batLucGui
+    })
     dangThu.set(id, p)
     try {
       return await p

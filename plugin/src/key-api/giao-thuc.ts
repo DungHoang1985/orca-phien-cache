@@ -37,6 +37,9 @@ export type DongKey = {
   khoaGui: 'chua_ghim' | 'ghim_hong' | 'ghim_lech_nha' | 'chua_xac_nhan_noi_nhan' | 'noi_nhan_doi' | 'nha_chua_xac_nhan' | 'url_doi' | 'tien_to_lech' | 'nha_khong_co' | 'thieu_tai_khoan' | null
   /** Key Google mới vừa trả 401 lần đầu, đang chờ kích hoạt rồi kiểm lại (có hạn). */
   choKichHoat?: boolean
+  /** Khi đang chờ kích hoạt: mã lượt và số ms còn lại tới lúc được kiểm lại (bảng mở lại thì tự nối vòng hỏi theo mã lượt). */
+  choLuot?: number
+  choConMs?: number
 }
 /** `maToken`: chỉ ở `key.them` khi key đã lưu mà chưa tạo được token nội bộ cho cổng. `id`: chỉ ở `key.them` thành công,
  *  mã dòng key vừa lưu (ngẫu nhiên, không phải key). `chacSai`: chỉ ở `key.thu` khi nhà trả 401 (key chắc chắn sai). */
