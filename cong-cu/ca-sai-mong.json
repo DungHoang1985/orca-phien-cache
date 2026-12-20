@@ -950,5 +950,11 @@
  ],
  "b4-12: câu bước 3 nói gửi đi kiểm cả khi nhà không có điểm kiểm": [
   "VỪA: nhà không có điểm kiểm (NVIDIA) → câu bước 3 nói chỉ gửi khi dùng; key mới «Chưa kiểm», không tính vào key dùng được"
+ ],
+ "b4-13: lượt gửi bị lỗi tính là đã xác thực": [
+  "phản biện Opus 2, PR #17: lượt gửi bị 503 không tính là đã xác thực; lượt gọi được thì có"
+ ],
+ "b4-14: key đã lưu mang tiền tố nhà khác vẫn gửi": [
+  "phản biện Opus 2, PR #17: key ĐÃ LƯU mang tiền tố nhà khác (Google AQ. dưới Groq) không được gửi, bảng nói lý do"
  ]
 }

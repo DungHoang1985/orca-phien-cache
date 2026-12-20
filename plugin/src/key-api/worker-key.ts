@@ -384,9 +384,10 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   const dongKey = (): DongKey[] =>
     kho.ds().map((m) => {
       const tt = st.cong?.tinhTrangKey({ id: m.id, nha: m.nha, khoa: '', bat: m.bat, duAn: m.duAn, gioiHanNgay: m.gioiHanNgay })
-      // Đã gọi được hôm nay mà chưa ghi «đã xác thực»: ghi một lần (không chờ).
-      if ((tt?.luot ?? 0) > 0 && !m.kiemDat) void kho.danhDauKiem(m.id).catch(() => {})
-      return { ...m, daKiem: !!m.kiemDat || (tt?.luot ?? 0) > 0, khoaGui: kho.ghimHongCua(m.id) ? 'ghim_hong' : lyDoKhoaGui({ nha: m.nha, ghim: kho.ghimCua(m.id) }), phanTram: tt?.phanTram ?? null, so429: tt?.so429 ?? 0, luot: tt?.luot ?? 0, maLoi: tt?.maLoi ?? null, nghiDen: tt?.nghiDen ?? null, cham90: tt?.cham90 ?? false, nghiVi: tt?.nghiVi ?? null, nghiModel: tt?.nghiModel ?? null, thuDuoc: !!nhaCua(m.nha)?.diemThu }
+      // Đã có lượt gọi THÀNH CÔNG mà chưa ghi «đã xác thực»: ghi một lần (không chờ). Không dùng `luot` (đếm lượt gửi).
+      if (tt?.daDuoc && m.kiemDat === false) void kho.danhDauKiem(m.id).catch(() => {})
+      // Key cũ (trước khi có trường): không biết, coi như đã kiểm; key mới thêm có `kiemDat: false` tới khi nhà xác thực.
+      return { ...m, daKiem: m.kiemDat !== false || !!tt?.daDuoc, khoaGui: kho.ghimHongCua(m.id) ? 'ghim_hong' : lyDoKhoaGui({ nha: m.nha, ghim: kho.ghimCua(m.id), khoa: kho.khoaCua(m.id)?.khoa }), phanTram: tt?.phanTram ?? null, so429: tt?.so429 ?? 0, luot: tt?.luot ?? 0, maLoi: tt?.maLoi ?? null, nghiDen: tt?.nghiDen ?? null, cham90: tt?.cham90 ?? false, nghiVi: tt?.nghiVi ?? null, nghiModel: tt?.nghiModel ?? null, thuDuoc: !!nhaCua(m.nha)?.diemThu }
     })
 
   xu('key.ds', async () => ({ khoa: kho.baoVe.ok ? null : (kho.baoVe as { lyDo: string }).lyDo, keys: dongKey() }))

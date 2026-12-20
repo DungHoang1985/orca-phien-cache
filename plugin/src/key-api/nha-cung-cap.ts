@@ -10,6 +10,13 @@
 // `ghim.<idKey>` = {nhà, URL} lúc lưu key. `gocGuiKey` so cả hai với cấu hình ngay trước mỗi lần gửi; lệch → không gửi.
 
 import { MODEL_DE_XUAT } from './model-de-xuat'
+import { nhaCuaTienTo } from './tien-to-key'
+
+/** Key mang tiền tố của một nhà KHÁC nhà của nó. */
+const tienToLech = (khoa: string, nha: string) => {
+  const t = nhaCuaTienTo(khoa)
+  return t !== null && t !== nha
+}
 
 export type IdNhaCo = 'google' | 'groq' | 'nvidia' | 'openrouter' | 'cerebras' | 'mistral' | 'zai' | 'cloudflare' | 'sambanova' | 'cohere' | 'alibaba' | 'nebius'
 /** Mã nhà: nhà có sẵn (IdNhaCo) hoặc nhà anh tự nhập (`khac-…`). */
@@ -175,9 +182,12 @@ export function baseCua(id: IdNha, taiKhoan?: string): string | null {
  * - nhà tự nhập: URL cấu hình khác URL anh đã xác nhận, hoặc khác URL ghim lúc lưu key (đổi host hay đường dẫn đều lệch);
  * - các luật của `baseCua`.
  */
-export function gocGuiKey(key: { nha: IdNha; taiKhoan?: string; ghim?: GhimKey | null }): string | null {
+export function gocGuiKey(key: { nha: IdNha; taiKhoan?: string; ghim?: GhimKey | null; khoa?: string }): string | null {
   const g = key.ghim
   if (!g || g.nha !== key.nha) return null
+  // Key ĐÃ LƯU mang tiền tố của nhà khác (lưu trước khi bảng tiền tố có, ví dụ Google `AQ.` dưới Groq): không gửi
+  // (phản biện Opus 2, PR #17). Fail-closed áp cả lúc gửi, không chỉ lúc thêm.
+  if (key.khoa !== undefined && tienToLech(key.khoa, key.nha)) return null
   const goc = baseCua(key.nha, key.taiKhoan)
   if (goc === null) return null
   const n = nhaCua(key.nha)!
@@ -185,9 +195,10 @@ export function gocGuiKey(key: { nha: IdNha; taiKhoan?: string; ghim?: GhimKey |
   return goc
 }
 /** Vì sao key không được gửi (bảng hiện tại dòng key); null: gửi được hoặc lý do khác (thiếu mã tài khoản…). */
-export function lyDoKhoaGui(key: { nha: IdNha; ghim?: GhimKey | null }): 'chua_ghim' | 'ghim_lech_nha' | 'nha_chua_xac_nhan' | 'url_doi' | null {
+export function lyDoKhoaGui(key: { nha: IdNha; ghim?: GhimKey | null; khoa?: string }): 'chua_ghim' | 'ghim_lech_nha' | 'nha_chua_xac_nhan' | 'url_doi' | 'tien_to_lech' | null {
   const g = key.ghim
   if (!g) return 'chua_ghim'
+  if (key.khoa !== undefined && tienToLech(key.khoa, key.nha)) return 'tien_to_lech'
   if (g.nha !== key.nha) return 'ghim_lech_nha'
   const n = nhaCua(key.nha)
   if (!n?.tuNhap) return null

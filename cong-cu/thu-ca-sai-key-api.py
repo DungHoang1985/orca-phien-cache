@@ -585,6 +585,9 @@ CA: list[tuple] = [
     ('b4-10: câu sau lỗi nối lại câu chung', 'plugin', K + 'panel.tsx', "  if (ma === 'key_trung') return 'Ô «Key» đã được xóa.'\n", ''),
     ('b4-11: worker không ghi đã xác thực khi Thử key đạt', 'plugin', K + 'worker-key.ts', "        await kho.danhDauKiem(String(i.id)).catch(() => false)\n", ''),
     ('b4-12: câu bước 3 nói gửi đi kiểm cả khi nhà không có điểm kiểm', 'plugin', K + 'panel.tsx', "          {n.coDiemKiem === false\n", "          {false\n"),
+    # Phản biện Opus 2 (20/12/2026).
+    ('b4-13: lượt gửi bị lỗi tính là đã xác thực', 'plugin', K + 'cong.ts', "    this.tk(id).daDuoc = true\n", ''),
+    ('b4-14: key đã lưu mang tiền tố nhà khác vẫn gửi', 'plugin', K + 'nha-cung-cap.ts', "  if (key.khoa !== undefined && tienToLech(key.khoa, key.nha)) return null", "  if (false) return null"),
 ]
 
 
@@ -1072,8 +1075,9 @@ def kiem_xuyen_suot() -> list[str]:
     mong = doc_mong().get(XUYEN_SUOT_CA)
     loi = []
     kq, chu, _ = chay(ca, mong, XUYEN_SUOT_DOI)
-    if kq != LOI_CONG_CU:
-        loi.append(f'xuyên suốt: phép thử đúng trượt + tệp khác lỗi nạp mà KHÔNG ra lỗi công cụ ({kq}): {chu[:200]}')
+    # Phải là lỗi công cụ VÌ tệp lỗi nạp (tên tệp nằm trong danh sách trượt), không phải vì neo hỏng hay orca không chạy.
+    if kq != LOI_CONG_CU or 'vong2.test.ts' not in chu:
+        loi.append(f'xuyên suốt: phép thử đúng trượt + tệp khác lỗi nạp mà KHÔNG ra lỗi công cụ do tệp đó ({kq}): {chu[:200]}')
     kq, chu, _ = chay(ca, mong)
     if kq != BAT_DUNG:
         loi.append(f'xuyên suốt (đối chứng): chỉ ca {XUYEN_SUOT_CA} mà không TRƯỢT đúng ({kq}): {chu[:200]}')

@@ -89,6 +89,8 @@ export type TrangThaiKey = {
   nghiDen: number
   /** Hạn mức đo được qua header lần gọi trước. */
   hanMuc: CuaSo[]
+  /** Đã có lượt gọi THÀNH CÔNG (nhà xác thực key). `luot` đếm lượt gửi, tăng trước khi gọi, nên không dùng được cho việc này. */
+  daDuoc?: boolean
 }
 export type TrangThaiLuu = {
   ngay: string
@@ -401,6 +403,7 @@ export class Cong {
   private quenLoi(id: string, model: string): void {
     for (const k of [`k:${id}`, `p:${id}|${model}`]) for (const c of Object.values(this.dot.get(k) ?? {})) c.lan = 0
     this.tk(id).maLoi = null
+    this.tk(id).daDuoc = true
   }
 
   /** Kết quả «Thử key» trên bảng: bị từ chối thì key nghỉ như khi gọi thật; kiểm đạt thì xóa trọn chuỗi «key bị từ
@@ -1022,6 +1025,7 @@ export class Cong {
     maLoi: string | null
     nghiDen: number | null
     cham90: boolean
+    daDuoc?: boolean
     /** Đang nghỉ cả key vì lỗi nào (`key_hong`, `nha_402`); null: không (hay nghỉ vì hạn mức). */
     nghiVi: string | null
     /** Model riêng đang nghỉ vì bị cấm với key này: chỉ SỐ LƯỢNG và giờ dùng lại sớm nhất (tên model là chữ tự nhập,
@@ -1046,7 +1050,7 @@ export class Cong {
       .map((k) => this.nghiLoi(k, 'key_hong'))
       .filter((d) => d > 0)
     const nghiModel = cam.length ? { so: cam.length, den: Math.min(...cam) } : null
-    return { phanTram: pt, so429: t.so429, luot: t.luot, maLoi: t.maLoi, nghiDen: den || null, cham90: pt !== null && pt >= 90, nghiVi, nghiModel }
+    return { phanTram: pt, so429: t.so429, luot: t.luot, maLoi: t.maLoi, nghiDen: den || null, cham90: pt !== null && pt >= 90, nghiVi, nghiModel, daDuoc: !!t.daDuoc }
   }
 
   /** Bản lưu theo lô vào storage: chỉ số, mã và giờ. */

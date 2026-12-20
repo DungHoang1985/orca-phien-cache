@@ -137,6 +137,7 @@ export const MA_CHU: Record<string, string> = {
   du_an_sai: 'Tên dự án chỉ gồm chữ không dấu, số, _ . -',
   key_trung: 'Key này đã có trong danh sách key phía trên: không cần thêm lại.',
   key_khac_nha: 'Key này trông như key của nhà khác (theo phần đầu của key).',
+  tien_to_lech: 'Key này mang phần đầu key của một nhà khác (lưu trước khi plugin nhận ra dạng key này): key không được gửi đi. Xóa key rồi thêm lại dưới đúng nhà.',
   can_xac_nhan_noi_nhan: 'Phần đầu key không giống key quen của nhà này: chưa gửi đi đâu. Đánh dấu ô «Tôi chắc…» để xác nhận tên máy nhận key rồi bấm lại.',
   key_sk_tron: 'Key bắt đầu bằng «sk-» là dạng key của OpenAI, DeepSeek hay Alibaba, không phải của nhà đang chọn (Alibaba nhận dạng key này; key OpenAI, DeepSeek thì plugin chưa hỗ trợ).',
   key_dang_bien: 'Bạn đã dán cả tên biến (dạng TÊN_BIẾN=…). Chỉ dán phần key phía sau dấu =.',
@@ -944,6 +945,7 @@ function ThemKey({ khoaKho, dsNha }: { khoaKho: string | null; dsNha: NhaBang[] 
             Quay lại bước 2
           </Button>
         </Row>
+        {dang && !kq ? <Text size="sm" muted>Đang lưu và kiểm key trước đó (có thể tới khoảng một phút): chờ xong rồi bấm.</Text> : null}
         {khoaKho ? null : dang ? null : lech ? null : !o.trim() ? <Text size="sm" muted>Nút «Kiểm và lưu» bật khi ô «Key» có chữ: dán key vào ô trên.</Text> : thieuTk ? <Text size="sm" muted>Nút «Kiểm và lưu» bật khi ô «Account ID» đủ 32 ký tự (chữ số và chữ a–f).</Text> : null}
         {kq ? <Callout tone={kq.tone}>{kq.chu}</Callout> : null}
         {kq?.ma ? (

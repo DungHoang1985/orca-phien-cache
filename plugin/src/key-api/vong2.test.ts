@@ -1,7 +1,7 @@
 // Phép thử vòng tiếp (18/12/2026): nợ Duet 2 (key đọc lỗi + xóa lỗi không treo nhận chữ mới), «nhà khác» tự nhập
 // (5b: key chỉ đi tới tên miền anh đã xác nhận), nhà có mã tài khoản (Cloudflare), «Thử» trên nhà không có /models.
 import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
-import { baseCua, canKiemIp, datNhaKhac, dichNha, kiemBaseKhac, kiemLinkKhac, NHA } from './nha-cung-cap'
+import { baseCua, canKiemIp, datNhaKhac, dichNha, gocGuiKey, kiemBaseKhac, kiemLinkKhac, lyDoKhoaGui, NHA } from './nha-cung-cap'
 import { dungResponse, laIpCongKhai, LoiGoiRa, lookupCongKhai, taoGoiRa } from './goi-ra'
 import { boId, choiceOk, donDep, goiCong, keyGia, mayGia, traJson } from './thu-chung'
 import { docGhim } from './kho-key'
@@ -703,4 +703,13 @@ test('phản biện: nhà đã lưu từ bản trước có link lấy key mang 
   const n = ((await w.request('chuoi.ds', undefined, KEY_PANEL)) as any).nha.find((x: any) => x.id === ID_TOT)
   assert.equal(n.linkKey, '')
   assert.equal(baseCua(ID_TOT), URL_TOT)
+})
+
+test('phản biện Opus 2, PR #17: key ĐÃ LƯU mang tiền tố nhà khác (Google AQ. dưới Groq) không được gửi, bảng nói lý do', () => {
+  const k = { nha: 'groq', ghim: { nha: 'groq' }, khoa: 'AQ.' + 'Z'.repeat(50) }
+  assert.equal(gocGuiKey(k), null, 'key Google dạng AQ. đã lưu dưới Groq vẫn được gửi tới Groq')
+  assert.equal(lyDoKhoaGui(k), 'tien_to_lech')
+  // Đối chứng: key đúng nhà vẫn gửi được.
+  assert.notEqual(gocGuiKey({ ...k, khoa: 'gsk_' + 'Z'.repeat(40) }), null)
+  assert.equal(lyDoKhoaGui({ ...k, khoa: 'gsk_' + 'Z'.repeat(40) }), null)
 })

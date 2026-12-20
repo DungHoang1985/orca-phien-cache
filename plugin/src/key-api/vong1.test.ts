@@ -515,3 +515,19 @@ test('tĩnh: mọi lệnh gọi goiRa trong worker-key.ts và khuyen-mai.ts truy
     assert.ok(s.includes(song), `${tep} không nối với vòng đời`)
   }
 })
+
+test('phản biện Opus 2, PR #17: lượt gửi bị 503 không tính là đã xác thực; lượt gọi được thì có', async () => {
+  const A = await mayGia((_q, r) => traJson(r, 503, { error: 'x' }))
+  const k1 = keyCua('groq', 'k1')
+  const b = await dungCong({ baseUrl: { groq: A.url }, keys: [k1], models: [M] })
+  await goiCong(b, { body: chat() })
+  const t1 = b.cong.tinhTrangKey(k1)
+  assert.ok(t1.luot >= 1, 'chưa gửi lượt nào')
+  assert.equal(t1.daDuoc, false, 'lượt bị 503 mà đã tính là xác thực')
+  // Đối chứng: lượt gọi được thì tính là đã xác thực.
+  const B = await mayGia((_q, r) => traJson(r, 200, choiceOk()))
+  const k2 = keyCua('groq', 'k2')
+  const b2 = await dungCong({ baseUrl: { groq: B.url }, keys: [k2], models: [M] })
+  assert.equal((await goiCong(b2, { body: chat() })).status, 200)
+  assert.equal(b2.cong.tinhTrangKey(k2).daDuoc, true, 'gọi được mà chưa tính là xác thực')
+})

@@ -420,6 +420,7 @@ export class KhoKey {
     if (typeof o.duAn === 'string' && o.duAn) m.duAn = o.duAn
     if (typeof o.gioiHanNgay === 'number') m.gioiHanNgay = o.gioiHanNgay
     if (taiKhoan) m.taiKhoan = taiKhoan
+    m.kiemDat = false
     try {
       await this.luuTrong(w, [...this.meta, m])
     } catch (e) {
@@ -491,7 +492,7 @@ export class KhoKey {
   async danhDauKiem(id: string): Promise<boolean> {
     return this.sua((meta) => {
       const m = meta.find((x) => x.id === id)
-      if (!m || m.choXoa || m.kiemDat) return { kq: false }
+      if (!m || m.choXoa || m.kiemDat !== false) return { kq: false }
       return { kq: true, meta: meta.map((x) => (x.id === id ? { ...x, kiemDat: true } : x)) }
     })
   }
