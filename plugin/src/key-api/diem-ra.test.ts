@@ -396,12 +396,14 @@ test('nạp thiếu (một key mất), key khác vẫn chạy: trạng thái c�
 
 test('secrets.protection lỗi thoáng qua lúc khởi động: lệnh bảng sau nạp lại, token vào bộ che và cổng chạy', async () => {
   for (const coKey of [true, false]) {
-    let lan = 0
+    // Lỗi suốt lúc khởi động (mọi lần gọi), hết lỗi khi lệnh bảng đầu tiên tới: chỉ nhánh «nạp lại trước mỗi lệnh» dựng
+    // được cổng (ca cố ý sai xh-9s HỞ trên CI 20/12/2026 khi chỉ lần gọi đầu lỗi).
+    let hong = true
     const host = mockHost({
       capabilities: ['storage:own', 'settings:own', 'secrets:own'],
       results: {
         'secrets.protection': () => {
-          if (lan++ === 0) throw new Error('x')
+          if (hong) throw new Error('x')
           return { status: 'os-keyring' }
         }
       } as any,
@@ -410,6 +412,7 @@ test('secrets.protection lỗi thoáng qua lúc khởi động: lệnh bảng sa
       secrets: (coKey ? { [`key.${ID}`]: K, 'cong.token': 'tokenGiaDaiHon16kyTu' } : { 'cong.token': 'tokenGiaDaiHon16kyTu' }) as any
     })
     const b = await dungWorker(host)
+    hong = false
     const tt = await b.rq('cong.trangThai')
     assert.equal(tt.khoa, null, `coKey=${coKey}`)
     assert.equal(tt.coToken, true, `coKey=${coKey}: token chưa nạp`)

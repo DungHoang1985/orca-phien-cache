@@ -554,6 +554,18 @@ test('gọi dày không làm đồng hồ nghỉ chạy nhanh', () => {
   assert.ok(con > 5 * PHUT - troi - 100, `đã trôi ${Math.round(troi)} ms mà chỉ còn ${Math.round(con)} ms`)
 })
 
+test('đồng hồ đơn điệu MẶC ĐỊNH (không truyền mono): giờ hệ thống nhảy tới 2 giờ mà thời gian thật chưa trôi, key vẫn nghỉ', () => {
+  // Cổng thật không truyền `mono` (worker: tc.mono ?? tc.now đều không có): mặc định phải là performance.now(), không phải
+  // giờ hệ thống (ca cố ý sai p12-3, CI 20/12/2026: chưa phép thử nào đi đường mặc định).
+  const dh = { t: T0 }
+  const c = congTran(() => dh.t)
+  const key = keyCua('groq', 'k1')
+  c.ghiThuKey(key, 'key_hong')
+  dh.t += 2 * 60 * PHUT
+  const nghi = c.tinhTrangKey(key).nghiDen
+  assert.ok(nghi !== null && nghi > dh.t, 'giờ hệ thống nhảy tới làm hết nghỉ (đồng hồ trong phiên đi theo giờ hệ thống)')
+})
+
 test('giờ hệ thống lùi 2 giờ rồi chỉnh tiến lại: nghỉ không bị rút ngắn', () => {
   const dh = { t: T0 }
   const c = congTran(() => dh.t, () => 1000)

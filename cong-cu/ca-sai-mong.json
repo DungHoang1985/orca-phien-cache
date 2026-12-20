@@ -401,7 +401,7 @@
   "403 cấm model: chỉ nghỉ cặp key+model (5 rồi 10 phút), model khác vẫn chạy, bảng thấy model đang nghỉ"
  ],
  "lb-3: bảng mở ở thẻ Cổng": [
-  "anh Dũng 18/12: mở bảng → thấy ngay ô dán key và nút «Lưu key» (không phải tìm thẻ)"
+  "bước 3: mở bảng → thấy ngay trình hướng dẫn thêm key ở bước 1, «Nên chọn» đứng đầu; chọn nhà → bước 2 → bước 3 có ô dán key"
  ],
  "lb-20: Bước 3 không chỉ lệnh OpenCode": [
   "Duet 4: cổng chưa chạy → Bước 3 lấy số cổng trong Cài đặt, không ghi cứng 3101"
@@ -425,7 +425,8 @@
   "401 rồi 402 trong cùng đợt, «Thử key» đạt: hạn 402 vẫn giữ (qua cả lưu rồi nạp lại)"
  ],
  "p12-3: trong phiên chỉ dùng giờ hệ thống": [
-  "cổng chạy thật (không truyền đồng hồ đơn điệu): giờ hệ thống lùi không kéo dài nghỉ"
+  "cổng chạy thật (không truyền đồng hồ đơn điệu): giờ hệ thống lùi không kéo dài nghỉ",
+  "đồng hồ đơn điệu MẶC ĐỊNH (không truyền mono): giờ hệ thống nhảy tới 2 giờ mà thời gian thật chưa trôi, key vẫn nghỉ"
  ],
  "p12-4: đúng mốc vẫn tính đợt cũ": [
   "đúng mốc hết hạn: trước 1 ms chưa gọi, đúng mốc thì gọi lại và lỗi tiếp nghỉ bậc sau"
@@ -896,5 +897,20 @@
  ],
  "b3-22: nhà tự nhập mất xác nhận vẫn mở bước 3": [
   "bước 3: nhà đã lưu ở bước 3 mà là nhà tự nhập CHƯA xác nhận (vừa đổi địa chỉ) → bảng về bước 1"
+ ],
+ "xh-9s: nạp lại đủ nhưng không dựng cổng": [
+  "secrets.protection lỗi thoáng qua lúc khởi động: lệnh bảng sau nạp lại, token vào bộ che và cổng chạy"
+ ],
+ "lb-17: bắt nhầm key base64 có = đệm là tên biến": [
+  "VỪA 3: key thật dạng base64 có «=» đệm ở cuối vẫn lưu được (không bắt nhầm là tên biến)"
+ ],
+ "lb-25: Tạm tắt / Bật báo ở đầu bảng": [
+  "VỪA 4: «Tạm tắt» báo kết quả ngay ở dòng key"
+ ],
+ "vt-6: kiemBaseKhac nhận cổng / chuỗi truy vấn": [
+  "5b: URL gốc nhà khác chỉ nhận https + tên miền công khai + /v1"
+ ],
+ "lb-24: lỗi Đặt giới hạn hiện ở đầu bảng": [
+  "VỪA 4: lỗi «Đặt giới hạn» hiện ngay ở dòng key, không ở đầu bảng"
  ]
 }

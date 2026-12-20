@@ -192,7 +192,9 @@ class TramLoiSom(unittest.TestCase):
         tram = g.TramChuyenTiep(t.cong_trong(), lambda: TOKEN, [t.NODE])
         threading.Thread(target=tram.serve_forever, daemon=True).start()
         self.addCleanup(lambda: (tram.shutdown(), tram.server_close()))
-        than = b'{"model":"m","messages":[' + b'{"role":"user","content":"x"},' * 2000 + b'{"role":"user","content":"x"}]}'
+        # ~3 MB (dưới trần 4 MB): thân 60 KB vừa bộ đệm socket nên trạm không đọc bỏ thân vẫn ít khi sinh RST, ca cố ý sai
+        # «trạm trả lỗi sớm không đọc bỏ thân» HỞ (CI và máy, 20/12/2026). Thân lớn: khách còn đang gửi khi trạm đóng.
+        than = b'{"model":"m","messages":[' + b'{"role":"user","content":"x"},' * 100_000 + b'{"role":"user","content":"x"}]}'
         for _ in range(20):
             c = http.client.HTTPConnection('127.0.0.1', tram.cong, timeout=5)
             try:

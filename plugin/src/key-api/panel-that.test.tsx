@@ -321,7 +321,9 @@ test('VỪA 3: chặn key Cerebras (csk-) dưới OpenRouter, dạng TÊN_BIẾN
 
 test('VỪA 3: key thật dạng base64 có «=» đệm ở cuối vẫn lưu được (không bắt nhầm là tên biến)', async () => {
   const { p } = await dung()
-  await danVaLuu(p, keyGia() + '==', 'Mistral')
+  // Chữ đầu là CHỮ: dạng `chữ…=` mới giống tên biến (key ngẫu nhiên bắt đầu bằng số thì phép thử không bắt được gì,
+  // ca lb-17 HỞ ngẫu nhiên trên CI 20/12/2026).
+  await danVaLuu(p, 'Q' + keyGia() + '==', 'Mistral')
   assert.ok(chuCua(p).includes('Dùng được'))
 })
 
