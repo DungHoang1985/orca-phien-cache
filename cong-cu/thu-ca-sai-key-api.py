@@ -569,7 +569,7 @@ CA: list[tuple] = [
     ('b3-19: bảng tự bỏ key cả khi 403', 'plugin', K + 'panel.tsx', "if (thu.ma === 'key_hong' && thu.chacSai && kq.id) xoa", "if (thu.ma === 'key_hong' && kq.id) xoa"),
     ('b3-20: worker coi 403 là chắc sai', 'plugin', K + 'worker-key.ts', "      if (keyHong && r.status === 401) return { ok: false, ma: 'key_hong', chacSai: true }", "      if (keyHong) return { ok: false, ma: 'key_hong', chacSai: true }"),
     ('b3-21: bỏ nhầm key đầu tiên của nhà thay key vừa lưu', 'plugin', K + 'panel.tsx', "xoa = await yeuCau('key.xoa', { id: kq.id })", "xoa = await yeuCau('key.xoa', { id: read(keysAtom)?.keys.find((x) => x.nha === read(nhaNhap))?.id ?? '' })"),
-    ('b3-22: nhà tự nhập mất xác nhận vẫn mở bước 3', 'plugin', K + 'panel.tsx', '  const nha = nhaChonDuoc(dsNha).find((x) => x.id === read(nhaNhap)) ?? null', '  const nha = dsNha.find((x) => x.id === read(nhaNhap)) ?? null'),
+    ('b3-22: nhà tự nhập mất xác nhận vẫn mở bước 3', 'plugin', K + 'panel.tsx', [('  const nha = nhaChonDuoc(dsNha).find((x) => x.id === read(nhaNhap)) ?? null', '  const nha = dsNha.find((x) => x.id === read(nhaNhap)) ?? null'), ('  const n = nhaChonDuoc(ds).find((x) => x.id === read(nhaNhap)) ?? null', '  const n = ds.find((x) => x.id === read(nhaNhap)) ?? null')], ''),
     # Kiểm mù Codex PR #17 (20/12/2026).
     ('b4-1: bỏ tiền tố Google dạng mới AQ.', 'plugin', K + 'tien-to-key.ts', "google: ['AIza', 'AQ.']", "google: ['AIza']"),
     ('b4-2: worker bỏ cổng fail-closed', 'plugin', K + 'kho-key.ts', "    if (!goc || !laGocHopLe(goc) || o.noiNhan !== goc) return { ok: false, ma: 'noi_nhan_lech' }\n    if (urlGhim", "    if (!goc || !laGocHopLe(goc)) return { ok: false, ma: 'noi_nhan_lech' }\n    if (urlGhim"),

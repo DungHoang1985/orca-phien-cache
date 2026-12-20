@@ -380,7 +380,8 @@ async function kiemVaLuu(): Promise<void> {
   set(noiNhanXacNhan, '')
   set(banNhap, null)
   try {
-    const nha = read(chuoiAtom)?.nha.find((n) => n.id === read(nhaNhap))
+    // Nhà của BẢN NHÁP (nơi nhận đã gắn lúc dán), không phải nhà đang chọn lúc này.
+    const nha = read(chuoiAtom)?.nha.find((n) => n.id === (nhap?.nha ?? read(nhaNhap)))
     const kq = await yeuCau('key.them', { nha: nhap?.nha ?? read(nhaNhap), nhan: read(nhanNhap), khoa, duAn: read(duAnNhap) || undefined, taiKhoan: nha?.canTaiKhoan ? read(taiKhoanNhap).trim() : undefined, noiNhan: nhap?.goc, urlNhan: nhap?.url ?? undefined, xacNhanKey: xacNhan || undefined }).catch(
       (): KetQua => ({ ok: false, ma: 'loi_noi_bo' })
     )

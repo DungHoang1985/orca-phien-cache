@@ -132,6 +132,7 @@ test('bước 3: chọn Groq mà dán key OpenRouter → HỎI «Key này của 
   await p.settled()
   const s = chuCua(p)
   assert.ok(s.includes('Dùng được'), 'bấm «Lưu vào OpenRouter» mà không lưu')
+  assert.ok(s.includes('Bước 3/3: dán key OpenRouter'), 'bấm «Lưu vào OpenRouter» mà bảng vẫn ở nhà cũ')
   assert.equal(s.includes(k), false)
   const ds = (await (w.request as any)('key.ds', undefined, { panel: 'key-api' })) as any
   assert.deepEqual(ds.keys.map((x: any) => x.nha), ['openrouter'])

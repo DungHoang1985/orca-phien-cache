@@ -224,7 +224,9 @@ test('VỪA: đang chờ kiểm lại (Google 401 lần đầu) mà gõ key mớ
   await denBuocDan(p, 'Google AI Studio (Gemini)')
   await p.type({ label: 'Key' }, 'AIza' + keyGia())
   const bam = p.press({ type: 'Button', text: 'Kiểm và lưu' })
-  await daVao
+  // Có hạn: bản đổi làm bảng không tới bước chờ (không gọi key.thu, không trả id…) thì TRƯỢT ngay, không treo tới hết giờ.
+  let hen: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([daVao, new Promise<void>((_, loi) => (hen = setTimeout(() => loi(new Error('bảng không tới bước chờ kích hoạt')), 15_000)))]).finally(() => clearTimeout(hen))
   await p.settled()
   assert.ok(chuCua(p).includes('Đang chờ rồi kiểm lại'), 'không thấy câu chờ của lượt đang chạy')
   await p.type({ label: 'Key' }, 'x'.repeat(20))
