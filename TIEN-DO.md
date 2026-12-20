@@ -5,6 +5,15 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 21/12/2026 — PR #17: các NHẸ của xác nhận hẹp Neon + Helium tại e4376f9 (cả hai ĐẠT) (task_864a9e55acf0)
+Viết 21/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration.
+- Lời từ chối của lượt thử cũ (cổng không áp) → `luot_het`, không báo đổi (Helium 1 = Neon). Ca nn-111; phép thử kiểm kết quả #1 về muộn.
+- Thử đạt bị lần từ chối mới hơn chặn (`vua_bi_tu_choi`) → không ghi «đã xác thực» (Helium 2). Ca nn-112.
+- Khởi động đầu đi qua chuỗi `khoiDongLai(false)` (Helium 3); móc phép thử `tc.khiTaoCong` để kiểm không còn cổng mồ côi và tự đóng khi trượt (bản đầu của phép thử làm tiến trình treo 180 s). Ca nn-110.
+- Công cụ ca cố ý sai: `gop_py` gộp hai tệp thử Python có dòng ngăn, tệp chết lạ (không tổng kết) → dấu `LOI_TEP_THU_CHET` → lỗi công cụ (Helium 4); mẫu tự kiểm trong `tu_kiem` + `GopPy` trong test_ca_sai_no.py (có đối chứng cách gộp cũ).
+- Neo lại p11-7, nn-76, nn-101. Chạy nhanh 400/400, tsc sạch.
+- Còn lại: CI xanh đúng SHA; không gộp PR.
+
 ## BÀN GIAO 20/12/2026 (đêm) — PR #17: 2 VỪA kiểm mù Antigravity tại 86ad746 + 1 NHẸ Duet (task_3b61eca785fc)
 Viết 20/12/2026 (đêm). Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review, phản biện Opus chỉ đọc.
 - Đầu vào: `%LOCALAPPDATA%/thuy-coi/giao-viec/kq-antigravity-xac-nhan-7-pr17.md` (CHƯA ĐẠT, 2 VỪA), `kq-duet-pr17-l7.md` (DUYỆT, 1 NHẸ).

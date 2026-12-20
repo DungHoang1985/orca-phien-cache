@@ -97,6 +97,8 @@ export type TuyChonKeyApi = {
   /** Chỉ phép thử: thay đường dẫn goi_cong.py và việc chép vào clipboard thật. */
   goiCong?: string
   chep?: Chep
+  /** Chỉ phép thử: báo mỗi đối tượng cổng vừa tạo (kiểm không còn cổng mồ côi, và tự đóng hết khi phép thử trượt). */
+  khiTaoCong?: (c: Cong) => void
 }
 
 type The = {
@@ -395,6 +397,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
       // Đồng hồ khởi động giả đi cùng đồng hồ đơn điệu giả (máy không ngủ); chạy thật thì dùng `os.uptime`.
       tc.khoiDong ?? tc.mono ?? tc.now
     )
+    tc.khiTaoCong?.(c)
     c.nap(trangThaiNho ?? (await luuTru.get(KHOA_TRANG_THAI).catch(() => null)))
     if (!st.dangChay || the !== st) return
     st.cong = c
@@ -426,11 +429,11 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   st.dongVaLuu = dongVaLuu
   /** Khởi động lại cổng NỐI TIẾP: hai lần đổi cổng liền nhau không chạy chồng (cổng mồ côi; kiểm mù Antigravity tại 86ad746). */
   let khoiDongTruoc: Promise<void> = Promise.resolve()
-  const khoiDongLai = (): Promise<void> => {
+  const khoiDongLai = (bao = true): Promise<void> => {
     const p = khoiDongTruoc.then(async () => {
       await dongVaLuu()
       if (st.dangChay) await taoCong()
-      baoDoi()
+      if (bao) baoDoi()
     })
     khoiDongTruoc = p.catch(() => {})
     return p
@@ -444,7 +447,9 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     // Nạp kho trước để bộ che biết bí mật, rồi mới lọc cấu hình (model/chuỗi chứa mảnh key thì bỏ).
     await kho.nap().catch(() => log('[key] nap_kho_loi'))
     await napCauHinh().catch(() => log('[key] nap_cau_hinh_loi'))
-    await taoCong()
+    // Khởi động đầu qua CÙNG chuỗi nối tiếp với `khoiDongLai` (đổi `congKeyApi` đúng lúc đang khởi động không tạo hai cổng chạy
+    // chồng, cổng mồ côi; xác nhận hẹp Helium tại e4376f9, NHẸ). Lượt sau đóng cổng của lượt trước.
+    await khoiDongLai(false)
     if (!st.dangChay) return
     // Ghi trạng thái theo lô, tối đa 10 giây một lần. Chỉ số, mã, giờ.
     const luuLo = setInterval(() => {
@@ -648,14 +653,19 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
         if (!ma) {
           // Có lượt bắt đầu SAU lần thử này bị nhà từ chối: cổng vẫn nghỉ key; báo đúng, không nói «ĐẠT: key dùng được».
           const daGo = st.cong ? st.cong.ghiThuKey(keyThu, null, so) : true
+          // «Đã xác thực» chỉ ghi khi kết quả đạt này được áp (xác nhận hẹp Helium tại e4376f9, NHẸ): bị lần từ chối mới hơn chặn
+          // thì không ghi, không báo đổi.
+          if (!daGo) return { ok: false, ma: 'vua_bi_tu_choi' }
           await kho.danhDauKiem(id).catch(() => false)
           baoDoi()
-          return daGo ? { ok: true } : { ok: false, ma: 'vua_bi_tu_choi' }
+          return { ok: true }
         }
         // MỌI 401 như nhau: key «Bị từ chối», một câu; KHÔNG giữ trạng thái «lần đầu», KHÔNG tự xóa / tự tắt key — chỉ anh bấm
         // «Xóa key» (§10, cắt phạm vi lần 5). `nha_chan` không cho nghỉ (lượt gọi thật tự phân loại theo model).
         if (ma === 'key_hong' || ma === 'nha_402') {
-          st.cong?.ghiThuKey(keyThu, ma, so)
+          // Lời từ chối của lượt thử CŨ hơn lượt thử đã áp (cổng giữ nguyên trạng thái): kết quả lượt này hết hiệu lực — không báo
+          // đổi, trả `luot_het` thay vì «bị từ chối» (xác nhận hẹp Helium + Neon tại e4376f9, NHẸ).
+          if (!(st.cong ? st.cong.ghiThuKey(keyThu, ma, so) : false)) return { ok: false, ma: 'luot_het' }
           baoDoi()
         }
         return { ok: false, ma }

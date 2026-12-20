@@ -1195,5 +1195,14 @@
  ],
  "nn-109: key giả của phép thử có thể mang tiền tố nhà khác": [
   "key giả của phép thử (keyGia) luôn bắt đầu bằng «q» và không mang tiền tố nhà nào (ca cố ý sai: bỏ «q» đầu bị bắt)"
+ ],
+ "nn-110: khởi động đầu tạo cổng ngoài chuỗi khởi động lại": [
+  "NHẸ (Helium tại e4376f9): đổi cổng (congKeyApi) đúng lúc plugin đang khởi động → không còn cổng mồ côi: mọi cổng đã mở ngoài cổng hiện hành đều đã đóng"
+ ],
+ "nn-111: lời từ chối của lượt thử cũ (không áp) vẫn báo «bị từ chối»": [
+  "VỪA (Antigravity tại 86ad746): «Thử key» #1 đang chờ, lượt cổng bị 401, anh bấm «Thử key» #2 → #2 gửi lượt MỚI (không dùng chung #1 bắt đầu trước 401), đạt thì hết nghỉ; #1 về sau (200 hay 401) không đè kết quả #2"
+ ],
+ "nn-112: thử đạt bị chặn vẫn ghi «đã xác thực»": [
+  "VỪA (kiểm mù Duet lượt cuối): «Thử key» ĐẠT về chậm, giữa chừng lượt cổng bị 401 → key VẪN nghỉ «bị từ chối» (lượt thử bắt đầu trước lần từ chối không xóa nó); đối chứng: thử bắt đầu SAU lần từ chối thì hết nghỉ"
  ]
 }

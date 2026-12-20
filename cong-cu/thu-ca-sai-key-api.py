@@ -324,7 +324,7 @@ CA: list[tuple] = [
     ('p11-4: lượt song song cũng nhân đôi', 'plugin', K + 'cong.ts', '    if (c.lan === 0 || this.kepHan(c) <= m) {\n', '    if (true) {\n'),
     ('p11-5: gọi được không đếm lại từ đầu', 'plugin', K + 'cong.ts', '    if (this.conDung(u)) this.quenLoi(u.key.id, u.model)\n', ''),
     ('p11-6: bộ đếm lỗi không nạp lại', 'plugin', K + 'cong.ts', 'ch.lan = Math.floor(so(x.lan))', 'ch.lan = 0'),
-    ('p11-7: «Thử key» bị từ chối không cho key nghỉ', 'plugin', K + 'worker-key.ts', "          st.cong?.ghiThuKey(keyThu, ma, so)\n", ''),
+    ('p11-7: «Thử key» bị từ chối không cho key nghỉ', 'plugin', K + 'worker-key.ts', "          if (!(st.cong ? st.cong.ghiThuKey(keyThu, ma, so) : false)) return { ok: false, ma: 'luot_het' }\n", "          if (false) return { ok: false, ma: 'luot_het' }\n"),
     ('p11-8: bảng không nói giờ dùng lại', 'plugin', K + 'panel.tsx', ' Cổng tạm không dùng key này tới ${gioDungLai(d.nghiDen)}.`,', '`,'),
     ('p11-9: huongDan.chep nhận mục lạ', 'plugin', K + 'worker-key.ts', "    if (i.muc !== 'lenh' && i.muc !== 'json') return { ok: false, ma: 'yeu_cau_sai' }\n", ''),
     ('p11-10: đường dẫn goi_cong ghi cứng ổ D', 'plugin', K + 'worker-key.ts', '    const p = tc.goiCong ?? GOI_CONG\n', "    const p = tc.goiCong ?? 'D:/orca-phien-cache/cong-cu/key-api/goi_cong.py'\n"),
@@ -642,7 +642,7 @@ CA: list[tuple] = [
     # b3-21, nn-68, nn-73, nn-74 (đường bảng TỰ xin xóa key sau 401 đã gỡ: chỉ anh bấm «Xóa key»), b4-5, nn-59 (bộ đếm «401 lần
     # đầu / sau 1 phút» của Google đã gỡ: mọi 401 cùng một câu), nn-69 (tăng thế hệ hai lần thay bằng hàng đợi theo key).
     ('nn-75: bảng tự xóa key sau 401', 'plugin', K + 'panel.tsx', "      thu = kq.id ? await yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : { ok: false, ma: 'loi_noi_bo' }\n", "      thu = kq.id ? await yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : { ok: false, ma: 'loi_noi_bo' }\n      if (thu.ma === 'key_hong' && kq.id) await yeuCau('key.xoa', { id: kq.id }).catch(() => null)\n"),
-    ('nn-76: worker tự tắt key sau 401', 'plugin', K + 'worker-key.ts', "          st.cong?.ghiThuKey(keyThu, ma, so)\n", "          st.cong?.ghiThuKey(keyThu, ma, so)\n          if (r.status === 401) await kho.bat(id, false)\n"),
+    ('nn-76: worker tự tắt key sau 401', 'plugin', K + 'worker-key.ts', "          if (!(st.cong ? st.cong.ghiThuKey(keyThu, ma, so) : false)) return { ok: false, ma: 'luot_het' }\n", "          if (!(st.cong ? st.cong.ghiThuKey(keyThu, ma, so) : false)) return { ok: false, ma: 'luot_het' }\n          if (r.status === 401) await kho.bat(id, false)\n"),
     ('nn-77: key Google vừa tạo 401 có trạng thái «lần đầu» riêng', 'plugin', K + 'worker-key.ts', "      const keyThu = { id, nha: k.nha, khoa: '', bat: true }\n", "      if (r.status === 401 && k.nha === 'google' && kho.ds().find((m) => m.id === id)?.kiemDat === false) return { ok: false, ma: 'cho_kich_hoat' }\n      const keyThu = { id, nha: k.nha, khoa: '', bat: true }\n"),
     ('nn-78: «Thử key» chụp phiên không chờ hàng đợi của key', 'plugin', K + 'worker-key.ts', '      const { kq } = await theoKey(id, (): { kq: Promise<KqThu> } => {', '      const { kq } = await ((f: () => { kq: Promise<KqThu> }) => Promise.resolve(f()))((): { kq: Promise<KqThu> } => {'),
     ('nn-79: điểm áp không vào hàng đợi của key', 'plugin', K + 'worker-key.ts', [('    theoKey(id, () => {\n      const het = lyDoHet(id, phien)\n      return het', '    (() => {\n      const het = lyDoHet(id, phien)\n      return het'), ("      return het ? { ok: false, ma: het } : ap()\n    })", "      return het ? { ok: false, ma: het } : ap()\n    })()")], ''),
@@ -665,7 +665,7 @@ CA: list[tuple] = [
     ('nn-98: xác nhận nơi nhận ngoài hàng đợi của key', 'plugin', K + 'worker-key.ts', '    const kq = await doiTrangThai(ids, () =>\n', '    const kq = await ((_: unknown, f: () => any) => f())(ids, () =>\n'),
     ('nn-99: nút «Thử key» không khóa khi đang thử', 'plugin', K + 'panel.tsx', ' disabled={!!read(thuKq)[d.id]?.dang} onPress={() => thuKey(d.id)}', ' onPress={() => thuKey(d.id)}'),
     ('nn-100: xác nhận nơi nhận không kiểm hình dạng lệnh', 'plugin', K + 'worker-key.ts', "  }, { nha: (v) => typeof v === 'string', noiNhan: (v) => typeof v === 'string', urlNhan: tuyChon((v) => typeof v === 'string'), ids: (v) => Array.isArray(v) })", '  })'),
-    ('nn-101: «Thử key» đạt cũ báo ĐẠT dù key vẫn nghỉ', 'plugin', K + 'worker-key.ts', "          return daGo ? { ok: true } : { ok: false, ma: 'vua_bi_tu_choi' }", '          return { ok: true }'),
+    ('nn-101: «Thử key» đạt cũ báo ĐẠT dù key vẫn nghỉ', 'plugin', K + 'worker-key.ts', "          if (!daGo) return { ok: false, ma: 'vua_bi_tu_choi' }\n", ''),
     ('nn-102: «Thử key» xét key sai trước cần thanh toán (khác cổng)', 'plugin', K + 'worker-key.ts', "        : r.status === 402 || isPaymentRequiredError(loi)\n          ? 'nha_402'\n          : isKeyAuthError(loi)\n            ? 'key_hong'\n", "        : isKeyAuthError(loi)\n          ? 'key_hong'\n          : r.status === 402 || isPaymentRequiredError(loi)\n            ? 'nha_402'\n"),
     ('nn-103: đổi token lỗi ghi không xóa token ghi muộn trong kho bí mật', 'plugin', K + 'kho-key.ts', '          await hanGio(this.secrets.delete(BM_TOKEN)).catch(() => {})\n          await this.ghiCred', '          await this.ghiCred'),
     # --- Kiểm mù Antigravity tại 86ad746 (2 VỪA) ---
@@ -675,6 +675,10 @@ CA: list[tuple] = [
     ('nn-107: «Thử key» bị từ chối không ghi là lần từ chối mới nhất', 'plugin', K + 'cong.ts', '      this.ghiTuChoi(key.id, so)\n', ''),
     ('nn-108: thử đạt cũ về sau lần thử 401 mới hơn vẫn báo đạt', 'plugin', K + 'cong.ts', 'return !ma && truoc.dat && this.moiHon(key.id, truoc.so)', 'return !ma && this.moiHon(key.id, truoc.so)'),
     ('nn-109: key giả của phép thử có thể mang tiền tố nhà khác', 'plugin', K + 'thu-chung.ts', "export const keyGia = () => ('q' + randomBytes(30)", 'export const keyGia = () => (randomBytes(30)'),
+    # --- Xác nhận hẹp Helium + Neon tại e4376f9 (NHẸ) ---
+    ('nn-110: khởi động đầu tạo cổng ngoài chuỗi khởi động lại', 'plugin', K + 'worker-key.ts', '    await khoiDongLai(false)\n    if (!st.dangChay) return', '    await taoCong()\n    if (!st.dangChay) return'),
+    ('nn-111: lời từ chối của lượt thử cũ (không áp) vẫn báo «bị từ chối»', 'plugin', K + 'worker-key.ts', "          if (!(st.cong ? st.cong.ghiThuKey(keyThu, ma, so) : false)) return { ok: false, ma: 'luot_het' }\n", "          st.cong?.ghiThuKey(keyThu, ma, so)\n"),
+    ('nn-112: thử đạt bị chặn vẫn ghi «đã xác thực»', 'plugin', K + 'worker-key.ts', "          if (!daGo) return { ok: false, ma: 'vua_bi_tu_choi' }\n          await kho.danhDauKiem(id).catch(() => false)\n          baoDoi()\n          return { ok: true }", "          await kho.danhDauKiem(id).catch(() => false)\n          baoDoi()\n          return daGo ? { ok: true } : { ok: false, ma: 'vua_bi_tu_choi' }"),
     ('nn-82: lô xác nhận bị từ chối quy thành lỗi ghi kho', 'plugin', K + 'panel.tsx', "{ ...tong, maLo: kq.ma ?? 'loi_noi_bo', chuaChay: ids.length - i }", "{ ...tong, ok: true, ma: 'xac_nhan_mot_phan', loiGhi: (tong.loiGhi ?? 0) + ids.length - i }"),
     ('nn-83: lô xác nhận bị từ chối mà vẫn gọi lô sau', 'plugin', K + 'panel.tsx', "chuaChay: ids.length - i } : kq\n      break\n", "chuaChay: ids.length - i } : kq\n"),
     # Phản biện Opus trước khi báo xong (lần 3).
@@ -802,7 +806,9 @@ CA_LOI_LA_BAT = {
 
 BAT_DUNG, TREO_DUNG, HO, QUA_GIO, LOI_CONG_CU, CHUA_GAN = 'bat_dung', 'treo_dung', 'ho', 'qua_gio', 'loi_cong_cu', 'chua_gan'
 # Lỗi nạp tệp thử (không phải khẳng định sai): ca không đo được gì. `cannot import`: Orca báo tệp nhập không có trong plugin.
-DAU_LOI_NAP = ('ERR_MODULE_NOT_FOUND', 'ERR_INVALID_TYPESCRIPT_SYNTAX', 'ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING', 'SyntaxError:', 'ModuleNotFoundError', 'ImportError', 'cannot import')
+# Dấu công cụ tự chèn khi một tệp thử Python chết mà không có tổng kết unittest (xem `gop_py`): coi như lỗi nạp.
+DAU_TEP_CHET = 'LOI_TEP_THU_CHET'
+DAU_LOI_NAP = (DAU_TEP_CHET, 'ERR_MODULE_NOT_FOUND', 'ERR_INVALID_TYPESCRIPT_SYNTAX', 'ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING', 'SyntaxError:', 'ModuleNotFoundError', 'ImportError', 'cannot import')
 
 # Tên phép thử MONG ĐỢI trượt của từng ca (xác nhận hẹp PR #8, A5: trước đây phép thử nào trượt cũng tính là bắt đúng,
 # kể cả trượt vì lỗi dựng bộ thử). Ca chỉ «bắt đúng» khi ít nhất một phép thử trượt nằm trong danh sách này.
@@ -983,6 +989,20 @@ def ten_truot(loai: str, ra: str) -> tuple[set[str], set[str]]:
     return set(re.findall(r'^FAIL: (\w+)', ra, re.M)), set(re.findall(r'^ERROR: (\w+)', ra, re.M))
 
 
+def gop_py(phan: list[tuple[str, int, str]]) -> tuple[int, str]:
+    """Gộp kết quả TỪNG tệp thử Python (tên, mã thoát, đầu ra), có dòng ngăn theo tệp. Tệp thoát khác 0 mà không có tổng kết
+    unittest (`OK` / `FAILED (…)`) là chết lạ: chèn `DAU_TEP_CHET` để cả ca thành LỖI CÔNG CỤ, không để tệp kia trượt đúng tên
+    che mất (xác nhận hẹp Helium tại e4376f9, NHẸ). Mã thoát: mã khác 0 đầu tiên."""
+    ma, ra = 0, ''
+    for ten, m, r in phan:
+        ra += f'\n===== {ten} (mã {m}) =====\n' + r
+        if m != 0 and not re.search(r'^(?:OK|FAILED \((?:failures|errors)=\d+)', r, re.M):
+            ra += f'\n{DAU_TEP_CHET}: {ten}\n'
+        if ma == 0:
+            ma = m
+    return ma, ra
+
+
 def la_ten_tep(t: str) -> bool:
     return bool(re.search(r'\.test\.tsx?$', t))
 
@@ -1065,6 +1085,14 @@ def tu_kiem() -> list[str]:
     mau_e = 'ERROR: test_a (__main__.X.test_a)\nFAILED (errors=1)\n'
     if phan_loai('py', 1, mau_e, ['test_a'], 'test_a') != BAT_DUNG or phan_loai('py', 1, mau_e, ['test_b'], 'test_b') != LOI_CONG_CU:
         loi.append('phân loại SAI: ca khai báo lỗi-là-bắt')
+    # Gộp hai tệp thử Python: một tệp chết lạ (không tổng kết) mà tệp kia trượt đúng tên → LỖI CÔNG CỤ; đối chứng: tệp kia đạt → bắt.
+    truot_a = 'FAIL: test_a (__main__.X.test_a)\nFAILED (failures=1)\n'
+    if phan_loai('py', *gop_py([('a.py', 1, 'Traceback\nRuntimeError: x\n'), ('b.py', 1, truot_a)]), ['test_a']) != LOI_CONG_CU:
+        loi.append('phân loại SAI: một tệp thử Python chết lạ bị tệp kia trượt đúng tên che mất')
+    if phan_loai('py', *gop_py([('a.py', 0, 'Ran 3 tests\nOK\n'), ('b.py', 1, truot_a)]), ['test_a']) != BAT_DUNG:
+        loi.append('phân loại SAI: gộp hai tệp thử Python (một đạt, một trượt đúng tên) không ra bắt đúng')
+    if phan_loai('py', *gop_py([('a.py', 1, 'FAIL: test_b (__main__.X.test_b)\nFAILED (failures=1)\n'), ('b.py', 1, truot_a)]), ['test_a']) != BAT_DUNG:
+        loi.append('phân loại SAI: gộp hai tệp thử Python (cả hai trượt có tổng kết) không ra bắt đúng')
     mong = doc_mong()
     loi += kiem_mau_xuyen_suot(mong.get(XUYEN_SUOT_CA))
     ten_ca = [c[0] for c in CA]
@@ -1153,12 +1181,10 @@ def chay(ca: tuple, mong: list[str] | None = None, them_doi: list[tuple[str, str
                 # Chạy TỪNG tệp thử như script (`-m unittest` dưới `-I` không nhập được mô-đun, gặp 17/12/2026). Chạy ĐỦ cả hai tệp
                 # và gộp đầu ra: dừng sau tệp đầu trượt thì phép thử mong đợi ở tệp sau không được chạy — ca py RST ra «lỗi công cụ»
                 # khi tệp đầu chỉ có một ngoại lệ RST theo thời điểm (CI 113e48b, nhóm 3).
-                ma, ra = 0, ''
+                phan = []
                 for tep_thu in ('test_goi_cong.py', 'test_vong1.py'):
-                    m = chay_lenh([sys.executable, '-I', os.path.join(dich, tep_thu)], dich, 180)
-                    ra += doc_ra()
-                    if ma == 0:
-                        ma = m
+                    phan.append((tep_thu, chay_lenh([sys.executable, '-I', os.path.join(dich, tep_thu)], dich, 180), doc_ra()))
+                ma, ra = gop_py(phan)
             else:
                 ma = chay_lenh(lenh, dich, 180)
                 ra = doc_ra()

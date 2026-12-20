@@ -28,6 +28,30 @@ class MauTrung(unittest.TestCase):
             self.assertNotEqual(m.kiem_mau_trung(xet), [])
 
 
+class GopPy(unittest.TestCase):
+    """Gộp kết quả hai tệp thử Python của một ca (xác nhận hẹp Helium tại e4376f9, NHẸ): tệp chết lạ (không tổng kết) không được
+    bị tệp kia trượt đúng tên che mất. Đối chứng: cách gộp cũ (nối thẳng đầu ra) ra «bắt đúng» — phép kiểm phải phân biệt được."""
+
+    TRUOT_A = 'FAIL: test_a (__main__.X.test_a)\nFAILED (failures=1)\n'
+    CHET = 'Traceback (most recent call last):\nRuntimeError: lỗi lạ\n'
+
+    def test_tep_chet_la_thi_loi_cong_cu(self):
+        ma, ra = m.gop_py([('test_goi_cong.py', 1, self.CHET), ('test_vong1.py', 1, self.TRUOT_A)])
+        self.assertEqual(m.phan_loai('py', ma, ra, ['test_a']), m.LOI_CONG_CU)
+        self.assertIn('===== test_vong1.py', ra)
+
+    def test_doi_chung_cach_gop_cu_che_mat_tep_chet(self):
+        # Cách cũ: nối thẳng hai đầu ra → bắt đúng (che mất tệp chết). Phép kiểm mới phải khác kết quả này.
+        self.assertEqual(m.phan_loai('py', 1, self.CHET + self.TRUOT_A, ['test_a']), m.BAT_DUNG)
+
+    def test_mot_tep_dat_mot_tep_truot_dung_ten_thi_bat_dung(self):
+        ma, ra = m.gop_py([('test_goi_cong.py', 0, 'Ran 3 tests\nOK\n'), ('test_vong1.py', 1, self.TRUOT_A)])
+        self.assertEqual(m.phan_loai('py', ma, ra, ['test_a']), m.BAT_DUNG)
+
+    def test_tu_kiem_cua_cong_cu_dat(self):
+        self.assertEqual([x for x in m.tu_kiem() if 'Python' in x], [])
+
+
 class KhoTam:
     """Kho git tạm: `main` (cũng là origin/main) rồi một nhánh tách ra."""
 

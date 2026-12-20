@@ -8,6 +8,7 @@ import { docGhim } from './kho-key'
 import { datNhaKhac, doiDichThu, laPhieu, phieuGui, xetGui } from './nha-cung-cap'
 import { LoiGoiRa, taoGoiRa } from './goi-ra'
 import { congHienTai, kichHoatKeyApi, tatKeyApi, type TuyChonKeyApi } from './worker-key'
+import type { Cong } from './cong'
 
 const KP = { panel: 'key-api' }
 let panel: TestPanel | undefined
@@ -872,6 +873,7 @@ test('VỪA (kiểm mù Duet lượt cuối): «Thử key» ĐẠT về chậm, 
   assert.deepEqual(await coHan(pThu, 'lượt thử không xong'), { ok: false, ma: 'vua_bi_tu_choi' }, 'thử đạt cũ báo «ĐẠT» trong khi key vẫn nghỉ')
   const d2 = (await rq('key.ds')).keys[0]
   assert.ok(d2.nghiDen !== null && d2.maLoi === 'key_hong', `thử ĐẠT bắt đầu trước lần bị từ chối đã xóa nghỉ, key dùng lại trước hạn: ${JSON.stringify(d2)}`)
+  assert.equal(d2.daKiem, false, 'thử ĐẠT bị lần từ chối mới hơn chặn mà vẫn ghi «đã xác thực»')
   // Đối chứng: lần thử bắt đầu SAU lần bị từ chối → đạt thì hết nghỉ.
   assert.deepEqual(await rq('key.thu', { id }), { ok: true })
   const d3 = (await rq('key.ds')).keys[0]
@@ -972,7 +974,8 @@ test('VỪA (Antigravity tại 86ad746): «Thử key» #1 đang chờ, lượt c
     M.giu.models.shift()!()
     assert.equal(guiMoi, 2, `${cu}: «Thử key» bấm sau lần 401 dùng chung lượt thử bắt đầu trước đó, không gửi lượt mới`)
     assert.deepEqual(await coHan(p2, `${cu}: lượt #2 không xong`), { ok: true }, `${cu}: lượt #2 (sau 401) không đạt`)
-    await coHan(p1, `${cu}: lượt #1 không xong`)
+    // #1 về SAU #2 đã đạt: 401 cũ hết hiệu lực → luot_het (không «bị từ chối»); 200 cũ → key vẫn đạt.
+    assert.deepEqual(await coHan(p1, `${cu}: lượt #1 không xong`), cu === 401 ? { ok: false, ma: 'luot_het' } : { ok: true }, `${cu}: kết quả lượt thử cũ về muộn`)
     const d = (await rq('key.ds')).keys[0]
     assert.ok(d.nghiDen === null && d.maLoi === null, `${cu}: lượt thử cũ về sau đè kết quả đạt mới hơn (key nghỉ lại): ${JSON.stringify(d)}`)
     await tatKeyApi()
@@ -1000,4 +1003,62 @@ test('VỪA (Antigravity tại 86ad746): «Thử key» đúng lúc cổng đang 
   assert.deepEqual(kq, { ok: false, ma: 'luot_het' })
   for (let i = 0; i < 100 && (congHienTai() === cu || !congHienTai()?.diaChi); i++) await ngu(20)
   assert.deepEqual(await W.rq('key.thu', { id }), { ok: true }, 'đối chứng: cổng mới chạy rồi mà không thử được')
+})
+
+test('NHẸ (Helium tại e4376f9): đổi cổng (congKeyApi) đúng lúc plugin đang khởi động → không còn cổng mồ côi: mọi cổng đã mở ngoài cổng hiện hành đều đã đóng', async () => {
+  let cho: Promise<void> = Promise.resolve()
+  let orcaW: any
+  const daTao: Cong[] = []
+  // Giữ lần đọc cấu hình model lúc khởi động (SAU khi kho đã nạp, TRƯỚC khi khởi động đầu mở cổng): đổi cổng chen đúng khe đó.
+  let tha: () => void = () => {}
+  let baoVao: () => void = () => {}
+  const vao = new Promise<void>((r) => (baoVao = r))
+  let daGiu = false
+  try {
+    await mountWorker(
+      {
+        default: (orca: any) => {
+          orcaW = orca
+          const storage = {
+            get: async (k: string) => {
+              if (!daGiu && k === 'keyApi.models') {
+                daGiu = true
+                const c = new Promise<void>((r) => (tha = r))
+                const hen = setTimeout(() => tha(), 10_000)
+                baoVao()
+                await c
+                clearTimeout(hen)
+              }
+              return orca.storage.get(k)
+            },
+            set: (k: string, v: unknown) => orca.storage.set(k, v),
+            delete: (k: string) => orca.storage.delete(k),
+            keys: () => orca.storage.keys(),
+            onDidChange: (f: any) => orca.storage.onDidChange(f)
+          }
+          cho = kichHoatKeyApi(
+            { host: orca.host, settings: orca.settings, panels: orca.panels, log: (s: string) => orca.log(s), storage, secrets: orca.secrets } as any,
+            { cong: 0, ghiCred: async () => true, khiTaoCong: (c) => daTao.push(c) }
+          )
+        },
+        deactivate: tatKeyApi
+      } as any,
+      { host: hostMoi() }
+    )
+    await coHan(vao, 'khởi động không tới bước đọc cấu hình')
+    await orcaW.settings.set('congKeyApi', 3200)
+    for (let i = 0; i < 50 && !daTao.some((c) => c.diaChi); i++) await ngu(20)
+    tha()
+    await cho
+    for (let i = 0; i < 100 && !congHienTai()?.diaChi; i++) await ngu(20)
+    await ngu(100)
+    assert.ok(daTao.length >= 2, `phép thử suông: không có hai lần tạo cổng (đổi cổng không chen vào lúc khởi động): ${daTao.length}`)
+    const moCoi = daTao.filter((c) => c !== congHienTai() && c.diaChi)
+    assert.equal(moCoi.length, 0, `còn ${moCoi.length} cổng mồ côi vẫn nghe (${moCoi.map((c) => c.diaChi?.port).join(', ')})`)
+    assert.ok(congHienTai()?.diaChi, 'cổng hiện hành không nghe')
+  } finally {
+    tha()
+    // Đóng mọi cổng đã tạo (kể cả mồ côi khi phép thử trượt): không để tiến trình thử treo vì máy chủ còn nghe.
+    await Promise.all(daTao.filter((c) => c !== congHienTai()).map((c) => c.dong().catch(() => {})))
+  }
 })
