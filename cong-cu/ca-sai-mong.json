@@ -1214,5 +1214,8 @@
  ],
  "b3-25: kho khóa mà nút sang bước dán ở bước 2 vẫn bật": [
   "kho bị khóa (bước 1 & 2): mọi nút chọn nhà (cả «Nên chọn» lẫn «Các nhà khác») và nút sang bước dán đều tắt, không hiện kiểu solid nổi bật; đối chứng khi kho mở thì bật"
+ ],
+ "b3-26: bỏ nhánh dự phòng congAtom.khoa trong ThemKey": [
+  "kho bị khóa (nhánh dự phòng congAtom): key.ds lỗi khi tải lại, cong.trangThai báo kho khóa thì nút chọn nhà vẫn tắt; đối chứng khi cả hai không khóa thì bật"
  ]
 }

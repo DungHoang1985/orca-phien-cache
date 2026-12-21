@@ -5,6 +5,18 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 21/12/2026 (trưa) — PR #17: sửa UX kho khóa (781f485) và 2 NHẸ kiểm mù Duet
+Viết 21/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17`) trước khi làm tiếp. Kỹ năng nên gọi: `orca-cli`, `orchestration`.
+- **Commit `781f485` (sửa UX kho khóa bước 1/3 & 2/3, CI 20/20 xanh tại run `50718680933`):**
+  - `plugin/src/key-api/panel.tsx`: khi kho bí mật bị khóa (`khoaKho`), vô hiệu mọi nút chọn nhà ở bước 1 (`DongNha`: cả 3 nút «Nên chọn» lẫn toàn bộ «Các nhà khác») và nút «Đã chép key, sang bước dán» ở bước 2; nhóm «Nên chọn» chuyển từ `variant="solid" tone="accent"` sang `variant="outline"` khi vô hiệu để đồng nhất kiểu nút xám mờ sẵn có (lưu ý `Button` của Orca chỉ nhận `disabled?: boolean`, không có `aria-disabled`); giữ nguyên Callout «Tạm chưa thêm được key»; đồng bộ dự phòng `khoaKho = khoaKho ?? read(congAtom)?.khoa ?? null` trong `ThemKey` giống `cauTong` và `kiemNhanh`.
+  - Phép thử (`plugin/src/key-api/panel.test.tsx`): cập nhật phép thử «kho bị khóa: bảng hiện lý do, nút Thêm và Đổi token bị tắt» và thêm phép thử «kho bị khóa (bước 1 & 2)» (kiểm bước 1 «Nên chọn» + «Các nhà khác» đều `disabled` & `variant="outline"`, bước 2 nút sang bước dán `disabled`, kèm đối chứng kho mở thì bật & giữ `solid`).
+  - Ca cố ý sai (`cong-cu/thu-ca-sai-key-api.py`, `cong-cu/ca-sai-mong.json`): thêm `b3-23` (bước 1 nút chọn nhà còn bật), `b3-24` (bước 1 nhóm «Nên chọn» còn `solid`), `b3-25` (bước 2 nút sang bước dán còn bật); kiểm hẹp `b3-9|b3-15|b3-23|b3-24|b3-25` đạt đối chứng + 5/5 `bat_dung`.
+  - Ảnh thật chụp lại: `thiet-ke/key-api-ux/anh-that-buoc3/key-loi-kho-360.png` (chụp qua `cong-cu/canh-chup-anh-key-api.py`, kiểm bằng mắt: nút chọn nhà đã xám mờ `outline` disabled, rõ tương phản).
+- **Sửa 2 NHẸ của kiểm mù Duet tại `781f485` (báo cáo `%LOCALAPPDATA%/thuy-coi/giao-viec/kq-duet-kiem-mu-pr17-781f485.md`, KẾT LUẬN: DUYỆT):**
+  - NHẸ 1 (`panel.tsx:923` nhánh dự phòng `khoaKho = khoaKho ?? read(congAtom)?.khoa ?? null`): giữ nhánh dự phòng để `ThemKey` đồng nhất với `cauTong`/`kiemNhanh` khi `key.ds` lỗi lúc tải lại còn `cong.trangThai` báo kho khóa; thêm phép thử canh trong `plugin/src/key-api/panel.test.tsx` (kèm đối chứng kho mở) và ca cố ý sai `b3-26` trong `cong-cu/thu-ca-sai-key-api.py` + `cong-cu/ca-sai-mong.json` (bỏ dòng dự phòng thì phép thử trượt đúng).
+  - NHẸ 2 (ghi đủ phép thử, ca cố ý sai `b3-23..25`, ảnh chụp lại của `781f485`): ghi bổ sung tại mục này, không sửa lịch sử/không force-push; commit mới kèm `Co-Authored-By: Gemini <noreply@google.com>`.
+- Còn lại: CI xanh đúng SHA mới; không gộp PR, không bình luận PR.
+
 ## BÀN GIAO 21/12/2026 (sau) — PR #17: 2 NHẸ Helium tại 18b706b + chụp ảnh duyệt (task_ef17060b80ab)
 Viết 21/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17`) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, ux-ui-audit (khi soát ảnh).
 - `gop_py`: tệp thoát lỗi chỉ coi `FAILED (…)` là tổng kết (in `OK` rồi chết lạ vẫn là tệp chết); mẫu tự kiểm + `GopPy.test_in_ok_roi_chet_la_van_la_tep_chet`; đã kiểm regex cũ làm mẫu tự kiểm báo sai.

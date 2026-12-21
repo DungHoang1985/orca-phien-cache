@@ -691,6 +691,8 @@ CA: list[tuple] = [
     ('b3-25: kho khóa mà nút sang bước dán ở bước 2 vẫn bật', 'plugin', K + 'panel.tsx',
      '              disabled={!!khoaKho}\n              onPress={() => {\n                roiBuocNhap()\n                set(themBuoc, 3)',
      '              onPress={() => {\n                roiBuocNhap()\n                set(themBuoc, 3)'),
+    ('b3-26: bỏ nhánh dự phòng congAtom.khoa trong ThemKey', 'plugin', K + 'panel.tsx',
+     '  khoaKho = khoaKho ?? read(congAtom)?.khoa ?? null\n', ''),
     # Phản biện Opus trước khi báo xong (lần 3).
 ]
 

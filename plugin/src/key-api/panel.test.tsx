@@ -1367,3 +1367,35 @@ test('kho bị khóa (bước 1 & 2): mọi nút chọn nhà (cả «Nên chọn
   await panel.press({ type: 'Button', text: 'Chọn Groq' })
   assert.equal(panel.find({ type: 'Button', text: 'Đã chép key, sang bước dán' })?.disabled, false, 'đối chứng: kho mở mà nút sang bước dán bị tắt')
 })
+
+test('kho bị khóa (nhánh dự phòng congAtom): key.ds lỗi khi tải lại, cong.trangThai báo kho khóa thì nút chọn nhà vẫn tắt; đối chứng khi cả hai không khóa thì bật', async () => {
+  let loiDs = false
+  let khoaCong: string | null = null
+  panel = await mount(panelModule, {
+    host: host({
+      'cong.trangThai': () => ({ khoa: khoaCong, dangNghe: !khoaCong, diaChi: khoaCong ? null : '127.0.0.1:3101', loi: null, coToken: !khoaCong, congCaiDat: 3101, luotHomNay: 0, nganSach: { key: 500, nha: 1000, tong: 2000 }, conTong: 2000 }),
+      'key.ds': () => {
+        if (loiDs) throw Object.assign(new Error('x'), { code: 'plugin_error' })
+        return { khoa: null, keys: [] }
+      },
+      'chuoi.ds': CHUOI_MAU
+    })
+  })
+  // Đối chứng: khi kho mở (cả key.ds và cong.trangThai đều không khóa), các nút chọn nhà bật và nhóm «Nên chọn» giữ solid.
+  const nenMo = panel.findAll({ type: 'Button', text: /^Chọn / })
+  assert.equal(nenMo.length, 3, 'phép thử suông: bước 1 phải có 3 nút «Nên chọn»')
+  for (const b of nenMo) {
+    assert.equal(b.disabled, false, `đối chứng: kho mở mà «${b.text}» bị tắt`)
+    assert.equal(b.props.variant, 'solid', `đối chứng: kho mở mà «${b.text}» mất kiểu solid`)
+  }
+  // Lần tải lại sau: key.ds lỗi (keysAtom giữ bản cũ khoa: null), còn cong.trangThai báo kho khóa → nút chọn nhà phải tắt.
+  loiDs = true
+  khoaCong = 'khong_bao_ve'
+  await panel.post('keyApi.doi', { luc: Date.now() })
+  await panel.settled()
+  assert.ok(panel.find({ type: 'Callout', text: /^Tạm chưa thêm được key/ }), 'key.ds lỗi mà cong.trangThai khóa: thiếu Callout giải thích')
+  for (const b of panel.findAll({ type: 'Button', text: /^Chọn / })) {
+    assert.equal(b.disabled, true, `key.ds lỗi, cong.trangThai báo kho khóa mà «${b.text}» vẫn bật`)
+    assert.equal(b.props.variant, 'outline', `key.ds lỗi, cong.trangThai báo kho khóa mà «${b.text}» vẫn hiện solid`)
+  }
+})
