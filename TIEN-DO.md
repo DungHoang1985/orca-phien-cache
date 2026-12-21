@@ -7,6 +7,18 @@ Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi
 
 ## Nợ giai đoạn
 
+### PR #19 · Key API (bật quét tin khuyến mại ngay trong tab Miễn phí và Nâng cao) · 21/12/2026
+
+Nguồn của ba điểm NHẸ dưới đây là báo cáo kiểm mù Duet vòng 1
+(`kq-duet-kiem-mu-dot-1-97d8f7a.md`, phần PR #19, lưu nội bộ). Duet đã gọi `security-review`
+trên diff `b6d4105..9c2a282` (0 phát hiện đạt ngưỡng 8/10) và duyệt
+`9c2a282d5f4607873cdbd7a8bceb7d6736726073` (CI xanh 20/20, đột biến Duet tự thêm 1/7 bị bắt).
+Số dòng tính theo bản `9c2a282`.
+
+1. **[NHẸ] `plugin/src/key-api/worker-key.ts:956`** — Bỏ điều kiện `!loc.watchLoi` không phép thử nào bắt, bảng sẽ báo «danh sách trang xấu đã xác minh» dù chưa xác minh. Hướng xử lý: thêm ca có `watchLoi`, kiểm câu thông báo.
+2. **[NHẸ] `plugin/src/key-api/worker-key.ts:944–945, 955`** — Hai nhánh lỗi (`cai_dat_loi`, quét lỗi sau khi bật) không có phép thử. Hướng xử lý: thêm một ca cho mỗi nhánh.
+3. **[NHẸ] `plugin/src/key-api/panel.tsx` (`doiBatKm`, `MucTin`)** — Chốt chống bấm hai lần (`if (read(dangQuetKm)) return`, `disabled={dang}`, khóa nút «Kiểm ngay») không có phép thử, 3 đột biến sống. Hướng xử lý: thêm phép thử bấm khi đang quét.
+
 ### PR #20 · Item 59 (không báo sắp nguội cho phiên done và cuộc chạy lịch tự động) · 21/12/2026
 
 Nguồn của hai điểm VỪA và bốn điểm NHẸ dưới đây là báo cáo kiểm mù Duet vòng 1
