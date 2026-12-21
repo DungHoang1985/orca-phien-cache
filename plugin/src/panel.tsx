@@ -26,7 +26,7 @@ import {
   type PanelContext
 } from 'orca'
 import { k } from './core/dinh-dang'
-import { GIA_DOC_CACHE, type CuaSoHanMuc, type HanMucCodex } from './model'
+import { canBaoSapNguoi, GIA_DOC_CACHE, type CuaSoHanMuc, type HanMucCodex } from './model'
 import { LOAI_DUOC_MO } from './lam-am'
 import './protocol'
 import type { CongTac } from './protocol'
@@ -109,6 +109,7 @@ function nhanCache(d: DongTom): { chu: string; tone: Tone } | null {
     case 'warm':
       return { chu: d.cache.uocLuong ? 'ấm (ước lượng)' : 'cache ấm', tone: 'success' }
     case 'low':
+      if (d.trangThai === 'done' || d.lichTuDong) return { chu: d.cache.uocLuong ? 'ấm (ước lượng)' : 'cache ấm', tone: 'success' }
       return { chu: d.cache.uocLuong ? 'sắp nguội (ước lượng)' : 'sắp nguội', tone: 'danger' }
     case 'cold':
       return { chu: d.cache.uocLuong ? 'đã nguội (ước lượng)' : 'đã nguội', tone: 'neutral' }
@@ -149,7 +150,7 @@ export function nhanHanMucCodex(hm: HanMucCodex | undefined): { chu: string; ton
 /** Một câu "nên làm gì" ngắn cho trang tổng (phản biện GĐ3: lời khuyên không được chôn ở trang chi tiết). */
 export function nenLamNgan(d: DongTom): string | undefined {
   if (d.tinhTrang !== 'theo-doi') return undefined
-  if (d.cache?.kind === 'low' && d.trangThai !== 'working') return 'Nhắn tiếp trước khi cache nguội'
+  if (baoDong(d)) return 'Nhắn tiếp trước khi cache nguội'
   if (d.mucNguCanh === 2) return 'Nên mở phiên mới'
   if (d.mucNguCanh === 1) return 'Xong việc thì /compact'
   if (d.cache?.kind === 'cold') return 'Cache đã nguội: lần nhắn tới phải ghi lại'
@@ -157,14 +158,15 @@ export function nenLamNgan(d: DongTom): string | undefined {
 }
 
 /**
- * Báo động (anh Dũng 16/12/2026): cache còn khoảng 10 phút (ngưỡng do worker tính, `loaiCache`) mà
- * agent không đang chạy. Dòng đổi nền đỏ; Orca không có kiểu nhấp nháy cho bảng components.
+ * Báo động (anh Dũng 16/12/2026; Item 59 21/12/2026): cache còn khoảng 10 phút (ngưỡng do worker tính,
+ * `loaiCache`) mà agent không đang chạy, chưa xong việc (`done`), và không phải cuộc chạy lịch tự động.
+ * Dòng đổi nền đỏ; Orca không có kiểu nhấp nháy cho bảng components.
  */
-export const baoDong = (d: DongTom) => d.cache?.kind === 'low' && d.trangThai !== 'working'
+export const baoDong = (d: DongTom) => canBaoSapNguoi(d)
 
-/** Phiên cần chú ý: sắp nguội mà không đang chạy, hoặc đang chờ anh. */
+/** Phiên cần chú ý: báo động sắp nguội, hoặc đang chờ anh / chờ duyệt (không phải lịch tự động). */
 export const canChuY = (d: DongTom) =>
-  (d.cache?.kind === 'low' && d.trangThai !== 'working') || d.trangThai === 'waiting' || d.trangThai === 'blocked'
+  baoDong(d) || ((d.trangThai === 'waiting' || d.trangThai === 'blocked') && d.lichTuDong !== true)
 
 async function taiDs(): Promise<void> {
   try {
@@ -245,6 +247,7 @@ function DongPhien(props: { d: DongTom }) {
       ) : null}
       <Row gap="xs" wrap>
         <Badge tone={tt.tone}>{tt.chu}</Badge>
+        {d.lichTuDong ? <Badge tone="neutral">lịch tự động</Badge> : null}
         {nc ? <Badge tone={nc.tone}>{nc.chu}</Badge> : null}
         {d.tyLeTrung !== undefined ? <Badge tone="neutral">{`dùng lại cache ${Math.round(d.tyLeTrung * 100)}%`}</Badge> : null}
         {hm ? <Badge tone={hm.tone}>{hm.chu}</Badge> : null}

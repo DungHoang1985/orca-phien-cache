@@ -5,6 +5,52 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## Nợ giai đoạn
+
+### PR #19 · Key API (bật quét tin khuyến mại ngay trong tab Miễn phí và Nâng cao) · 21/12/2026
+
+Nguồn của ba điểm NHẸ dưới đây là báo cáo kiểm mù Duet vòng 1
+(`kq-duet-kiem-mu-dot-1-97d8f7a.md`, phần PR #19, lưu nội bộ). Duet đã gọi `security-review`
+trên diff `b6d4105..9c2a282` (0 phát hiện đạt ngưỡng 8/10) và duyệt
+`9c2a282d5f4607873cdbd7a8bceb7d6736726073` (CI xanh 20/20, đột biến Duet tự thêm 1/7 bị bắt).
+Số dòng tính theo bản `9c2a282`.
+
+1. **[NHẸ] `plugin/src/key-api/worker-key.ts:956`** — Bỏ điều kiện `!loc.watchLoi` không phép thử nào bắt, bảng sẽ báo «danh sách trang xấu đã xác minh» dù chưa xác minh. Hướng xử lý: thêm ca có `watchLoi`, kiểm câu thông báo.
+2. **[NHẸ] `plugin/src/key-api/worker-key.ts:944–945, 955`** — Hai nhánh lỗi (`cai_dat_loi`, quét lỗi sau khi bật) không có phép thử. Hướng xử lý: thêm một ca cho mỗi nhánh.
+3. **[NHẸ] `plugin/src/key-api/panel.tsx` (`doiBatKm`, `MucTin`)** — Chốt chống bấm hai lần (`if (read(dangQuetKm)) return`, `disabled={dang}`, khóa nút «Kiểm ngay») không có phép thử, 3 đột biến sống. Hướng xử lý: thêm phép thử bấm khi đang quét.
+
+### PR #20 · Item 59 (không báo sắp nguội cho phiên done và cuộc chạy lịch tự động) · 21/12/2026
+
+Nguồn của hai điểm VỪA và bốn điểm NHẸ dưới đây là báo cáo kiểm mù Duet vòng 1
+(`kq-duet-kiem-mu-phien-cache-2-15c61d7.md`, lưu nội bộ). Duet đã gọi `security-review`
+(0 phát hiện đạt ngưỡng 8/10) và duyệt `15c61d7bc33c2720f2012e7aa50ef6bf30b170fc` (CI xanh 20/20).
+Số dòng tính theo bản `15c61d7`.
+
+1. **[VỪA · ưu tiên trả trong PR kế tiếp] `plugin/src/panel.tsx:144–145`** — `canChuY` đang bỏ cả phiên lịch tự động ở trạng thái «chờ anh»/«chờ duyệt» (`waiting`/`blocked`) khỏi khung «N phiên cần chú ý» và viền vàng. Đây là thay đổi ngoài phạm vi Item 59 (chỉ yêu cầu bỏ báo «sắp nguội»); lịch tự động kẹt chờ duyệt quyền sẽ không còn được nhắc. Hướng xử lý: chỉ bỏ phần «sắp nguội» (`baoDong`), giữ `waiting`/`blocked` trong `canChuY`.
+2. **[VỪA] `plugin/src/panel.tsx:112`, `plugin/src/theo-doi.ts:472`** — Phiên `done` hoặc lịch tự động có cache ở mức `low` đang hiện nhãn xanh «cache ấm» và cộng vào số «ấm» trên thanh trạng thái, dễ gây hiểu nhầm cache còn lâu nếu quay lại nhắn tiếp. Hướng xử lý: dùng nhãn trung tính (kiểu «sắp nguội (không cần nhắn)») và tách bộ đếm riêng.
+3. **[NHẸ] `plugin/src/theo-doi.ts:165–170`** — Khớp lịch tự động theo `terminalId`/`paneKey` trong 100 cuộc chạy gần nhất; nếu Orca tái sử dụng mã cho phiên người dùng mở tay thì phiên đó có thể mất cảnh báo; nhánh khớp theo `paneKey` chưa có phép thử canh. Hướng xử lý: ưu tiên `chatSessionId`, chỉ dùng `terminalId`/`paneKey` khi cuộc chạy còn đang chạy, bổ sung phép thử.
+4. **[NHẸ] `plugin/src/theo-doi.ts:384–385`** — Lọc lời khuyên «Gửi tin trước …» trong trang chi tiết bằng so tiền tố câu chữ, dễ mất tác dụng nếu đổi câu trong `core/insights.ts:188`, chưa có phép thử canh. Hướng xử lý: lọc theo mã hành động và bổ sung phép thử.
+5. **[NHẸ] `plugin/src/worker.ts:84–89`, `plugin/src/theo-doi.ts:257–260`** — Đường nối mã chat trong `worker.ts` và giãn cách 60 giây (`DOC_LICH_MOI_MS`) chưa có phép thử canh. Hướng xử lý: thêm phép thử «hai lần làm mới trong 60 giây chỉ hỏi một lần» và phép thử nối dây trong worker.
+6. **[NHẸ] Thân và tài liệu PR #20** — Lúc kiểm mù còn thiếu «Tiêu chí kiểm», «Kết quả cổng», lượt `[CODEX-REVIEW]` và tài liệu thiết kế cho Item 59. Đã bổ sung hai mục vào thân PR #20; phần tài liệu Item 59 bổ sung ở đợt sau.
+
+### PR #18 · Key API và worker Orca trên Windows · 21/12/2026
+
+Nguồn của năm điểm NHẸ dưới đây là báo cáo kiểm mù Duet vòng 1
+(`kq-duet-kiem-mu-goi-cong-d9a86f4.md`, lưu nội bộ). Duet đã gọi `security-review` và duyệt
+`d9a86f444d4148908ded9ab527f9e04460eedbcc`. Số dòng tính theo bản này.
+
+1. **`cong-cu/key-api/goi_cong.py:201–211`** — Máy chuyển thư mục qua junction, symlink hoặc ổ mạng có thể bị từ chối với lỗi chung `khong_phai_orca`, kể cả khi chạy Orca.exe trực tiếp. Nên tách mã lỗi và ghi điều kiện về ổ đĩa, đường dẫn trong `CACH-DUNG.md`. Máy thử đã qua bước này.
+2. **`cong-cu/key-api/goi_cong.py:453`** — Trạm OpenCode có thể đóng kết nối nếu bước xác minh ném ngoại lệ ngoài `KhongXacMinh` và `OSError`, chẳng hạn khi Python quá cũ chưa hỗ trợ `realpath(strict=True)`. Nên quy định Python từ 3.11 hoặc trả HTTP 502 cho các lỗi xác minh còn lại.
+3. **`cong-cu/key-api/test_goi_cong.py:146–247`** — Phép thử giả lập quan hệ cha con chưa phát hiện thay đổi cách Orca khởi chạy worker. Đã ghi lần đo thực tế dưới đây. Có thể bổ sung phép thử Windows tạo tiến trình con thật, kể cả khi cha đã thoát.
+4. **`cong-cu/key-api/goi_cong.py:262`** — Chưa có ca riêng cho trường hợp danh sách cho phép chứa chính đường dẫn runtime. Nên thử truyền đường dẫn này với cha sai và thêm ca cố ý bỏ điều kiện kiểm tên tệp.
+5. **Thân và trạng thái PR #18** — Lúc kiểm mù còn thiếu hai mục «Tiêu chí kiểm», «Kết quả cổng» và lượt `[CODEX-REVIEW]`. Bổ sung hai mục trong đợt này, giữ PR nháp và chờ soát trước khi chuyển trạng thái.
+
+**Đo thật trên Windows.** Chủ cổng 3101 là `%APPDATA%\orca\runtime\bun-aot\1.4.315\orca-runtime.exe`
+(PID 24616, không có chữ ký), cha trực tiếp là `%LOCALAPPDATA%\Programs\orca\Orca.exe` (PID 6348, chữ ký hợp lệ).
+Lần gọi trong worktree với câu hỏi 17 nhân 23 qua được xác minh, nhận HTTP 400
+(`yeu_cau_sai`, OpenRouter). Thủy Còi thử riêng bản `d9a86f4` và xác nhận
+`openrouter/nvidia/nemotron-3.5-super-vl:free` trả HTTP 200 trong 2 giây.
+
 ## BÀN GIAO 21/12/2026 (trưa) — PR #17: sửa UX kho khóa (781f485) và 2 NHẸ kiểm mù Duet
 Viết 21/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17`) trước khi làm tiếp. Kỹ năng nên gọi: `orca-cli`, `orchestration`.
 - **Commit `781f485` (sửa UX kho khóa bước 1/3 & 2/3, CI 20/20 xanh tại run `50718680933`):**

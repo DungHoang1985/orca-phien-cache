@@ -47,7 +47,11 @@ type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
 export const congAtom = atom<TrangThaiCong | null>(null)
 export const keysAtom = atom<{ khoa: string | null; keys: DongKey[] } | null>(null)
 export const chuoiAtom = atom<{ models: { dich: string; bat: boolean }[]; chuoi: Record<string, ChuoiBang>; nha: NhaBang[]; loiNhaKhac?: boolean } | null>(null)
-export const kmAtom = atom<{ bat: boolean; tin: Tin[] } | null>(null)
+export const kmAtom = atom<{ bat: boolean; tin: Tin[]; loc?: TrangThaiLoc } | null>(null)
+/** Đang đổi công tắc hoặc quét tin khuyến mại (khóa nút để không bấm hai lần). */
+const dangQuetKm = atom(false)
+/** Kết quả lần bật/tắt hoặc quét tin khuyến mại gần nhất trong phiên bảng: hiện ngay cạnh công tắc. */
+export const kqQuetKm = atom<{ tone: Tone; chu: string } | null>(null)
 /** Trạng thái lọc khuyến mại: lấy thẳng từ storage, luôn là bản hiện có (worker ghi). */
 export const locAtom = atom<TrangThaiLoc | null>('keyApi.km.loc', null, { persist: 'storage' })
 
@@ -187,7 +191,8 @@ export const MA_CHU: Record<string, string> = {
   chuyen_huong: 'Nhà cung cấp chuyển hướng: đã chặn, không đi theo.',
   ip_noi_bo: 'Tên máy của nhà tự nhập trỏ về địa chỉ nội bộ (máy này/mạng LAN): đã chặn, CHƯA gửi key hay yêu cầu nào.',
   khong_ket_noi: 'Không kết nối được.',
-  tat: 'Công tắc «Tải tin khuyến mại» đang tắt (Cài đặt của plugin).',
+  tat: 'Quét tin khuyến mại đang tắt. Bật công tắc «Tải tin khuyến mại» ở thẻ «Miễn phí» (hoặc thẻ «Nâng cao», mục «Tin khuyến mại và chặn tên miền»).',
+  cai_dat_loi: 'Không lưu được cài đặt vào Orca. Thử lại, hoặc đổi «Tải tin khuyến mại» trong Cài đặt của plugin.',
   model_sai: 'Tên phải dạng nhà/model.',
   key_trung_du_lieu: 'Dữ liệu đã lưu (nhãn, tên model/chuỗi, tên miền, tin) có một đoạn ≥ 8 ký tự trùng key này. Không thêm key; đổi hay xóa chỗ đó (có thể đã dán nhầm key) rồi thêm lại.',
   quet_loi: 'Không đọc được dữ liệu đã lưu để kiểm trước khi nhận key: chưa thêm. Thử lại.',
@@ -284,7 +289,7 @@ async function tai(): Promise<void> {
   if (ch.status === 'fulfilled') set(chuoiAtom, ch.value)
   set(chuoiLoi, ch.status !== 'fulfilled')
   kiemBanNhap()
-  if (km.status === 'fulfilled') set(kmAtom, { bat: km.value.bat, tin: km.value.tin })
+  if (km.status === 'fulfilled') set(kmAtom, { bat: km.value.bat, tin: km.value.tin, loc: km.value.loc })
   const loi = [c, k, ch, km].find((x) => x.status === 'rejected') as PromiseRejectedResult | undefined
   if (loi) {
     // Chỉ hiện mã lỗi của host (không hiện thông điệp).
@@ -1465,8 +1470,71 @@ function tenMay(url: string): string {
 
 const MAU_TONE: Record<string, Tone> = { do: 'danger', vang: 'warning', xanh: 'success' }
 
+/** Nói trước các đích mạng trước khi anh bật công tắc tải tin khuyến mại. */
+export const MO_TA_MANG_KM =
+  'Khi bật, plugin mỗi ngày gọi mạng tới www.youtube.com (RSS kênh DEVKIT AI) và raw.githubusercontent.com (3 kho danh sách khuyến mại và tên miền xấu). Tắt thì không có lệnh gọi mạng nào cho mục này.'
+
+/** Câu tóm tắt lần kiểm gần nhất từ trạng thái lọc (giờ kiểm + tình trạng danh sách trang xấu). */
+export function dongKetQuaKiem(loc: TrangThaiLoc, soTin: number, now = dongHoBang.now()): string | null {
+  if (!loc.lanTai) return null
+  const gio = gioDungLai(loc.lanTai.luc, now)
+  if (!loc.lanTai.ok) return `Lần kiểm gần nhất lúc ${gio}: chưa xác minh được danh sách trang xấu (${chu(loc.lanTai.lyDo)}).`
+  if (loc.watchLoi || !loc.watch) return `Lần kiểm gần nhất lúc ${gio}: danh sách theo dõi chưa xác minh (${soTin} tin đã lưu).`
+  return `Lần kiểm gần nhất lúc ${gio}: danh sách trang xấu đã xác minh (${soTin} tin đã lưu).`
+}
+
+/** Đổi cài đặt «Tải tin khuyến mại» ngay trên bảng: bật xong worker quét ngay và trả kết quả/giờ kiểm. */
+async function doiBatKm(bat: boolean): Promise<void> {
+  if (read(dangQuetKm)) return
+  set(dangQuetKm, true)
+  set(kqQuetKm, { tone: 'neutral', chu: bat ? 'Đang bật và quét tin khuyến mại…' : 'Đang tắt tải tin khuyến mại…' })
+  try {
+    const kq = await yeuCau('km.bat', { bat }).catch(
+      (): KetQua & { bat?: boolean; soTinMoi?: number; luc?: number; locOk?: boolean; locLyDo?: string | null } => ({ ok: false, ma: 'loi_noi_bo' })
+    )
+    if (!kq.ok) {
+      set(kqQuetKm, { tone: 'danger', chu: chu(kq.ma) })
+    } else if (!bat) {
+      set(kqQuetKm, { tone: 'neutral', chu: 'Đã tắt tải tin khuyến mại: không có lệnh gọi mạng nào cho mục này.' })
+    } else {
+      const gio = gioDungLai(kq.luc ?? dongHoBang.now())
+      const moi = typeof kq.soTinMoi === 'number' ? `${kq.soTinMoi} tin mới` : 'đã quét xong'
+      if (kq.locOk === false) {
+        set(kqQuetKm, {
+          tone: 'warning',
+          chu: `Đã bật và quét lúc ${gio} (${moi}), nhưng chưa xác minh được danh sách trang xấu${kq.locLyDo ? ` (${chu(kq.locLyDo)})` : ''}: chỉ mở link trang chính chủ.`
+        })
+      } else {
+        set(kqQuetKm, { tone: 'success', chu: `Đã bật và quét lúc ${gio}: ${moi}, danh sách trang xấu đã xác minh.` })
+      }
+    }
+  } finally {
+    set(dangQuetKm, false)
+  }
+  await tai()
+}
+
+/** Khung bật/tắt quét khuyến mại (hiện ở đầu thẻ «Miễn phí»): nói trước đích mạng, bật xong quét ngay và hiện kết quả/giờ kiểm. */
+function HopQuetKm({ bat, loc, soTin, now }: { bat: boolean; loc: TrangThaiLoc; soTin: number; now: number }) {
+  const dang = read(dangQuetKm)
+  const kqKm = read(kqQuetKm)
+  const dong = dongKetQuaKiem(loc, soTin, now)
+  return (
+    <Card title="Quét tin khuyến mại" description={bat ? 'Đang bật (mỗi ngày tự kiểm một lần)' : 'Đang tắt — không gọi mạng'}>
+      <Stack gap="xs">
+        <Switch label="Tải tin khuyến mại" checked={bat} disabled={dang} onChange={(b) => void doiBatKm(b)} />
+        <Text size="sm" muted>{MO_TA_MANG_KM}</Text>
+        {kqKm ? <Callout tone={kqKm.tone}>{kqKm.chu}</Callout> : null}
+        {!kqKm && dong ? <Text size="sm" muted>{dong}</Text> : null}
+        {!kqKm && !dong && bat ? <Text size="sm" muted>Đã bật, chưa quét lần nào.</Text> : null}
+      </Stack>
+    </Card>
+  )
+}
+
 /** Bảng «API miễn phí / khuyến mại» (Muse nghiên cứu, có ngày kiểm và link nguồn). Dữ liệu cũ quá 14 ngày: «cần cập nhật». */
 function BangApiMienPhi({ now, loc, bat }: { now: number; loc: TrangThaiLoc; bat: boolean }) {
+  const km = read(kmAtom)
   const cu = KM_DU_LIEU.filter((m) => canCapNhat(m.checked_at, now)).length
   // Bảng hiện cả khi tắt tải tin (bước 2), mà link ngoài trang chính chủ chỉ mở được khi danh sách theo dõi đã xác minh:
   // nói trước trên bảng và khóa nút sẽ bị từ chối (phản biện bước 2, VỪA). Lúc bấm, moLink vẫn xét lại.
@@ -1479,9 +1547,10 @@ function BangApiMienPhi({ now, loc, bat }: { now: number; loc: TrangThaiLoc; bat
       <Text size="sm" muted>
         {`Nhà cho dùng AI miễn phí hoặc tặng tín dụng (${KM_DU_LIEU.length} nhà), tra trên web, ngày kiểm ghi ở từng nhà. Số liệu có thể đã đổi: ${chuaXacMinh ? 'xem lại trang nguồn khi mở được link, trước khi đăng ký.' : 'bấm «Nguồn» xem lại trước khi đăng ký.'}`}
       </Text>
+      <HopQuetKm bat={bat} loc={loc} soTin={km?.tin.length ?? 0} now={now} />
       {chuaXacMinh ? (
         <Callout tone="neutral" title="Một số link chưa mở được">
-          {`Link không phải trang chính chủ (phần lớn nút «Nguồn», vài nút «Đăng ký») chỉ mở được sau khi plugin tải được danh sách trang xấu${taiBo ? ' (lần tải gần nhất bị bỏ)' : ''}: ${bat ? 'bấm «Kiểm ngay» ở thẻ «Nâng cao», mục «Tin khuyến mại và chặn tên miền».' : 'bật công tắc «Tải tin khuyến mại» trong Cài đặt của plugin.'}`}
+          {`Link không phải trang chính chủ (phần lớn nút «Nguồn», vài nút «Đăng ký») chỉ mở được sau khi plugin tải được danh sách trang xấu${taiBo ? ' (lần tải gần nhất bị bỏ)' : ''}: ${bat ? 'bấm «Kiểm ngay» ở thẻ «Nâng cao», mục «Tin khuyến mại và chặn tên miền».' : 'bật công tắc «Tải tin khuyến mại» ở khung phía trên.'}`}
         </Callout>
       ) : null}
       {cu ? <Callout tone="warning" title="Cần cập nhật">{`${cu}/${KM_DU_LIEU.length} mục kiểm đã quá ${KM_CU_SAU_NGAY} ngày: số liệu có thể đã đổi.`}</Callout> : null}
@@ -1517,20 +1586,27 @@ function BangApiMienPhi({ now, loc, bat }: { now: number; loc: TrangThaiLoc; bat
   )
 }
 
-/** Mục «Tin khuyến mại và chặn tên miền» của «Nâng cao» (§5.6): nút tải tin, nhận bản mới, gỡ chặn. */
+/** Mục «Tin khuyến mại và chặn tên miền» của «Nâng cao» (§5.6): bật/tắt quét, tải tin, nhận bản mới, gỡ chặn. */
 function MucTin() {
   const km = read(kmAtom)
-  const loc = read(locAtom) ?? trangThaiLocRong()
+  const loc = read(locAtom) ?? km?.loc ?? trangThaiLocRong()
+  const now = dongHoBang.now()
   if (!km) return <Text muted>Đang tải…</Text>
+  const dang = read(dangQuetKm)
+  const kqKm = read(kqQuetKm)
+  const dong = dongKetQuaKiem(loc, km.tin.length, now)
   return (
     <Stack gap="sm">
-      {!km.bat ? <Text size="sm" muted>Công tắc «Tải tin khuyến mại» đang tắt (Cài đặt của plugin). Tắt thì không có lệnh gọi mạng nào cho mục này.</Text> : null}
+      <Switch label="Tải tin khuyến mại" checked={km.bat} disabled={dang} onChange={(b) => void doiBatKm(b)} />
+      <Text size="sm" muted>{MO_TA_MANG_KM}</Text>
+      {kqKm ? <Callout tone={kqKm.tone}>{kqKm.chu}</Callout> : null}
+      {!kqKm && dong ? <Text size="sm" muted>{dong}</Text> : null}
       {loc.lanTai && !loc.lanTai.ok ? <Callout tone="warning">Lần tải blocklist gần nhất bị bỏ ({chu(loc.lanTai.lyDo)}); chỉ mở link nhà chính chủ.</Callout> : null}
       <Row gap="sm">
-        <Button icon="refresh" disabled={!km.bat} onPress={() => lenh(yeuCau('km.kiem', {}), 'Đã kiểm.')}>
+        <Button icon="refresh" disabled={!km.bat || dang} onPress={async () => { set(kqQuetKm, null); await lenh(yeuCau('km.kiem', {}), 'Đã kiểm.') }}>
           Kiểm ngay
         </Button>
-        <Button variant="outline" disabled={!km.bat} onPress={() => lenh(yeuCau('km.kiem', { ep: true }), 'Đã nhận bản mới (vẫn giữ chặn cũ).')}>
+        <Button variant="outline" disabled={!km.bat || dang} onPress={async () => { set(kqQuetKm, null); await lenh(yeuCau('km.kiem', { ep: true }), 'Đã nhận bản mới (vẫn giữ chặn cũ).') }}>
           Nhận bản mới
         </Button>
       </Row>
@@ -1558,7 +1634,7 @@ function MucTin() {
  *  trong khung thu gọn cuối thẻ. Bảng hiện cả khi công tắc tải tin tắt: công tắc chỉ quyết việc TẢI tin. */
 function TabKhuyenMai() {
   const km = read(kmAtom)
-  const loc = read(locAtom) ?? trangThaiLocRong()
+  const loc = read(locAtom) ?? km?.loc ?? trangThaiLocRong()
   const now = dongHoBang.now()
   return (
     <Stack gap="sm">
@@ -1566,7 +1642,7 @@ function TabKhuyenMai() {
       <Collapsible title="Tin khuyến mại mới từ mạng" description="Chưa kiểm, chỉ để tham khảo" open={read(tinMo)} onChange={(v) => set(tinMo, v)}>
         <Stack gap="xs">
           {!km ? <Text muted>Đang tải…</Text> : null}
-          {km && !km.bat ? <Text size="sm" muted>Công tắc «Tải tin khuyến mại» đang tắt (Cài đặt của plugin): plugin không tải tin mới. Bật công tắc đó nếu muốn xem.</Text> : null}
+          {km && !km.bat ? <Text size="sm" muted>Công tắc «Tải tin khuyến mại» đang tắt: bật công tắc đó ở đầu thẻ «Miễn phí» (hoặc thẻ «Nâng cao», mục «Tin khuyến mại và chặn tên miền») để quét ngay.</Text> : null}
           {km && km.bat && km.tin.length === 0 ? <EmptyState title="Chưa có tin" icon="star" /> : null}
           {(km?.tin ?? []).map((t) => {
             const x = t.link ? xepMau(t.link, loc, now) : null

@@ -1,4 +1,40 @@
 {
+ "py runtime: bỏ hỗ trợ worker": [
+  "test_runtime_dung"
+ ],
+ "py runtime: bỏ gốc của tài khoản": [
+  "test_runtime_sai_goc"
+ ],
+ "py runtime: nhận tên có đuôi thừa": [
+  "test_runtime_ten"
+ ],
+ "py runtime: nhận mọi phiên bản": [
+  "test_runtime_phien_ban"
+ ],
+ "py runtime: rút gọn trước khi kiểm hai chấm": [
+  "test_runtime_hai_cham"
+ ],
+ "py runtime: bỏ kiểm đích junction": [
+  "test_runtime_junction"
+ ],
+ "py runtime: nhận ổ mạng": [
+  "test_runtime_o_mang"
+ ],
+ "py runtime: bỏ kiểm đường dẫn cha": [
+  "test_runtime_sai_cha"
+ ],
+ "py runtime: bỏ kiểm SID cha": [
+  "test_runtime_sid_cha"
+ ],
+ "py runtime: bỏ kiểm SID con": [
+  "test_runtime_sid_con"
+ ],
+ "py runtime: bỏ kiểm thời điểm tạo": [
+  "test_runtime_pid_dung_lai"
+ ],
+ "py runtime: nhận cha đã thoát": [
+  "test_runtime_cha_da_thoat"
+ ],
  "bật dò cổng khi bận": [
   "cổng bận: báo lỗi, không tự nghe cổng khác"
  ],
@@ -1217,5 +1253,24 @@
  ],
  "b3-26: bỏ nhánh dự phòng congAtom.khoa trong ThemKey": [
   "kho bị khóa (nhánh dự phòng congAtom): key.ds lỗi khi tải lại, cong.trangThai báo kho khóa thì nút chọn nhà vẫn tắt; đối chứng khi cả hai không khóa thì bật"
+ ],
+ "km-1: bỏ khung bật quét khuyến mại ở thẻ Miễn phí": [
+  "bật quét khuyến mại ngay trong thẻ «Miễn phí»: nói trước đích mạng, bật gọi km.bat(true) và hiện kết quả/giờ kiểm; tắt gọi km.bat(false)",
+  "bật quét khuyến mại (worker thật): bật công tắc ghi setting taiTinKhuyenMai=true, quét ngay, cập nhật giờ kiểm và danh sách; tắt ghi false, không gọi mạng; sai dạng bị từ chối"
+ ],
+ "km-2: không nói trước đích mạng trong khung bật quét khuyến mại": [
+  "bật quét khuyến mại ngay trong thẻ «Miễn phí»: nói trước đích mạng, bật gọi km.bat(true) và hiện kết quả/giờ kiểm; tắt gọi km.bat(false)"
+ ],
+ "km-3: km.bat bật xong không quét ngay": [
+  "bật quét khuyến mại (worker thật): bật công tắc ghi setting taiTinKhuyenMai=true, quét ngay, cập nhật giờ kiểm và danh sách; tắt ghi false, không gọi mạng; sai dạng bị từ chối"
+ ],
+ "km-4: km.bat không lưu cài đặt taiTinKhuyenMai": [
+  "bật quét khuyến mại (worker thật): bật công tắc ghi setting taiTinKhuyenMai=true, quét ngay, cập nhật giờ kiểm và danh sách; tắt ghi false, không gọi mạng; sai dạng bị từ chối"
+ ],
+ "km-5: km.bat bật không cập nhật taiBat trước khi quét": [
+  "km.bat cập nhật taiBat ngay trước khi quét (không phụ thuộc sự kiện onDidChange đến kịp)"
+ ],
+ "km-6: km.bat không kiểm hình dạng đầu vào": [
+  "bật quét khuyến mại (worker thật): bật công tắc ghi setting taiTinKhuyenMai=true, quét ngay, cập nhật giờ kiểm và danh sách; tắt ghi false, không gọi mạng; sai dạng bị từ chối"
  ]
 }

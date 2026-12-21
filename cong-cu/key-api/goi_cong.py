@@ -6,7 +6,8 @@ Giải điểm 6 của Codex (THIET-KE.md §6.2, "Xác minh đầu bên kia trê
      dòng có local = 127.0.0.1:<cổng>, remote = 127.0.0.1:<cổng-khách>, trạng thái ESTABLISHED.
      Chủ của dòng đó là tiến trình đang giữ đầu bên kia của CHÍNH kết nối này.
   3. Mở handle tới tiến trình đó (giữ handle thì PID không bị tái dùng), kiểm:
-     - đường dẫn tệp chạy là Orca đã cài (mặc định %LOCALAPPDATA%\\Programs\\orca\\Orca.exe);
+     - đường dẫn tệp chạy là Orca đã cài hoặc runtime trong thư mục phiên bản do Orca khởi chạy
+       (kiểm cả đường dẫn, SID, tuổi và trạng thái của cha trực tiếp);
      - tiến trình chạy cùng tài khoản Windows (SID của token trùng SID của mình).
   4. Tra lại bảng: dòng của kết nối vẫn thuộc đúng PID đó. Rồi mới đóng handle.
   5. Chỉ khi cả 4 bước đạt mới ghi token và prompt lên CHÍNH socket đó. Sai bất kỳ bước nào: đóng
@@ -55,8 +56,16 @@ class KhongXacMinh(Exception):
     """Không xác minh được đầu bên kia của kết nối: KHÔNG gửi token, KHÔNG gửi prompt."""
 
 
+def _thu_muc(csidl: int) -> str:
+    """Thư mục Windows của tài khoản đang chạy, không lấy từ môi trường truyền vào."""
+    buf = ctypes.create_unicode_buffer(260)
+    if sys.platform != 'win32' or _shell.SHGetFolderPathW(None, csidl, None, 0, buf) != 0:
+        return ''
+    return buf.value
+
+
 def orca_mac_dinh() -> list[str]:
-    goc = os.environ.get('LOCALAPPDATA', '')
+    goc = _thu_muc(0x1c)  # CSIDL_LOCAL_APPDATA
     return [os.path.join(goc, 'Programs', 'orca', 'Orca.exe')] if goc else []
 
 
@@ -66,6 +75,27 @@ if sys.platform == 'win32':
     _iphlp = ctypes.WinDLL('iphlpapi', use_last_error=True)
     _k32 = ctypes.WinDLL('kernel32', use_last_error=True)
     _adv = ctypes.WinDLL('advapi32', use_last_error=True)
+    _shell = ctypes.WinDLL('shell32', use_last_error=True)
+    _shell.SHGetFolderPathW.argtypes = [wt.HWND, ctypes.c_int, wt.HANDLE, wt.DWORD, wt.LPWSTR]
+    _shell.SHGetFolderPathW.restype = wt.LONG
+    _k32.GetDriveTypeW.argtypes = [wt.LPCWSTR]
+    _k32.GetDriveTypeW.restype = wt.UINT
+    _k32.GetProcessTimes.argtypes = [wt.HANDLE] + [ctypes.POINTER(wt.FILETIME)] * 4
+    _k32.GetProcessTimes.restype = wt.BOOL
+    _k32.WaitForSingleObject.argtypes = [wt.HANDLE, wt.DWORD]
+    _k32.WaitForSingleObject.restype = wt.DWORD
+
+    class _PROCESS_BASIC_INFORMATION(ctypes.Structure):
+        _fields_ = [
+            ('ExitStatus', wt.LONG), ('PebBaseAddress', ctypes.c_void_p),
+            ('AffinityMask', ctypes.c_size_t), ('BasePriority', wt.LONG),
+            ('UniqueProcessId', ctypes.c_size_t), ('InheritedFromUniqueProcessId', ctypes.c_size_t),
+        ]
+
+    _nt = ctypes.WinDLL('ntdll')
+    _nt.NtQueryInformationProcess.argtypes = [
+        wt.HANDLE, wt.ULONG, ctypes.POINTER(_PROCESS_BASIC_INFORMATION), wt.ULONG, ctypes.POINTER(wt.ULONG)]
+    _nt.NtQueryInformationProcess.restype = wt.LONG
 
     _iphlp.GetExtendedTcpTable.argtypes = [ctypes.c_void_p, ctypes.POINTER(wt.DWORD), wt.BOOL, wt.ULONG, ctypes.c_int, wt.ULONG]
     _iphlp.GetExtendedTcpTable.restype = wt.DWORD
@@ -169,7 +199,72 @@ def _cung_tai_khoan(h) -> bool:
 
 
 def _chuan(p: str) -> str:
-    return os.path.normcase(os.path.realpath(p))
+    """Chỉ nhận đường tuyệt đối trên ổ cố định, không cho liên kết đổi đích tin cậy."""
+    p = os.path.normcase(p)
+    if not re.match(r'^[a-z]:\\', p) or '..' in p.split('\\') or _k32.GetDriveTypeW(p[:3]) != 3:
+        return ''
+    try:
+        dich = os.path.normcase(os.path.realpath(p, strict=True))
+    except (OSError, ValueError):
+        return ''
+    # So với đường gốc, không giải cùng một junction ở cả hai vế rồi so hai đích.
+    return p if dich == p else ''
+
+
+def _dung_runtime(p: str) -> bool:
+    """p đã qua _chuan. Chỉ nhận đúng một cấp phiên bản, ví dụ 1.4.315."""
+    goc = _thu_muc(0x1a)  # CSIDL_APPDATA
+    thu_muc, ten = os.path.split(p)
+    bun, ban = os.path.split(thu_muc)
+    return bool(goc and bun == os.path.join(os.path.normcase(goc), 'orca', 'runtime', 'bun-aot')
+                and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', ban)
+                and ten == 'orca-runtime.exe')
+
+
+def _pid_cha(h) -> int:
+    info = _PROCESS_BASIC_INFORMATION()
+    n = wt.ULONG()
+    if (_nt.NtQueryInformationProcess(h, 0, ctypes.byref(info), ctypes.sizeof(info), ctypes.byref(n)) != 0
+            or n.value != ctypes.sizeof(info)):
+        return 0
+    return info.InheritedFromUniqueProcessId
+
+
+def _luc_tao(h) -> int:
+    tao, thoat, nhan, dung = (wt.FILETIME() for _ in range(4))
+    if not _k32.GetProcessTimes(h, ctypes.byref(tao), ctypes.byref(thoat), ctypes.byref(nhan), ctypes.byref(dung)):
+        return 0
+    return (tao.dwHighDateTime << 32) | tao.dwLowDateTime
+
+
+def _cha_la_orca(h, orca: str) -> bool:
+    pid = _pid_cha(h)
+    if not pid:
+        return False
+    cha = _k32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, False, pid)
+    if not cha:
+        return False
+    try:
+        # PID cha có thể đã cấp lại trước khi ta mở handle.
+        return (0 < _luc_tao(cha) < _luc_tao(h)
+                and _chuan(_duong_dan(cha) or '') == orca
+                and _cung_tai_khoan(cha)
+                and _k32.WaitForSingleObject(cha, 0) == 258)  # WAIT_TIMEOUT
+    finally:
+        _k32.CloseHandle(cha)
+
+
+def _la_orca(h, cho_phep: Iterable[str]) -> bool:
+    p = _chuan(_duong_dan(h) or '')
+    if not p:
+        return False
+    ds = {_chuan(x) for x in cho_phep}
+    if p in ds and os.path.basename(p) != 'orca-runtime.exe':
+        return True
+    if not _dung_runtime(p):
+        return False
+    # Danh sách riêng (ví dụ máy chủ thử) không tự động cho phép runtime.
+    return any(orca in ds and _cha_la_orca(h, orca) for orca in map(os.path.normcase, orca_mac_dinh()))
 
 
 def xac_minh_ket_noi(s: socket.socket, cho_phep: Iterable[str]) -> int:
@@ -187,8 +282,7 @@ def xac_minh_ket_noi(s: socket.socket, cho_phep: Iterable[str]) -> int:
     if not h:
         raise KhongXacMinh('khong_mo_duoc_tien_trinh')  # thường là tiến trình của tài khoản khác
     try:
-        p = _duong_dan(h)
-        if not p or _chuan(p) not in {_chuan(x) for x in cho_phep}:
+        if not _la_orca(h, cho_phep):
             raise KhongXacMinh('khong_phai_orca')
         if not _cung_tai_khoan(h):
             raise KhongXacMinh('khac_tai_khoan')

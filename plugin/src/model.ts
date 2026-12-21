@@ -157,6 +157,22 @@ export function loaiCache(conMs: number, hanMs: number): 'warm' | 'low' | 'cold'
 }
 
 /**
+ * Phiên có cần báo «sắp nguội» (cảnh báo đỏ trên bảng/thanh trạng thái, nhắc nhắn tiếp, ghi sap-nguoi.json) không (Item 59):
+ * - Đang chạy (`working`): lượt tới tự làm mới cache → không báo.
+ * - Đã xong việc (`done`): không làm tiếp → không báo.
+ * - Cuộc chạy lịch tự động (`lichTuDong`): mỗi lần chạy là cuộc riêng, không dùng lại → không báo.
+ */
+export function canBaoSapNguoi(d: { tinhTrang?: string; trangThai: string; cache?: { kind: string }; lichTuDong?: boolean }): boolean {
+  return (
+    (d.tinhTrang === undefined || d.tinhTrang === 'theo-doi') &&
+    d.cache?.kind === 'low' &&
+    d.trangThai !== 'working' &&
+    d.trangThai !== 'done' &&
+    d.lichTuDong !== true
+  )
+}
+
+/**
  * Giá đọc lại cache so với giá đầu vào mới (tra ngày 15/12/2026, tài liệu Anthropic, OpenAI, Google;
  * chỉ để so tương đối: Codex và Antigravity trên máy này chạy bằng gói, trừ hạn mức, không tính tiền
  * theo token). Codex gpt-6-luna: 0,1; Gemini 4: 0,05.

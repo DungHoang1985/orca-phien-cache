@@ -1399,3 +1399,87 @@ test('kho bị khóa (nhánh dự phòng congAtom): key.ds lỗi khi tải lại
     assert.equal(b.props.variant, 'outline', `key.ds lỗi, cong.trangThai báo kho khóa mà «${b.text}» vẫn hiện solid`)
   }
 })
+
+test('bật quét khuyến mại ngay trong thẻ «Miễn phí»: nói trước đích mạng, bật gọi km.bat(true) và hiện kết quả/giờ kiểm; tắt gọi km.bat(false)', async () => {
+  const moc = Date.UTC(2026, 11, 21, 7, 5, 0)
+  panelModule.dongHoBang.now = () => moc
+  const gio = panelModule.gioDungLai(moc, moc)
+  let bat = false
+  let locHien: TrangThaiLoc = trangThaiLocRong()
+  const goi: unknown[] = []
+  let kqTra: Record<string, unknown> = { ok: true, bat: true, soTinMoi: 2, luc: moc, locOk: true, locLyDo: null }
+  panel = await mount(panelModule, {
+    host: host(
+      {
+        'km.ds': () => ({ bat, tin: bat ? tin : [], loc: locHien }),
+        'km.bat': (i: { bat: boolean }) => {
+          goi.push(i)
+          if (kqTra.ok === false) return kqTra
+          bat = i.bat
+          if (i.bat) locHien = { ...apBlocklist(trangThaiLocRong(), { ok: true, domains: ['xau.example'] }, moc), watch: { luc: moc, muc: [] } }
+          return i.bat ? kqTra : { ok: true, bat: false }
+        }
+      },
+      { 'keyApi.km.loc': trangThaiLocRong() }
+    )
+  })
+  await panel.select({ type: 'Tabs' }, 'km')
+  const ct = panel.find({ type: 'Switch', label: 'Tải tin khuyến mại' })
+  assert.ok(ct, 'không thấy công tắc «Tải tin khuyến mại» ngay trong thẻ «Miễn phí»')
+  assert.equal(panel.valueOf(ct), false)
+  // Nói trước rõ sẽ gọi mạng tới đâu NGAY TRONG THẺ ĐANG MỞ (dùng find, không dùng JSON.stringify(tree) vốn chứa cả thẻ khác).
+  const moTa = panel.find({ type: 'Text', text: /www\.youtube\.com.*RSS.*raw\.githubusercontent\.com.*3 kho danh sách/ })
+  assert.ok(moTa, 'chưa nói trước đích mạng (www.youtube.com RSS, raw.githubusercontent.com 3 kho danh sách) ngay trong thẻ «Miễn phí»')
+  // Bật công tắc → gọi km.bat(true) và hiện kết quả + giờ kiểm ngay.
+  await panel.toggle(ct)
+  assert.deepEqual(goi, [{ bat: true }])
+  assert.equal(panel.valueOf({ type: 'Switch', label: 'Tải tin khuyến mại' }), true)
+  const sauBat = JSON.stringify(panel.tree())
+  assert.ok(sauBat.includes(gio) && sauBat.includes('2 tin mới') && sauBat.includes('đã xác minh'), `thiếu kết quả/giờ kiểm sau khi bật: ${sauBat}`)
+  // Tắt công tắc → gọi km.bat(false) và báo đã tắt.
+  await panel.toggle({ type: 'Switch', label: 'Tải tin khuyến mại' })
+  assert.deepEqual(goi, [{ bat: true }, { bat: false }])
+  assert.equal(panel.valueOf({ type: 'Switch', label: 'Tải tin khuyến mại' }), false)
+  assert.ok(JSON.stringify(panel.tree()).includes('Đã tắt tải tin khuyến mại'))
+  // Nhánh quét xong nhưng tải blocklist lỗi → báo cảnh báo rõ giờ kiểm và lý do.
+  kqTra = { ok: true, bat: true, soTinMoi: 0, luc: moc, locOk: false, locLyDo: 'tai_loi' }
+  await panel.toggle({ type: 'Switch', label: 'Tải tin khuyến mại' })
+  const canhBao = JSON.stringify(panel.tree())
+  assert.ok(canhBao.includes(gio) && canhBao.includes('chưa xác minh được danh sách trang xấu') && canhBao.includes('tải lỗi'))
+  // Nhánh lỗi lưu cài đặt → báo lỗi tiếng Việt.
+  kqTra = { ok: false, ma: 'cai_dat_loi' }
+  await panel.toggle({ type: 'Switch', label: 'Tải tin khuyến mại' })
+  assert.ok(JSON.stringify(panel.tree()).includes('Không lưu được cài đặt vào Orca'))
+})
+
+test('bật quét khuyến mại ở thẻ «Nâng cao», mục «Tin khuyến mại và chặn tên miền» cũng bật được và hiện giờ kiểm gần nhất', async () => {
+  const moc = Date.UTC(2026, 11, 21, 8, 15, 0)
+  panelModule.dongHoBang.now = () => moc
+  const gio = panelModule.gioDungLai(moc, moc)
+  const locCoGio: TrangThaiLoc = { ...apBlocklist(trangThaiLocRong(), { ok: true, domains: ['xau.example'] }, moc), watch: { luc: moc, muc: [] } }
+  let bat = false
+  const goi: unknown[] = []
+  panel = await mount(panelModule, {
+    host: host(
+      {
+        'km.ds': () => ({ bat, tin: [], loc: locCoGio }),
+        'km.bat': (i: { bat: boolean }) => {
+          goi.push(i)
+          bat = i.bat
+          return { ok: true, bat, soTinMoi: 1, luc: moc, locOk: true, locLyDo: null }
+        }
+      },
+      { 'keyApi.km.loc': locCoGio }
+    )
+  })
+  await moNangCao(panel, 'tin')
+  const ct = panel.find({ type: 'Switch', label: 'Tải tin khuyến mại' })
+  assert.ok(ct, 'thiếu công tắc «Tải tin khuyến mại» ở mục Tin khuyến mại')
+  assert.equal(panel.valueOf(ct), false)
+  const s = JSON.stringify(panel.tree())
+  assert.ok(s.includes('www.youtube.com') && s.includes('raw.githubusercontent.com'))
+  assert.ok(s.includes(`Lần kiểm gần nhất lúc ${gio}`), 'không hiện giờ kiểm gần nhất')
+  await panel.toggle(ct)
+  assert.deepEqual(goi, [{ bat: true }])
+  assert.equal(panel.valueOf({ type: 'Switch', label: 'Tải tin khuyến mại' }), true)
+})
