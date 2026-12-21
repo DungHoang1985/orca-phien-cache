@@ -494,6 +494,17 @@ export class LamAm {
     }
   }
 
+  /** Đọc id chat đã lưu (CHỈ để nhận diện phụ như lịch tự động, KHÔNG dùng để gửi tin làm ấm). */
+  async chatDaNho(sid: string): Promise<string | null> {
+    try {
+      const m = (await this.p.kho.get(KHOA_ID_ORCA)) as Record<string, string> | null
+      const v = m?.[sid]
+      return typeof v === 'string' && v ? v.toLowerCase() : null
+    } catch {
+      return null
+    }
+  }
+
   /** Sau khi gửi: cùng bộ lọc danh bạ của cổng; phiên ở nhiều chỗ, chờ anh, hay hỏi lỗi thì tự tắt. */
   async kiemSauGui(sid: string, workspaceId: string, tenWs: string): Promise<void> {
     const ds = await hanGio(this.p.danhBa(workspaceId), this.p.hanHoiMs ?? HAN_HOI_MS)

@@ -170,7 +170,9 @@ ca "Tệp biến mất mà vẫn giữ số cũ" src/theo-doi.ts "      m.viTri 
 ca "Quét lại thư mục mỗi chu kỳ" src/theo-doi.ts "if (m.file === null && m.timLuc !== undefined && !moi && bay - m.timLuc < TIM_LAI_MS) return" ""
 ca "Cảnh báo cả khi agent đang chạy" src/theo-doi.ts "if (d.trangThai !== 'working') canhBao = true" "canhBao = true"
 # GĐ3: bảng
-ca "Bảng đếm cả phiên đang chạy là cần chú ý" src/panel.tsx "  (d.cache?.kind === 'low' && d.trangThai !== 'working') ||" "  (d.cache?.kind === 'low') ||"
+ca "Bảng đếm cả phiên đang chạy là cần chú ý" src/panel.tsx "export const canChuY = (d: DongTom) =>
+  baoDong(d) || ((d.trangThai === 'waiting' || d.trangThai === 'blocked') && d.lichTuDong !== true)" "export const canChuY = (d: DongTom) =>
+  d.cache?.kind === 'low' || d.trangThai === 'waiting' || d.trangThai === 'blocked'"
 ca "Bảng ghi Codex là chưa rõ hạn" src/panel.tsx "{ chu: 'hạn cache không rõ', tone: 'neutral' }" "{ chu: 'chưa rõ hạn', tone: 'neutral' }"
 ca "Bảng cho mở chi tiết phiên không đọc được" src/panel.tsx "        {coChiTiet ? (
           <Button" "        {true ? (
@@ -182,7 +184,7 @@ ca "Bảng bỏ mất tình trạng không theo dõi được" src/panel.tsx "'k
 ca "Trả lời chi tiết muộn ghi đè phiên đang chọn" src/panel.tsx "if (read(chonAtom) === id) set(chiTietAtom, kq)" "set(chiTietAtom, kq)"
 ca "Chia phần cột làm tròn riêng, tổng vượt" src/panel.tsx "  while (du > 0) {" "  while (false) {"
 ca "Đoạn nhỏ của cột thành 0" src/panel.tsx "(x > 0 ? Math.max(2, Math.floor((x / tong) * cot)) : 0)" "Math.floor((x / tong) * cot)"
-ca "Không có câu nên làm gì ở trang tổng" src/panel.tsx "if (d.cache?.kind === 'low' && d.trangThai !== 'working') return 'Nhắn tiếp trước khi cache nguội'" ""
+ca "Không có câu nên làm gì ở trang tổng" src/panel.tsx "if (baoDong(d)) return 'Nhắn tiếp trước khi cache nguội'" ""
 # Đặt tên phiên (3A)
 ca "Đổi tên cả phiên cũ" src/dat-ten.ts "if (dau === undefined || dau < moc) {" "if (dau === undefined) {"
 ca "Đổi tên một phiên nhiều lần" src/dat-ten.ts "      if (da.includes(idOrca)) return null" ""
@@ -269,7 +271,7 @@ ca "Dòng cho máy không báo khóa" src/may.ts "    khoa: ct ? !ct.bat && !!ct
 ca "Worker không ghi tệp sắp nguội" src/worker.ts "      await tepSapNguoi.capNhat(await dsMay(), Date.now())" ""
 ca "Thanh trạng thái không báo động đỏ" src/theo-doi.ts "    tone: canhBao ? 'danger' : 'neutral'," "    tone: canhBao ? 'warning' : 'neutral',"
 ca "Bảng không đổi nền đỏ khi sắp nguội" src/panel.tsx "background={baoDong(d) ? 'danger' : undefined}" ""
-ca "Bảng báo động cả khi agent đang chạy" src/panel.tsx "export const baoDong = (d: DongTom) => d.cache?.kind === 'low' && d.trangThai !== 'working'" "export const baoDong = (d: DongTom) => d.cache?.kind === 'low'"
+ca "Bảng báo động cả khi agent đang chạy" src/panel.tsx "export const baoDong = (d: DongTom) => canBaoSapNguoi(d)" "export const baoDong = (d: DongTom) => d.cache?.kind === 'low'"
 ca "Claude tính cả công cụ ghi tệp là điều phối" src/adapters/claude.ts "(x.name === 'Bash' || x.name === 'PowerShell') && coLenhDieuPhoi(x.input?.command)" "coLenhDieuPhoi(JSON.stringify(x.input), true)"
 ca "Nhận lệnh giao việc ở giữa câu (không ở đầu câu lệnh)" src/model.ts "export const LENH_DIEU_PHOI = new RegExp(String.raw" "export const LENH_DIEU_PHOI = new RegExp(ORCA + LENH) || new RegExp(String.raw"
 ca "Codex tính cả công cụ sửa tệp là điều phối" src/adapters/codex.ts ": p.name === 'exec' || p.name === 'shell' || p.name === 'exec_command' ? (p.input ?? p.arguments) : undefined" ": (p.input ?? p.arguments)"
@@ -374,6 +376,20 @@ ca "Phiên chuyển workspace vẫn hỏi workspace cũ" src/theo-doi.ts "      
 " ""
 ca "Lỗi đọc bảng id bị nuốt im" src/lam-am-chay.ts "      this.p.log(\`[lamAm] loi doc bang id \${String((e as { code?: string })?.code ?? 'loi')}\`)
 " ""
+# Item 59 (21/12/2026): không báo «sắp nguội» cho phiên done và cuộc chạy lịch tự động
+ca "Item 59: báo sắp nguội cả phiên done (canBaoSapNguoi)" src/model.ts "    d.trangThai !== 'done' &&
+" ""
+ca "Item 59: báo sắp nguội cả phiên lịch tự động (canBaoSapNguoi)" src/model.ts "    d.lichTuDong !== true
+" "    true
+"
+ca "Item 59: thanh trạng thái báo sắp nguội phiên done/lịch tự động" src/theo-doi.ts "      if (d.trangThai === 'done' || d.lichTuDong) am++
+      else {" "      if (false) am++
+      else {"
+ca "Item 59: bảng vẫn hiện nhãn đỏ sắp nguội cho phiên done/lịch tự động" src/panel.tsx "      if (d.trangThai === 'done' || d.lichTuDong) return { chu: d.cache.uocLuong ? 'ấm (ước lượng)' : 'cache ấm', tone: 'success' }
+" ""
+ca "Item 59: sap-nguoi.json bỏ lọc canBaoSapNguoi" src/may.ts "    sapNguoi: canBaoSapNguoi(d)," "    sapNguoi: kind === 'low',"
+ca "Item 59: đọc lịch tự động không nhắm Orca của máy này" src/gui-lam-am.ts "['automations', 'runs', '--limit', '100', '--environment', 'local', '--json']" "['automations', 'runs', '--limit', '100', '--json']"
+ca "Item 59: đọc lịch tự động bỏ qua ok:false" src/gui-lam-am.ts "    if (d?.ok !== true || !Array.isArray(d?.result?.runs)) return null" "    if (!Array.isArray(d?.result?.runs)) return null"
 if [ "$KIEM_DOAN" = 1 ]; then
   # Tự kiểm: đoạn không tồn tại phải bị bắt.
   if khop_doan "$GOC/src/model.ts" "đoạn không tồn tại 7f3a"; then echo "TỰ KIỂM HỎNG: đoạn không tồn tại vẫn khớp"; exit 1; fi

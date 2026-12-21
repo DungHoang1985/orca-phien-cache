@@ -479,3 +479,73 @@ test('worker: bảng, thanh trạng thái, lối cho máy, công tắc làm ấm
   assert.ok(/const congTacTatCa[\s\S]{0,200}td\.tomHien\(\)/.test(src), 'lamAm.ds phải dùng tomHien')
   assert.ok(/const ds = td\.tomHien\(\)/.test(src), 'thanh trạng thái phải dùng tomHien')
 })
+
+test('Item 59: nhận diện cuộc chạy lịch tự động (chat và terminal) từ orca automations runs, không báo sắp nguội cho phiên done hoặc lịch tự động', async (ctx) => {
+  const { docDanhSachLichTuDong, thamSoLichTuDong } = await import('./gui-lam-am')
+  assert.ok(thamSoLichTuDong().includes('--environment') && thamSoLichTuDong().includes('local'))
+  assert.equal(docDanhSachLichTuDong('{"ok":false,"result":{"runs":[]}}'), null)
+  assert.equal(docDanhSachLichTuDong('khong phai json'), null)
+  const chatAuto = 'fd446512-9d79-4c35-8554-40d120e9d776'
+  const termAuto = 'term-auto-1'
+  const parsed = docDanhSachLichTuDong(
+    JSON.stringify({
+      ok: true,
+      result: {
+        runs: [
+          { id: 'r1', title: 'TIEU-DE-BI-MAT', chatSessionId: chatAuto.toUpperCase(), terminalSessionId: null, terminalPaneKey: null },
+          { id: 'r2', chatSessionId: null, terminalSessionId: termAuto, terminalPaneKey: 'pane-auto-2' }
+        ]
+      }
+    })
+  )!
+  assert.ok(parsed.chats.has(chatAuto))
+  assert.ok(parsed.terminals.has(termAuto))
+  assert.ok(parsed.panes.has('pane-auto-2'))
+
+  const goc = await taoGoc(ctx)
+  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
+  await fs.writeFile(path.join(cl, 'auto-chat.jsonl'), claude('r1', 50, 900, 100))
+  await fs.writeFile(path.join(cl, 'auto-term.jsonl'), claude('r1', 50, 900, 100))
+  await fs.writeFile(path.join(cl, 'thuong-done.jsonl'), claude('r1', 50, 900, 100))
+  await fs.writeFile(path.join(cl, 'thuong-cho.jsonl'), claude('r1', 50, 900, 100))
+
+  const host = hostGia(
+    {
+      w1: [
+        ag('claude', 'auto-chat', 'waiting'),
+        { ...ag('claude', 'auto-term', 'waiting'), terminalId: termAuto },
+        ag('claude', 'thuong-done', 'done'),
+        ag('claude', 'thuong-cho', 'waiting')
+      ]
+    },
+    [{ id: 'w1', name: 'du-an', hostId: 'local' }]
+  )
+  let soLanHoi = 0
+  const td = new TheoDoi(host, goc, () => NOW, () => {}, undefined, async () => {
+    soLanHoi++
+    return parsed
+  })
+  td.suKien({ sessionId: 'auto-chat', state: 'waiting', receivedAt: NOW, paneKey: `structured-agent-session-${chatAuto}:p1` })
+  await td.lamMoi()
+  assert.equal(soLanHoi, 1)
+  const ds = td.tom()
+  const theo = (id: string) => ds.find((x) => x.sessionId === id)!
+  assert.equal(theo('auto-chat').lichTuDong, true)
+  assert.equal(theo('auto-term').lichTuDong, true)
+  assert.equal(theo('thuong-done').lichTuDong, undefined)
+  assert.equal(theo('thuong-cho').lichTuDong, undefined)
+  // Phiên chờ anh (không phải lịch tự động) lên đầu; thanh trạng thái chỉ đếm 1 sắp nguội.
+  assert.equal(ds[0].sessionId, 'thuong-cho')
+  const t = thanhTrangThai(ds)
+  assert.equal(t.tone, 'danger')
+  assert.equal(t.text, '⚠ 3 ấm · 1 sắp nguội')
+  // Nếu chỉ có phiên done và phiên lịch tự động (dù cache kind === 'low') thì thanh trạng thái KHÔNG báo sắp nguội.
+  const khongBao = thanhTrangThai(ds.filter((x) => x.sessionId !== 'thuong-cho'))
+  assert.equal(khongBao.tone, 'neutral')
+  assert.equal(khongBao.text, '3 ấm')
+  // Chi tiết của phiên done và phiên lịch tự động không khuyên «Gửi tin trước … để giữ cache».
+  assert.equal(td.chiTiet('thuong-done')!.nenLam.some((x) => x.title.startsWith('Gửi tin trước ')), false)
+  assert.equal(td.chiTiet('auto-chat')!.nenLam.some((x) => x.title.startsWith('Gửi tin trước ')), false)
+  // Đối chứng: phiên chờ anh thường vẫn có lời khuyên giữ cache (nếu không phải action warm).
+  assert.ok(!JSON.stringify(ds).includes('TIEU-DE-BI-MAT'))
+})

@@ -147,16 +147,40 @@ test('trang tổng: bấm công tắc gửi lamAm.dat đúng phiên; worker từ
   assert.deepEqual(goi[1], { sessionId: 'c1', bat: false })
 })
 
-test('báo động sắp nguội: dòng sắp nguội mà agent không chạy thì nền đỏ; đang chạy thì không; hết hạn ghi "đã nguội"', async () => {
-  const them = [...ds, d({ sessionId: 's-nguoi', workspace: 'nguoi', cache: { kind: 'cold', conLaiMs: 0, hetLuc: now - 60_000 } })]
+test('báo động sắp nguội: dòng sắp nguội mà agent chờ anh thì nền đỏ; đang chạy, đã xong (done) hoặc lịch tự động thì không; hết hạn ghi "đã nguội"', async () => {
+  const them = [
+    ...ds,
+    d({ sessionId: 's-nguoi', workspace: 'nguoi', cache: { kind: 'cold', conLaiMs: 0, hetLuc: now - 60_000 } }),
+    d({ sessionId: 's-done', workspace: 'da-xong', trangThai: 'done', cache: { kind: 'low', conLaiMs: 60_000, hetLuc: now + 60_000 } }),
+    d({ sessionId: 's-lich', workspace: 'lich-dem', trangThai: 'waiting', lichTuDong: true, cache: { kind: 'low', conLaiMs: 60_000, hetLuc: now + 60_000 } })
+  ]
   panel = await mount(panelModule, { host: mockHost({ requests: { 'phien.ds': them } }) })
   const sap = panel.find({ testId: 's-sap' }) as any
   const chay = panel.find({ testId: 's-chay' }) as any
+  const xong = panel.find({ testId: 's-done' }) as any
+  const lich = panel.find({ testId: 's-lich' }) as any
   assert.equal(sap.props.background, 'danger')
   assert.equal(sap.props.border, 'danger')
   assert.notEqual(chay.props.background, 'danger')
+  assert.notEqual(xong.props.background, 'danger')
+  assert.notEqual(lich.props.background, 'danger')
+  // Phiên done và phiên lịch tự động không hiện nhãn đỏ «sắp nguội» hay câu «Nhắn tiếp trước khi cache nguội».
+  assert.equal(JSON.stringify(xong).includes('sắp nguội'), false, 'phiên done vẫn hiện nhãn sắp nguội')
+  assert.equal(JSON.stringify(xong).includes('Nhắn tiếp trước khi cache nguội'), false, 'phiên done vẫn nhắc nhắn tiếp')
+  assert.equal(JSON.stringify(lich).includes('sắp nguội'), false, 'phiên lịch tự động vẫn hiện nhãn sắp nguội')
+  assert.equal(JSON.stringify(lich).includes('Nhắn tiếp trước khi cache nguội'), false, 'phiên lịch tự động vẫn nhắc nhắn tiếp')
+  assert.ok(JSON.stringify(lich).includes('lịch tự động'), 'phiên lịch tự động không hiện nhãn lịch tự động')
   assert.ok(panel.find({ text: /Cache sắp nguội, hết hạn/ }))
   assert.ok(panel.find({ text: 'đã nguội' }))
-  assert.equal(panelModule.baoDong(d({ trangThai: 'done', cache: { kind: 'low', conLaiMs: 1 } })), true)
+  // Chỉ 1 phiên cần chú ý (s-sap), không đếm s-done và s-lich.
+  assert.ok(panel.find({ type: 'Callout', text: /1 phiên cần chú ý/ }) || panel.summary().some((x) => x.includes('1 phiên cần chú ý')))
+  assert.equal(panelModule.baoDong(d({ trangThai: 'waiting', cache: { kind: 'low', conLaiMs: 1 } })), true)
+  assert.equal(panelModule.baoDong(d({ trangThai: 'blocked', cache: { kind: 'low', conLaiMs: 1 } })), true)
   assert.equal(panelModule.baoDong(d({ trangThai: 'working', cache: { kind: 'low', conLaiMs: 1 } })), false)
+  assert.equal(panelModule.baoDong(d({ trangThai: 'done', cache: { kind: 'low', conLaiMs: 1 } })), false)
+  assert.equal(panelModule.baoDong(d({ trangThai: 'waiting', lichTuDong: true, cache: { kind: 'low', conLaiMs: 1 } })), false)
+  assert.equal(panelModule.canChuY(d({ trangThai: 'done', cache: { kind: 'low', conLaiMs: 1 } })), false)
+  assert.equal(panelModule.canChuY(d({ trangThai: 'waiting', lichTuDong: true, cache: { kind: 'low', conLaiMs: 1 } })), false)
+  assert.equal(panelModule.nenLamNgan(d({ trangThai: 'done', cache: { kind: 'low', conLaiMs: 1 } })), undefined)
+  assert.equal(panelModule.nenLamNgan(d({ trangThai: 'waiting', lichTuDong: true, cache: { kind: 'low', conLaiMs: 1 } })), undefined)
 })
