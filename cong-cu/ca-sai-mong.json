@@ -1,4 +1,40 @@
 {
+ "py runtime: bỏ hỗ trợ worker": [
+  "test_runtime_dung"
+ ],
+ "py runtime: bỏ gốc của tài khoản": [
+  "test_runtime_sai_goc"
+ ],
+ "py runtime: nhận tên có đuôi thừa": [
+  "test_runtime_ten"
+ ],
+ "py runtime: nhận mọi phiên bản": [
+  "test_runtime_phien_ban"
+ ],
+ "py runtime: rút gọn trước khi kiểm hai chấm": [
+  "test_runtime_hai_cham"
+ ],
+ "py runtime: bỏ kiểm đích junction": [
+  "test_runtime_junction"
+ ],
+ "py runtime: nhận ổ mạng": [
+  "test_runtime_o_mang"
+ ],
+ "py runtime: bỏ kiểm đường dẫn cha": [
+  "test_runtime_sai_cha"
+ ],
+ "py runtime: bỏ kiểm SID cha": [
+  "test_runtime_sid_cha"
+ ],
+ "py runtime: bỏ kiểm SID con": [
+  "test_runtime_sid_con"
+ ],
+ "py runtime: bỏ kiểm thời điểm tạo": [
+  "test_runtime_pid_dung_lai"
+ ],
+ "py runtime: nhận cha đã thoát": [
+  "test_runtime_cha_da_thoat"
+ ],
  "bật dò cổng khi bận": [
   "cổng bận: báo lỗi, không tự nghe cổng khác"
  ],
