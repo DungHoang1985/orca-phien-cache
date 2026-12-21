@@ -7,6 +7,20 @@ Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi
 
 ## Nợ giai đoạn
 
+### PR #20 · Item 59 (không báo sắp nguội cho phiên done và cuộc chạy lịch tự động) · 21/12/2026
+
+Nguồn của hai điểm VỪA và bốn điểm NHẸ dưới đây là báo cáo kiểm mù Duet vòng 1
+(`kq-duet-kiem-mu-phien-cache-2-15c61d7.md`, lưu nội bộ). Duet đã gọi `security-review`
+(0 phát hiện đạt ngưỡng 8/10) và duyệt `15c61d7bc33c2720f2012e7aa50ef6bf30b170fc` (CI xanh 20/20).
+Số dòng tính theo bản `15c61d7`.
+
+1. **[VỪA · ưu tiên trả trong PR kế tiếp] `plugin/src/panel.tsx:144–145`** — `canChuY` đang bỏ cả phiên lịch tự động ở trạng thái «chờ anh»/«chờ duyệt» (`waiting`/`blocked`) khỏi khung «N phiên cần chú ý» và viền vàng. Đây là thay đổi ngoài phạm vi Item 59 (chỉ yêu cầu bỏ báo «sắp nguội»); lịch tự động kẹt chờ duyệt quyền sẽ không còn được nhắc. Hướng xử lý: chỉ bỏ phần «sắp nguội» (`baoDong`), giữ `waiting`/`blocked` trong `canChuY`.
+2. **[VỪA] `plugin/src/panel.tsx:112`, `plugin/src/theo-doi.ts:472`** — Phiên `done` hoặc lịch tự động có cache ở mức `low` đang hiện nhãn xanh «cache ấm» và cộng vào số «ấm» trên thanh trạng thái, dễ gây hiểu nhầm cache còn lâu nếu quay lại nhắn tiếp. Hướng xử lý: dùng nhãn trung tính (kiểu «sắp nguội (không cần nhắn)») và tách bộ đếm riêng.
+3. **[NHẸ] `plugin/src/theo-doi.ts:165–170`** — Khớp lịch tự động theo `terminalId`/`paneKey` trong 100 cuộc chạy gần nhất; nếu Orca tái sử dụng mã cho phiên người dùng mở tay thì phiên đó có thể mất cảnh báo; nhánh khớp theo `paneKey` chưa có phép thử canh. Hướng xử lý: ưu tiên `chatSessionId`, chỉ dùng `terminalId`/`paneKey` khi cuộc chạy còn đang chạy, bổ sung phép thử.
+4. **[NHẸ] `plugin/src/theo-doi.ts:384–385`** — Lọc lời khuyên «Gửi tin trước …» trong trang chi tiết bằng so tiền tố câu chữ, dễ mất tác dụng nếu đổi câu trong `core/insights.ts:188`, chưa có phép thử canh. Hướng xử lý: lọc theo mã hành động và bổ sung phép thử.
+5. **[NHẸ] `plugin/src/worker.ts:84–89`, `plugin/src/theo-doi.ts:257–260`** — Đường nối mã chat trong `worker.ts` và giãn cách 60 giây (`DOC_LICH_MOI_MS`) chưa có phép thử canh. Hướng xử lý: thêm phép thử «hai lần làm mới trong 60 giây chỉ hỏi một lần» và phép thử nối dây trong worker.
+6. **[NHẸ] Thân và tài liệu PR #20** — Lúc kiểm mù còn thiếu «Tiêu chí kiểm», «Kết quả cổng», lượt `[CODEX-REVIEW]` và tài liệu thiết kế cho Item 59. Đã bổ sung hai mục vào thân PR #20; phần tài liệu Item 59 bổ sung ở đợt sau.
+
 ### PR #18 · Key API và worker Orca trên Windows · 21/12/2026
 
 Nguồn của năm điểm NHẸ dưới đây là báo cáo kiểm mù Duet vòng 1
