@@ -106,3 +106,18 @@ test('Codex: làm ấm ở phút 28 dù không có ttl; chưa tới phút 28 th�
   assert.equal(keHoach(v({ agent: 'codex', ttl: undefined, now: T0 + 27 * PHUT, doiLuc: T0 })).gui, false)
   assert.equal(keHoach(v({ agent: 'codex', ttl: undefined, now: T0 + 28 * PHUT, doiLuc: T0 })).gui, true)
 })
+
+test('expires_at: mỗi mốc hết hạn chỉ gửi một lần dù 21 giây sau agent vẫn done', () => {
+  const het1 = T0 + 57 * PHUT
+  const moc1 = het1 - 2 * PHUT
+  assert.equal(keHoach(v({ hetCacheLuc: het1, now: moc1 - 1_000, doiLuc: T0, daGui: [] })).gui, false)
+  assert.equal(keHoach(v({ hetCacheLuc: het1, now: moc1, doiLuc: T0, daGui: [] })).gui, true)
+  // Lần gửi trước lỗi hoặc trạng thái chưa đổi: 21 giây sau không được gửi lặp.
+  const lap = keHoach(v({ hetCacheLuc: het1, now: moc1 + 21_000, doiLuc: T0, daGui: [moc1] }))
+  assert.equal(lap.gui, false)
+  assert.equal(lap.tat, false)
+  // Sang mốc hết hạn mới sau khi cache được gia hạn thì được gửi tiếp.
+  const het2 = T0 + 112 * PHUT
+  const moc2 = het2 - 2 * PHUT
+  assert.equal(keHoach(v({ hetCacheLuc: het2, now: moc2, doiLuc: T0, daGui: [moc1] })).gui, true)
+})
