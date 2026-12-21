@@ -7,6 +7,7 @@
 // - Agent con ghi `isSidechain: true`: không tính vào phiên chính.
 // - Claude chat trong Orca ghi cache loại 1 giờ (`cache_creation.ephemeral_1h_input_tokens`).
 // - `input_tokens` KHÔNG gồm phần đọc cache.
+import { docHanPromptCache } from '../claude-dashboard'
 import { cacDong, coLenhDieuPhoi, gio, so, type Buoc, type KetQuaDoc } from '../model'
 
 export function docClaude(text: string): KetQuaDoc {
@@ -52,6 +53,12 @@ export function docClaude(text: string): KetQuaDoc {
     const moi = so(u.input_tokens)
     const doc = so(u.cache_read_input_tokens)
     const ghi = so(u.cache_creation_input_tokens)
+    const hetCacheLuc = docHanPromptCache(
+      o.prompt_cache?.expires_at ?? o.message?.prompt_cache?.expires_at ?? u.prompt_cache?.expires_at ?? u.cache_expires_at
+    )
+    const cuaSo = so(o.context_window?.context_window_size) || undefined
+    const pct = o.context_window?.used_percentage
+    const phanTramNguCanh = typeof pct === 'number' && Number.isFinite(pct) && pct > 0 && pct <= 100 ? pct : undefined
     const b: Buoc = {
       at,
       model,
@@ -59,8 +66,11 @@ export function docClaude(text: string): KetQuaDoc {
       doc,
       ghi,
       ttl: g1h > 0 ? '1h' : g5m > 0 ? '5m' : undefined,
+      ...(hetCacheLuc !== undefined ? { hetCacheLuc } : {}),
       ra: so(u.output_tokens),
       ngu: moi + doc + ghi,
+      ...(cuaSo !== undefined ? { cuaSo } : {}),
+      ...(phanTramNguCanh !== undefined ? { phanTramNguCanh } : {}),
       khoa: typeof o.requestId === 'string' ? o.requestId : undefined,
       ...(sauLamAm ? { lamAm: true } : {})
     }

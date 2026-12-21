@@ -7,7 +7,7 @@
 // Lịch sử gửi và cờ bật/tắt lưu trong storage (worker khởi động lại không mất). Nhật ký chỉ ghi
 // giờ, tên workspace và mã; không ghi nội dung.
 // Khóa tổng: `mo` (= LAM_AM_MO) false thì KHÔNG BAO GIỜ gửi, chỉ ghi "đến lượt nhưng đang khóa".
-import { keHoach, lich, LOAI_DUOC_MO, TIN_LAM_AM, type BuocLamAm, type TrangThai } from './lam-am'
+import { keHoach, lich, LOAI_DUOC_MO, TIN_LAM_AM, TRUOC_HAN, type BuocLamAm, type TrangThai } from './lam-am'
 import type { CongTac } from './protocol'
 
 export const KHOA_LAM_AM = 'lamAm.phien'
@@ -45,6 +45,8 @@ export type DuLieuPhien = {
   buoc: BuocLamAm[]
   cacheKind?: string
   ttl?: '5m' | '1h'
+  /** Hạn cache chính xác do `prompt_cache.expires_at` báo (ms từ 1970), nếu có. */
+  hetCacheLuc?: number
   /** Phiên điều phối (đã tự giao việc cho worker): không bao giờ làm ấm. */
   dieuPhoi?: boolean
   /** Chưa quét xong cả tệp tìm lệnh giao việc: chưa biết có phải điều phối không, chưa gửi. */
@@ -171,7 +173,7 @@ export class LamAm {
     const dl = this.p.duLieu(sid)
     if (!dl) return 'chưa đọc được phiên này'
     if (!LOAI_DUOC_MO.includes(dl.agent)) return `làm ấm ${dl.agent} chưa mở`
-    const k = keHoach({ bat: true, agent: dl.agent, trangThai: dl.trangThai, doiLuc: dl.doiLuc, now, cacheKind: dl.cacheKind, ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, chuaRoDieuPhoi: dl.chuaRoDieuPhoi, dungGiua: dl.dungGiua })
+    const k = keHoach({ bat: true, agent: dl.agent, trangThai: dl.trangThai, doiLuc: dl.doiLuc, now, cacheKind: dl.cacheKind, ttl: dl.ttl, hetCacheLuc: dl.hetCacheLuc, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, chuaRoDieuPhoi: dl.chuaRoDieuPhoi, dungGiua: dl.dungGiua })
     return k.gui ? null : (k.lyDo ?? 'luật không cho gửi')
   }
 
@@ -436,7 +438,7 @@ export class LamAm {
         if (!dl) continue
         const now = this.p.now()
         const tt = t0[sid]
-        const k = keHoach({ bat: true, agent: dl.agent, trangThai: dl.trangThai, doiLuc: dl.doiLuc, now, cacheKind: dl.cacheKind, ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, chuaRoDieuPhoi: dl.chuaRoDieuPhoi, dungGiua: dl.dungGiua })
+        const k = keHoach({ bat: true, agent: dl.agent, trangThai: dl.trangThai, doiLuc: dl.doiLuc, now, cacheKind: dl.cacheKind, ttl: dl.ttl, hetCacheLuc: dl.hetCacheLuc, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, chuaRoDieuPhoi: dl.chuaRoDieuPhoi, dungGiua: dl.dungGiua })
         if (k.tat) {
           await this.sua(sid, (x) => ({ ...x, bat: false, tatLyDo: k.lyDo, tatLuc: now }))
           this.p.log(`[lamAm] tự tắt ${dl.tenWs}`)
@@ -468,9 +470,13 @@ export class LamAm {
     const { moc } = lich(dl.agent)
     const n = tt.daGui.filter((g) => g > that).length
     if (n >= moc.length) return {}
-    const luc = that + moc[n]
+    const cuoi = dl.buoc.at(-1)?.at ?? that
+    const luc =
+      dl.hetCacheLuc !== undefined && Number.isFinite(dl.hetCacheLuc) && dl.hetCacheLuc > cuoi
+        ? Math.max(dl.hetCacheLuc - TRUOC_HAN, cuoi)
+        : that + moc[n]
     // Thử luật ở đúng giờ đó, giả như agent đã xong lượt và cache còn: lý do tĩnh thì báo trước.
-    const k = keHoach({ bat: true, agent: dl.agent, trangThai: 'done', doiLuc: 0, now: luc, cacheKind: 'low', ttl: dl.ttl, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, chuaRoDieuPhoi: dl.chuaRoDieuPhoi, dungGiua: dl.dungGiua })
+    const k = keHoach({ bat: true, agent: dl.agent, trangThai: 'done', doiLuc: 0, now: luc, cacheKind: 'low', ttl: dl.ttl, hetCacheLuc: dl.hetCacheLuc, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, chuaRoDieuPhoi: dl.chuaRoDieuPhoi, dungGiua: dl.dungGiua })
     return k.gui ? { luc } : { lyDoKhong: k.lyDo }
   }
 

@@ -374,6 +374,29 @@ ca "Phiên chuyển workspace vẫn hỏi workspace cũ" src/theo-doi.ts "      
 " ""
 ca "Lỗi đọc bảng id bị nuốt im" src/lam-am-chay.ts "      this.p.log(\`[lamAm] loi doc bang id \${String((e as { code?: string })?.code ?? 'loi')}\`)
 " ""
+# Item 50 (21/12/2026): học claude-dashboard (MIT) — expires_at, resolveContextBasis, hạn mức Codex cục bộ
+ca "Item 50: resolveContextBasis luôn trả cửa sổ đầy đủ" src/claude-dashboard.ts "  if (configuredWindow && configuredWindow <= windowSize && fits(configuredWindow)) {
+    return configuredWindow
+  }
+  const matched = [windowSize, ...DEFAULT_COMPACT_WINDOWS]
+    .filter((size) => size <= windowSize && fits(size))
+    .sort((a, b) => distance(a) - distance(b))[0]
+  if (matched) return matched" "  return windowSize"
+ca "Item 50: compactWindowFromSettings bỏ ưu tiên biến môi trường" src/claude-dashboard.ts "  const fromEnv = parseWindowSize(envWindow)
+  if (fromEnv) return fromEnv
+" ""
+ca "Item 50: expiry bỏ qua prompt_cache.expires_at" src/core/logic.ts "  if (v.cache.expiresAt !== undefined && Number.isFinite(v.cache.expiresAt) && v.cache.expiresAt >= touched) {
+    return v.cache.expiresAt
+  }
+" ""
+ca "Item 50: keHoach bỏ hẹn làm ấm theo expires_at" src/lam-am.ts "  if (v.hetCacheLuc !== undefined && Number.isFinite(v.hetCacheLuc) && v.hetCacheLuc > cuoi) {" "  if (false && v.hetCacheLuc !== undefined && Number.isFinite(v.hetCacheLuc) && v.hetCacheLuc > cuoi) {"
+ca "Item 50: keHoach vẫn gửi làm ấm sau khi quá expires_at" src/lam-am.ts "    if (v.now >= v.hetCacheLuc) return khong('cache đã hết hạn theo expires_at: không làm ấm')
+" ""
+ca "Item 50: docCodex không đọc hạn mức rate_limits" src/adapters/codex.ts "    if (p.rate_limits) {" "    if (false && p.rate_limits) {"
+ca "Item 50: bảng không hiện huy hiệu hạn mức Codex" src/panel.tsx "        {hm ? <Badge tone={hm.tone}>{hm.chu}</Badge> : null}
+" ""
+ca "Item 50: mã nguồn thêm lệnh codex exec 1+1=" src/adapters/codex.ts "export function docCodex(" "const _cam = ['codex', 'exec', '1+1=']
+export function docCodex("
 if [ "$KIEM_DOAN" = 1 ]; then
   # Tự kiểm: đoạn không tồn tại phải bị bắt.
   if khop_doan "$GOC/src/model.ts" "đoạn không tồn tại 7f3a"; then echo "TỰ KIỂM HỎNG: đoạn không tồn tại vẫn khớp"; exit 1; fi

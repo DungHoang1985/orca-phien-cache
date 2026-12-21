@@ -60,6 +60,10 @@ export function isUnsure(v: View): boolean {
 export function expiry(v: View): number | undefined {
   if (!v.cache) return undefined
   const touched = isTrusted(v) ? Math.max(v.lastRealAt ?? 0, v.lastPingAt ?? 0) : (v.lastRealAt ?? 0)
+  // Ưu tiên hạn chính xác do `prompt_cache.expires_at` cung cấp (học claude-dashboard, Item 50) nếu còn mới hơn lần chạm cuối.
+  if (v.cache.expiresAt !== undefined && Number.isFinite(v.cache.expiresAt) && v.cache.expiresAt >= touched) {
+    return v.cache.expiresAt
+  }
 
   return touched > 0 ? touched + TTL[v.cache.ttl] : v.cache.expiresAt
 }
