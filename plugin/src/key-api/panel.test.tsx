@@ -1427,10 +1427,9 @@ test('bật quét khuyến mại ngay trong thẻ «Miễn phí»: nói trước
   const ct = panel.find({ type: 'Switch', label: 'Tải tin khuyến mại' })
   assert.ok(ct, 'không thấy công tắc «Tải tin khuyến mại» ngay trong thẻ «Miễn phí»')
   assert.equal(panel.valueOf(ct), false)
-  // Nói trước rõ sẽ gọi mạng tới đâu trước khi bật.
-  const truoc = JSON.stringify(panel.tree())
-  assert.ok(truoc.includes('www.youtube.com') && truoc.includes('RSS'), 'chưa nói trước sẽ gọi www.youtube.com (RSS)')
-  assert.ok(truoc.includes('raw.githubusercontent.com') && truoc.includes('3 kho danh sách'), 'chưa nói trước sẽ gọi raw.githubusercontent.com (3 kho danh sách)')
+  // Nói trước rõ sẽ gọi mạng tới đâu NGAY TRONG THẺ ĐANG MỞ (dùng find, không dùng JSON.stringify(tree) vốn chứa cả thẻ khác).
+  const moTa = panel.find({ type: 'Text', text: /www\.youtube\.com.*RSS.*raw\.githubusercontent\.com.*3 kho danh sách/ })
+  assert.ok(moTa, 'chưa nói trước đích mạng (www.youtube.com RSS, raw.githubusercontent.com 3 kho danh sách) ngay trong thẻ «Miễn phí»')
   // Bật công tắc → gọi km.bat(true) và hiện kết quả + giờ kiểm ngay.
   await panel.toggle(ct)
   assert.deepEqual(goi, [{ bat: true }])

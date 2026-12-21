@@ -725,3 +725,45 @@ test('bật quét khuyến mại (worker thật): bật công tắc ghi setting 
   assert.equal(w.host.data().settings.taiTinKhuyenMai, false, 'tắt công tắc không lưu setting taiTinKhuyenMai=false')
   assert.equal(duong.length, truocTat, 'tắt công tắc lại gọi mạng')
 })
+
+test('km.bat cập nhật taiBat ngay trước khi quét (không phụ thuộc sự kiện onDidChange đến kịp)', async () => {
+  const moc = Date.UTC(2026, 11, 21, 9, 45, 0)
+  const duong: string[] = []
+  const mayKm = await mayGia((req, res) => {
+    duong.push(req.url ?? '')
+    res.statusCode = 200
+    if ((req.url ?? '').includes('blocklist.yaml')) res.end('- domain: xau.example\n')
+    else if ((req.url ?? '').includes('watchlist.yaml')) res.end('watched:\n  - domains: [theo-doi.example]\n    checked_on: 2026-12-20\n')
+    else if ((req.url ?? '').includes('videos.xml')) res.end('<feed></feed>')
+    else if ((req.url ?? '').includes('providers.json')) res.end(JSON.stringify({ providers: [] }))
+    else res.end(JSON.stringify({ models: [] }))
+  })
+  const hw = mockHost({
+    capabilities: ['storage:own', 'settings:own', 'secrets:own'],
+    results: { 'secrets.protection': { status: 'os-keyring' } },
+    settings: { taiTinKhuyenMai: false }
+  })
+  let cho: Promise<void> = Promise.resolve()
+  const w = await mountWorker(
+    {
+      default: (orca: any) => {
+        // Giả lập onDidChange đến chậm sau khi km.bat đã bắt đầu quét: km.bat vẫn phải cập nhật taiBat đồng bộ.
+        const orcaCham = { ...orca, settings: { ...orca.settings, onDidChange: () => ({ dispose() {} }) } }
+        cho = kichHoatKeyApi(orcaCham, {
+          cong: 0,
+          now: () => moc,
+          ghiCred: async () => true,
+          gocThu: { 'https://www.youtube.com': mayKm.url, 'https://raw.githubusercontent.com': mayKm.url },
+          dichThem: [mayKm.url]
+        })
+      },
+      deactivate: tatKeyApi
+    } as any,
+    { host: hw }
+  )
+  await cho
+  const kq = (await (w.request as any)('km.bat', { bat: true }, { panel: 'key-api' })) as any
+  assert.equal(kq.ok, true)
+  assert.equal(kq.locOk, true, 'taiBat chưa cập nhật nên goiRa chặn các nguồn khuyến mại')
+  assert.ok(duong.length >= 5, `phải tải được cả 5 nguồn ngay cả khi onDidChange chưa kịp chạy (chỉ tải ${duong.length})`)
+})

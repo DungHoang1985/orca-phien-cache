@@ -1268,7 +1268,7 @@
   "bật quét khuyến mại (worker thật): bật công tắc ghi setting taiTinKhuyenMai=true, quét ngay, cập nhật giờ kiểm và danh sách; tắt ghi false, không gọi mạng; sai dạng bị từ chối"
  ],
  "km-5: km.bat bật không cập nhật taiBat trước khi quét": [
-  "bật quét khuyến mại (worker thật): bật công tắc ghi setting taiTinKhuyenMai=true, quét ngay, cập nhật giờ kiểm và danh sách; tắt ghi false, không gọi mạng; sai dạng bị từ chối"
+  "km.bat cập nhật taiBat ngay trước khi quét (không phụ thuộc sự kiện onDidChange đến kịp)"
  ],
  "km-6: km.bat không kiểm hình dạng đầu vào": [
   "bật quét khuyến mại (worker thật): bật công tắc ghi setting taiTinKhuyenMai=true, quét ngay, cập nhật giờ kiểm và danh sách; tắt ghi false, không gọi mạng; sai dạng bị từ chối"
