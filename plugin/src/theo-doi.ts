@@ -3,9 +3,12 @@
 //
 // RIÊNG TƯ: không đọc tiêu đề phiên (agents.list có `title`, bỏ qua); chỉ giữ số, model, giờ, tên
 // workspace. Không ghi gì vào storage ở GĐ2.
+import { promises as fs } from 'node:fs'
+import * as path from 'node:path'
 import { docAntigravity } from './adapters/antigravity'
 import { docClaude } from './adapters/claude'
 import { docCodex, type NhoCodex } from './adapters/codex'
+import { compactWindowFromSettings, cuaSoNguCanh } from './claude-dashboard'
 import { quetDieuPhoi } from './quet-dieu-phoi'
 import { k } from './core/dinh-dang'
 import { cacheNow, ctxLevel, hitNow, insights, type Insight } from './core/insights'
@@ -13,7 +16,7 @@ import { tuPhien } from './core/tu-phien'
 import { docTang, type ViTri } from './doc-tang'
 import { idChat } from './dat-ten'
 import type { LichTuDongIds } from './gui-lam-am'
-import { canBaoSapNguoi, gopBuoc, HAN_CACHE, HAN_UOC_LUONG, loaiCache, type Buoc, type LoaiAgent } from './model'
+import { canBaoSapNguoi, gopBuoc, HAN_CACHE, HAN_UOC_LUONG, loaiCache, type Buoc, type HanMucCodex, type LoaiAgent } from './model'
 import { timTep, type Goc } from './tim-tep'
 export { canBaoSapNguoi } from './model'
 
@@ -63,6 +66,8 @@ type Muc = {
   quetLoi?: { n: number; luc: number }
   /** Lượt cuối bị dừng giữa việc (xem KetQuaDoc.dungGiua). */
   dungGiua?: boolean
+  /** Hạn mức Codex đọc cục bộ từ nhật ký (nếu có). */
+  hanMucCodex?: HanMucCodex
   loiDoc?: string
   /** Lần đầu plugin thấy phiên này trong danh bạ. */
   thayLuc?: number
@@ -103,6 +108,8 @@ export type DongTom = {
   buocCuoiLuc?: number
   /** Giờ của bước cũ nhất worker đang giữ: để đối chiếu đúng phạm vi. */
   buocDauLuc?: number
+  /** Hạn mức Codex đọc cục bộ từ nhật ký (5h/7d), không gọi mạng hay đọc token. */
+  hanMucCodex?: HanMucCodex
 }
 
 export const SO_BUOC_CHI_TIET = 30
@@ -130,6 +137,8 @@ export class TheoDoi {
   private dangLamMoi: Promise<void> | null = null
   /** Có yêu cầu làm mới đến trong lúc đang làm: chạy thêm đúng một lần sau lần đang chạy. */
   private ban = false
+  /** Bộ nhớ đệm `~/.claude/settings.json` theo mtime (chỉ đọc autoCompactWindow, Item 50). */
+  private claudeSettings?: { mtime: number; data: unknown }
   private lichTuDong: LichTuDongIds = { chats: new Set(), terminals: new Set(), panes: new Set() }
   private lichLuc = 0
   private chatTheoPhien = new Map<string, string>()
@@ -250,7 +259,21 @@ export class TheoDoi {
       if ((wsDaHoi.has(m.workspaceId) && !thay.has(khoa)) || quaLau) this.muc.delete(khoa)
     }
     for (const m of this.muc.values()) await this.docMuc(m)
+    await this.docCauHinhClaude()
     await this.lamMoiLich()
+  }
+
+  /** Đọc `~/.claude/settings.json` (chỉ đọc, cache theo mtime) để lấy `autoCompactWindow` cho mẫu số % ngữ cảnh (Item 50). */
+  private async docCauHinhClaude(): Promise<void> {
+    const p = path.join(this.goc.home, '.claude', 'settings.json')
+    try {
+      const st = await fs.stat(p)
+      if (this.claudeSettings && this.claudeSettings.mtime === st.mtimeMs) return
+      const raw = await fs.readFile(p, 'utf8')
+      this.claudeSettings = { mtime: st.mtimeMs, data: JSON.parse(raw) }
+    } catch {
+      this.claudeSettings = undefined
+    }
   }
 
   /** Hỏi danh sách cuộc chạy lịch tự động của Orca (giãn cách DOC_LICH_MOI_MS; chỉ khi có phiên mang id chat/terminal/pane). */
@@ -309,6 +332,7 @@ export class TheoDoi {
         m.khongCoSo = m.buoc.length === 0 && (kq.khongCoSo || m.khongCoSo)
         if (kq.dieuPhoi) m.dieuPhoi = true
         if (kq.dungGiua !== undefined) m.dungGiua = kq.dungGiua
+        if (kq.hanMucCodex) m.hanMucCodex = kq.hanMucCodex
       }
       // Phần đuôi không thấy lệnh giao việc: quét cả tệp một lần (Codex review gd5). Lỗi thì để
       // lần sau quét lại; trong lúc chưa quét xong, luật làm ấm không gửi (chuaRoDieuPhoi).
@@ -364,6 +388,7 @@ export class TheoDoi {
       buoc: m.buoc.map((b) => ({ at: b.at, lamAm: b.lamAm, moi: b.moi, doc: b.doc, ghi: b.ghi, model: b.model })),
       cacheKind: c.kind,
       ttl: v.cache?.ttl,
+      ...(v.cache?.expiresAt !== undefined ? { hetCacheLuc: v.cache.expiresAt } : {}),
       dieuPhoi: m.dieuPhoi === true,
       chuaRoDieuPhoi: m.dieuPhoi !== true && (!m.file || m.quetTep !== m.file),
       dungGiua: m.dungGiua === true
@@ -378,6 +403,7 @@ export class TheoDoi {
     let nenLam: Insight[] = []
     if (dong.tinhTrang === 'theo-doi' && laLoai(m.agent)) {
       const v = tuPhien({ agent: m.agent, sessionId, hanCache: HAN_CACHE[m.agent], buoc: m.buoc }, this.now())
+      if (dong.cuaSo !== undefined) v.ctxWindow = dong.cuaSo
       // Lời khuyên làm ấm (action 'warm') bỏ: làm ấm chưa có trong Orca (GĐ5). Codex/Antigravity
       // không có hạn cache biết chắc nên bỏ các lời khuyên về đồng hồ cache. Phiên done hoặc
       // chạy lịch tự động không báo «sắp nguội» (Item 59).
@@ -429,6 +455,10 @@ export class TheoDoi {
             d.cache = { kind: loaiCache(con, han), conLaiMs: Math.max(0, con), hetLuc: het, uocLuong: true }
           }
         }
+        // Mẫu số % ngữ cảnh theo ngưỡng auto-compact (học claude-dashboard resolveContextBasis, Item 50).
+        const cauHinhNen = m.agent === 'claude' ? compactWindowFromSettings(this.claudeSettings?.data, v.model, process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW) : undefined
+        const cuaSoHieuLuc = cuaSoNguCanh(v.ctxTokens ?? 0, v.ctxWindow, cauHinhNen, v.ctxPercent)
+        if (cuaSoHieuLuc !== undefined) v.ctxWindow = cuaSoHieuLuc
         const ctx = ctxLevel(v)
         d.nguCanh = v.ctxTokens
         d.cuaSo = v.ctxWindow
@@ -437,6 +467,7 @@ export class TheoDoi {
         d.model = v.model || undefined
         d.buocCuoiLuc = m.buoc.at(-1)?.at
         d.buocDauLuc = m.buoc[0]?.at
+        if (m.hanMucCodex) d.hanMucCodex = m.hanMucCodex
       }
       out.push(d)
     }

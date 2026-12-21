@@ -25,8 +25,9 @@ export function tuPhien(p: Phien, now: number): View {
     model: b.model
   }))
   const cuoi = p.buoc.at(-1)
-  // Loại ghi cache: lấy từ bước gần nhất có ghi.
+  // Loại ghi cache: lấy từ bước gần nhất có ghi; hạn chính xác lấy từ bước gần nhất có prompt_cache.expires_at còn mới hơn bước cuối.
   const ttl = [...p.buoc].reverse().find((b) => b.ttl)?.ttl
+  const hetChinhXac = cuoi ? [...p.buoc].reverse().find((b) => b.hetCacheLuc !== undefined && b.hetCacheLuc >= cuoi.at)?.hetCacheLuc : undefined
   return {
     ...START,
     now,
@@ -35,8 +36,12 @@ export function tuPhien(p: Phien, now: number): View {
     steps,
     ctxTokens: cuoi?.ngu,
     ctxWindow: cuoi?.cuaSo,
+    ctxPercent: cuoi?.phanTramNguCanh,
     lastRealAt: cuoi?.at,
     lastSize: cuoi ? cuoi.ngu : undefined,
-    cache: p.hanCache === 'chac' && ttl && cuoi ? { ttl, recacheTokens: cuoi.ngu } : undefined
+    cache:
+      p.hanCache === 'chac' && cuoi && (ttl || hetChinhXac !== undefined)
+        ? { ttl: ttl ?? '1h', ...(hetChinhXac !== undefined ? { expiresAt: hetChinhXac } : {}), recacheTokens: cuoi.ngu }
+        : undefined
   }
 }

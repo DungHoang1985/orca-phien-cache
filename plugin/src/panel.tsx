@@ -26,7 +26,7 @@ import {
   type PanelContext
 } from 'orca'
 import { k } from './core/dinh-dang'
-import { canBaoSapNguoi, GIA_DOC_CACHE } from './model'
+import { canBaoSapNguoi, GIA_DOC_CACHE, type CuaSoHanMuc, type HanMucCodex } from './model'
 import { LOAI_DUOC_MO } from './lam-am'
 import './protocol'
 import type { CongTac } from './protocol'
@@ -121,7 +121,31 @@ function nhanCache(d: DongTom): { chu: string; tone: Tone } | null {
 }
 
 const nguCanhChu = (d: DongTom) =>
-  d.nguCanh === undefined ? undefined : `ngữ cảnh ${k(d.nguCanh)}${d.cuaSo ? ` / ${k(d.cuaSo)}` : ''} token`
+  d.nguCanh === undefined
+    ? undefined
+    : `ngữ cảnh ${k(d.nguCanh)}${d.cuaSo ? ` / ${k(d.cuaSo)} (${Math.round((d.nguCanh / d.cuaSo) * 100)}%)` : ''} token`
+
+/** Tên ngắn của cửa sổ hạn mức Codex: 300 phút → «5h», 10080 phút → «7d». */
+const tenCuaSo = (phut: number | undefined, macDinh: string): string => {
+  if (!phut) return macDinh
+  if (phut % 1440 === 0) return `${phut / 1440}d`
+  if (phut % 60 === 0) return `${phut / 60}h`
+  return `${phut}m`
+}
+
+/** Chuỗi tóm tắt hạn mức Codex cục bộ (vd «hạn mức 5h 46% · 7d 42%»). */
+export function nhanHanMucCodex(hm: HanMucCodex | undefined): { chu: string; tone: Tone } | null {
+  if (!hm || (!hm.chinh && !hm.phu)) return null
+  const phan: string[] = []
+  const muc = (c: CuaSoHanMuc | undefined, md: string) => {
+    if (c) phan.push(`${tenCuaSo(c.phut, md)} ${c.daDung}%`)
+  }
+  muc(hm.chinh, '5h')
+  muc(hm.phu, '7d')
+  const maxPct = Math.max(hm.chinh?.daDung ?? 0, hm.phu?.daDung ?? 0)
+  const tone: Tone = maxPct >= 95 ? 'danger' : maxPct >= 80 ? 'warning' : 'neutral'
+  return { chu: `hạn mức ${phan.join(' · ')}`, tone }
+}
 
 /** Một câu "nên làm gì" ngắn cho trang tổng (phản biện GĐ3: lời khuyên không được chôn ở trang chi tiết). */
 export function nenLamNgan(d: DongTom): string | undefined {
@@ -200,6 +224,7 @@ function DongPhien(props: { d: DongTom }) {
   const d = props.d
   const tt = TRANG_THAI[d.trangThai]
   const nc = nhanCache(d)
+  const hm = nhanHanMucCodex(d.hanMucCodex)
   const coChiTiet = d.tinhTrang === 'theo-doi' && !!d.sessionId
   const moTa = d.tinhTrang !== 'theo-doi' ? TINH_TRANG[d.tinhTrang] : nguCanhChu(d)
   const nen = nenLamNgan(d)
@@ -225,6 +250,7 @@ function DongPhien(props: { d: DongTom }) {
         {d.lichTuDong ? <Badge tone="neutral">lịch tự động</Badge> : null}
         {nc ? <Badge tone={nc.tone}>{nc.chu}</Badge> : null}
         {d.tyLeTrung !== undefined ? <Badge tone="neutral">{`dùng lại cache ${Math.round(d.tyLeTrung * 100)}%`}</Badge> : null}
+        {hm ? <Badge tone={hm.tone}>{hm.chu}</Badge> : null}
       </Row>
       {(d.cache?.kind === 'warm' || d.cache?.kind === 'low') && d.cache.hetLuc ? (
         <Text size="xs" muted={!baoDong(d)} tone={baoDong(d) ? 'danger' : undefined} weight={baoDong(d) ? 'semibold' : undefined}>
@@ -376,12 +402,14 @@ function TrangChiTiet(props: { id: string }) {
     )
   const d = ct.dong
   const nc = nhanCache(d)
+  const hm = nhanHanMucCodex(d.hanMucCodex)
   const max = Math.max(1, ...ct.buoc.map((b) => b.doc + b.ghi + b.moi))
   const items: { label: string; value: string | number | null; tone?: Tone }[] = [
     { label: 'Trạng thái', value: TRANG_THAI[d.trangThai].chu },
     { label: 'Cache', value: nc?.chu ?? '—', tone: nc?.tone },
-    { label: 'Ngữ cảnh', value: d.nguCanh === undefined ? '—' : `${k(d.nguCanh)}${d.cuaSo ? ` / ${k(d.cuaSo)}` : ''}`, tone: d.mucNguCanh === 2 ? 'danger' : d.mucNguCanh === 1 ? 'warning' : undefined },
+    { label: 'Ngữ cảnh', value: d.nguCanh === undefined ? '—' : `${k(d.nguCanh)}${d.cuaSo ? ` / ${k(d.cuaSo)} (${Math.round((d.nguCanh / d.cuaSo) * 100)}%)` : ''}`, tone: d.mucNguCanh === 2 ? 'danger' : d.mucNguCanh === 1 ? 'warning' : undefined },
     { label: 'Dùng lại cache', value: d.tyLeTrung === undefined ? '—' : `${Math.round(d.tyLeTrung * 100)}%` },
+    ...(hm ? [{ label: `Hạn mức Codex${d.hanMucCodex?.goi ? ` (${d.hanMucCodex.goi})` : ''}`, value: hm.chu.replace(/^hạn mức /, ''), tone: hm.tone }] : []),
     { label: 'Giá đọc lại cache', value: `${String(GIA_DOC_CACHE[d.agent as keyof typeof GIA_DOC_CACHE] ?? '—').replace('.', ',')} × giá đầu vào` },
     { label: 'Chi phí', value: 'chưa tính ở bản này' },
     { label: 'Model', value: d.model ?? '—' },

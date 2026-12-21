@@ -82,6 +82,8 @@ export type DauVao = {
   /** Loại cache hiện tại (cacheNow): chỉ 'warm' và 'low' là còn sống. */
   cacheKind?: string
   ttl?: '5m' | '1h'
+  /** Hạn cache chính xác do `prompt_cache.expires_at` báo (ms từ 1970), dùng để hẹn làm ấm đúng giờ (Item 50). */
+  hetCacheLuc?: number
   /** Các bước gọi model (cũ → mới): giờ, có phải lượt làm ấm không, số token, model. */
   buoc: BuocLamAm[]
   /** Giờ plugin đã gửi tin làm ấm cho phiên này. */
@@ -148,7 +150,15 @@ export function keHoach(v: DauVao): KeHoach {
   if (n >= moc.length) {
     return nghi >= tat ? { gui: false, tat: true, lyDo: `đã làm ấm đủ ${moc.length} lần (2 giờ nghỉ) mà không có tin thật: tự tắt` } : khong(`đã làm ấm đủ ${moc.length} lần`)
   }
-  if (nghi < moc[n]) return khong(`chưa tới phút ${moc[n] / PHUT}`)
+  // Học claude-dashboard (Item 50): có `prompt_cache.expires_at` chính xác thì hẹn làm ấm trước hạn TRUOC_HAN
+  // thay vì đoán theo mốc cố định; vẫn giữ trần tổng thời gian nghỉ GIU_TOI_DA.
+  const cuoi = v.buoc.at(-1)?.at ?? that
+  if (v.hetCacheLuc !== undefined && Number.isFinite(v.hetCacheLuc) && v.hetCacheLuc > cuoi) {
+    if (v.now >= v.hetCacheLuc) return khong('cache đã hết hạn theo expires_at: không làm ấm')
+    if (nghi > GIU_TOI_DA) return khong('đã quá thời gian giữ ấm tối đa')
+    const mocGui = v.hetCacheLuc - TRUOC_HAN
+    if (v.now < mocGui) return khong('chưa tới giờ trước hạn cache (expires_at)')
+  } else if (nghi < moc[n]) return khong(`chưa tới phút ${moc[n] / PHUT}`)
   if (v.cacheKind !== 'warm' && v.cacheKind !== 'low') return khong('cache đã nguội hoặc chưa rõ: không làm ấm')
   return { gui: true, tat: false, lyDo: `làm ấm lần ${n + 1}` }
 }

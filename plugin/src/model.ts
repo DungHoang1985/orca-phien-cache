@@ -13,6 +13,24 @@ export type LoaiAgent = 'claude' | 'codex' | 'antigravity'
  */
 export type HanCache = 'chac' | 'uoc-luong' | 'khong-dieu-khien'
 
+/** Một cửa sổ hạn mức của Codex (vd 5 giờ hoặc 7 ngày), đọc cục bộ từ nhật ký Codex. */
+export type CuaSoHanMuc = {
+  /** Phần trăm đã dùng (0–100). */
+  daDung: number
+  /** Độ dài cửa sổ (phút), vd 300 = 5 giờ, 10080 = 7 ngày. */
+  phut?: number
+  /** Giờ đặt lại (ms từ 1970). */
+  datLaiLuc?: number
+}
+
+/** Hạn mức Codex đọc cục bộ từ sự kiện `token_count.rate_limits` (không đọc token auth, không gọi mạng). */
+export type HanMucCodex = {
+  goi?: string
+  chinh?: CuaSoHanMuc
+  phu?: CuaSoHanMuc
+  luc?: number
+}
+
 /** Một lần gọi model. Đơn vị: token. */
 export type Buoc = {
   /** Giờ, ms kể từ 1970. */
@@ -26,12 +44,16 @@ export type Buoc = {
   ghi: number
   /** Loại ghi cache, nếu agent cho biết. */
   ttl?: '5m' | '1h'
+  /** Hạn cache chính xác do `prompt_cache.expires_at` báo (ms từ 1970), nếu có. */
+  hetCacheLuc?: number
   /** Viết ra. */
   ra: number
   /** Ngữ cảnh của bước này = moi + doc + ghi. */
   ngu: number
-  /** Cửa sổ ngữ cảnh, nếu nhật ký cho biết (Codex). */
+  /** Cửa sổ ngữ cảnh, nếu nhật ký cho biết (Codex hoặc `context_window.context_window_size`). */
   cuaSo?: number
+  /** Phần trăm ngữ cảnh agent báo (0–100), dùng cho `resolveContextBasis` nếu có. */
+  phanTramNguCanh?: number
   /**
    * Lượt trả lời một tin làm ấm: tin người dùng ngay trước nó bắt đầu bằng `[phien-cache]`.
    * Chỉ là cờ đúng/sai rút từ tiền tố; không giữ chữ của tin.
@@ -62,6 +84,8 @@ export type KetQuaDoc = {
    * Vắng (undefined) là đoạn vừa đọc không cho biết gì, giữ giá trị cũ.
    */
   dungGiua?: boolean
+  /** Hạn mức Codex mới nhất đọc được từ nhật ký cục bộ (không gọi mạng, không đọc token). */
+  hanMucCodex?: HanMucCodex
 }
 
 /**

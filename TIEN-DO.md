@@ -7,6 +7,20 @@ Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi
 
 ## Nợ giai đoạn
 
+### PR #21 · Item 50 (học claude-dashboard: expires_at, resolveContextBasis, hạn mức Codex cục bộ) · 21/12/2026
+
+Nguồn của một điểm VỪA và bốn điểm NHẸ dưới đây là báo cáo kiểm mù Duet vòng 1
+(`kq-duet-kiem-mu-phien-cache-3-0f4a404.md`, lưu nội bộ). Duet đã gọi `security-review`
+trên diff `49d5c03..0f4a404` (0 phát hiện đạt ngưỡng 8/10) và duyệt
+`0f4a40427a640b612b9e3fa1ed4389166ef53253` (CI xanh 20/20, đột biến 6/10 bị bắt).
+Số dòng tính theo bản `0f4a404`.
+
+1. **[VỪA · trả ở PR kế tiếp] `plugin/src/lam-am.ts:156–160`** — Khi có `expires_at`, luật bỏ khoảng cách giữa các lần làm ấm; trong 2 phút trước hạn, nếu chu kỳ 20 giây sau vẫn thấy agent «done» (lần gửi trước lỗi hoặc trạng thái chưa đổi) thì gửi thêm ngay. Duet thử: gửi ở hạn−2 phút, 21 giây sau lại được gửi. Hệ quả gửi làm ấm lặp tốn thêm token và hết lượt làm ấm thứ hai, cache nguội sớm khoảng 1 giờ; bản cũ không bị. Hướng xử lý: trong nhánh này không gửi khi `daGui` đã có lần gửi từ `mocGui` trở đi; thêm phép thử cho trường hợp gửi lỗi hoặc trạng thái chưa đổi.
+2. **[NHẸ] `plugin/src/core/tu-phien.ts:44`** — Chỉ có `expires_at` thì `ttl` tự đặt `'1h'`, nên phiên Claude chưa rõ chế độ cache vẫn lọt chốt «chỉ làm ấm chế độ 1 giờ» (`lam-am.ts:132`); đột biến đổi thành `'5m'` không bị bắt. Hướng xử lý: để `undefined` hoặc suy từ `expires_at` trừ giờ bước cuối; thêm phép thử.
+3. **[NHẸ] `plugin/src/lam-am.ts:158`, `plugin/src/adapters/codex.ts:89`, `plugin/src/core/tu-phien.ts:30`** — 3 đột biến sống: bỏ chốt `GIU_TOI_DA` ở nhánh mới, bỏ ưu tiên `limit_id` `'codex'`, bỏ điều kiện hạn ≥ giờ bước cuối. Hướng xử lý: thêm một phép thử cho mỗi chốt.
+4. **[NHẸ] `plugin/src/theo-doi.ts:396`** — `CLAUDE_CODE_AUTO_COMPACT_WINDOW` đọc từ môi trường của Orca, không phải của phiên Claude, có thể khác nhau. Hướng xử lý: ghi rõ giới hạn hoặc chỉ dùng `settings.json`.
+5. **[NHẸ] `plugin/src/adapters/claude.ts:56–61`** — Đọc `prompt_cache.expires_at` và `context_window` theo dạng dữ liệu statusline, chưa có mẫu nhật ký JSONL thật chứng minh log có các trường này; PR còn nháp, chưa có Codex. Hướng xử lý: thêm mẫu nhật ký thật đã ẩn nội dung vào phép thử.
+
 ### PR #19 · Key API (bật quét tin khuyến mại ngay trong tab Miễn phí và Nâng cao) · 21/12/2026
 
 Nguồn của ba điểm NHẸ dưới đây là báo cáo kiểm mù Duet vòng 1
