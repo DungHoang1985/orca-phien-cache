@@ -6,7 +6,7 @@ import './protocol'
 import { TheoDoi, thanhTrangThai, TOOLTIP_TOI_DA, type DongTom } from './theo-doi'
 import { gocMacDinh } from './tim-tep'
 import { DatTen, doiTenThat, idChat } from './dat-ten'
-import { guiLamAm, xemChatOrca } from './gui-lam-am'
+import { docLichTuDongOrca, guiLamAm, xemChatOrca } from './gui-lam-am'
 import { LAM_AM_MO, LOAI_DUOC_MO } from './lam-am'
 import type { CongTac } from './protocol'
 import { CAU_GUI, LamAm, type MucDanhBa } from './lam-am-chay'
@@ -23,7 +23,7 @@ export const catChu = (s: string, n: number) => (s.length <= n ? s : s.slice(0, 
 let hen: ReturnType<typeof setInterval> | undefined
 
 export default function activate(orca: OrcaWorkerApi): void {
-  const td = new TheoDoi(orca.host as any, gocMacDinh(), Date.now, (s) => orca.log(s))
+  const td = new TheoDoi(orca.host as any, gocMacDinh(), Date.now, (s) => orca.log(s), undefined, docLichTuDongOrca)
   let chuCu = ''
   let dsCu = ''
 
@@ -81,6 +81,12 @@ export default function activate(orca: OrcaWorkerApi): void {
     let buoc = 'lamMoi'
     try {
       await td.lamMoi()
+      for (const d of td.tomHien()) {
+        if (!d.sessionId) continue
+        const cid = await lamAm.chatDaNho(d.sessionId)
+        if (cid) td.nhoChat(d.sessionId, cid)
+      }
+      await td.lamMoiLich()
       const ds = td.tomHien() // phiên nguội quá 1 giờ không hiện (theo-doi.ts conHien)
       // Báo các bảng đang mở khi danh sách đổi (bảng không tự hỏi lại theo giờ). Lỗi ở đây
       // không được chặn việc cập nhật thanh trạng thái.

@@ -11,8 +11,11 @@ import { k } from './core/dinh-dang'
 import { cacheNow, ctxLevel, hitNow, insights, type Insight } from './core/insights'
 import { tuPhien } from './core/tu-phien'
 import { docTang, type ViTri } from './doc-tang'
-import { gopBuoc, HAN_CACHE, HAN_UOC_LUONG, loaiCache, type Buoc, type LoaiAgent } from './model'
+import { idChat } from './dat-ten'
+import type { LichTuDongIds } from './gui-lam-am'
+import { canBaoSapNguoi, gopBuoc, HAN_CACHE, HAN_UOC_LUONG, loaiCache, type Buoc, type LoaiAgent } from './model'
 import { timTep, type Goc } from './tim-tep'
+export { canBaoSapNguoi } from './model'
 
 type TrangThai = 'working' | 'blocked' | 'waiting' | 'done'
 const LOAI: LoaiAgent[] = ['claude', 'codex', 'antigravity']
@@ -36,6 +39,10 @@ type Muc = {
   duAn?: string
   /** Workspace ở máy khác hay trong WSL: không đọc được nhật ký. */
   xa?: boolean
+  /** Mã terminal/pane/chat để đối chiếu với các cuộc chạy lịch tự động (chỉ id kỹ thuật). */
+  terminalId?: string | null
+  paneKey?: string
+  chatId?: string | null
   trangThai: TrangThai
   doiLuc: number
   // phần đọc tệp
@@ -70,6 +77,8 @@ export const QUET_LOI_CHO_MS = 20_000
 export const QUET_LOI_TOI_DA_MS = 10 * 60_000
 /** Phiên mới thấy trong khoảng này thì tìm tệp ở mọi chu kỳ. */
 export const MOI_THAY_MS = 3 * 60_000
+/** Khoảng cách giữa hai lần hỏi danh sách cuộc chạy lịch tự động của Orca. */
+export const DOC_LICH_MOI_MS = 60_000
 const LOI_TAM = new Set(['EBUSY', 'EPERM', 'EACCES', 'EAGAIN', 'EMFILE'])
 
 export type TinhTrang = 'theo-doi' | 'chua-nhan-ra' | 'khong-ho-tro' | 'khong-co-du-lieu' | 'chua-co-buoc' | 'khong-theo-doi-duoc'
@@ -80,6 +89,8 @@ export type DongTom = {
   workspace: string
   /** Tên dự án (project của workspace; không có thì tên workspace). */
   duAn?: string
+  /** Phiên là một cuộc chạy lịch tự động (mỗi lần chạy là cuộc riêng, không dùng lại → không báo sắp nguội). */
+  lichTuDong?: boolean
   trangThai: TrangThai
   tinhTrang: TinhTrang
   soBuoc: number
@@ -119,6 +130,9 @@ export class TheoDoi {
   private dangLamMoi: Promise<void> | null = null
   /** Có yêu cầu làm mới đến trong lúc đang làm: chạy thêm đúng một lần sau lần đang chạy. */
   private ban = false
+  private lichTuDong: LichTuDongIds = { chats: new Set(), terminals: new Set(), panes: new Set() }
+  private lichLuc = 0
+  private chatTheoPhien = new Map<string, string>()
 
   constructor(
     private host: HostGoi,
@@ -126,8 +140,35 @@ export class TheoDoi {
     private now: () => number = Date.now,
     private log: (s: string) => void = () => {},
     /** Quét cả tệp tìm lệnh giao việc (tiêm được để thử ca quét lỗi). */
-    private quet: typeof quetDieuPhoi = quetDieuPhoi
+    private quet: typeof quetDieuPhoi = quetDieuPhoi,
+    /** Đọc danh sách id các cuộc chạy lịch tự động của Orca (tiêm được trong phép thử). */
+    private docLich?: () => Promise<LichTuDongIds | null>
   ) {}
+
+  /** Ghi nhớ id chat Orca của một phiên (để khớp với `chatSessionId` của cuộc chạy lịch tự động). */
+  nhoChat(sessionId: string, chatId: string): void {
+    const id = chatId.trim().toLowerCase()
+    if (!sessionId || !id) return
+    const cu = this.chatTheoPhien.get(sessionId)
+    this.chatTheoPhien.set(sessionId, id)
+    const m = this.muc.get(`s:${sessionId}`)
+    if (m) m.chatId = id
+    if (cu !== id && !this.lichTuDong.chats.has(id)) this.lichLuc = 0
+  }
+
+  /** Cập nhật trực tiếp tập id cuộc chạy lịch tự động (dùng trong phép thử hoặc đồng bộ ngoài). */
+  capNhatLichTuDong(ids: LichTuDongIds): void {
+    this.lichTuDong = ids
+    this.lichLuc = this.now()
+  }
+
+  private laLichTuDong(m: Muc): boolean {
+    const cid = m.chatId ?? (m.sessionId ? this.chatTheoPhien.get(m.sessionId) : undefined)
+    if (cid && this.lichTuDong.chats.has(cid.toLowerCase())) return true
+    if (m.terminalId && this.lichTuDong.terminals.has(m.terminalId.toLowerCase())) return true
+    if (m.paneKey && this.lichTuDong.panes.has(m.paneKey.toLowerCase())) return true
+    return false
+  }
 
   /**
    * Hỏi lại danh bạ agent rồi đọc phần mới của các tệp. Gọi chồng trong lúc đang chạy thì đánh
@@ -178,6 +219,7 @@ export class TheoDoi {
           cu.workspaceId = w.id
           cu.xa = xa
           cu.duAn = w.project || w.name
+          cu.terminalId = a.terminalId ?? null
           cu.trangThai = a.state
           cu.doiLuc = a.stateStartedAt
           cu.tenWs = w.name
@@ -190,6 +232,8 @@ export class TheoDoi {
             tenWs: w.name,
             duAn: w.project || w.name,
             xa,
+            terminalId: a.terminalId ?? null,
+            chatId: a.sessionId ? (this.chatTheoPhien.get(a.sessionId) ?? null) : null,
             trangThai: a.state,
             doiLuc: a.stateStartedAt,
             nho: {},
@@ -206,13 +250,29 @@ export class TheoDoi {
       if ((wsDaHoi.has(m.workspaceId) && !thay.has(khoa)) || quaLau) this.muc.delete(khoa)
     }
     for (const m of this.muc.values()) await this.docMuc(m)
+    await this.lamMoiLich()
+  }
+
+  /** Hỏi danh sách cuộc chạy lịch tự động của Orca (giãn cách DOC_LICH_MOI_MS; chỉ khi có phiên mang id chat/terminal/pane). */
+  async lamMoiLich(): Promise<void> {
+    if (!this.docLich) return
+    const bay = this.now()
+    if (this.lichLuc !== 0 && bay - this.lichLuc < DOC_LICH_MOI_MS) return
+    const canHoi = [...this.muc.values()].some((m) => !!(m.chatId || (m.sessionId && this.chatTheoPhien.has(m.sessionId)) || m.terminalId || m.paneKey))
+    if (!canHoi) return
+    const kq = await this.docLich().catch(() => null)
+    this.lichLuc = bay
+    if (kq) this.lichTuDong = kq
   }
 
   /** Sự kiện agent.status.changed: cập nhật trạng thái ngay; phiên lạ thì để lần làm mới sau. */
-  suKien(p: { sessionId?: string; state: TrangThai; receivedAt: number; mainAgent?: { stateStartedAt: number } }): boolean {
+  suKien(p: { sessionId?: string; state: TrangThai; receivedAt: number; paneKey?: string; mainAgent?: { stateStartedAt: number } }): boolean {
     if (!p.sessionId) return false
+    const cid = idChat(p.paneKey)
+    if (cid) this.nhoChat(p.sessionId, cid)
     const m = this.muc.get(`s:${p.sessionId}`)
     if (!m) return false
+    if (p.paneKey) m.paneKey = p.paneKey
     m.trangThai = p.state
     // Cùng đồng hồ với agents.list (stateStartedAt) nếu sự kiện có; không thì giờ nhận.
     m.doiLuc = p.mainAgent?.stateStartedAt ?? p.receivedAt
@@ -319,8 +379,10 @@ export class TheoDoi {
     if (dong.tinhTrang === 'theo-doi' && laLoai(m.agent)) {
       const v = tuPhien({ agent: m.agent, sessionId, hanCache: HAN_CACHE[m.agent], buoc: m.buoc }, this.now())
       // Lời khuyên làm ấm (action 'warm') bỏ: làm ấm chưa có trong Orca (GĐ5). Codex/Antigravity
-      // không có hạn cache biết chắc nên bỏ các lời khuyên về đồng hồ cache.
-      nenLam = insights(v).filter((x) => x.action !== 'warm')
+      // không có hạn cache biết chắc nên bỏ các lời khuyên về đồng hồ cache. Phiên done hoặc
+      // chạy lịch tự động không báo «sắp nguội» (Item 59).
+      const boSapNguoi = dong.trangThai === 'done' || dong.lichTuDong === true
+      nenLam = insights(v).filter((x) => x.action !== 'warm' && !(boSapNguoi && x.title.startsWith('Gửi tin trước ')))
     }
     return { dong, nenLam, buoc: m.buoc.slice(-SO_BUOC_CHI_TIET).map(({ khoa: _k, ...b }) => b) }
   }
@@ -341,6 +403,7 @@ export class TheoDoi {
         sessionId: m.sessionId,
         workspace: m.tenWs,
         duAn: m.duAn ?? m.tenWs,
+        ...(this.laLichTuDong(m) ? { lichTuDong: true } : {}),
         trangThai: m.trangThai,
         tinhTrang: 'theo-doi',
         soBuoc: m.buoc.length
@@ -377,12 +440,12 @@ export class TheoDoi {
       }
       out.push(d)
     }
-    // Phiên cần chú ý lên đầu: cache sắp nguội mà agent KHÔNG đang chạy (đang chạy thì lượt tới
-    // tự làm mới cache), rồi phiên đang chờ anh, rồi ngữ cảnh nặng.
+    // Phiên cần chú ý lên đầu: cache sắp nguội mà agent KHÔNG đang chạy, chưa xong việc và không
+    // phải lịch tự động (Item 59), rồi phiên đang chờ anh, rồi ngữ cảnh nặng.
     const diem = (d: DongTom) =>
-      (d.cache?.kind === 'low' && d.trangThai !== 'working' ? 100 : 0) +
+      (canBaoSapNguoi(d) ? 100 : 0) +
       (d.trangThai === 'waiting' || d.trangThai === 'blocked' ? 50 : 0) +
-      (d.cache?.kind === 'cold' && d.trangThai !== 'working' ? 20 : 0) +
+      (d.cache?.kind === 'cold' && d.trangThai !== 'working' && d.trangThai !== 'done' && !d.lichTuDong ? 20 : 0) +
       (d.mucNguCanh ?? 0) * 10
     return out.sort((a, b) => diem(b) - diem(a))
   }
@@ -406,8 +469,11 @@ export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' |
     else if (d.tinhTrang !== 'theo-doi') chuaCoSo++
     else if (d.cache?.kind === 'warm') am++
     else if (d.cache?.kind === 'low') {
-      sapNguoi++
-      if (d.trangThai !== 'working') canhBao = true // đang chạy thì cache sẽ tự được làm mới
+      if (d.trangThai === 'done' || d.lichTuDong) am++
+      else {
+        sapNguoi++
+        if (d.trangThai !== 'working') canhBao = true // đang chạy thì cache sẽ tự được làm mới
+      }
     } else if (d.cache?.kind === 'cold') nguoi++
     else khac++ // Codex, Antigravity (không đếm ngược), Claude chưa rõ hạn
   }
