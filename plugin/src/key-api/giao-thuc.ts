@@ -28,13 +28,17 @@ export type DongKey = {
   nghiVi: string | null
   /** Model riêng đang nghỉ vì bị cấm với key này: số lượng và giờ dùng lại sớm nhất. */
   nghiModel: { so: number; den: number } | null
+  /** Nhà đã xác thực key này ít nhất một lần («Thử key» đạt hay một lượt gọi thành công). Không có trường (dữ liệu cũ, bảng
+   *  thử): coi như đã kiểm. */
+  daKiem?: boolean
   /** Nhà có điểm kiểm key: chỉ khi đó «Thử key» mới gỡ được nghỉ vì bị từ chối. */
   thuDuoc: boolean
   /** Vì sao key KHÔNG được gửi đi (ghim trong kho bí mật lệch cấu hình); null: không bị khóa vì ghim. */
-  khoaGui: 'chua_ghim' | 'ghim_hong' | 'ghim_lech_nha' | 'nha_chua_xac_nhan' | 'url_doi' | null
+  khoaGui: 'chua_ghim' | 'ghim_hong' | 'ghim_lech_nha' | 'chua_xac_nhan_noi_nhan' | 'noi_nhan_doi' | 'nha_chua_xac_nhan' | 'url_doi' | 'tien_to_lech' | 'nha_khong_co' | 'thieu_tai_khoan' | null
 }
-/** `maToken`: chỉ ở `key.them` khi key đã lưu mà chưa tạo được token nội bộ cho cổng. */
-export type KetQua = { ok: boolean; ma?: string; maToken?: string }
+/** `maToken`: chỉ ở `key.them` khi key đã lưu mà chưa tạo được token nội bộ cho cổng. `id`: chỉ ở `key.them` thành công,
+ *  mã dòng key vừa lưu (ngẫu nhiên, không phải key). */
+export type KetQua = { ok: boolean; ma?: string; maToken?: string; id?: string; so?: number; boQua?: number; loiGhi?: number }
 /** Một nhà cung cấp trên bảng (có sẵn hay anh tự nhập). */
 export type NhaBang = {
   id: IdNha
@@ -47,12 +51,16 @@ export type NhaBang = {
   daXacNhan: boolean
   /** Tên máy sẽ nhận key. */
   host: string
+  /** Nơi nhận key (origin `https://host[:port]`) theo cấu hình hiện hành: bảng gắn bản nháp với chuỗi này. */
+  goc: string | null
   /** Nhà tự nhập: URL đầy đủ sẽ nhận key (bảng gửi lại đúng chuỗi này khi xác nhận). Nhà có sẵn: null. */
   baseUrl: string | null
   /** Nhà tự nhập: URL anh đã xác nhận (kho bí mật); khác `baseUrl` = cấu hình đã đổi sau khi xác nhận. */
   urlDaXacNhan: string | null
   /** Mỗi key cần mã tài khoản (Cloudflare). */
   canTaiKhoan: boolean
+  /** Nhà có điểm kiểm key cần xác thực: «Kiểm và lưu» gửi key đi kiểm ngay. Không: key chỉ được gửi khi dùng. */
+  coDiemKiem?: boolean
 }
 export type ChuoiBang = { dich: string[]; nhomDuPhong: IdNha[] | null }
 export type TrangThaiCong = {
@@ -74,7 +82,8 @@ export type TrangThaiCong = {
 declare module 'orca' {
   interface PluginRequests {
     'key.ds': { output: { khoa: string | null; keys: DongKey[] } }
-    'key.them': { input: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number; taiKhoan?: string }; output: KetQua }
+    'key.them': { input: { nha: string; nhan: string; khoa: string; duAn?: string; gioiHanNgay?: number; taiKhoan?: string; noiNhan?: string; urlNhan?: string; xacNhanKey?: string }; output: KetQua }
+    'key.xacNhanNoiNhan': { input: { nha: string; noiNhan: string; urlNhan?: string; ids: string[] }; output: KetQua }
     'key.xoa': { input: { id: string }; output: KetQua }
     'key.gioiHan': { input: { id: string; gioiHanNgay: number | null }; output: KetQua }
     'key.bat': { input: { id: string; bat: boolean }; output: KetQua }

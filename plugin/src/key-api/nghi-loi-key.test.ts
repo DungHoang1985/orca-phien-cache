@@ -554,6 +554,18 @@ test('gọi dày không làm đồng hồ nghỉ chạy nhanh', () => {
   assert.ok(con > 5 * PHUT - troi - 100, `đã trôi ${Math.round(troi)} ms mà chỉ còn ${Math.round(con)} ms`)
 })
 
+test('đồng hồ đơn điệu MẶC ĐỊNH (không truyền mono): giờ hệ thống nhảy tới 2 giờ mà thời gian thật chưa trôi, key vẫn nghỉ', () => {
+  // Cổng thật không truyền `mono` (worker: tc.mono ?? tc.now đều không có): mặc định phải là performance.now(), không phải
+  // giờ hệ thống (ca cố ý sai p12-3, CI 20/12/2026: chưa phép thử nào đi đường mặc định).
+  const dh = { t: T0 }
+  const c = congTran(() => dh.t)
+  const key = keyCua('groq', 'k1')
+  c.ghiThuKey(key, 'key_hong')
+  dh.t += 2 * 60 * PHUT
+  const nghi = c.tinhTrangKey(key).nghiDen
+  assert.ok(nghi !== null && nghi > dh.t, 'giờ hệ thống nhảy tới làm hết nghỉ (đồng hồ trong phiên đi theo giờ hệ thống)')
+})
+
 test('giờ hệ thống lùi 2 giờ rồi chỉnh tiến lại: nghỉ không bị rút ngắn', () => {
   const dh = { t: T0 }
   const c = congTran(() => dh.t, () => 1000)
@@ -1462,4 +1474,24 @@ test('5xx đã cũ, key nghỉ vì giới hạn ngày: báo nha_429, không ph�
   const r = await goiCong(b, { body: chat() })
   assert.equal(A.nhan.length, 1)
   assert.equal(JSON.parse(r.body).error.code, 'nha_429')
+})
+
+test('«Thử key» bị từ chối ghi số lần gửi của nó là lần từ chối mới nhất (moiHon); kết quả thử cũ hơn lần thử đã áp không đổi gì — thử đạt cũ về sau một lần thử 401 mới hơn không gỡ nghỉ, không báo đạt (kiểm mù Duet + Antigravity tại 86ad746)', () => {
+  const dh = { t: T0 }
+  const c = congTran(() => dh.t)
+  const key = keyCua('groq', 'k1')
+  const s1 = c.moc()
+  const s2 = c.moc()
+  assert.equal(c.moiHon(key.id, s1), true, 'phép thử suông: chưa có lần từ chối nào mà đã coi là cũ')
+  assert.equal(c.ghiThuKey(key, 'key_hong', s2), true)
+  assert.equal(c.moiHon(key.id, s1), false, 'lần «Thử key» bị từ chối không được ghi là lần từ chối mới nhất (lượt bắt đầu trước nó vẫn được dùng chung)')
+  assert.equal(c.moiHon(key.id, s2), true)
+  // Thử đạt CŨ (s1) về sau lần thử 401 (s2): không gỡ nghỉ, báo không đạt.
+  assert.equal(c.ghiThuKey(key, null, s1), false, 'thử đạt cũ về sau lần thử 401 mới hơn vẫn báo đạt')
+  assert.ok(c.tinhTrangKey(key).nghiDen !== null, 'thử đạt cũ gỡ nghỉ của lần thử 401 mới hơn')
+  // Đối chứng: thử mới hơn đạt → hết nghỉ; lời từ chối cũ (s2) về sau nữa không đặt lại nghỉ.
+  assert.equal(c.ghiThuKey(key, null, c.moc()), true)
+  assert.equal(c.tinhTrangKey(key).nghiDen, null)
+  assert.equal(c.ghiThuKey(key, 'key_hong', s2), false)
+  assert.equal(c.tinhTrangKey(key).nghiDen, null, 'lời từ chối của lượt thử cũ đè lần thử đạt mới hơn')
 })

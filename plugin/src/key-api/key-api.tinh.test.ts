@@ -92,6 +92,37 @@ test('máy dò secrets bắt được ca cố ý sai (host.call secrets.get tron
   assert.deepEqual(viPhamSecrets({ 'panel.tsx': sai }, 'kho-key.ts'), ['panel.tsx'])
 })
 
+/** Cổng nơi nhận (docs/PHUONG-AN-NOI-NHAN-KEY.md BB-2, BB-3): chỉ goi-ra.ts gắn header Authorization và mở kết nối ra
+ *  ngoài; `YeuCauRa` không còn trường `khoa` trần (chỉ `phieu`); không mã nào dùng lại ghi đè URL `cfg.baseUrl`; không tệp
+ *  mã chạy thật nào nhập thu-chung.ts (tệp phụ phép thử). Trả tên tệp vi phạm theo từng luật. */
+export function viPhamNoiNhan(tep: Record<string, string>): string[] {
+  const ra: string[] = []
+  for (const [ten, s0] of Object.entries(tep)) {
+    const s = boChuThich(s0)
+    const laGoiRa = ten === 'goi-ra.ts'
+    if (!laGoiRa && /\bAuthorization\s*[:=]|\[\s*['"`]authorization['"`]\s*\]/i.test(s)) ra.push(`${ten}: gắn Authorization`)
+    if (!laGoiRa && /\bhttps?\.(?:request|get)\s*\(|\btls\.connect\b|\bnet\.connect\b|\bcreateConnection\s*\(|\bWebSocket\b|['"]undici['"]/.test(s)) ra.push(`${ten}: mở kết nối ra ngoài`)
+    if (laGoiRa && /export type YeuCauRa = \{[^}]*\bkhoa\??\s*:/.test(s)) ra.push(`${ten}: YeuCauRa nhận khoa trần`)
+    if (/\bcfg\??\.baseUrl\b|\bbaseUrl\?\.\[/.test(s)) ra.push(`${ten}: ghi đè baseUrl`)
+    if (/from\s+['"]\.\/thu-chung['"]/.test(s)) ra.push(`${ten}: nhập thu-chung.ts`)
+  }
+  return ra
+}
+
+test('cổng nơi nhận (tĩnh): chỉ goi-ra.ts gắn Authorization và mở kết nối; goiRa không nhận khoa trần; không ghi đè baseUrl; máy dò bắt ca cố ý sai', () => {
+  const tep = Object.fromEntries(tepNguon(KEY).map((p) => [path.basename(p), docTep(p)]))
+  assert.deepEqual(viPhamNoiNhan(tep), [])
+  // Ca cố ý sai (mỗi luật một ca): máy dò phải bắt.
+  const c = tep['cong.ts']
+  assert.deepEqual(viPhamNoiNhan({ 'cong.ts': c + "\nconst h = { Authorization: 'Bearer x' }\n" }), ['cong.ts: gắn Authorization'])
+  assert.deepEqual(viPhamNoiNhan({ 'worker-key.ts': "import * as https from 'node:https'\nhttps.request('https://x')\n" }), ['worker-key.ts: mở kết nối ra ngoài'])
+  assert.deepEqual(viPhamNoiNhan({ 'goi-ra.ts': tep['goi-ra.ts'].replace('export type YeuCauRa = {', 'export type YeuCauRa = {\n  khoa?: string') }), ['goi-ra.ts: YeuCauRa nhận khoa trần'])
+  assert.deepEqual(viPhamNoiNhan({ 'cong.ts': c + '\nconst b = this.cfg.baseUrl?.[key.nha]\n' }), ['cong.ts: ghi đè baseUrl'])
+  assert.deepEqual(viPhamNoiNhan({ 'panel.tsx': "import { keyGia } from './thu-chung'\n" }), ['panel.tsx: nhập thu-chung.ts'])
+  // Chữ «Authorization» trong câu giao diện hay chú thích không phải gắn header.
+  assert.deepEqual(viPhamNoiNhan({ 'panel.tsx': "const a = 'gửi (header Authorization) tới'\n// Authorization: Bearer\n" }), [])
+})
+
 test('key-api/: chỉ goi-ra.ts gọi fetch', () => {
   const sai = tepNguon(KEY).filter((p) => path.basename(p) !== 'goi-ra.ts' && /\bfetch\s*\(/.test(boChuThich(docTep(p))))
   assert.deepEqual(sai.map((p) => path.basename(p)), [])
@@ -183,7 +214,7 @@ export function viPhamGhiSach(tep: Record<string, string>): string[] {
     }
     if (ten === 'kho-key.ts') {
       const them = s.slice(s.indexOf('private async themThat('), s.indexOf('async xoa('))
-      if (!s.includes('return this.luuTru.doc((w) => this.themThat(o, w, urlNha))')) sai.push(`${ten}: them không trong khóa ghi`)
+      if (!s.includes('return this.luuTru.doc((w) => this.themThat(o, w, urlNha, gocNha))')) sai.push(`${ten}: them không trong khóa ghi`)
       const iQuet = them.indexOf('w.coManhTrongKho(')
       const iSet = them.indexOf('this.secrets.set(')
       if (iQuet < 0 || iSet < 0 || iQuet > iSet) sai.push(`${ten}: them không quét trước khi nhận key`)
@@ -231,7 +262,7 @@ test('mọi đường ghi storage của worker Key API qua MỘT KhoGhi; nhận 
   assert.deepEqual(doi(w, 'new KhoKey(orca, luuTru,', 'new KhoKey(orca, khac as any,'), ['worker-key.ts: KhoKey không ghi qua luuTru'])
   assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + "\norca.panels.handle('x', async () => 1)\n" }), ['worker-key.ts: hơn một chỗ đăng ký lệnh bảng'])
   assert.deepEqual(viPhamGhiSach({ [w]: tep[w] + '\nconst f = (x: unknown) => locRa(x)\n' }), ['worker-key.ts: còn đường lọc sửa dữ liệu đã lưu'])
-  assert.deepEqual(doi(kk, 'return this.luuTru.doc((w) => this.themThat(o, w, urlNha))', 'return this.themThat(o, null as any, urlNha)'), ['kho-key.ts: them không trong khóa ghi'])
+  assert.deepEqual(doi(kk, 'return this.luuTru.doc((w) => this.themThat(o, w, urlNha, gocNha))', 'return this.themThat(o, null as any, urlNha, gocNha)'), ['kho-key.ts: them không trong khóa ghi'])
   assert.deepEqual(doi(kk, 'if (await w.coManhTrongKho((s) => coManhTrong(s, manh))) return', 'if (manh.size < 0) return'), ['kho-key.ts: them không quét trước khi nhận key'])
   assert.deepEqual(doi(kk, 'if (!(await w.coManhTrongKho((s) => coManhTrong(s, manh)))) t = thu', 't = thu'), ['kho-key.ts: doiToken không quét trong khóa ghi'])
   assert.deepEqual(doi(kk, 'if (daXoa.size) await this.luuTrong(w,', 'if (daXoa.size) await this.luuTru.doc((w) => this.luuTrong(w,'), ['kho-key.ts: gọi lại khóa ghi bên trong khóa'])
@@ -300,8 +331,8 @@ test('tĩnh (chỉ dò dạng trực tiếp): không đọc NHA.x.baseUrl / nhaC
   const w = path.join(KEY, 'worker-key.ts')
   assert.deepEqual(vp({ [w]: tep[w] + '\nconst x = NHA.groq.baseUrl\n' }), ['worker-key.ts'])
   const c = path.join(KEY, 'cong.ts')
-  assert.deepEqual(vp({ [c]: tep[c].replace('const goc = gocGuiKey(key)', 'const goc = baseCua(key.nha, key.taiKhoan)') }), ['cong.ts'])
-  assert.ok(tep[c].includes('const goc = gocGuiKey(key)'), 'mốc ca cố ý sai không còn trong cong.ts')
+  assert.deepEqual(vp({ [c]: tep[c].replace('const xg = xetGui(key)', 'const xg = baseCua(key.nha, key.taiKhoan)') }), ['cong.ts'])
+  assert.ok(tep[c].includes('const xg = xetGui(key)'), 'mốc ca cố ý sai không còn trong cong.ts')
 })
 
 test('xác nhận hẹp PR #8 (phản biện): worker áp xác nhận vào danh sách nhà ở ĐÚNG MỘT chỗ (apXacNhan, có đặt cờ đọc lại)', async () => {
@@ -311,4 +342,86 @@ test('xác nhận hẹp PR #8 (phản biện): worker áp xác nhận vào danh 
   assert.equal((w.match(/\bdatNhaKhac\(/g) ?? []).length, 1)
   const ham = /const apXacNhan = async[\s\S]*?\n  \}\n/.exec(w)?.[0] ?? ''
   assert.ok(ham.includes('nhaKhacLoi = loi') && ham.includes('datNhaKhac('), 'apXacNhan phải đặt nhaKhacLoi và là nơi gọi datNhaKhac')
+})
+
+/** Mọi lời gọi kho bí mật của kho key (`this.secrets.get/set/delete`) có hạn giờ `hanGio` (Antigravity, PR #17 lần 7: `doiToken`
+ *  từng gọi `secrets.set` không hạn giờ trong khóa ghi — kho treo là khóa cả worker; lần hai cùng loại sau PR #9). */
+export function goiBiMatKhongHan(nguon: string): string[] {
+  const s = boChuThich(nguon)
+  return [...s.matchAll(/this\.secrets\.(?:get|set|delete)\(/g)].filter((m) => !s.slice(Math.max(0, m.index! - 7), m.index).endsWith('hanGio(')).map((m) => s.slice(m.index!, m.index! + 40))
+}
+test('kho bí mật: mọi this.secrets.get/set/delete trong kho-key.ts bọc hanGio (ca cố ý sai: bản thiếu hạn giờ bị bắt)', () => {
+  assert.deepEqual(goiBiMatKhongHan(docTep(path.join(KEY, 'kho-key.ts'))), [])
+  assert.equal(goiBiMatKhongHan('await this.secrets.set(BM_TOKEN, t)').length, 1, 'phép kiểm không bắt được lời gọi thiếu hạn giờ')
+  assert.equal(goiBiMatKhongHan('await hanGio(this.secrets.set(BM_TOKEN, t))').length, 0)
+})
+
+/** Lệnh đổi dữ liệu của key đã có (`kho.xoa`, `kho.bat`, `kho.gioiHan`, `kho.xacNhanNoiNhan`) chỉ gọi bên trong
+ *  `doiTrangThai(...)` của worker (PR #17 lần 7: đổi giới hạn / ghim từng không tăng thế hệ). */
+export function doiKhoNgoaiHang(nguon: string): string[] {
+  const s = boChuThich(nguon)
+  return [...s.matchAll(/\bkho\.(xoa|bat|gioiHan|xacNhanNoiNhan)\(/g)]
+    .filter((m) => {
+      const truoc = s.slice(0, m.index)
+      const i = truoc.lastIndexOf('doiTrangThai(')
+      // Trong cùng lời gọi: từ `doiTrangThai(` tới chỗ gọi kho, ngoặc tròn chưa đóng hết.
+      if (i < 0) return true
+      // Ngoặc của CHÍNH lời gọi `doiTrangThai(` đã đóng trước chỗ gọi kho → ở ngoài (không cộng dồn ngoặc mở của lời gọi bao
+      // ngoài như `xu(`: ca nn-98 từng HỞ vì vậy).
+      let sau = 0
+      for (const c of truoc.slice(i + 'doiTrangThai'.length)) {
+        sau += c === '(' ? 1 : c === ')' ? -1 : 0
+        if (sau === 0) return true
+      }
+      return false
+    })
+    .map((m) => m[0])
+}
+test('worker: kho.xoa/bat/gioiHan/xacNhanNoiNhan chỉ gọi trong doiTrangThai (ca cố ý sai: gọi thẳng bị bắt)', () => {
+  assert.deepEqual(doiKhoNgoaiHang(docTep(path.join(KEY, 'worker-key.ts'))), [])
+  assert.deepEqual(doiKhoNgoaiHang('const kq = await kho.gioiHan(id, n)'), ['kho.gioiHan('])
+  assert.deepEqual(doiKhoNgoaiHang('await doiTrangThai(id, () => kho.bat(id, b))\nawait kho.xoa(id)'), ['kho.xoa('])
+  assert.deepEqual(doiKhoNgoaiHang('await doiTrangThai(id, async () => {\n const r = await kho.xoa(id)\n})'), [])
+  // Lời gọi doiTrangThai khác đã đóng, chỗ gọi kho nằm trong một lời gọi bao ngoài còn mở (dạng ca nn-98): phải bị bắt.
+  assert.deepEqual(doiKhoNgoaiHang("xu('a', async () => { await doiTrangThai(id, () => kho.bat(id, b)) })\nxu('b', async () => { await f(ids, () => kho.xacNhanNoiNhan(i)) })"), ['kho.xacNhanNoiNhan('])
+})
+
+/** Lệnh của bảng (`xu('ten', ...)`) có gọi `doiTrangThai` (đổi trạng thái key) mà không khai báo hình dạng (đối số thứ ba của
+ *  `xu`): phản biện PR #17 lần 7 — «một hình dạng lệnh» phải phủ MỌI lệnh đổi trạng thái key. */
+export function lenhDoiKhongHinh(nguon: string): string[] {
+  const s = boChuThich(nguon)
+  const ra: string[] = []
+  for (const m of s.matchAll(/\bxu\(\s*'([^']+)'/g)) {
+    // Tìm ngoặc đóng của lời gọi xu(...), đếm đối số cấp một.
+    let sau = 0
+    let doiSo = 1
+    let j = m.index! + m[0].indexOf('(')
+    for (; j < s.length; j++) {
+      const c = s[j]
+      if (c === '(' || c === '{' || c === '[') sau++
+      else if (c === ')' || c === '}' || c === ']') {
+        sau--
+        if (sau === 0) break
+      } else if (c === ',' && sau === 1) doiSo++
+    }
+    const than = s.slice(m.index!, j)
+    if (/\bdoiTrangThai\(/.test(than) && doiSo < 3) ra.push(m[1])
+  }
+  return ra
+}
+test('worker: mọi lệnh xu có doiTrangThai đều khai báo hình dạng (ca cố ý sai: thiếu hình dạng bị bắt)', () => {
+  assert.deepEqual(lenhDoiKhongHinh(docTep(path.join(KEY, 'worker-key.ts'))), [])
+  assert.deepEqual(lenhDoiKhongHinh("xu('key.a', async (i) => { await doiTrangThai(i.id, () => f(i, { x: 1 })) })"), ['key.a'])
+  assert.deepEqual(lenhDoiKhongHinh("xu('key.a', async (i) => { await doiTrangThai(i.id, () => f(i)) }, { id: laId })"), [])
+  assert.deepEqual(lenhDoiKhongHinh("xu('key.b', async () => ({ ok: true }))"), [])
+})
+
+test('key giả của phép thử (keyGia) luôn bắt đầu bằng «q» và không mang tiền tố nhà nào (ca cố ý sai: bỏ «q» đầu bị bắt)', async () => {
+  const { keyGia } = await import('./thu-chung')
+  const { nhaCuaTienTo, TIEN_TO_NHA } = await import('./tien-to-key')
+  assert.ok(Object.values(TIEN_TO_NHA).flat().every((t) => !t.startsWith('q')), 'có nhà dùng tiền tố bắt đầu bằng «q»: đổi ký tự đầu của keyGia')
+  for (let i = 0; i < 200; i++) {
+    const k = keyGia()
+    assert.ok(k.length === 40 && k.startsWith('q') && nhaCuaTienTo(k) === null, `key giả có thể mang tiền tố nhà khác: ${k.slice(0, 6)}…`)
+  }
 })

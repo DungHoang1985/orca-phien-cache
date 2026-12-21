@@ -72,11 +72,13 @@ test('protection: thiếu phương thức, ném lỗi, hay khác os-keyring: key
 test('worker: protection = unavailable thì cổng KHÔNG listen và bảng thấy lý do khóa', async () => {
   const { w } = await dungWorker({ protection: { status: 'unavailable' } })
   try {
-    assert.equal(congHienTai(), null)
+    // So `=== null`, không đưa cả đối tượng cổng vào assert: trượt thì node in toàn bộ cổng (máy chủ, socket) làm thông
+    // báo, tốn bộ nhớ tới mức runner CI hết bộ nhớ (ca cố ý sai «protection: bỏ nhánh status», CI 20/12/2026).
+    assert.equal(congHienTai() === null, true, 'cổng đang chạy')
     const tt = await w.request('cong.trangThai', undefined, KEY_PANEL)
     assert.equal(tt.khoa, 'khong_bao_ve')
     assert.equal(tt.dangNghe, false)
-    const kq = await w.request('key.them', { nha: 'groq', nhan: 'a', khoa: keyGia() }, KEY_PANEL)
+    const kq = await w.request('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', xacNhanKey: 'https://api.groq.com', nhan: 'a', khoa: keyGia() }, KEY_PANEL)
     assert.equal(kq.ma, 'kho_khoa')
   } finally {
     await w.deactivate()
@@ -88,7 +90,7 @@ test('panel phien-cache gọi key.ds, key.them, cong.doiToken: bị từ chối'
   try {
     for (const [ten, input] of [
       ['key.ds', undefined],
-      ['key.them', { nha: 'groq', nhan: 'a', khoa: keyGia() }],
+      ['key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', xacNhanKey: 'https://api.groq.com', nhan: 'a', khoa: keyGia() }],
       ['cong.doiToken', undefined],
       ['km.kiem', {}]
     ] as const) {
@@ -106,9 +108,13 @@ test('thêm key: key.ds chỉ trả bản che; log, storage, bài đăng panel k
   const { w } = await dungWorker()
   const k = keyGia()
   try {
-    const kq = await w.request('key.them', { nha: 'groq', nhan: 'Groq chính', khoa: k }, KEY_PANEL)
-    assert.deepEqual(kq, { ok: true })
+    const kq = await w.request('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', xacNhanKey: 'https://api.groq.com', nhan: 'Groq chính', khoa: k }, KEY_PANEL)
+    // `id`: mã dòng key vừa lưu (bảng «Kiểm và lưu» gọi key.thu trên đúng key này), không phải key.
+    assert.deepEqual(Object.keys(kq).sort(), ['id', 'ok'])
+    assert.equal(kq.ok, true)
     const ds = await w.request('key.ds', undefined, KEY_PANEL)
+    assert.deepEqual(ds.keys.map((x: { id: string }) => x.id), [(kq as { id: string }).id], 'id trả về không phải id của dòng key vừa lưu')
+    assert.equal(String((kq as { id: string }).id).includes(k.slice(0, 8)), false)
     assert.equal(ds.keys.length, 1)
     assert.equal(ds.keys[0].che, '…' + k.slice(-4))
     const toanBo = JSON.stringify(ds) + JSON.stringify(w.host.data().storage) + JSON.stringify(w.logs) + JSON.stringify(w.posts) + JSON.stringify(await w.request('cong.trangThai', undefined, KEY_PANEL))
@@ -134,7 +140,7 @@ test('key.them lỗi (nhãn giống key): thông điệp chỉ là mã, không c
   const { w } = await dungWorker()
   const k = keyGia()
   try {
-    const kq = await w.request('key.them', { nha: 'groq', nhan: k.slice(0, 20), khoa: k }, KEY_PANEL)
+    const kq = await w.request('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', xacNhanKey: 'https://api.groq.com', nhan: k.slice(0, 20), khoa: k }, KEY_PANEL)
     assert.deepEqual(kq, { ok: false, ma: 'nhan_giong_key' })
     assert.equal(JSON.stringify(kq).includes(k.slice(0, 8)), false)
     assert.deepEqual(Object.keys(w.host.data().secrets), [])
@@ -165,9 +171,9 @@ test('handler ném lỗi có token trong thông điệp: panel chỉ nhận mã'
 
 test('đổi token: ghi cả Credential Manager (qua hàm cred) và kho; token cũ 401 ngay; thu hồi: 401 mọi yêu cầu', async () => {
   const A = await mayGia((_q, r) => traJson(r, 200, choiceOk()))
-  const { w, cred } = await dungWorker({ tc: { cfg: { baseUrl: { groq: A.url } }, dichThem: [A.url] } })
+  const { w, cred } = await dungWorker({ tc: { baseThu: { groq: A.url }, dichThem: [A.url] } })
   try {
-    await w.request('key.them', { nha: 'groq', nhan: 'a', khoa: keyGia() }, KEY_PANEL)
+    await w.request('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', xacNhanKey: 'https://api.groq.com', nhan: 'a', khoa: keyGia() }, KEY_PANEL)
     await w.request('model.dat', { dich: 'groq/m', bat: true }, KEY_PANEL)
     assert.deepEqual(await w.request('cong.doiToken', undefined, KEY_PANEL), { ok: true })
     const t1 = w.host.data().secrets['cong.token'] as string
@@ -197,9 +203,9 @@ test('key.thu: chuyển hướng 307 sang máy 2 → chuyen_huong, máy 2 nhận
     r.writeHead(307, { Location: `${M2.url}/models` })
     r.end()
   })
-  const { w } = await dungWorker({ tc: { cfg: { baseUrl: { groq: M1.url } }, dichThem: [M1.url] } })
+  const { w } = await dungWorker({ tc: { baseThu: { groq: M1.url }, dichThem: [M1.url] } })
   try {
-    await w.request('key.them', { nha: 'groq', nhan: 'a', khoa: keyGia() }, KEY_PANEL)
+    await w.request('key.them', { nha: 'groq', noiNhan: 'https://api.groq.com', xacNhanKey: 'https://api.groq.com', nhan: 'a', khoa: keyGia() }, KEY_PANEL)
     const id = (await w.request('key.ds', undefined, KEY_PANEL)).keys[0].id
     assert.deepEqual(await w.request('key.thu', { id }, KEY_PANEL), { ok: false, ma: 'chuyen_huong' })
     assert.equal(M1.nhan.length, 1)
@@ -232,7 +238,7 @@ test('deactivate: cổng đóng, nối lại bị từ chối', async () => {
   const port = congHienTai()!.diaChi!.port
   await w.deactivate()
   await cho(20)
-  assert.equal(congHienTai(), null)
+  assert.equal(congHienTai() === null, true, 'cổng đang chạy')
   const noi = await new Promise<boolean>((ok) => {
     const s = net.connect(port, '127.0.0.1', () => {
       s.destroy()

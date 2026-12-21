@@ -5,6 +5,139 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## BÀN GIAO 21/12/2026 (trưa) — PR #17: sửa UX kho khóa (781f485) và 2 NHẸ kiểm mù Duet
+Viết 21/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17`) trước khi làm tiếp. Kỹ năng nên gọi: `orca-cli`, `orchestration`.
+- **Commit `781f485` (sửa UX kho khóa bước 1/3 & 2/3, CI 20/20 xanh tại run `50718680933`):**
+  - `plugin/src/key-api/panel.tsx`: khi kho bí mật bị khóa (`khoaKho`), vô hiệu mọi nút chọn nhà ở bước 1 (`DongNha`: cả 3 nút «Nên chọn» lẫn toàn bộ «Các nhà khác») và nút «Đã chép key, sang bước dán» ở bước 2; nhóm «Nên chọn» chuyển từ `variant="solid" tone="accent"` sang `variant="outline"` khi vô hiệu để đồng nhất kiểu nút xám mờ sẵn có (lưu ý `Button` của Orca chỉ nhận `disabled?: boolean`, không có `aria-disabled`); giữ nguyên Callout «Tạm chưa thêm được key»; đồng bộ dự phòng `khoaKho = khoaKho ?? read(congAtom)?.khoa ?? null` trong `ThemKey` giống `cauTong` và `kiemNhanh`.
+  - Phép thử (`plugin/src/key-api/panel.test.tsx`): cập nhật phép thử «kho bị khóa: bảng hiện lý do, nút Thêm và Đổi token bị tắt» và thêm phép thử «kho bị khóa (bước 1 & 2)» (kiểm bước 1 «Nên chọn» + «Các nhà khác» đều `disabled` & `variant="outline"`, bước 2 nút sang bước dán `disabled`, kèm đối chứng kho mở thì bật & giữ `solid`).
+  - Ca cố ý sai (`cong-cu/thu-ca-sai-key-api.py`, `cong-cu/ca-sai-mong.json`): thêm `b3-23` (bước 1 nút chọn nhà còn bật), `b3-24` (bước 1 nhóm «Nên chọn» còn `solid`), `b3-25` (bước 2 nút sang bước dán còn bật); kiểm hẹp `b3-9|b3-15|b3-23|b3-24|b3-25` đạt đối chứng + 5/5 `bat_dung`.
+  - Ảnh thật chụp lại: `thiet-ke/key-api-ux/anh-that-buoc3/key-loi-kho-360.png` (chụp qua `cong-cu/canh-chup-anh-key-api.py`, kiểm bằng mắt: nút chọn nhà đã xám mờ `outline` disabled, rõ tương phản).
+- **Sửa 2 NHẸ của kiểm mù Duet tại `781f485` (báo cáo `%LOCALAPPDATA%/thuy-coi/giao-viec/kq-duet-kiem-mu-pr17-781f485.md`, KẾT LUẬN: DUYỆT):**
+  - NHẸ 1 (`panel.tsx:923` nhánh dự phòng `khoaKho = khoaKho ?? read(congAtom)?.khoa ?? null`): giữ nhánh dự phòng để `ThemKey` đồng nhất với `cauTong`/`kiemNhanh` khi `key.ds` lỗi lúc tải lại còn `cong.trangThai` báo kho khóa; thêm phép thử canh trong `plugin/src/key-api/panel.test.tsx` (kèm đối chứng kho mở) và ca cố ý sai `b3-26` trong `cong-cu/thu-ca-sai-key-api.py` + `cong-cu/ca-sai-mong.json` (bỏ dòng dự phòng thì phép thử trượt đúng).
+  - NHẸ 2 (ghi đủ phép thử, ca cố ý sai `b3-23..25`, ảnh chụp lại của `781f485`): ghi bổ sung tại mục này, không sửa lịch sử/không force-push; commit mới kèm `Co-Authored-By: Gemini <noreply@google.com>`.
+- Còn lại: CI xanh đúng SHA mới; không gộp PR, không bình luận PR.
+
+## BÀN GIAO 21/12/2026 (sau) — PR #17: 2 NHẸ Helium tại 18b706b + chụp ảnh duyệt (task_ef17060b80ab)
+Viết 21/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17`) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, ux-ui-audit (khi soát ảnh).
+- `gop_py`: tệp thoát lỗi chỉ coi `FAILED (…)` là tổng kết (in `OK` rồi chết lạ vẫn là tệp chết); mẫu tự kiểm + `GopPy.test_in_ok_roi_chet_la_van_la_tep_chet`; đã kiểm regex cũ làm mẫu tự kiểm báo sai.
+- noi-nhan: phép thử «#1 đang chờ, cổng 401, #2» chờ #2 xong rồi mới thả #1 (thứ tự cố định); bản sai dùng chung thì thả #1 trong `finally` (nn-104 không treo).
+- CI a6a2fb9 xanh 20/20 (run 50664111319).
+- ẢNH CHƯA CHỤP (Thủy Còi cho để lượt sau): `orca plugin shot --scenario` vẽ bên trong cửa sổ Orca nên CHỈ chạy khi cửa sổ Orca đang THU NHỎ (cửa sổ hiện thì từ chối: «needs the window hidden or minimized»); Orca chỉ chạy một bản nên không dùng được desktop riêng. Không tự thu nhỏ cửa sổ của anh. Đã canh 30 phút (chỉ đọc) mà cửa sổ không thu nhỏ lần nào.
+- CÁCH CHỤP LƯỢT SAU: nhờ Thủy Còi xin anh Dũng thu nhỏ Orca và để yên ~5 phút, rồi chạy
+  `python -I cong-cu/canh-chup-anh-key-api.py thiet-ke/key-api-ux/anh-that-buoc3 --phut 30`
+  (chỉ đọc trạng thái cửa sổ 20 giây/lần; thu nhỏ thì chụp các ảnh còn thiếu qua `chup-anh-key-api.py`, mỗi ảnh qua `kiem_anh_that.py`; cửa sổ hiện lại thì chờ). Bộ 15 kịch bản mặc định: key:360, key:720, key-xanh:360, key-rong:360, key-rong:720, key-loi-kho:360, them-2:360, them-2:720, them-2-mistral:360, them-3:360, them-3:720, them-3-cf:360, opencode:360, nang-cao:360, km:360. Xong thì MỞ XEM từng ảnh (ux-ui-audit), sửa README.md cạnh ảnh, commit, đính ảnh vào PR #17 (bình luận) và cập nhật thân PR tóm tắt các lượt kiểm mù đã đạt.
+- Còn lại: chụp ảnh như trên; không gộp PR.
+
+## BÀN GIAO 21/12/2026 — PR #17: các NHẸ của xác nhận hẹp Neon + Helium tại e4376f9 (cả hai ĐẠT) (task_864a9e55acf0)
+Viết 21/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration.
+- Lời từ chối của lượt thử cũ (cổng không áp) → `luot_het`, không báo đổi (Helium 1 = Neon). Ca nn-111; phép thử kiểm kết quả #1 về muộn.
+- Thử đạt bị lần từ chối mới hơn chặn (`vua_bi_tu_choi`) → không ghi «đã xác thực» (Helium 2). Ca nn-112.
+- Khởi động đầu đi qua chuỗi `khoiDongLai(false)` (Helium 3); móc phép thử `tc.khiTaoCong` để kiểm không còn cổng mồ côi và tự đóng khi trượt (bản đầu của phép thử làm tiến trình treo 180 s). Ca nn-110.
+- Công cụ ca cố ý sai: `gop_py` gộp hai tệp thử Python có dòng ngăn, tệp chết lạ (không tổng kết) → dấu `LOI_TEP_THU_CHET` → lỗi công cụ (Helium 4); mẫu tự kiểm trong `tu_kiem` + `GopPy` trong test_ca_sai_no.py (có đối chứng cách gộp cũ).
+- Neo lại p11-7, nn-76, nn-101. Chạy nhanh 400/400, tsc sạch.
+- Còn lại: CI xanh đúng SHA; không gộp PR.
+
+## BÀN GIAO 20/12/2026 (đêm) — PR #17: 2 VỪA kiểm mù Antigravity tại 86ad746 + 1 NHẸ Duet (task_3b61eca785fc)
+Viết 20/12/2026 (đêm). Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review, phản biện Opus chỉ đọc.
+- Đầu vào: `%LOCALAPPDATA%/thuy-coi/giao-viec/kq-antigravity-xac-nhan-7-pr17.md` (CHƯA ĐẠT, 2 VỪA), `kq-duet-pr17-l7.md` (DUYỆT, 1 NHẸ).
+- VỪA 1: «Thử key» dùng chung lượt đang gửi chỉ khi lượt đó còn mới hơn lần bị từ chối gần nhất (`Cong.moiHon` công khai, `so` lấy ở `key.thu` và lưu trong `dangThu`); cổng nhớ kết quả thử mới nhất đã áp (`thuSo = {so, dat}`): kết quả thử cũ hơn không đổi gì (lời từ chối cũ không đè lần thử đạt mới; thử đạt cũ sau lần thử 401 mới không báo đạt). Ca nn-104, nn-105, nn-108.
+- VỪA 2: `lyDoHet` coi ảnh chụp KHÔNG có cổng là hết lượt (khoảng trống lúc khởi động lại cổng); `khoiDongLai` chạy nối tiếp. Ca nn-106; neo lại v1-5, nn-38, nn-55, nn-57.
+- NHẸ Duet: phép thử đơn vị `ghiTuChoi` ở nhánh thử bị từ chối (nghi-loi-key.test.ts), ca nn-107.
+- Chạy nhanh: 398/398; tsc sạch; 5 ca mới trượt đúng. Lưu ý: đừng sửa tệp khi công cụ ca cố ý sai đang chạy (đối chứng từng QUÁ GIỜ lúc đó).
+- CI 113e48b: nhóm 3, 4 hỏng — xh-9h, lb-4 QUÁ GIỜ (bản đổi làm `key.thu`/`key.them` hỏng thì các phép thử mới chờ máy giả 15 giây mỗi lần, cộng lại quá 180 giây: thêm `themGroqChac` trượt ngay, rút chờ của `mayHaiDuong`); ca py RST «lỗi công cụ» lần ba — gốc ở công cụ: chỉ chạy test_vong1.py khi test_goi_cong.py đạt, nên phép thử RST tất định không được chạy khi tệp đầu có ngoại lệ RST theo thời điểm; nay luôn chạy cả hai tệp, gộp đầu ra (14 ca py chạy lại: không HỞ, không lỗi công cụ).
+- CI 3590c45: nhóm 5 đối chứng hỏng ở phép thử mô hình nghi-loi-key (1 chuỗi lệch, máy đạt): `keyGia()` ngẫu nhiên đôi khi bắt đầu bằng `AIza` (tiền tố Google), cổng chặn key Groq — lần hai cùng loại (lb-17). Chặn: key giả luôn bắt đầu bằng `q`; phép kiểm tĩnh + ca nn-109.
+- Còn lại: CI xanh đúng SHA; không gộp PR.
+
+## BÀN GIAO 20/12/2026 ~22:00 — PR #17 lần 7: sửa gộp Codex lần 6 + Antigravity + Duet (task_c2cc7beb8722)
+Viết 20/12/2026 ~22:00. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review, phản biện Opus chỉ đọc.
+- Lời giao `%LOCALAPPDATA%/thuy-coi/giao-viec/sua-pr17-lan7-gop.md`; đầu vào `kq-codex-xac-nhan-hep-6-pr17.md`, `goi-y-ngoai/kq-antigravity-key-api.md`, `goi-y-ngoai/kq-duet-key-api.md`, tin Thủy Còi (Duet lượt cuối: 1 VỪA + 2 NHẸ).
+- Sửa theo LOẠI (docs/PHUONG-AN-NOI-NHAN-KEY.md §10 mục 4): hình dạng lệnh kiểm lúc chạy (`xu(..., hinh)`, `lenh_sai`); `doiTrangThai(ids, f)` cho tắt/bật/xóa/giới hạn ngày/xác nhận nơi nhận (phép kiểm tĩnh); một điều kiện `lyDoHet` (có so đối tượng cổng); «Thử key» chụp và bắt đầu gửi trong cùng lượt hàng đợi; cổng đánh số lần gửi (`moc`, `tuChoiSo`, `moiHon`) để thử đạt cũ không xóa lần từ chối mới hơn; đọc trọn thân mới xét; phân loại từ chối cùng hàm với cổng (`nha_chan` cho 403/400 chưa rõ); bảng gắn id vào kết quả bước 3, `tai()` đánh số; `hanGio` cho mọi `this.secrets.*` (phép kiểm tĩnh).
+- Đã thử rồi bỏ: cho lượt cổng thành công cũ KHÔNG đếm lại bậc sau lần từ chối mới hơn — trái thiết kế `vua_duoc` (PR #9), làm trượt 2 phép thử mô hình ở nghi-loi-key.test.ts; hoàn lại.
+- Ca cố ý sai: neo lại 17 ca (xh-9j, lb-14, p11-5, p11-7, nn-38, nn-55..57, nn-70, nn-72, nn-76..81, nn-84); thêm nn-85..88, nn-90..98.
+- Lỗi gặp: sửa tệp bằng Python trên Windows ghi CRLF — phép kiểm LF có sẵn đã bắt (không cần chặn thêm); từ nay ghi với `newline=''`.
+- security-review (tác tử Opus chỉ đọc): không lỗ hổng đạt ngưỡng 8/10. Phản biện Opus chỉ đọc: SỬA, 0 NẶNG/VỪA, 9 NHẸ — đã sửa hết: câu `luot_het` nêu đủ lý do; `CAU_NHA_CHAN` bỏ «vẫn bật»; thử đạt cũ trả `vua_bi_tu_choi` (không nói ĐẠT); `key.xacNhanNoiNhan` có hình dạng (trường tùy chọn `tuyChon`) + phép kiểm tĩnh «xu có doiTrangThai phải có hình dạng»; phân loại cùng thứ tự với cổng (402 trước); `doiToken` lỗi ghi thì xóa token ghi muộn; phép thử khóa nút «Thử key»; chú thích. Ca nn-99..103.
+- Phép kiểm tĩnh «kho.* chỉ trong doiTrangThai» từng HỞ (nn-98: đếm cộng dồn ngoặc của `xu(` bao ngoài) — đã sửa và thêm ca tự kiểm dạng đó.
+- Chạy nhanh qua cho_may (bản sao tạm, 11 tệp thử key-api): 395/395; tsc sạch 22/24/26; ca cố ý sai đã chạy trên máy: 27 + 12 TRƯỢT đúng. Lưu ý: phép thử bảng KHÔNG gọi `settled()`/`rerender()` khi còn yêu cầu treo (treo cả lượt chạy; đã gặp ở lần này).
+- CI aaa9bbe: 19/20 xanh, nhóm 3 ca cố ý sai Key API HỞ 2 ca: xh-6 (lớp `lyDoHet` mới che lớp kho «chờ xóa»: thêm khẳng định `kho.khoaCua` trong phép thử điểm 6, gắn tên, nợ 136 → 135) và ca py RST (lần HỞ thứ hai, chập chờn theo thời điểm: phép thử nay kiểm theo THỨ TỰ — gửi nửa thân, trạm đúng chưa được trả lời; 12/12 lần trên máy trượt đúng sau 2 lần «lỗi công cụ» đầu không tái hiện được — CI xác nhận).
+- Còn lại: CI xanh đúng SHA; Duet/Codex xác nhận hẹp; không gộp PR.
+
+## BÀN GIAO 20/12/2026 ~19:30 — PR #17: CẮT PHẠM VI sau xác nhận hẹp Codex lần 5 (task_e42d71fee87e)
+Viết 20/12/2026 ~19:30. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review, phản biện Opus chỉ đọc.
+- Lời giao: Thủy Còi theo anh Dũng — cắt phạm vi, không vá tiếp. Báo cáo Codex: `%LOCALAPPDATA%/thuy-coi/giao-viec/kq-codex-xac-nhan-hep-5-pr17.md` (1 NẶNG, 3 VỪA, 2 NHẸ).
+- Đã làm: (1) gỡ hẳn tự xóa/tự tắt key theo phản hồi; 401/403 → nhãn «Bị từ chối» + nút «Xóa key»; `key.xoa` chỉ `{ id }`; bỏ `theHe`/`tuDong`/`chacSai` khỏi giao thức. (2) bỏ `cho_kich_hoat`, `lan401`, `KICH_HOAT_*`; mọi 401 một câu `CAU_TU_CHOI` (panel.tsx). (3) hàng đợi theo key `theoKey` + `doiTrangThai` + `dangDoi` (worker-key.ts); `apKetQua` trong hàng; `chupPhien` cho «Thử key»; lúc chụp còn lệnh đổi chưa ghi thì không gửi. (4) mẫu tự kiểm đoạn trùng dựng trong bộ nhớ (`kiem_mau_trung`, test_ca_sai_no.py); câu báo lô xác nhận dừng giữa chừng; đổi tên phép thử, đánh dấu 2 dòng lịch sử docs. docs §10 mục 3, CACH-DUNG.md.
+- Ca cố ý sai: thêm nn-75..84; đổi nn-55, nn-58, nn-80, lb-6, p11-8, b3-2; xóa 11 ca của cơ chế đã gỡ (lý do ghi trong tool).
+- Phản biện Opus chỉ đọc (tại 1c53a8e): ĐẠT, 2 NHẸ đã sửa (gỡ `dangDoi` trong việc đã xếp hàng; «Thử key» không gửi khi chụp ra thế hệ -1, ca nn-84) + câu CACH-DUNG về nhãn sau hết giờ nghỉ.
+- Lỗi gặp khi chạy nhanh: phép thử giữ khóa ghi mà trượt giữa chừng làm treo cả bộ. Đã chặn: nhả ghi trước khi so sánh, try/finally, và chốt tự nhả sau 10 giây trong `dungWorkerGiuGhi`.
+- Còn lại: chờ CI xanh đúng SHA đầu nhánh; không gộp PR.
+
+## BÀN GIAO 20/12/2026 ~17:00 — PR #17: phép thử cho phản biện Opus lần 4 + phản biện cuối (lần 5) (task_16d9d98d9591)
+Viết 20/12/2026 ~17:00. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review.
+- b88da4c: phép thử + ca cố ý sai nn-63..69 cho 5 điểm phản biện lần 4. Phát hiện phép thử «lượt cổng về sau khi tắt» đạt SUÔNG (máy giả trả `{"data":[]}` cho chat nên cổng không bao giờ coi là thành công; nn-60 HỞ ở CI 1a33ae6 nhóm 12): máy giả nay trả thân chat hợp lệ cắt đôi, thêm đối chứng. nn-58 bị lần tăng thế hệ SAU khi ghi che: thêm kịch bản phản hồi về trong lúc đang ghi lệnh tắt (`dungWorkerGiuGhi`).
+- Phản biện Opus chỉ đọc lần 5 (tại b88da4c): SỬA, 1 VỪA + 3 NHẸ, đã sửa hết: cổng chỉ áp trạng thái RIÊNG của key (nghỉ 401/403, «lỗi gần nhất», quên chuỗi lỗi) khi `phienConDung` đúng lúc áp (`Cong.conDung`); hạn mức 429/5xx và cờ `daDuoc` có chủ ý ngoài điểm áp (§10); `key.xoa` tự xin mang `tuDong`, thiếu/sai kiểu `theHe` → luot_het; biến thể 401 cho «xóa key khi lượt đang bay»; cửa sổ DNS/TLS ghi vào §6 (chấp nhận). Ca nn-70..74; sửa đoạn p11-5, b4-13, b3-3, b3-21, nn-68.
+- Chạy nhanh trên máy (qua cho_may): noi-nhan+panel-that+vong1+cong 126/126; tsc sạch; `--kiem-doan` 490 ca; các ca mới đều trượt khi chạy nhanh. Công cụ chạy nhanh từng tệp / từng ca: chép src/key-api sang src/key-api-thu, chỉ giữ tệp thử cần (script tạm trong scratchpad phiên này, chưa đưa vào repo).
+- Còn lại: chờ CI xanh đúng SHA đầu nhánh; không gộp.
+
+## BÀN GIAO 20/12/2026 (tối) — PR #17 xác nhận hẹp Codex lần 4: một điểm áp theo thế hệ — DỪNG vì ngữ cảnh 850K (task từ ctx_7b2a400138b9)
+Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17` đúng SHA đầu nhánh) TRƯỚC khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review (phần key), phản biện Opus chỉ đọc.
+- Lời giao: Codex xác nhận hẹp lần 4 (`%LOCALAPPDATA%/thuy-coi/giao-viec/kq-codex-xac-nhan-hep-4-pr17.md`: 3 VỪA, 2 NHẸ). Anh Dũng chốt 20/12: BỎ HẲN tự kiểm lại key Google.
+- Đã làm (commit 9f581b1 + commit bàn giao này): docs/PHUONG-AN-NOI-NHAN-KEY.md §10 — thế hệ theo key (tắt/bật/xóa, tăng cả trước và sau khi ghi) + phiên plugin chụp lúc gửi; MỌI kết quả (Thử key, Kiểm và lưu, lượt gọi của cổng) chỉ áp qua `apKetQua` (worker-key.ts); đọc thân bị hủy thì dừng; gỡ sạch mục chờ / mã lượt / vòng hỏi; key Google mới 401 lần đầu: giữ key, mời chờ 1–2 phút rồi «Thử key», 401 lại sau ≥ 1 phút mới kết luận sai. 2 NHẸ: nhãn «Thử key» theo lượt bấm; nút xác nhận chia lô `TOI_DA_ID_XAC_NHAN`. Phép thử liệt kê xen kẽ 4 lối ra × 2 thời điểm × 200/401 (noi-nhan.test.tsx). Xóa 22 ca cố ý sai của cơ chế đã gỡ (lý do ghi trong thu-ca-sai-key-api.py), thêm nn-55..62.
+- Phản biện Opus (nhiệm vụ: tìm đường áp không qua apKetQua) tại 9f581b1: SỬA, 2 VỪA + 4 NHẸ. ĐÃ SỬA MÃ ở commit bàn giao: `key.ds` thôi ghi/suy «đã kiểm» từ cờ `daDuoc` của cổng; cổng chụp phiên lúc chọn ứng viên (`ungVien`) và xét `phienConDung` trước khi đếm/gửi; tăng thế hệ cả sau khi ghi; cổng lọc trạng thái của key đã xóa khi `xuat`; `key.xoa` tự xin sau 401 mang `theHe`; sửa 2 chú thích cũ.
+- VIỆC CÒN DỞ (phiên sau làm): (1) phép thử + ca cố ý sai cho 5 điểm phản biện vừa sửa — chưa viết: (a) lượt cổng xong sau khi tắt key → `key.ds` vẫn daKiem=false (ca: khôi phục dòng ghi ở dongKey); (b) chuỗi 2 ứng viên, tắt key 2 khi key 1 đang gọi rồi trả 429 → key 2 KHÔNG được gửi (ca: bỏ `phienConDung` ở chayLuot); (c) xóa key khi lượt cổng đang bay → bản lưu `keyApi.trangThai` không có id đó (ca: bỏ lọc `daBo` ở xuat); (d) `key.xoa` với theHe cũ → luot_het, key còn (ca: bỏ so theHe ở key.xoa); (e) tăng thế hệ sau khi ghi. (2) chạy nhanh qua cho_may các tệp thử, đẩy, chờ `gh pr checks 17` xanh đúng SHA. (3) gọi phản biện Opus chỉ đọc một lượt cuối (nhiệm vụ như trên). (4) báo worker_done: SHA, cơ chế (một điểm áp theo thế hệ), có cắt phạm vi (bỏ tự kiểm lại Google), bảng 5 điểm.
+- Kiểm ở máy tại thời điểm dừng: tsc sạch; noi-nhan+panel-that+vong1+cong 120/121 trước khi sửa kỳ vọng `theHe` (đã sửa); `--kiem-doan` 478 ca đạt, 7/7 ca mẫu hỏng bị bắt. CI của commit bàn giao: CHƯA biết (vừa đẩy).
+- Câu chờ anh: không.
+
+## BÀN GIAO 20/12/2026 ~12:40 — PR #17: sửa tận gốc «key gửi sai nơi nhận» (task_22eb691111f6)
+Phiên sau: kiểm lại trạng thái thật (`gh pr checks 17`, `git log -3`) trước khi làm tiếp. Kỹ năng nên gọi: orchestration, security-review, engineering:architecture.
+- Lời giao `%LOCALAPPDATA%/thuy-coi/giao-viec/sua-pr17-goc-noi-nhan-key.md`; báo cáo `kq-codex-xac-nhan-hep-pr17.md` (2 NẶNG, 5 VỪA, 2 NHẸ) + 1 NHẸ Thủy Còi (goi_cong.py chết khi in tiếng Việt).
+- Phương án + 2 lượt phản biện Opus + security-review: `docs/PHUONG-AN-NOI-NHAN-KEY.md`.
+- Bất biến: ghim `ghim.<idKey>` = {nha, goc (origin), url?}; key chỉ rời tiến trình bằng phiếu `phieuGui` (nha-cung-cap.ts), `goiRa` chỉ nhận phiếu. `key.them` luôn đòi `noiNhan` (+`urlNhan` nhà tự nhập, +`xacNhanKey` khi tiền tố không khớp dương). Key cũ (ghim không `goc`) bị khóa tới khi anh bấm «Xác nhận: gửi … key <Nhà> tới <host>» (`key.xacNhanNoiNhan`). Bản nháp bảng gắn nơi nhận lúc dán (`banNhap`), nhà đổi thì xóa nháp.
+- Phép thử đổi máy giả: `tc.baseThu`/`tc.gocThu` → `goiRa.doiDich` SAU khi xét phiếu; `cfg.baseUrl` đã bỏ (phép kiểm tĩnh cấm).
+- Phép thử mới `plugin/src/key-api/noi-nhan.test.tsx`; ca cố ý sai `nn-1..23`, `py-utf8-1/2`; bỏ `p9-3`, `p9-22` (đoạn tự chuyển đổi ghim đã gỡ).
+- Ảnh: chụp lại `them-3-cf-360.png` (anh thu nhỏ Orca 20/12).
+
+## BÀN GIAO 20/12/2026 — PR #17 sửa theo kiểm mù Codex (task_3c778579817f)
+Phiên sau: kiểm lại trạng thái thật (`gh pr checks 17`, `git log -1`). Kỹ năng nên gọi: orchestration, security-review.
+- Lời giao `%LOCALAPPDATA%/thuy-coi/giao-viec/sua-pr17-sau-kiem-mu-codex.md`; báo cáo Codex `kq-codex-kiem-mu-key-api-pr17.md` (2 NẶNG, 5 VỪA, 3 NHẸ).
+- NẶNG key gửi nhầm nhà: chuyển sang FAIL-CLOSED. Key không khớp dương tiền tố của nhà (`khopTienTo`) thì phải xác nhận tên máy nhận (`noiNhan`), kiểm ở `kho.themThat` trước khi ghi; nhà tự nhập đã xác nhận URL thì đủ. Thêm `AQ.` cho Google ở `tien-to-key.ts` và bộ lọc link.
+- NẶNG bộ ca cố ý sai: bỏ hẳn việc xóa tệp thử (mỗi ca chạy cả bộ), CI 12 nhóm; phép kiểm `--xuyen-suot` (lỗi nạp tệp khác → lỗi công cụ, có đối chứng và ca cố ý sai).
+- VỪA/NHẸ: `roiBuocNhap` + lượt nhập; Google 401 lần đầu chờ ~1 phút rồi kiểm lại (`choKichHoat`); `kiemDat`/`daKiem` («Chưa kiểm»); câu Mistral theo điều kiện; `hostMau` theo cấu hình; `viecTiep` theo mã; kiểm tên đọc khai báo `test(...)`. Ca cố ý sai b4-1…12.
+
+## BÀN GIAO 20/12/2026 — Key API bước 3: trình hướng dẫn thêm key 3 bước + trả nợ ca cố ý sai (task_da3a65a3f14b)
+Viết 20/12/2026 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log -3 origin/DungHoang1985/key-api-buoc3`, `gh pr checks <số PR>`) trước khi làm tiếp.
+Kỹ năng nên gọi: orchestration (worker), ux-ui-audit (khi chụp được ảnh), security-review.
+- Lời giao: `%LOCALAPPDATA%/thuy-coi/giao-viec/key-api-buoc3-2026-12-20.md`.
+- **Trình hướng dẫn** (thẻ «Key», `ThemKey` trong `panel.tsx`, dữ liệu `them-key.ts`):
+  - bước 1 chọn nhà (3 nhà «Nên chọn» đầu, còn lại trong «Các nhà khác»; nhà tự nhập chỉ hiện khi đã xác nhận);
+  - bước 2 các việc trên trang của nhà, nút «Mở trang lấy key» qua `moLink`;
+  - bước 3 dán key, «Kiểm và lưu» = `key.them` rồi `key.thu` trên `id` vừa lưu (worker nay trả `id`).
+  - Nhà từ chối key (401/403, Google 400) thì bảng xóa key vừa lưu và nói «Chưa lưu». Lỗi khác (mạng, 429, 5xx) thì giữ key và nói «chưa kiểm được».
+  - Key mang tiền tố của nhà khác: bảng HỎI «Key này của X. Lưu vào X?» trước khi gửi (tiền tố dùng chung `tien-to-key.ts`); worker vẫn chặn `key_khac_nha`.
+- **Nợ ca cố ý sai đã trả:**
+  - Nguyên nhân quá 60 phút: ~420 ca × ~35 giây (cả bộ key-api; `panel-that` 35 s, `nghi-loi-key` 26 s, `cong` 18 s).
+  - Cách làm nhanh: ca có tên mong đợi chỉ chạy các tệp thử chứa tên đó (`tep_thu_cua`, có tự kiểm). Job CI mới `ca-sai-key-api` chia 6 máy.
+  - v1-10: ca cũ đổi dòng mã chết (401 đi qua `nghiLoiKey`, không qua `nghiPhamVi`), nay đổi đúng chỗ.
+  - py v1-15: ca cũ để `finally:` rỗng nên lỗi thụt lề. Đã thay bằng `pass` và thêm phép thử dọn thư mục. Phép kiểm nhanh nay biên dịch thử mọi ca py (chặn lỗi lặp lại).
+  - protection status: chạy lại trên máy thì trượt đúng.
+  - Nợ 143 → 136.
+  - Lượt CI đầu tiên chạy trọn bộ (tại 84c5ab4, nhóm lâu nhất 32 phút, trần 50) lộ thêm 9 ca hỏng, chưa từng chạy trên CI. Đã sửa 8:
+    - lb-3, vt-6: ca tương đương (thẻ «cong» không còn; hai lớp kiểm URL);
+    - lb-25: đoạn trúng nút khác;
+    - lb-24: lỗi cú pháp;
+    - lb-17: key ngẫu nhiên làm phép thử chập chờn;
+    - xh-9s: phép thử chỉ lỗi lần gọi đầu;
+    - p12-3: chưa phép thử nào đi đường đồng hồ mặc định;
+    - RST: thân 60 KB vừa bộ đệm socket.
+  - Ca thứ 9, «protection: bỏ nhánh status»: trên CI `kho-key.test.ts` hết bộ nhớ (node OOM), trên máy trượt đúng. Nghi do `assert.equal(congHienTai(), null)` in cả đối tượng cổng khi trượt; đã đổi sang so `=== null` (chờ CI xác nhận).
+  - Chặn bằng máy thêm:
+    - tên mong đợi phải là phép thử có thật (lb-3 trỏ tên đã đổi);
+    - đoạn mới phải cân ngoặc với đoạn cũ (lỗi cú pháp lần hai).
+- Phản biện Opus chỉ đọc: SỬA, 2 VỪA, 6 NHẸ, không NẶNG.
+  - VỪA 1 đã sửa: chỉ 401 mới tự bỏ key; 403 và 400 của Google thì giữ key (`chacSai`).
+  - VỪA 2: đo trên CI, nhóm lâu nhất 32 phút, dưới trần 50.
+  - Đã sửa 4 NHẸ; giữ câu chữ đã qua Muse.
+- Nhãn thẻ trong `DE-XUAT.md` (PR #11): đã sửa ở commit `d4e081e` trên `thiet-ke-ux-key-api`.
+- Ảnh thật bước 3: 8 ảnh ở `thiet-ke/key-api-ux/anh-that-buoc3/` (360/720 px, chụp lúc anh thu nhỏ Orca, đã soát từng ảnh). Ảnh lộ 2 lỗi đã sửa: hai nút bước 2 tràn ngang; tên nhà ở bước 1 bị bóp thành cột.
+
 ## BÀN GIAO 20/12/2026 ~01:30 — PR #16 sửa sau kiểm mù Neon (task_9df7047ea415)
 Viết 20/12/2026 ~01:30 (giờ máy). Phiên sau: kiểm lại trạng thái thật (`git log -3 origin/key-api-ux-buoc2`, `gh pr checks 16`) trước khi làm tiếp.
 Kỹ năng nên gọi: orchestration (worker).

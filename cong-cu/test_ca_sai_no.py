@@ -13,6 +13,51 @@ m = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(m)
 
 
+class MauTrung(unittest.TestCase):
+    """Mẫu «đoạn cần đổi không duy nhất» của phép kiểm nhanh (xác nhận hẹp Codex lần 5, VỪA): phải bắt đúng nguyên nhân;
+    đối chứng — bỏ kiểm trùng hay báo nguyên nhân khác thì chính phép tự kiểm phải thất bại."""
+
+    def test_bat_dung_nguyen_nhan(self):
+        self.assertEqual(m.kiem_mau_trung(), [])
+
+    def test_doi_chung_bo_kiem_trung_thi_tu_kiem_that_bai(self):
+        bo_trung = lambda ca, s: None  # noqa: E731 — như loi_doan khi xóa nhánh kiểm trùng
+        sai_ly_do = lambda ca, s: 'không thấy đoạn cần đổi'  # noqa: E731 — bị bắt vì lý do khác
+        bao_tat_ca = lambda ca, s: 'đoạn cần đổi xuất hiện 2 lần trong tệp'  # noqa: E731 — báo cả đoạn duy nhất
+        for xet in (bo_trung, sai_ly_do, bao_tat_ca):
+            self.assertNotEqual(m.kiem_mau_trung(xet), [])
+
+
+class GopPy(unittest.TestCase):
+    """Gộp kết quả hai tệp thử Python của một ca (xác nhận hẹp Helium tại e4376f9, NHẸ): tệp chết lạ (không tổng kết) không được
+    bị tệp kia trượt đúng tên che mất. Đối chứng: cách gộp cũ (nối thẳng đầu ra) ra «bắt đúng» — phép kiểm phải phân biệt được."""
+
+    TRUOT_A = 'FAIL: test_a (__main__.X.test_a)\nFAILED (failures=1)\n'
+    CHET = 'Traceback (most recent call last):\nRuntimeError: lỗi lạ\n'
+
+    def test_tep_chet_la_thi_loi_cong_cu(self):
+        ma, ra = m.gop_py([('test_goi_cong.py', 1, self.CHET), ('test_vong1.py', 1, self.TRUOT_A)])
+        self.assertEqual(m.phan_loai('py', ma, ra, ['test_a']), m.LOI_CONG_CU)
+        self.assertIn('===== test_vong1.py', ra)
+
+    def test_in_ok_roi_chet_la_van_la_tep_chet(self):
+        # Xác nhận hẹp Helium tại 18b706b: tệp in `OK` rồi chết lạ (mã thoát lỗi) không được coi là có tổng kết hợp lệ.
+        ma, ra = m.gop_py([('test_goi_cong.py', 1, 'Ran 3 tests\nOK\n' + self.CHET), ('test_vong1.py', 1, self.TRUOT_A)])
+        self.assertIn(m.DAU_TEP_CHET, ra)
+        self.assertEqual(m.phan_loai('py', ma, ra, ['test_a']), m.LOI_CONG_CU)
+
+    def test_doi_chung_cach_gop_cu_che_mat_tep_chet(self):
+        # Cách cũ: nối thẳng hai đầu ra → bắt đúng (che mất tệp chết). Phép kiểm mới phải khác kết quả này.
+        self.assertEqual(m.phan_loai('py', 1, self.CHET + self.TRUOT_A, ['test_a']), m.BAT_DUNG)
+
+    def test_mot_tep_dat_mot_tep_truot_dung_ten_thi_bat_dung(self):
+        ma, ra = m.gop_py([('test_goi_cong.py', 0, 'Ran 3 tests\nOK\n'), ('test_vong1.py', 1, self.TRUOT_A)])
+        self.assertEqual(m.phan_loai('py', ma, ra, ['test_a']), m.BAT_DUNG)
+
+    def test_tu_kiem_cua_cong_cu_dat(self):
+        self.assertEqual([x for x in m.tu_kiem() if 'Python' in x], [])
+
+
 class KhoTam:
     """Kho git tạm: `main` (cũng là origin/main) rồi một nhánh tách ra."""
 

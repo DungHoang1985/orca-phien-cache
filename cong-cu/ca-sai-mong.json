@@ -288,14 +288,8 @@
  "p9-21: trả 413 ngay khi khách còn gửi (RST mất câu trả lời)": [
   "thân chia đoạn (chunked, không Content-Length) vượt 4 MB: 413 (10 lần liền, không bị RST), máy chủ giả nhận 0"
  ],
- "p9-22: ghi ghim chuyển đổi lỗi không thử lại trong phiên": [
-  "B1 (xác nhận hẹp PR #8): chuyển đổi mà GHI ghim lỗi → không đặt ghim trong bộ nhớ, 0 yêu cầu"
- ],
  "p9-2: tự ghim theo nhà trong metadata (không căn cứ)": [
   "B1 (xác nhận hẹp PR #8): key cũ không ghim mà KHÔNG có tiền tố làm căn cứ → không tự ghim theo metadata; cổng và Thử key đều 0 yêu cầu"
- ],
- "p9-3: ghi ghim lỗi vẫn đặt ghim": [
-  "B1 (xác nhận hẹp PR #8): chuyển đổi mà GHI ghim lỗi → không đặt ghim trong bộ nhớ, 0 yêu cầu"
  ],
  "p9-4: docGhim nhận nhà lạ": [
   "B1 (xác nhận hẹp PR #8): mọi dạng ghim hỏng đều khóa gửi"
@@ -401,7 +395,7 @@
   "403 cấm model: chỉ nghỉ cặp key+model (5 rồi 10 phút), model khác vẫn chạy, bảng thấy model đang nghỉ"
  ],
  "lb-3: bảng mở ở thẻ Cổng": [
-  "anh Dũng 18/12: mở bảng → thấy ngay ô dán key và nút «Lưu key» (không phải tìm thẻ)"
+  "bước 3: mở bảng → thấy ngay trình hướng dẫn thêm key ở bước 1, «Nên chọn» đứng đầu; chọn nhà → bước 2 → bước 3 có ô dán key"
  ],
  "lb-20: Bước 3 không chỉ lệnh OpenCode": [
   "Duet 4: cổng chưa chạy → Bước 3 lấy số cổng trong Cài đặt, không ghi cứng 3101"
@@ -425,7 +419,8 @@
   "401 rồi 402 trong cùng đợt, «Thử key» đạt: hạn 402 vẫn giữ (qua cả lưu rồi nạp lại)"
  ],
  "p12-3: trong phiên chỉ dùng giờ hệ thống": [
-  "cổng chạy thật (không truyền đồng hồ đơn điệu): giờ hệ thống lùi không kéo dài nghỉ"
+  "cổng chạy thật (không truyền đồng hồ đơn điệu): giờ hệ thống lùi không kéo dài nghỉ",
+  "đồng hồ đơn điệu MẶC ĐỊNH (không truyền mono): giờ hệ thống nhảy tới 2 giờ mà thời gian thật chưa trôi, key vẫn nghỉ"
  ],
  "p12-4: đúng mốc vẫn tính đợt cũ": [
   "đúng mốc hết hạn: trước 1 ms chưa gọi, đúng mốc thì gọi lại và lỗi tiếp nghỉ bậc sau"
@@ -824,5 +819,403 @@
  ],
  "b2-27: thẻ Miễn phí dùng Date.now()": [
   "đồng hồ bảng: mở link và thẻ Miễn phí theo dongHoBang; mã bảng không gọi Date.now() ngoài dongHoBang"
+ ],
+ "py v1-15: máy giả không dọn tệp": [
+  "test_may_gia_tat_thi_don_thu_muc_tam"
+ ],
+ "v1-10: lỗi xác thực lan sang cả dự án": [
+  "điểm 10: key đầu nhận 401: key thứ hai cùng dự án vẫn được dùng"
+ ],
+ "b3-1: không hỏi lại khi key trông như của nhà khác": [
+  "bước 3: chọn Groq mà dán key OpenRouter → HỎI «Key này của OpenRouter. Lưu vào OpenRouter?», chưa gửi gì, nút «Kiểm và lưu» tắt"
+ ],
+ "b3-2: «Kiểm và lưu» không gọi key.thu": [
+  "anh Dũng 18/12: chọn OpenRouter, dán key, KHÔNG nhập nhãn, bấm «Kiểm và lưu» → lưu và kiểm được, dòng key (che) hiện ngay, worker ghi log",
+  "bước 3: «Kiểm và lưu» gọi key.them rồi key.thu đúng id vừa lưu; key không nằm lại trên bảng"
+ ],
+ "b3-4: worker không trả id key vừa lưu": [
+  "anh Dũng 18/12: chọn OpenRouter, dán key, KHÔNG nhập nhãn, bấm «Kiểm và lưu» → lưu và kiểm được, dòng key (che) hiện ngay, worker ghi log",
+  "thêm key: key.ds chỉ trả bản che; log, storage, bài đăng panel không chứa key"
+ ],
+ "b3-5: nhà không cho kiểm trước mà báo «Dùng được»": [
+  "bước 3: nhà không cho kiểm trước (NVIDIA) → «Đã lưu. Nhà này không cho kiểm trước…», không báo «Dùng được»",
+  "bước 3: câu «Kiểm và lưu» theo từng kết quả kiểm (lời thường, mã gốc riêng)"
+ ],
+ "b3-6: đang hỏi lại mà nút «Kiểm và lưu» vẫn bấm được": [
+  "bước 3: chọn Groq mà dán key OpenRouter → HỎI «Key này của OpenRouter. Lưu vào OpenRouter?», chưa gửi gì, nút «Kiểm và lưu» tắt"
+ ],
+ "b3-7: nhà tự nhập lên đầu danh sách": [
+  "bước 3: xepNha đưa «Nên chọn» lên đầu, nhà tự nhập xuống cuối"
+ ],
+ "b3-8: bước 1 hiện nhà tự nhập chưa xác nhận": [
+  "bước 3: bước 1 chỉ hiện nhà tự nhập ĐÃ xác nhận; bước 2 nhà tự nhập chỉ có link dạng chữ, không nút mở"
+ ],
+ "b3-9: kho khóa mà «Kiểm và lưu» vẫn bấm được": [
+  "kho bị khóa: bảng hiện lý do, nút Thêm và Đổi token bị tắt"
+ ],
+ "b3-12: nhaLech không cắt khoảng trắng": [
+  "bước 3: nhaLech chỉ hỏi lại khi phần đầu key là của nhà KHÁC có trong danh sách"
+ ],
+ "b3-13: bước 2 nhà tự nhập có nút mở link": [
+  "bước 3: bước 1 chỉ hiện nhà tự nhập ĐÃ xác nhận; bước 2 nhà tự nhập chỉ có link dạng chữ, không nút mở"
+ ],
+ "b3-14: bước 2 mở link không qua bộ lọc": [
+  "bước 3: «Mở trang lấy key» ở bước 2 mở link qua bộ lọc (moLink): chính chủ mở, tên miền bị chặn không mở"
+ ],
+ "b3-15: kho khóa mà bước 1 không nói lý do": [
+  "kho bị khóa: bảng hiện lý do, nút Thêm và Đổi token bị tắt"
+ ],
+ "b3-16: «Lưu vào nhà đúng» không đổi nhà": [
+  "bước 3: chọn Groq mà dán key OpenRouter → HỎI «Key này của OpenRouter. Lưu vào OpenRouter?», chưa gửi gì, nút «Kiểm và lưu» tắt"
+ ],
+ "b3-17: Cloudflare thiếu Account ID mà nút vẫn bật": [
+  "bước 3: Cloudflare thiếu Account ID (32 ký tự hex) thì nút «Kiểm và lưu» tắt và nói vì sao; đủ thì bật"
+ ],
+ "b3-18: chưa kiểm được mà vẫn chỉ sang OpenCode": [
+  "bước 3: nhà không cho kiểm trước (NVIDIA) → «Đã lưu. Nhà này không cho kiểm trước…», không báo «Dùng được»"
+ ],
+ "b3-22: nhà tự nhập mất xác nhận vẫn mở bước 3": [
+  "bước 3: nhà đã lưu ở bước 3 mà là nhà tự nhập CHƯA xác nhận (vừa đổi địa chỉ) → bảng về bước 1"
+ ],
+ "xh-9s: nạp lại đủ nhưng không dựng cổng": [
+  "secrets.protection lỗi thoáng qua lúc khởi động: lệnh bảng sau nạp lại, token vào bộ che và cổng chạy"
+ ],
+ "lb-17: bắt nhầm key base64 có = đệm là tên biến": [
+  "VỪA 3: key thật dạng base64 có «=» đệm ở cuối vẫn lưu được (không bắt nhầm là tên biến)"
+ ],
+ "lb-25: Tạm tắt / Bật báo ở đầu bảng": [
+  "VỪA 4: «Tạm tắt» báo kết quả ngay ở dòng key"
+ ],
+ "vt-6: kiemBaseKhac nhận cổng / chuỗi truy vấn": [
+  "5b: URL gốc nhà khác chỉ nhận https + tên miền công khai + /v1"
+ ],
+ "lb-24: lỗi Đặt giới hạn hiện ở đầu bảng": [
+  "VỪA 4: lỗi «Đặt giới hạn» hiện ngay ở dòng key, không ở đầu bảng"
+ ],
+ "b4-1: bỏ tiền tố Google dạng mới AQ.": [
+  "NẶNG fail-closed: chọn Groq, dán key Google dạng mới «AQ.» → hỏi lại, Groq nhận 0; «Lưu vào Google…» thì chỉ Google nhận",
+  "NẶNG fail-closed: gọi thẳng worker sai nhà bị từ chối (không dựa vào bảng)"
+ ],
+ "b4-2: worker bỏ cổng fail-closed": [
+  "NẶNG fail-closed: gọi thẳng worker sai nhà bị từ chối (không dựa vào bảng)"
+ ],
+ "b4-3: bảng không đòi xác nhận tên máy nhận": [
+  "NẶNG fail-closed: key không rõ tiền tố dưới Groq → phải đánh dấu «Tôi chắc: gửi key tới api.groq.com» mới bấm được; trước đó Groq nhận 0"
+ ],
+ "b4-4: quay lại không xóa key nháp": [
+  "VỪA: dán key ở bước 3, quay lại bước 2 rồi tiến tới → ô key trống, nút tắt, key không còn trong cây bảng"
+ ],
+ "b4-6: kết quả lượt cũ đè biểu mẫu mới": [
+  "Codex PR #17: kết quả lưu của lượt cũ không đè biểu mẫu mới (anh rời bước trong lúc đang lưu)"
+ ],
+ "b4-7: key chưa kiểm vào số dùng được": [
+  "Codex PR #17: key chưa được nhà xác thực → «Chưa kiểm», không tính dùng được ở câu tổng và thẻ OpenCode",
+  "VỪA: nhà không có điểm kiểm (NVIDIA) → câu bước 3 nói chỉ gửi khi dùng; key mới «Chưa kiểm», không tính vào key dùng được"
+ ],
+ "b4-8: câu Mistral khẳng định tuyệt đối": [
+  "Codex PR #17: câu Mistral nêu theo điều kiện, không khẳng định mọi tài khoản phải nạp tiền"
+ ],
+ "b4-9: host ảnh mẫu đổi đuôi tên miền": [
+  "Codex PR #17: tên máy trong dữ liệu ảnh mẫu khớp cấu hình thật của từng nhà"
+ ],
+ "b4-10: câu sau lỗi nối lại câu chung": [
+  "Codex PR #17: việc tiếp theo tách theo mã (key trùng không bảo dán lại; sai nhà chỉ «Quay lại bước 2»; 404 chỉ cách thử thật)"
+ ],
+ "b4-11: worker không ghi đã xác thực khi Thử key đạt": [
+  "«Thử key» bị 401 → bảng hiện nghỉ và giờ dùng lại; kiểm lại ĐẠT thì hết nghỉ"
+ ],
+ "b4-12: câu bước 3 nói gửi đi kiểm cả khi nhà không có điểm kiểm": [
+  "VỪA: nhà không có điểm kiểm (NVIDIA) → câu bước 3 nói chỉ gửi khi dùng; key mới «Chưa kiểm», không tính vào key dùng được"
+ ],
+ "b4-13: lượt gửi bị lỗi tính là đã xác thực": [
+  "phản biện Opus 2, PR #17: lượt gửi bị 503 không tính là đã xác thực; lượt gọi được thì có"
+ ],
+ "b4-14: key đã lưu mang tiền tố nhà khác vẫn gửi": [
+  "phản biện Opus 2, PR #17: key ĐÃ LƯU mang tiền tố nhà khác (Google AQ. dưới Groq) không được gửi, bảng nói lý do"
+ ],
+ "nn-1: key.them miễn xác nhận nơi nhận khi tiền tố khớp": [
+  "NẶNG fail-closed: gọi thẳng worker sai nhà bị từ chối (không dựa vào bảng)"
+ ],
+ "nn-2: nhà tự nhập miễn xác nhận nơi nhận của key": [
+  "NẶNG 1: gọi thẳng worker — nơi nhận của bản nháp A khi cấu hình đã là B (cùng id), thiếu nơi nhận, URL khác → không nhận; A và B nhận 0"
+ ],
+ "nn-3: phieuGui bỏ so origin cấu hình với ghim.goc": [
+  "cổng nơi nhận (đơn vị): nhà viết cứng mà ghim.goc là địa chỉ cũ (bản cập nhật đổi baseUrl) → noi_nhan_doi; ghim chưa có goc → chưa xác nhận"
+ ],
+ "nn-4: coi ghim chỉ có tên nhà là đã xác nhận nơi nhận": [
+  "NẶNG 2 (xác nhận hẹp PR #17): ghim cũ chỉ có tên nhà {nha} (key không tiền tố) → coi là CHƯA xác nhận: cổng và Thử key 0 yêu cầu; xác nhận rồi mới gửi"
+ ],
+ "nn-5: goiRa nhận phiếu giả hay URL khác URL của phiếu": [
+  "cổng nơi nhận (đơn vị): goiRa chỉ gắn key bằng phiếu do phieuGui dựng, đúng URL của phiếu; phiếu giả hay URL khác → noi_nhan_lech, máy nhận 0"
+ ],
+ "nn-6: xác nhận nơi nhận ghi lỗi vẫn đặt ghim": [
+  "NẶNG 2 (xác nhận hẹp PR #17): xác nhận nơi nhận mà GHI ghim lỗi → không đặt ghim trong bộ nhớ, 0 yêu cầu; hết lỗi thì xác nhận lại được"
+ ],
+ "nn-7: xác nhận key cũ không so origin với cấu hình": [
+  "NẶNG 2 (xác nhận hẹp PR #17): key nhà có sẵn lưu từ bản trước, KHÔNG có ghim, tiền tố đúng nhà → KHÔNG tự xác nhận: 0 yêu cầu tới khi anh xác nhận nơi nhận"
+ ],
+ "nn-8: bảng không xóa key nháp khi nơi nhận đổi": [
+  "NẶNG 1: dán key dưới nhà tự nhập A, rồi A bị xóa và B (cùng id) được thêm, xác nhận → bảng xóa key nháp, lùi bước thật; A và B nhận 0"
+ ],
+ "nn-9: nhà tự nhập không hỏi xác nhận nơi nhận của key": [
+  "NẶNG 1: dán key dưới nhà tự nhập A, rồi A bị xóa và B (cùng id) được thêm, xác nhận → bảng xóa key nháp, lùi bước thật; A và B nhận 0"
+ ],
+ "nn-10: «Lưu vào nhà khác» không gắn lại bản nháp": [
+  "NẶNG fail-closed: chọn Groq, dán key Google dạng mới «AQ.» → hỏi lại, Groq nhận 0; «Lưu vào Google…» thì chỉ Google nhận"
+ ],
+ "nn-11: sửa ô khi đang lưu chỉ xóa kết quả lúc rảnh": [
+  "VỪA: đang lưu và kiểm (yêu cầu kiểm còn treo) mà gõ key mới → câu chờ cũ mất ngay; xong lượt cũ thì không còn câu chờ, kết quả lượt cũ báo ở đầu bảng"
+ ],
+ "nn-12: kết quả lượt cũ bị bỏ khi anh đã sửa ô": [
+  "Codex PR #17: kết quả lưu của lượt cũ không đè biểu mẫu mới (anh rời bước trong lúc đang lưu)"
+ ],
+ "nn-13: xét cấm model / gần hạn mức trước đã kiểm": [
+  "VỪA: key bật, CHƯA xác thực, bị cấm một model (hay gần hạn mức) → «Chưa kiểm», câu tổng không khuyên «Bật lại»"
+ ],
+ "nn-14: đánh dấu thành công ngay khi nhận tiêu đề 2xx": [
+  "VỪA: 200 với JSON hỏng hay luồng thiếu kết thúc → KHÔNG ghi «đã xác thực»; đối chứng hợp lệ thì ghi và báo worker"
+ ],
+ "nn-15: chỉ ghi đã xác thực khi bảng mở": [
+  "VỪA: lượt gọi thành công lúc bảng đóng → «đã xác thực» ghi ngay (không chờ bảng đọc danh sách), còn sau khởi động lại"
+ ],
+ "nn-19: dữ liệu ảnh thiếu cờ điểm kiểm": [
+  "NHẸ: ảnh Cloudflare — câu bước 3 vẽ từ CHÍNH dữ liệu kịch bản chụp nói «chỉ gửi khi dùng» (Cloudflare không có điểm kiểm)"
+ ],
+ "nn-20: cổng báo key hỏng khi key chưa xác nhận nơi nhận": [
+  "NẶNG 2 (xác nhận hẹp PR #17): key nhà có sẵn lưu từ bản trước, KHÔNG có ghim, tiền tố đúng nhà → KHÔNG tự xác nhận: 0 yêu cầu tới khi anh xác nhận nơi nhận"
+ ],
+ "py-utf8-1: goi_cong.py không đổi luồng ra sang UTF-8": [
+  "test_chay_voi_co_I_qua_ong_in_huong_dan_khong_chet"
+ ],
+ "py-utf8-2: dat_utf8 không đổi mã": [
+  "test_dat_utf8_luong_cp1252_in_duoc_tieng_viet",
+  "test_chay_voi_co_I_qua_ong_in_huong_dan_khong_chet"
+ ],
+ "nn-21: xác nhận key cũ nhà tự nhập đổi URL của ghim": [
+  "NẶNG 1 qua đường key cũ: ghim cũ của nhà tự nhập A ({nha,url A}, chưa goc), cấu hình cùng id nay là B → xác nhận nơi nhận KHÔNG chuyển key sang B"
+ ],
+ "nn-22: bảng gửi xác nhận riêng của key khi chưa tích ô": [
+  "NHẸ (xác nhận hẹp lần 2): hàm lưu chỉ gửi xác nhận riêng của key (xacNhanKey) khi ô «Tôi chắc…» ĐÃ tích — kiểm thẳng dữ liệu gửi key.them"
+ ],
+ "nn-23: worker không đòi xác nhận riêng cho key không rõ tiền tố": [
+  "NẶNG fail-closed: gọi thẳng worker sai nhà bị từ chối (không dựa vào bảng)"
+ ],
+ "nn-26: bảng bỏ lý do khóa nhà không còn / thiếu Account ID": [
+  "VỪA: key cũ Cloudflare thiếu Account ID, hay key nhà tự nhập đã mất cấu hình → khung key đỏ đúng lý do, «Thử key» cùng lý do, không có trong nút xác nhận"
+ ],
+ "nn-27: «Thử key» đổi lý do nhà không còn / thiếu Account ID": [
+  "VỪA: key cũ Cloudflare thiếu Account ID, hay key nhà tự nhập đã mất cấu hình → khung key đỏ đúng lý do, «Thử key» cùng lý do, không có trong nút xác nhận"
+ ],
+ "nn-28: lỗi ghi khi xác nhận tính là key bỏ qua": [
+  "VỪA (xác nhận hẹp lần 2): xác nhận 2 key mà ghi lỗi 1 → báo 1 đã xác nhận, 1 chưa ghi được (KHÔNG tính là key bỏ qua); bấm lại thì xong",
+  "NẶNG 2 (xác nhận hẹp PR #17): xác nhận nơi nhận mà GHI ghim lỗi → không đặt ghim trong bộ nhớ, 0 yêu cầu; hết lỗi thì xác nhận lại được"
+ ],
+ "nn-29: không ghi được key nào vẫn báo xác nhận thành công": [
+  "NẶNG 2 (xác nhận hẹp PR #17): xác nhận nơi nhận mà GHI ghim lỗi → không đặt ghim trong bộ nhớ, 0 yêu cầu; hết lỗi thì xác nhận lại được"
+ ],
+ "nn-30: lỗi ghi khi xác nhận lại khuyên xóa key": [
+  "VỪA (xác nhận hẹp lần 2): câu báo sau «Xác nhận: gửi … key» theo đúng số — không ghi được key nào thì mời bấm lại, không bảo xóa key"
+ ],
+ "nn-33: mất nhà đang chọn xóa nháp mà không báo": [
+  "NHẸ: nhà tự nhập đang chọn bị xóa khi đang có key nháp ở bước 3 → về bước 1 VÀ báo đã xóa key nháp"
+ ],
+ "nn-34: câu «Lưu vào …» không nêu tên máy nhận mới": [
+  "NHẸ: key mang tiền tố của nhà khác → câu hỏi nêu TÊN MÁY sẽ nhận key trước khi bấm «Lưu vào …»"
+ ],
+ "nn-35: khung xác nhận liệt kê cả key thiếu dữ liệu": [
+  "NẶNG 2: key từ bản cũ chưa xác nhận nơi nhận → khung vàng đầu thẻ Key, mỗi nhà một nút; bấm gửi đúng origin bảng đang hiện"
+ ],
+ "nn-38: hai «Thử key» đồng thời cùng gửi": [
+  "VỪA (phản biện Opus): hai «Thử key» đồng thời cùng phiên, cùng thế hệ → chỉ MỘT lần gửi, cả hai nhận cùng kết quả"
+ ],
+ "nn-44: xác nhận ghim cả key cùng nhà ngoài danh sách nút": [
+  "NẶNG (xác nhận hẹp lần 3): key Cloudflare cũ cùng nhà — một đủ điều kiện, một thiếu Account ID, một ngoài danh sách nút → chỉ key trên nút được ghim; key thiếu Account ID khôi phục xong vẫn phải xác nhận riêng"
+ ],
+ "nn-45: xác nhận không xét lại điều kiện từng key (Account ID)": [
+  "NẶNG (xác nhận hẹp lần 3): key Cloudflare cũ cùng nhà — một đủ điều kiện, một thiếu Account ID, một ngoài danh sách nút → chỉ key trên nút được ghim; key thiếu Account ID khôi phục xong vẫn phải xác nhận riêng"
+ ],
+ "nn-46: nút xác nhận gửi cả key cùng nhà bị chặn vì lý do khác": [
+  "NẶNG 2: key từ bản cũ chưa xác nhận nơi nhận → khung vàng đầu thẻ Key, mỗi nhà một nút; bấm gửi đúng origin bảng đang hiện"
+ ],
+ "nn-55: điểm áp bỏ so thế hệ": [
+  "VỪA (xác nhận hẹp lần 4): liệt kê xen kẽ — mỗi lối ra (tắt, tắt→bật, xóa, tắt plugin) × mỗi thời điểm (chờ tiêu đề, đang đọc thân) × 200/401: kết quả cũ KHÔNG được áp",
+  "VỪA (xác nhận hẹp lần 4): tắt → bật → bấm thử TRƯỚC khi phản hồi cũ về → lần thử mới gửi riêng, không dùng chung lần cũ; phản hồi cũ (200 hay 401) không được áp"
+ ],
+ "nn-57: lần thử mới dùng chung lần gửi khác thế hệ": [
+  "VỪA (xác nhận hẹp lần 4): tắt → bật → bấm thử TRƯỚC khi phản hồi cũ về → lần thử mới gửi riêng, không dùng chung lần cũ; phản hồi cũ (200 hay 401) không được áp"
+ ],
+ "nn-60: cổng chụp thế hệ lúc áp thay vì lúc gửi": [
+  "VỪA (xác nhận hẹp lần 4): lượt gọi của CỔNG hoàn tất sau khi key bị tắt → «đã xác thực» không được ghi (cổng cũng áp qua điểm áp duy nhất)"
+ ],
+ "nn-61: nhãn «Thử key» lượt cũ ghi đè lượt mới": [
+  "NHẸ (xác nhận hẹp lần 4): kết quả «Thử key» của lượt CŨ về sau lượt mới → không ghi đè nhãn của lượt mới"
+ ],
+ "nn-62: nút xác nhận không chia lô theo giới hạn worker": [
+  "NHẸ (xác nhận hẹp lần 4): nút xác nhận có 501 key → gửi thành lô đúng giới hạn của worker (500 + 1), báo đúng tổng; lô đầu không mang id của lô sau"
+ ],
+ "nn-56: bỏ mọi chặn tắt plugin (điểm áp, đọc thân bị hủy, bắt lỗi khi đã tắt)": [
+  "VỪA (xác nhận hẹp lần 4): liệt kê xen kẽ — mỗi lối ra (tắt, tắt→bật, xóa, tắt plugin) × mỗi thời điểm (chờ tiêu đề, đang đọc thân) × 200/401: kết quả cũ KHÔNG được áp"
+ ],
+ "nn-63: key.ds suy «đã kiểm» từ cờ trong bộ nhớ của cổng": [
+  "VỪA (xác nhận hẹp lần 4): lượt gọi của CỔNG hoàn tất sau khi key bị tắt → «đã xác thực» không được ghi (cổng cũng áp qua điểm áp duy nhất)"
+ ],
+ "nn-64: key.ds ghi «đã xác thực» từ cờ của cổng (không qua điểm áp)": [
+  "VỪA (xác nhận hẹp lần 4): lượt gọi của CỔNG hoàn tất sau khi key bị tắt → «đã xác thực» không được ghi (cổng cũng áp qua điểm áp duy nhất)"
+ ],
+ "nn-65: cổng không xét lại phiên / thế hệ ngay trước khi gửi ứng viên kế": [
+  "VỪA (phản biện Opus lần 4): chuỗi 2 ứng viên — key 2 bị tắt (hay tắt rồi bật) trong lúc key 1 đang gọi, key 1 trả 429 → cổng KHÔNG gửi key 2 theo ảnh chụp lúc chọn ứng viên; đối chứng không đổi thì gửi"
+ ],
+ "nn-66: cổng chụp phiên lúc gửi thay vì lúc chọn ứng viên": [
+  "VỪA (phản biện Opus lần 4): chuỗi 2 ứng viên — key 2 bị tắt (hay tắt rồi bật) trong lúc key 1 đang gọi, key 1 trả 429 → cổng KHÔNG gửi key 2 theo ảnh chụp lúc chọn ứng viên; đối chứng không đổi thì gửi"
+ ],
+ "nn-67: bản lưu dựng lại trạng thái của key đã xóa": [
+  "NHẸ (phản biện Opus lần 4): xóa key khi lượt cổng đang bay, lượt về sau (429 hay 401) → bản lưu trạng thái KHÔNG dựng lại mục của key đã xóa; đối chứng không xóa thì có"
+ ],
+ "nn-70: cổng cho key nghỉ vì bị từ chối khi key đã đổi trạng thái": [
+  "VỪA (phản biện Opus lần 5): lượt CỔNG đã gửi, key bị tắt rồi bật lại, nhà trả 401 → không cho nghỉ, không ghi «lỗi gần nhất»; trả 200 → không xóa «lỗi gần nhất» cũ; đối chứng không đổi thì áp"
+ ],
+ "nn-71: cổng ghi «lỗi gần nhất» khi key đã đổi trạng thái": [
+  "VỪA (phản biện Opus lần 5): lượt CỔNG đã gửi, key bị tắt rồi bật lại, nhà trả 401 → không cho nghỉ, không ghi «lỗi gần nhất»; trả 200 → không xóa «lỗi gần nhất» cũ; đối chứng không đổi thì áp"
+ ],
+ "nn-72: cổng quên chuỗi lỗi khi key đã đổi trạng thái": [
+  "VỪA (phản biện Opus lần 5): lượt CỔNG đã gửi, key bị tắt rồi bật lại, nhà trả 401 → không cho nghỉ, không ghi «lỗi gần nhất»; trả 200 → không xóa «lỗi gần nhất» cũ; đối chứng không đổi thì áp"
+ ],
+ "nn-58: tắt / bật / xóa key không tăng thế hệ": [
+  "VỪA (xác nhận hẹp lần 4): liệt kê xen kẽ — mỗi lối ra (tắt, tắt→bật, xóa, tắt plugin) × mỗi thời điểm (chờ tiêu đề, đang đọc thân) × 200/401: kết quả cũ KHÔNG được áp",
+  "VỪA (xác nhận hẹp lần 4): tắt → bật → bấm thử TRƯỚC khi phản hồi cũ về → lần thử mới gửi riêng, không dùng chung lần cũ; phản hồi cũ (200 hay 401) không được áp"
+ ],
+ "nn-75: bảng tự xóa key sau 401": [
+  "bước 3: nhà từ chối key (401) → GIỮ key (chỉ anh bấm «Xóa key»), khung key «Bị từ chối» có nút «Xóa key», ô key trống; xem chi tiết có mã gốc; bấm «Xóa key» thì mới xóa"
+ ],
+ "nn-76: worker tự tắt key sau 401": [
+  "VỪA (cắt phạm vi lần 5): mọi 401 như nhau — key Google vừa tạo trả 401 ở giây 0, 59, 60, 61 đều «bị từ chối», không trạng thái «lần đầu»; 200 sau đó → đạt; không ai tự gửi lại, không xóa, không tắt key",
+  "NẶNG (xác nhận hẹp lần 5): 401 — kể cả về muộn sau một lần thử thành công hay sau khi tải lại plugin — KHÔNG xóa, KHÔNG tắt key"
+ ],
+ "nn-77: key Google vừa tạo 401 có trạng thái «lần đầu» riêng": [
+  "VỪA (cắt phạm vi lần 5): mọi 401 như nhau — key Google vừa tạo trả 401 ở giây 0, 59, 60, 61 đều «bị từ chối», không trạng thái «lần đầu»; 200 sau đó → đạt; không ai tự gửi lại, không xóa, không tắt key",
+  "VỪA (cắt phạm vi lần 5): key Google vừa tạo trả 401 khi «Kiểm và lưu» → GIỮ key, câu chung «đợi 1–2 phút rồi bấm «Thử key»»; bấm sau đó được 200 → ĐẠT"
+ ],
+ "nn-78: «Thử key» chụp phiên không chờ hàng đợi của key": [
+  "VỪA (xác nhận hẹp lần 5): hàng đợi theo key — «Thử key» bắt đầu lúc đang ghi lệnh tắt chỉ gửi SAU khi ghi xong (chụp thế hệ mới); phản hồi về lúc đang ghi chờ ghi xong rồi mới xét (luot_het); 200 và 401"
+ ],
+ "nn-79: điểm áp không vào hàng đợi của key": [
+  "VỪA (xác nhận hẹp lần 5): hàng đợi theo key — «Thử key» bắt đầu lúc đang ghi lệnh tắt chỉ gửi SAU khi ghi xong (chụp thế hệ mới); phản hồi về lúc đang ghi chờ ghi xong rồi mới xét (luot_het); 200 và 401"
+ ],
+ "nn-80: tắt / bật / xóa không vào hàng đợi của key": [
+  "VỪA (xác nhận hẹp lần 5): hàng đợi theo key — «Thử key» bắt đầu lúc đang ghi lệnh tắt chỉ gửi SAU khi ghi xong (chụp thế hệ mới); phản hồi về lúc đang ghi chờ ghi xong rồi mới xét (luot_het); 200 và 401"
+ ],
+ "nn-81: bỏ dấu «đang đổi trạng thái» (cổng chụp phiên / gửi lúc đang ghi)": [
+  "VỪA (xác nhận hẹp lần 5): cổng chọn key lúc đang ghi lệnh tắt → KHÔNG gửi key (đang đổi trạng thái); đối chứng trước khi tắt thì gửi"
+ ],
+ "nn-82: lô xác nhận bị từ chối quy thành lỗi ghi kho": [
+  "NHẸ (xác nhận hẹp lần 5): lô thứ hai bị từ chối vì địa chỉ nhận đổi (501 và 1001 key) → dừng, không gọi tiếp; báo đúng số đã xác nhận, số chưa chạy và nguyên nhân thật, không quy thành lỗi ghi kho"
+ ],
+ "nn-83: lô xác nhận bị từ chối mà vẫn gọi lô sau": [
+  "NHẸ (xác nhận hẹp lần 5): lô thứ hai bị từ chối vì địa chỉ nhận đổi (501 và 1001 key) → dừng, không gọi tiếp; báo đúng số đã xác nhận, số chưa chạy và nguyên nhân thật, không quy thành lỗi ghi kho"
+ ],
+ "nn-84: «Thử key» gửi key dù lúc chụp còn lệnh đổi trạng thái chưa ghi": [
+  "NHẸ (phản biện Opus lần 6): «Thử key» xếp hàng sau lệnh tắt đang ghi, rồi anh bấm «Xóa key» → lần thử KHÔNG gửi key (luot_het), máy nhận 0; key bị xóa"
+ ],
+ "nn-86: key.xoa không kiểm hình dạng lệnh": [
+  "NẶNG (xác nhận hẹp Codex lần 6): lệnh tự xin xóa của bản cũ { id, tuDong, theHe } — kể cả thế hệ trùng, sau tải lại plugin — bị từ chối lenh_sai, key đã kiểm ĐẠT còn nguyên; mọi lệnh đổi trạng thái chỉ nhận ĐÚNG hình dạng; đối chứng: bấm «Xóa key» → «Xác nhận xóa» vẫn xóa"
+ ],
+ "nn-87: «Thử key» đạt bắt đầu trước lần bị từ chối vẫn xóa nghỉ": [
+  "VỪA (kiểm mù Duet lượt cuối): «Thử key» ĐẠT về chậm, giữa chừng lượt cổng bị 401 → key VẪN nghỉ «bị từ chối» (lượt thử bắt đầu trước lần từ chối không xóa nó); đối chứng: thử bắt đầu SAU lần từ chối thì hết nghỉ"
+ ],
+ "nn-88: cổng không ghi số lần gửi bị từ chối": [
+  "VỪA (kiểm mù Duet lượt cuối): «Thử key» ĐẠT về chậm, giữa chừng lượt cổng bị 401 → key VẪN nghỉ «bị từ chối» (lượt thử bắt đầu trước lần từ chối không xóa nó); đối chứng: thử bắt đầu SAU lần từ chối thì hết nghỉ"
+ ],
+ "nn-90: «Thử key» đọc thân lỗi vẫn xét kết quả": [
+  "VỪA (Antigravity, PR #17 lần 7): «Thử key» nhận 200 mà thân đứt giữa chừng → không có kết quả (khong_ket_noi), KHÔNG ghi «đã xác thực»; đối chứng thân trọn vẹn → đạt"
+ ],
+ "nn-91: kết quả gửi từ cổng cũ áp lên cổng mới (bỏ so đối tượng cổng)": [
+  "VỪA (Antigravity, PR #17 lần 7): «Thử key» đang chờ thì cổng khởi động lại (đổi cổng trong Cài đặt) → kết quả cũ KHÔNG áp (luot_het, không «đã xác thực»); đối chứng không khởi động lại thì áp"
+ ],
+ "nn-92: «Thử key» coi mọi 403/400 là key bị từ chối": [
+  "VỪA (xác nhận hẹp Codex lần 6): 403/400 mà nhà KHÔNG nói key sai (chặn vùng, thiếu quyền) → GIỮ key, vẫn bật, câu bảo kiểm quyền/vùng trước khi xóa, không câu «key sai… bấm «Xóa key»»; đối chứng 403 «invalid api key» → bị từ chối"
+ ],
+ "nn-93: bảng không thay kết quả bước 3 sau «Thử key» của chính key đó": [
+  "VỪA (cắt phạm vi lần 5): key Google vừa tạo trả 401 khi «Kiểm và lưu» → GIỮ key, câu chung «đợi 1–2 phút rồi bấm «Thử key»»; bấm sau đó được 200 → ĐẠT",
+  "VỪA (xác nhận hẹp Codex lần 6): kết quả bước 3 gắn với ĐÚNG key vừa lưu — thử key KHÁC (đạt) không xóa cảnh báo của key đang xem; thử lại chính key bị 401 vẫn giữ cảnh báo"
+ ],
+ "nn-94: «Thử key» key khác ghi đè kết quả bước 3": [
+  "VỪA (xác nhận hẹp Codex lần 6): kết quả bước 3 gắn với ĐÚNG key vừa lưu — thử key KHÁC (đạt) không xóa cảnh báo của key đang xem; thử lại chính key bị 401 vẫn giữ cảnh báo"
+ ],
+ "nn-95: bảng nhận lượt tải cũ về muộn": [
+  "NHẸ (kiểm mù Duet): hai lượt tải chồng nhau, lượt gửi TRƯỚC về SAU → bảng giữ danh sách của lượt gửi sau (key vừa xóa không hiện lại)"
+ ],
+ "nn-96: đổi giới hạn ngày ngoài hàng đợi của key": [
+  "worker: kho.xoa/bat/gioiHan/xacNhanNoiNhan chỉ gọi trong doiTrangThai (ca cố ý sai: gọi thẳng bị bắt)",
+  "VỪA (Antigravity, PR #17 lần 7): đổi giới hạn ngày hay xác nhận nơi nhận khi «Thử key» đang chờ → thế hệ mới, kết quả cũ không áp (luot_het); đối chứng không đổi thì áp"
+ ],
+ "nn-97: đổi token gọi kho bí mật không hạn giờ": [
+  "kho bí mật: mọi this.secrets.get/set/delete trong kho-key.ts bọc hanGio (ca cố ý sai: bản thiếu hạn giờ bị bắt)"
+ ],
+ "nn-98: xác nhận nơi nhận ngoài hàng đợi của key": [
+  "worker: kho.xoa/bat/gioiHan/xacNhanNoiNhan chỉ gọi trong doiTrangThai (ca cố ý sai: gọi thẳng bị bắt)",
+  "VỪA (Antigravity, PR #17 lần 7): đổi giới hạn ngày hay xác nhận nơi nhận khi «Thử key» đang chờ → thế hệ mới, kết quả cũ không áp (luot_het); đối chứng không đổi thì áp"
+ ],
+ "nn-85: lệnh đổi trạng thái nhận trường thừa (hình dạng không xét trường lạ)": [
+  "NẶNG (xác nhận hẹp Codex lần 6): lệnh tự xin xóa của bản cũ { id, tuDong, theHe } — kể cả thế hệ trùng, sau tải lại plugin — bị từ chối lenh_sai, key đã kiểm ĐẠT còn nguyên; mọi lệnh đổi trạng thái chỉ nhận ĐÚNG hình dạng; đối chứng: bấm «Xóa key» → «Xác nhận xóa» vẫn xóa"
+ ],
+ "nn-99: nút «Thử key» không khóa khi đang thử": [
+  "NHẸ (gợi ý Duet): đang thử key thì nút «Thử key» của key đó bị khóa (không gửi lặp); thử xong thì mở lại"
+ ],
+ "nn-100: xác nhận nơi nhận không kiểm hình dạng lệnh": [
+  "NẶNG (xác nhận hẹp Codex lần 6): lệnh tự xin xóa của bản cũ { id, tuDong, theHe } — kể cả thế hệ trùng, sau tải lại plugin — bị từ chối lenh_sai, key đã kiểm ĐẠT còn nguyên; mọi lệnh đổi trạng thái chỉ nhận ĐÚNG hình dạng; đối chứng: bấm «Xóa key» → «Xác nhận xóa» vẫn xóa",
+  "worker: mọi lệnh xu có doiTrangThai đều khai báo hình dạng (ca cố ý sai: thiếu hình dạng bị bắt)"
+ ],
+ "nn-101: «Thử key» đạt cũ báo ĐẠT dù key vẫn nghỉ": [
+  "VỪA (kiểm mù Duet lượt cuối): «Thử key» ĐẠT về chậm, giữa chừng lượt cổng bị 401 → key VẪN nghỉ «bị từ chối» (lượt thử bắt đầu trước lần từ chối không xóa nó); đối chứng: thử bắt đầu SAU lần từ chối thì hết nghỉ"
+ ],
+ "nn-102: «Thử key» xét key sai trước cần thanh toán (khác cổng)": [
+  "NHẸ (phản biện PR #17 lần 7): «Thử key» phân loại theo CÙNG thứ tự với cổng — 401 kèm lời «insufficient balance» là cần nạp tiền (nha_402), không phải key sai; đối chứng 401 thường → key_hong"
+ ],
+ "nn-103: đổi token lỗi ghi không xóa token ghi muộn trong kho bí mật": [
+  "PR #17 lần 7 (phản biện): đổi token mà kho bí mật ghi lỗi (kể cả đã ghi rồi mới báo lỗi / quá hạn) → không còn token nào lệch: kho bí mật và tệp cred đều không có token"
+ ],
+ "xh-6: Thử key đang chờ xóa": [
+  "điểm 6: secrets.delete lỗi: xóa trả mã lỗi, key bị tắt và chờ xóa, thử lại được"
+ ],
+ "nn-104: «Thử key» dùng chung lượt thử bắt đầu trước lần bị từ chối": [
+  "VỪA (Antigravity tại 86ad746): «Thử key» #1 đang chờ, lượt cổng bị 401, anh bấm «Thử key» #2 → #2 gửi lượt MỚI (không dùng chung #1 bắt đầu trước 401), đạt thì hết nghỉ; #1 về sau (200 hay 401) không đè kết quả #2"
+ ],
+ "nn-105: lời từ chối của lượt thử cũ đè lần thử đạt mới hơn": [
+  "VỪA (Antigravity tại 86ad746): «Thử key» #1 đang chờ, lượt cổng bị 401, anh bấm «Thử key» #2 → #2 gửi lượt MỚI (không dùng chung #1 bắt đầu trước 401), đạt thì hết nghỉ; #1 về sau (200 hay 401) không đè kết quả #2",
+  "«Thử key» bị từ chối ghi số lần gửi của nó là lần từ chối mới nhất (moiHon); kết quả thử cũ hơn lần thử đã áp không đổi gì — thử đạt cũ về sau một lần thử 401 mới hơn không gỡ nghỉ, không báo đạt (kiểm mù Duet + Antigravity tại 86ad746)"
+ ],
+ "nn-106: «Thử key» gửi khi không có cổng (đang khởi động lại)": [
+  "VỪA (Antigravity tại 86ad746): «Thử key» đúng lúc cổng đang khởi động lại (cổng cũ đã đóng, cổng mới chưa có) → luot_het, KHÔNG gửi key, không báo ĐẠT; xong khởi động lại thì thử được"
+ ],
+ "nn-107: «Thử key» bị từ chối không ghi là lần từ chối mới nhất": [
+  "«Thử key» bị từ chối ghi số lần gửi của nó là lần từ chối mới nhất (moiHon); kết quả thử cũ hơn lần thử đã áp không đổi gì — thử đạt cũ về sau một lần thử 401 mới hơn không gỡ nghỉ, không báo đạt (kiểm mù Duet + Antigravity tại 86ad746)"
+ ],
+ "nn-108: thử đạt cũ về sau lần thử 401 mới hơn vẫn báo đạt": [
+  "«Thử key» bị từ chối ghi số lần gửi của nó là lần từ chối mới nhất (moiHon); kết quả thử cũ hơn lần thử đã áp không đổi gì — thử đạt cũ về sau một lần thử 401 mới hơn không gỡ nghỉ, không báo đạt (kiểm mù Duet + Antigravity tại 86ad746)"
+ ],
+ "nn-109: key giả của phép thử có thể mang tiền tố nhà khác": [
+  "key giả của phép thử (keyGia) luôn bắt đầu bằng «q» và không mang tiền tố nhà nào (ca cố ý sai: bỏ «q» đầu bị bắt)"
+ ],
+ "nn-110: khởi động đầu tạo cổng ngoài chuỗi khởi động lại": [
+  "NHẸ (Helium tại e4376f9): đổi cổng (congKeyApi) đúng lúc plugin đang khởi động → không còn cổng mồ côi: mọi cổng đã mở ngoài cổng hiện hành đều đã đóng"
+ ],
+ "nn-111: lời từ chối của lượt thử cũ (không áp) vẫn báo «bị từ chối»": [
+  "VỪA (Antigravity tại 86ad746): «Thử key» #1 đang chờ, lượt cổng bị 401, anh bấm «Thử key» #2 → #2 gửi lượt MỚI (không dùng chung #1 bắt đầu trước 401), đạt thì hết nghỉ; #1 về sau (200 hay 401) không đè kết quả #2"
+ ],
+ "nn-112: thử đạt bị chặn vẫn ghi «đã xác thực»": [
+  "VỪA (kiểm mù Duet lượt cuối): «Thử key» ĐẠT về chậm, giữa chừng lượt cổng bị 401 → key VẪN nghỉ «bị từ chối» (lượt thử bắt đầu trước lần từ chối không xóa nó); đối chứng: thử bắt đầu SAU lần từ chối thì hết nghỉ"
+ ],
+ "b3-23: kho khóa mà nút chọn nhà ở bước 1 vẫn bật": [
+  "kho bị khóa: bảng hiện lý do, nút Thêm và Đổi token bị tắt",
+  "kho bị khóa (bước 1 & 2): mọi nút chọn nhà (cả «Nên chọn» lẫn «Các nhà khác») và nút sang bước dán đều tắt, không hiện kiểu solid nổi bật; đối chứng khi kho mở thì bật"
+ ],
+ "b3-24: kho khóa mà nút chọn nhà Nên chọn vẫn hiện kiểu solid nổi bật": [
+  "kho bị khóa (bước 1 & 2): mọi nút chọn nhà (cả «Nên chọn» lẫn «Các nhà khác») và nút sang bước dán đều tắt, không hiện kiểu solid nổi bật; đối chứng khi kho mở thì bật"
+ ],
+ "b3-25: kho khóa mà nút sang bước dán ở bước 2 vẫn bật": [
+  "kho bị khóa (bước 1 & 2): mọi nút chọn nhà (cả «Nên chọn» lẫn «Các nhà khác») và nút sang bước dán đều tắt, không hiện kiểu solid nổi bật; đối chứng khi kho mở thì bật"
+ ],
+ "b3-26: bỏ nhánh dự phòng congAtom.khoa trong ThemKey": [
+  "kho bị khóa (nhánh dự phòng congAtom): key.ds lỗi khi tải lại, cong.trangThai báo kho khóa thì nút chọn nhà vẫn tắt; đối chứng khi cả hai không khóa thì bật"
  ]
 }

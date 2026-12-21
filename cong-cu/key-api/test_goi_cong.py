@@ -167,6 +167,14 @@ class Diem6(unittest.TestCase):
         self.assertIn(TOKEN.encode(), d)
         self.assertIn(PROMPT.encode(), d)
 
+    def test_may_gia_tat_thi_don_thu_muc_tam(self):
+        # Tệp nhận của máy giả chứa token/prompt giả: tắt máy là thư mục tạm phải mất ngay (ca cố ý sai py v1-15).
+        m = self.mo('py')
+        thu_muc = os.path.dirname(m.tep)
+        self.assertTrue(os.path.isdir(thu_muc))
+        m.tat()
+        self.assertFalse(os.path.exists(thu_muc))
+
     def test_ke_chiem_cong_nhan_0_byte(self):
         b = self.mo('py')
         with self.assertRaises(g.KhongXacMinh) as e:
@@ -387,6 +395,30 @@ class TestCongTuCaiDat(unittest.TestCase):
                     self.fail(f'--cong {sai[:8]!r} ném {e!r}')
             self.assertEqual(ma, 2, sai[:8])
         self.assertEqual(thay, {})
+
+
+
+class TestInTiengViet(unittest.TestCase):
+    """Thủy Còi 20/12/2026: `python -I goi_cong.py --help` và lệnh `hoi` in tiếng Việt chết UnicodeEncodeError cp1252."""
+
+    def test_dat_utf8_luong_cp1252_in_duoc_tieng_viet(self):
+        b = io.BytesIO()
+        l = io.TextIOWrapper(b, encoding='cp1252')
+        g.dat_utf8(l)
+        try:
+            l.write('Dùng: «Đường nội bộ»')
+            l.flush()
+        except UnicodeEncodeError as e:
+            self.fail(f'luồng cp1252 vẫn không in được tiếng Việt: {e}')
+        self.assertEqual(b.getvalue().decode('utf-8'), 'Dùng: «Đường nội bộ»')
+
+    def test_chay_voi_co_I_qua_ong_in_huong_dan_khong_chet(self):
+        # `creationflags` (không mở cửa sổ console) chỉ có trên Windows: nơi khác ValueError (kiểm mù Duet lượt cuối, NHẸ).
+        # Ống (pipe) dưới `-I`: Python dùng mã trang của hệ (cp1252 trên máy CI Windows), không đọc PYTHONIOENCODING.
+        r = subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'goi_cong.py'), '--help'], capture_output=True, timeout=60, **({'creationflags': 0x08000000} if sys.platform == 'win32' else {}))
+        self.assertEqual(r.returncode, 2, r.stderr.decode('utf-8', 'replace')[-300:])
+        self.assertIn('Dùng: goi_cong.py', r.stdout.decode('utf-8'))
+        self.assertNotIn(b'UnicodeEncodeError', r.stderr)
 
 
 if __name__ == '__main__':

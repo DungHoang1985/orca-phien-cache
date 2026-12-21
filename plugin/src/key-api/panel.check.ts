@@ -3,6 +3,7 @@
 import { defineCheck } from 'orca/testing'
 import type { DongKey, NhaBang, TrangThaiCong } from './giao-thuc'
 import { trangThaiLocRong } from './km-loc'
+import { chuoiDs } from './du-lieu-chup'
 
 const now = Date.now()
 
@@ -47,19 +48,7 @@ const keys: DongKey[] = [
   key('d', { nha: 'nvidia', nhan: 'nvidia 1', che: '…p4Lw', maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: now + 5 * 60_000, thuDuoc: false })
 ]
 
-const nha = (id: string, ten: string, them: Partial<NhaBang> = {}): NhaBang =>
-  ({ id, ten, trungGian: false, linkKey: `https://${id}.ai/keys`, ghiChu: null, tuNhap: false, daXacNhan: true, host: `api.${id}.ai`, baseUrl: null, urlDaXacNhan: null, canTaiKhoan: false, ...them }) as NhaBang
-
-const chuoiDs = {
-  models: [
-    { dich: 'openrouter/z-ai/glm-5.3:free', bat: true },
-    { dich: 'groq/llama-3.3-70b-versatile', bat: true },
-    { dich: 'mistral/mistral-small-latest', bat: false }
-  ],
-  chuoi: { 'mac-dinh': { dich: ['openrouter/z-ai/glm-5.3:free', 'groq/llama-3.3-70b-versatile'], nhomDuPhong: ['openrouter', 'groq'] } },
-  nha: [nha('openrouter', 'OpenRouter', { trungGian: true, host: 'openrouter.ai' }), nha('groq', 'Groq'), nha('mistral', 'Mistral')],
-  loiNhaKhac: false
-}
+// Dữ liệu nhà của kịch bản chụp: du-lieu-chup.ts (panel.test.tsx nhập được tệp đó, không nhập được tệp .check.ts).
 
 const tin = [{ id: 't1', nguon: 'rss', tieuDe: 'Nhà mới tặng tín dụng dùng thử', luc: now, link: 'https://www.youtube.com/shorts/x1', tenMien: ['vidu.example'], daXem: false }]
 
@@ -72,6 +61,7 @@ const requests = (them: Record<string, unknown> = {}) =>
     ...them
   }) as any
 
+const chuaCoKey = requests({ 'key.ds': { khoa: null, keys: [] }, 'cong.trangThai': { ...cong, dangNghe: false, diaChi: null, coToken: false, luotHomNay: 0, conTong: 2000 } })
 const the = (ten: string, them: Record<string, unknown> = {}) => ({ plugin: { 'keyApi.theMoDau': ten, ...them } })
 const moHet = { 'keyApi.ncMo': { cong: true, chuoi: true, nhaKhac: true, tin: true } }
 
@@ -100,6 +90,12 @@ export default defineCheck({
   'nang-cao-nha-khac': { requests: requests(), persisted: the('nang-cao', { 'keyApi.ncMo': { nhaKhac: true } }) },
   'nang-cao-tin': { requests: requests(), persisted: the('nang-cao', { 'keyApi.ncMo': { tin: true } }) },
   'nang-cao-loi': { requests: requests({ 'cong.trangThai': { ...cong, dangNghe: false, diaChi: null, loi: 'cong_dang_ban' } }), persisted: the('nang-cao', { 'keyApi.ncMo': { cong: true } }) },
+  // Bước 3 (DE-XUAT.md §4.1): trình hướng dẫn thêm key. Bước 1 là ảnh «key-rong». Dữ liệu chưa có key: ảnh chỉ có 912 px
+  // đầu, có danh sách key thì trình hướng dẫn nằm ngoài ảnh (ảnh thật 20/12/2026).
+  'them-2': { requests: chuaCoKey, persisted: the('key', { 'keyApi.themBuoc': 2, 'keyApi.themNha': 'groq' }) },
+  'them-2-mistral': { requests: chuaCoKey, persisted: the('key', { 'keyApi.themBuoc': 2, 'keyApi.themNha': 'mistral' }) },
+  'them-3': { requests: chuaCoKey, persisted: the('key', { 'keyApi.themBuoc': 3, 'keyApi.themNha': 'groq' }) },
+  'them-3-cf': { requests: chuaCoKey, persisted: the('key', { 'keyApi.themBuoc': 3, 'keyApi.themNha': 'cloudflare' }) },
   'km': { requests: requests(), persisted: the('km') },
   'km-tin': { requests: requests(), persisted: the('km', { 'keyApi.tinMo': true }) },
   'km-tat': { requests: requests({ 'km.ds': { bat: false, tin: [], loc: trangThaiLocRong() } }), persisted: the('km', { 'keyApi.tinMo': true }) }

@@ -519,6 +519,15 @@ def tach_cong(argv: list[str]) -> tuple[int, list[str]] | None:
     return int(argv[1]), argv[2:]
 
 
+def dat_utf8(*luong) -> None:
+    """Đổi luồng ra (mặc định stdout, stderr) sang UTF-8, ký tự không mã hóa được thì thay thế. Console/ống Windows mặc định
+    cp1252, và `python -I` bỏ qua PYTHONIOENCODING: in tiếng Việt từng chết UnicodeEncodeError (Thủy Còi thử 20/12/2026)."""
+    for l in luong or (sys.stdout, sys.stderr):
+        doi = getattr(l, 'reconfigure', None)
+        if doi is not None:
+            doi(encoding='utf-8', errors='replace')
+
+
 def main(argv: list[str]) -> int:
     t = tach_cong(argv)
     if t is None:
@@ -536,6 +545,7 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == '__main__':
+    dat_utf8()
     try:
         sys.exit(main(sys.argv[1:]))
     except KhongXacMinh as e:

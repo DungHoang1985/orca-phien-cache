@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLUGIN = os.path.join(GOC, 'plugin')
@@ -157,14 +158,16 @@ CA: list[tuple] = [
     ('py v1-4: gán Job lỗi vẫn cho chạy', 'py', 'goi_cong.py', '    if not _gan_vao_job(job, h) or not _chay_tiep(h):', '    _gan_vao_job(job, h)\n    _chay_tiep(h)\n    if False:'),
     ('py v1-4: sinh tiến trình con không tạm dừng', 'py', 'goi_cong.py', 'creationflags=CREATE_SUSPENDED)', 'creationflags=0)'),
     ('v1-5: tắt plugin không lưu lần cuối', 'plugin', K + 'worker-key.ts', '  await st.dongVaLuu()\n  st.cong = null\n}', '  await st.cong?.dong()\n  st.cong = null\n}'),
-    ('v1-5: đổi cổng không lưu trước khi nạp lại', 'plugin', K + 'worker-key.ts', '    await dongVaLuu()\n    if (st.dangChay) await taoCong()', '    await st.cong?.dong()\n    st.cong = null\n    if (st.dangChay) await taoCong()'),
+    ('v1-5: đổi cổng không lưu trước khi nạp lại', 'plugin', K + 'worker-key.ts', '      await dongVaLuu()\n      if (st.dangChay) await taoCong()', '      await st.cong?.dong()\n      st.cong = null\n      if (st.dangChay) await taoCong()'),
     # v1-6 «xóa lỗi vẫn bỏ metadata» đã bỏ 18/12/2026: đoạn cần đổi không còn từ lần sửa Duet NHẸ 2; `xh-9l` phủ đúng ý đó.
     ('v1-7: gửi header SSE ngay khi có 2xx', 'plugin', K + 'cong.ts',
      "    if (!reader) return guiLoi('nha_tra_sai_dinh_dang')\n    let dem: Buffer", "    if (!reader) return guiLoi('nha_tra_sai_dinh_dang')\n    batDau()\n    let dem: Buffer"),
     ('v1-8: không kiểm cỡ sự kiện hoàn chỉnh theo byte', 'plugin', K + 'cong.ts', "          if (rg.i > SU_KIEN_TOI_DA) return guiLoi('nha_tra_sai_dinh_dang')\n", ''),
     ('v1-9: luồng bị cắt coi là xong', 'plugin', K + 'cong.ts', "      if (luot.chuaXong) return guiLoi('khong_ro_ket_qua')\n", ''),
+    # Lỗi xác thực (401/402/403) luôn đi qua `nghiLoiKey` (loi.ts: phạm vi 'key' luôn kèm `luyThua`), không qua nhánh
+    # 'key' của `nghiPhamVi`: ca cũ đổi dòng không bao giờ chạy nên HỞ (CI 20/12/2026). Đổi đúng chỗ đặt nghỉ.
     ('v1-10: lỗi xác thực lan sang cả dự án', 'plugin', K + 'cong.ts',
-     "    else if (phamVi === 'key') this.datNghi(`k:${key.id}`, den, ma)", "    else if (phamVi === 'key') this.datNghi(nhom ?? `k:${key.id}`, den, ma)"),
+     "    const khoa = phamVi === 'cap' ? `p:${key.id}|${model}` : `k:${key.id}`", "    const khoa = phamVi === 'cap' ? `p:${key.id}|${model}` : (this.khoaNhom(key) ?? `k:${key.id}`)"),
     ('v1-10: hạn mức đo được không tính chung theo dự án', 'plugin', K + 'cong.ts',
      '    return nhom ? (this.st.hanMucNhom?.[nhom] ?? []) : this.tk(key.id).hanMuc', '    return this.tk(key.id).hanMuc'),
     ('v1-10: 429 theo phút không tính chung theo dự án', 'plugin', K + 'cong.ts',
@@ -179,7 +182,8 @@ CA: list[tuple] = [
         ('    if (this.song?.aborted) throw new DaTat()\n    const ctl', '    const ctl'),
         ('      if (this.song?.aborted) throw new DaTat()\n      this.log(', '      this.log('),
     ], ''),
-    ('py v1-15: máy giả không dọn tệp', 'py', 'test_goi_cong.py', '        self._thu_muc.cleanup()\n', ''),
+    # Thay bằng `pass` đúng thụt lề: xóa trơn dòng duy nhất trong `finally:` là lỗi thụt lề, ca không đo được gì (CI 20/12/2026).
+    ('py v1-15: máy giả không dọn tệp', 'py', 'test_goi_cong.py', '            self._thu_muc.cleanup()\n', '            pass\n'),
     # ---------- Codex xác nhận hẹp vòng 1 (PR #6 tại 19b8f799) ----------
     # Codex xác nhận hẹp lần 2 (351ffe13), NẶNG 1: km.kiem ghi lại bản đọc trước khi tải.
     ('xh-1b: km.kiem áp lên bản đọc trước khi tải', 'plugin', K + 'khuyen-mai.ts',
@@ -200,7 +204,7 @@ CA: list[tuple] = [
     ('xh-9g: không loại mảnh của từ công khai', 'plugin', K + 'che.ts', '    if (!MANH_CONG_KHAI.has(m)) ra.add(m)', '    ra.add(m)'),
     ('xh-9h: token chưa có (null) bị coi là nạp thiếu', 'plugin', K + 'kho-key.ts', '      this.tk = await hanGio(this.secrets.get(BM_TOKEN))\n', "      this.tk = await hanGio(this.secrets.get(BM_TOKEN))\n      if (this.tk === null) du = false\n"),
     ('xh-9i: model.dat đổi bộ nhớ trước khi ghi', 'plugin', K + 'worker-key.ts', '      await w.set(KHOA_MODEL, m2)\n      models = m2', '      models = m2\n      await w.set(KHOA_MODEL, m2)'),
-    ('xh-9j: thêm key không hoàn tác khi ghi danh mục lỗi', 'plugin', K + 'kho-key.ts', "      this.khoa.delete(id)\n      this.ghim.delete(id)\n      this.che.bo(khoa)\n      await this.secrets.delete(BM_KEY(id)).catch(() => {})\n", ''),
+    ('xh-9j: thêm key không hoàn tác khi ghi danh mục lỗi', 'plugin', K + 'kho-key.ts', "      this.khoa.delete(id)\n      this.ghim.delete(id)\n      this.che.bo(khoa)\n      await hanGio(this.secrets.delete(BM_KEY(id))).catch(() => {})\n", ''),
     ('xh-9k: dọn dữ liệu cũ không bỏ «đã xác minh»', 'plugin', K + 'json-thuan.ts', "        moi = { ...moi, lanTai: { luc: now, ok: false, lyDo: 'du_lieu_cu' } }", '        moi = { ...moi }'),
     ('xh-9l: xóa lỗi ở kho bí mật vẫn quên key (Duet NHẸ 2)', 'plugin', K + 'kho-key.ts', "    } catch {\n      return { ok: false, ma: 'xoa_loi' }\n    }\n", "    } catch {}\n"),
     ('xh-10a: giờ đặt lại dạng thời lượng (2m59.56s) không đọc (về 60 giây)', 'plugin', K + 'loi.ts', '      const ms = docThoiLuong(tho)\n', '      const ms: number | null = null\n'),
@@ -208,7 +212,7 @@ CA: list[tuple] = [
     ('xh-10c: thời lượng bỏ phần mili giây', 'plugin', K + 'loi.ts', ' + s * 1000 + ms', ' + s * 1000'),
     ('xh-9m: blocklist mới dính mảnh vẫn nhận', 'plugin', K + 'khuyen-mai.ts', "      if (kq.ok && !kq.domains.every((d) => this.sach(d))) kq = { ok: false, lyDo: 'giong_bi_mat' }\n", ''),
     ('xh-9n: key trong danh mục đọc ra null coi là đủ', 'plugin', K + 'kho-key.ts', '          mat.add(m.id)\n          du = false\n', '          void 0\n'),
-    ('xh-9o: lệnh bảng không thử nạp lại khi thiếu', 'plugin', K + 'worker-key.ts', '        if (!kho.napDu || !kho.baoVe.ok || kho.chuyenDoiLoi) {\n          await kho.nap()', '        if (!kho.baoVe.ok || kho.chuyenDoiLoi) {\n          await kho.nap()'),
+    ('xh-9o: lệnh bảng không thử nạp lại khi thiếu', 'plugin', K + 'worker-key.ts', '        if (!kho.napDu || !kho.baoVe.ok) {\n          await kho.nap()', '        if (!kho.baoVe.ok) {\n          await kho.nap()'),
     ('xh-9p: nạp lại lần lỗi đầu sửa storage (lọc kiểu cũ: mọi chuỗi ≥ 8)', 'plugin', K + 'worker-key.ts', "  const sach = (s: string) => !che.coManh(s)\n", "  const sach = (s: string) => !che.coManh(s) && (napDu() || s.length < 8)\n"),
     ('xh-9u: đổi token gỡ nạp thiếu mà không dọn dữ liệu cũ', 'plugin', K + 'kho-key.ts', '          if (this.napDu) await this.donTrong(w)\n', ''),
     # Phản biện lần 2 sau lần 5.
@@ -223,20 +227,21 @@ CA: list[tuple] = [
     ('lb-1: log ghi đầu vào lệnh (lọt key, không qua bộ che)', 'plugin', K + 'worker-key.ts',
      "        if (!LENH_DOC.has(ten)) log(`[key] ${ten} ", "        if (!LENH_DOC.has(ten)) orca.log(`[key] ${ten} ${JSON.stringify(input)}`)\n        if (!LENH_DOC.has(ten)) log(`[key] ${ten} "),
     ('lb-2: không ghi log mã kết quả lệnh', 'plugin', K + 'worker-key.ts', "        if (!LENH_DOC.has(ten)) log(`[key] ${ten} ", "        if (false) log(`[key] ${ten} "),
-    ('lb-3: bảng mở ở thẻ Cổng', 'plugin', K + 'panel.tsx', "const theMoDau = atom('keyApi.theMoDau', 'key',", "const theMoDau = atom('keyApi.theMoDau', 'cong',"),
+    # Thẻ «cong» không còn từ bước 2 (bảng tự lùi về «Key»: ca cũ thành tương đương, CI 20/12/2026). Đổi sang thẻ có thật.
+    ('lb-3: bảng mở ở thẻ Cổng', 'plugin', K + 'panel.tsx', "const theMoDau = atom('keyApi.theMoDau', 'key',", "const theMoDau = atom('keyApi.theMoDau', 'nang-cao',"),
     ('lb-4: nhãn trống không tự đặt', 'plugin', K + 'kho-key.ts', "    const nhan = typeof o.nhan === 'string' && o.nhan.trim() ? o.nhan : ", "    const nhan = typeof o.nhan === 'string' ? o.nhan : ''\n    void "),
-    ('lb-5: kết quả lưu không hiện cạnh nút', 'plugin', K + 'panel.tsx', '          {read(ketQuaLuu) ? <Callout tone={read(ketQuaLuu)!.tone}>{read(ketQuaLuu)!.chu}</Callout> : null}\n', ''),
+    ('lb-5: kết quả lưu không hiện cạnh nút', 'plugin', K + 'panel.tsx', '        {kq ? <Callout tone={kq.tone}>{kq.chu}</Callout> : null}\n', ''),
     ('lb-7: không cắt khoảng trắng khi dán key', 'plugin', K + 'panel.tsx', '  const khoa = read(khoaNhap).trim()', '  const khoa = read(khoaNhap)'),
     ('lb-8: nhận key mang tiền tố của nhà khác', 'plugin', K + 'kho-key.ts', "    if (nhaTienTo && nhaTienTo !== o.nha) return { ok: false, ma: 'key_khac_nha' }\n", ''),
     ('lb-9: chuỗi mặc định vẫn trỏ model đã bị gỡ', 'plugin', K + 'worker-key.ts', '    if (md && md.pb !== PHIEN_BAN_CHUOI && !daNangCu && MAC_DINH_CU.some(', '    if (false && MAC_DINH_CU.some('),
-    ('lb-6: «Thử key» không báo ĐẠT/LỖI', 'plugin', K + 'panel.tsx', "  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' } })", '  void kq'),
+    ('lb-6: «Thử key» không báo ĐẠT/LỖI', 'plugin', K + 'panel.tsx', "  set(thuKq, { ...read(thuKq), [id]: { ok: kq.ok, chu: kq.ok ? '' : chu(kq.ma), chuaKiem: kq.ma === 'thu_chua_kiem_duoc' || kq.ma === 'luot_het' || kq.ma === 'vua_bi_tu_choi' } })", '  void kq'),
     # Sửa theo kiểm mù PR #7 (18/12/2026).
     ('lb-10: «Thử key» quay về GET /models (OpenRouter trả 200 cho key bịa)', 'plugin', K + 'worker-key.ts', '    const diem = nha?.diemThu\n', "    const diem = '/models'\n"),
     ('lb-11: OpenRouter dùng /models làm điểm kiểm', 'plugin', K + 'nha-cung-cap.ts', "trungGian: true, diemThu: '/key' }", "trungGian: true, diemThu: '/models' }"),
     ('lb-12: NVIDIA (không có điểm kiểm cần xác thực) vẫn thử /models', 'plugin', K + 'nha-cung-cap.ts', '    diemThu: null\n', "    diemThu: '/models'\n"),
     ('lb-13: «chưa kiểm được» hiện như ĐẠT', 'plugin', K + 'panel.tsx', '  if (t.ok) return <Badge tone="success">ĐẠT: key dùng được</Badge>', '  if (t.ok || t.chuaKiem) return <Badge tone="success">ĐẠT: key dùng được</Badge>'),
-    ('lb-14: Google 400 không coi là key hỏng', 'plugin', K + 'worker-key.ts', " || (r.status === 400 && nha?.ma400LaKeyHong === true)", ''),
-    ('lb-15: thiếu tiền tố csk- (Cerebras)', 'plugin', K + 'kho-key.ts', ", cerebras: ['csk-'] }", ' }'),
+    ('lb-14: Google 400 không coi là key hỏng', 'plugin', K + 'worker-key.ts', "        : isKeyAuthError(loi)\n", "        : r.status !== 400 && isKeyAuthError(loi)\n"),
+    ('lb-15: thiếu tiền tố csk- (Cerebras)', 'plugin', K + 'tien-to-key.ts', ", cerebras: ['csk-'] }", ' }'),
     ('lb-16: không chặn dạng TÊN_BIẾN= / có nháy / key dịch vụ lạ', 'plugin', K + 'kho-key.ts', '    if (dangDan) return { ok: false, ma: dangDan }\n', ''),
     ('lb-17: bắt nhầm key base64 có = đệm là tên biến', 'plugin', K + 'kho-key.ts', '[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]*\\s*=/', '[A-Za-z][A-Za-z0-9_]*\\s*=/'),
     ('lb-18: lưu key không tự tạo token nội bộ', 'plugin', K + 'worker-key.ts', '    if (!kho.coToken && kho.baoVe.ok) {', '    if (false) {'),
@@ -244,11 +249,11 @@ CA: list[tuple] = [
     ('p8-1: lệnh OpenCode bỏ số cổng', 'plugin', K + 'huong-dan.ts', ' --cong ${soCong} opencode', ' opencode'),
     ('p8-2: goi_cong bỏ qua --cong', 'py', 'goi_cong.py', "        return chay_opencode(argv[argv.index('--') + 1:], cong=cong)", "        return chay_opencode(argv[argv.index('--') + 1:])"),
     ('p8-3: goi_cong nhận cổng 0', 'py', 'goi_cong.py', 'not 1 <= int(argv[1]) <= 65535', 'not 0 <= int(argv[1]) <= 65535'),
-    ('p8-4: gocGuiKey bỏ so URL ghim / URL đã xác nhận', 'plugin', K + 'nha-cung-cap.ts', "  if (n.tuNhap && (typeof g.url !== 'string' || g.url !== n.baseUrl || n.urlDaXacNhan !== n.baseUrl)) return null\n", ''),
-    ('p8-5: gocGuiKey bỏ so nhà trong ghim', 'plugin', K + 'nha-cung-cap.ts', '  if (!g || g.nha !== key.nha) return null', '  if (!g) return null'),
+    ('p8-4: gocGuiKey bỏ so URL ghim / URL đã xác nhận', 'plugin', K + 'nha-cung-cap.ts', "  if (n.tuNhap && (typeof g.url !== 'string' || g.url !== n.baseUrl || n.urlDaXacNhan !== n.baseUrl)) return { ok: false, lyDo: 'url_doi' }\n", ''),
+    ('p8-5: gocGuiKey bỏ so nhà trong ghim', 'plugin', K + 'nha-cung-cap.ts', "  if (g.nha !== key.nha) return { ok: false, lyDo: 'ghim_lech_nha' }\n", ''),
     ('p8-6: xác nhận tin cờ daXacNhan trong storage', 'plugin', K + 'nha-cung-cap.ts', 'daXacNhan: xn === n.baseUrl,', 'daXacNhan: n.daXacNhan === true || xn === n.baseUrl,'),
-    ('p8-7: cổng gửi theo URL cấu hình, bỏ ghim', 'plugin', K + 'cong.ts', '    const goc = gocGuiKey(key)\n', '    const goc = gocGuiKey({ ...key, ghim: { nha: key.nha, url: nhaCua(key.nha)?.baseUrl } })\n'),
-    ('p8-8: «Thử key» bỏ ghim', 'plugin', K + 'worker-key.ts', '    const goc = gocGuiKey(k)\n', '    const goc = gocGuiKey({ ...k, ghim: { nha: k.nha } })\n'),
+    ('p8-7: cổng gửi theo URL cấu hình, bỏ ghim', 'plugin', K + 'cong.ts', [('        const xg = xetGui(key)', "        const xg = xetGui({ ...key, ghim: { nha: key.nha, url: nhaCua(key.nha)?.baseUrl, goc: new URL(nhaCua(key.nha)?.baseUrl ?? 'https://x').origin } })"), ("    const pg = phieuGui(u.key, '/chat/completions')", "    const pg = phieuGui({ ...u.key, ghim: { nha: u.key.nha, url: nhaCua(u.key.nha)?.baseUrl, goc: new URL(nhaCua(u.key.nha)?.baseUrl ?? 'https://x').origin } }, '/chat/completions')")], ''),
+    ('p8-8: «Thử key» bỏ ghim', 'plugin', K + 'worker-key.ts', "    const pg = phieuGui(k, diem ?? '')", "    const pg = phieuGui({ ...k, ghim: { nha: k.nha, url: nhaCua(k.nha)?.baseUrl, goc: new URL(nhaCua(k.nha)?.baseUrl ?? 'https://x').origin } }, diem ?? '')"),
     ('p8-9: thêm key nhà tự nhập chưa xác nhận', 'plugin', K + 'worker-key.ts', '      return n?.tuNhap && n.daXacNhan ? n.baseUrl : null', '      return n?.tuNhap ? n.baseUrl : null'),
     # p8-10 (nạp tự ghim key nhà tự nhập) thay bằng p9-2: lượt 2 chỉ chuyển đổi theo tiền tố key, nhà tự nhập không có tiền tố.
     ('p8-11: xác nhận không so URL bảng gửi', 'plugin', K + 'worker-key.ts', "        if (typeof i.url !== 'string' || i.url !== n.baseUrl) return 'url_doi_chua_xem'\n", ''),
@@ -257,7 +262,7 @@ CA: list[tuple] = [
     ('p8-14: 127.0.0.0/8 coi là công cộng', 'plugin', K + 'goi-ra.ts', '    if (x === 0 || x === 10 || x === 127 || x >= 224) return false', '    if (x === 0 || x === 10 || x >= 224) return false'),
     # Neo ĐÚNG điều kiện chặn (xác nhận hẹp PR #8: mẫu cũ trúng lần khớp đầu ở dòng ENOTFOUND, không phải nhánh chặn).
     ('p8-15: lookup chỉ xét địa chỉ đầu', 'plugin', K + 'goi-ra.ts', '      if (!loc.length || ds.some((d) => !laIpCongKhai(d.address))) {', '      if (!loc.length || !laIpCongKhai(ds[0].address)) {'),
-    ('p8-16: worker không bật kiểm IP', 'plugin', K + 'worker-key.ts', '{ kiemIp: canKiemIp, phanGiai: tc.phanGiai }', '{ phanGiai: tc.phanGiai }'),
+    ('p8-16: worker không bật kiểm IP', 'plugin', K + 'worker-key.ts', '    kiemIp: canKiemIp,\n', ''),
     ('p8-17: link lấy key nhận tham số bí mật', 'plugin', K + 'nha-cung-cap.ts', "  if (thamSo.some((k) => THAM_SO_BI_MAT.test(k))) return { ok: false, ma: 'link_co_bi_mat' }\n", ''),
     ('p8-18: link lấy key giữ truy vấn/fragment', 'plugin', K + 'nha-cung-cap.ts', 'url: `${u.origin}${u.pathname}`', 'url: u.href'),
     ('p8-19: URL gốc bỏ kiểm chuỗi gốc', 'plugin', K + 'nha-cung-cap.ts', "  if (!/^https:\\/\\/[A-Za-z0-9.-]+(?:\\/[A-Za-z0-9._~-]+)*\\/?$/i.test(s.trim())) return { ok: false, ma: 'url_sai' }\n", ''),
@@ -280,8 +285,7 @@ CA: list[tuple] = [
     ('p8-36: nạp bỏ cả nhà vì link cũ', 'plugin', K + 'worker-key.ts', ' && !daCo.has(n.id)\n', ' && !daCo.has(n.id) && kiemLinkKhac(n.linkKey).ok\n'),
     # --- Xác nhận hẹp PR #8 (lượt 2): mỗi ca gắn tên phép thử mong đợi trong ca-sai-mong.json ---
     ('p9-1: ghim HỎNG coi như vắng rồi chuyển đổi', 'plugin', K + 'kho-key.ts', "            else if (d.loai === 'hong') ghimHong.add(m.id)", "            else if (false) ghimHong.add(m.id)"),
-    ('p9-2: tự ghim theo nhà trong metadata (không căn cứ)', 'plugin', K + 'kho-key.ts', "              if (nhaTT && nhaTT === m.nha && !laNhaTuNhap(nhaTT)) {\n                const g: GhimKey = { nha: nhaTT }", "              if (!laNhaTuNhap(m.nha)) {\n                const g: GhimKey = { nha: m.nha }"),
-    ('p9-3: ghi ghim lỗi vẫn đặt ghim', 'plugin', K + 'kho-key.ts', "                  ghim.set(m.id, g)\n                } catch {\n                  chuyenDoiLoi = true\n                }", "                } catch {\n                  chuyenDoiLoi = true\n                }\n                ghim.set(m.id, g)"),
+    ('p9-2: tự ghim theo nhà trong metadata (không căn cứ)', 'plugin', K + 'kho-key.ts', 'if (nhaTT && nhaTT === m.nha && !laNhaTuNhap(nhaTT)) ghim.set(m.id, { nha: nhaTT })', 'if (!laNhaTuNhap(m.nha)) ghim.set(m.id, { nha: m.nha })'),
     ('p9-4: docGhim nhận nhà lạ', 'plugin', K + 'kho-key.ts', "  if (!tuNhap && !(DS_NHA as string[]).includes(r.nha)) return hong\n", ''),
     ('p9-5: đọc cấu hình lỗi coi như chưa có', 'plugin', K + 'worker-key.ts', "        loi = true\n        return undefined", "        loi = true\n        return null"),
     ('p9-6: chuoi.dat đọc lại lỗi vẫn ghi', 'plugin', K + 'worker-key.ts', "        c = await w.get(KHOA_CHUOI)\n      } catch {\n        return { ok: false, ma: 'cau_hinh_doc_loi' }", "        c = await w.get(KHOA_CHUOI)\n      } catch {\n        c = null"),
@@ -299,7 +303,6 @@ CA: list[tuple] = [
     ('p9-18: ip_noi_bo gộp vào khong_ro_ket_qua', 'plugin', K + 'cong.ts', "      if (e instanceof LoiGoiRa && e.ma === 'ip_noi_bo') throw new LoiLuot('ip_noi_bo', u.key.nha)\n", ''),
     ('p9-19: datNhaKhac gọi thêm ngoài apXacNhan', 'plugin', K + 'worker-key.ts', "      await w.set(KHOA_NHA_KHAC, moi)\n", "      await w.set(KHOA_NHA_KHAC, moi)\n      datNhaKhac(moi, {})\n"),
     ('p9-21: trả 413 ngay khi khách còn gửi (RST mất câu trả lời)', 'plugin', K + 'cong.ts', "          phan.length = 0\n", "          phan.length = 0\n          this.traLoi(res, 'qua_lon')\n"),
-    ('p9-22: ghi ghim chuyển đổi lỗi không thử lại trong phiên', 'plugin', K + 'kho-key.ts', "                } catch {\n                  chuyenDoiLoi = true\n                }", "                } catch {}"),
     # --- Lượt 3 (xác nhận hẹp lượt 2) ---
     ('p10-1: bỏ qua dấu phiên bản rời lượt 1', 'plugin', K + 'worker-key.ts', '    const daNangCu = pbCu === undefined || pbCu === PHIEN_BAN_CHUOI', '    const daNangCu = pbCu === undefined'),
     ('p10-2: đọc dấu phiên bản lỗi coi như chưa có', 'plugin', K + 'worker-key.ts', '    const daNangCu = pbCu === undefined || pbCu === PHIEN_BAN_CHUOI', '    const daNangCu = pbCu === PHIEN_BAN_CHUOI'),
@@ -319,10 +322,10 @@ CA: list[tuple] = [
     ('p11-2: nghỉ lỗi key không có trần', 'plugin', K + 'loi.ts', 'Math.min(NGHI_LOI_KEY_GOC_MS * 2 ** Math.max(0, lan - 1), NGHI_LOI_KEY_TRAN_MS)', 'NGHI_LOI_KEY_GOC_MS * 2 ** Math.max(0, lan - 1)'),
     ('p11-3: coi 401 như 429', 'plugin', K + 'loi.ts', "  if (isKeyAuthError(err)) return { ma: 'key_hong', phamVi: 'key', ...loiKey }\n", "  if (isKeyAuthError(err)) return { ma: 'nha_429', phamVi: 'capNhom', denLuc: now + (err.retryAfterMs ?? PHUT), thuTiep: true }\n"),
     ('p11-4: lượt song song cũng nhân đôi', 'plugin', K + 'cong.ts', '    if (c.lan === 0 || this.kepHan(c) <= m) {\n', '    if (true) {\n'),
-    ('p11-5: gọi được không đếm lại từ đầu', 'plugin', K + 'cong.ts', '      this.quenLoi(u.key.id, u.model)\n', ''),
+    ('p11-5: gọi được không đếm lại từ đầu', 'plugin', K + 'cong.ts', '    if (this.conDung(u)) this.quenLoi(u.key.id, u.model)\n', ''),
     ('p11-6: bộ đếm lỗi không nạp lại', 'plugin', K + 'cong.ts', 'ch.lan = Math.floor(so(x.lan))', 'ch.lan = 0'),
-    ('p11-7: «Thử key» bị từ chối không cho key nghỉ', 'plugin', K + 'worker-key.ts', "        st.cong?.ghiThuKey(keyThu, keyHong ? 'key_hong' : 'nha_402')\n", ''),
-    ('p11-8: bảng không nói giờ dùng lại', 'plugin', K + 'panel.tsx', 'chép thiếu). Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Key sai', 'chép thiếu). Tạm nghỉ. Key sai'),
+    ('p11-7: «Thử key» bị từ chối không cho key nghỉ', 'plugin', K + 'worker-key.ts', "          if (!(st.cong ? st.cong.ghiThuKey(keyThu, ma, so) : false)) return { ok: false, ma: 'luot_het' }\n", "          if (false) return { ok: false, ma: 'luot_het' }\n"),
+    ('p11-8: bảng không nói giờ dùng lại', 'plugin', K + 'panel.tsx', ' Cổng tạm không dùng key này tới ${gioDungLai(d.nghiDen)}.`,', '`,'),
     ('p11-9: huongDan.chep nhận mục lạ', 'plugin', K + 'worker-key.ts', "    if (i.muc !== 'lenh' && i.muc !== 'json') return { ok: false, ma: 'yeu_cau_sai' }\n", ''),
     ('p11-10: đường dẫn goi_cong ghi cứng ổ D', 'plugin', K + 'worker-key.ts', '    const p = tc.goiCong ?? GOI_CONG\n', "    const p = tc.goiCong ?? 'D:/orca-phien-cache/cong-cu/key-api/goi_cong.py'\n"),
     ('p11-11: chép làm hỏng dấu tiếng Việt', 'plugin', K + 'chep.ts', '[Text.Encoding]::UTF8.GetString', '[Text.Encoding]::ASCII.GetString'),
@@ -334,11 +337,13 @@ CA: list[tuple] = [
     ('p11-17: đường dẫn có $ để nguyên trong nháy kép', 'plugin', K + 'huong-dan.ts', '(/[$`]/.test(p) ? ', '(false ? '),
     ('py-p9-20: --cong dùng isdigit đơn thuần', 'py', 'goi_cong.py', "not re.fullmatch(r'[0-9]{1,5}', argv[1], re.ASCII)", "not argv[1].isdigit()"),
     ('lb-20: Bước 3 không chỉ lệnh OpenCode', 'plugin', K + 'huong-dan.ts', ' --cong ${soCong} opencode -- opencode', ''),
-    ('lb-21: lưu lỗi không nói ô key đã bị xóa', 'plugin', K + 'panel.tsx', ' Ô «Key» đã được xóa để key không nằm lại trên màn hình: dán lại key rồi bấm «Lưu key».', ''),
-    ('lb-22: nút tắt không nói vì sao', 'plugin', K + 'panel.tsx', ' : !read(khoaNhap) ? <Text size="sm" muted>Nút «Lưu key» bật khi ô «Key» có chữ: dán key vào ô trên.</Text> : null}', ' : null}'),
-    ('lb-23: nút «Lưu key» không tắt khi ô key trống', 'plugin', K + 'panel.tsx', 'disabled={!!k.khoa || !read(khoaNhap)}', 'disabled={!!k.khoa}'),
-    ('lb-24: lỗi Đặt giới hạn hiện ở đầu bảng', 'plugin', K + 'panel.tsx', "return set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: 'Giới hạn", "return set(thongBao, { tone: 'danger', chu: 'Giới hạn"),
-    ('lb-25: Tạm tắt / Bật báo ở đầu bảng', 'plugin', K + 'panel.tsx', "onPress={() => lenhDong(d.id, yeuCau('key.bat'", "onPress={() => lenh(yeuCau('key.bat'"),
+    ('lb-21: lưu lỗi không nói ô key đã bị xóa', 'plugin', K + 'panel.tsx', "const DA_XOA_O = 'Ô «Key» đã được xóa để key không nằm lại trên màn hình: dán lại key rồi bấm «Kiểm và lưu».'", "const DA_XOA_O = ''"),
+    ('lb-22: nút tắt không nói vì sao', 'plugin', K + 'panel.tsx', '!o.trim() ? <Text size="sm" muted>Nút «Kiểm và lưu» bật khi ô «Key» có chữ: dán key vào ô trên.</Text> : thieuTk', '!o.trim() ? null : thieuTk'),
+    ('lb-23: nút «Lưu key» không tắt khi ô key trống', 'plugin', K + 'panel.tsx', 'const tat = !!khoaKho || !o.trim() || !!lech || dang', 'const tat = !!khoaKho || !!lech || dang'),
+    # Đổi TRỌN câu lệnh: đổi nửa đầu để thừa «} })», bản đổi lỗi cú pháp, ca không đo được gì (CI 20/12/2026).
+    ('lb-24: lỗi Đặt giới hạn hiện ở đầu bảng', 'plugin', K + 'panel.tsx', "return set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: 'Giới hạn phải là số nguyên dương (để trống: bỏ giới hạn).' } })", "return set(thongBao, { tone: 'danger', chu: 'Giới hạn phải là số nguyên dương (để trống: bỏ giới hạn).' })"),
+    # Đoạn cũ nay trúng nút «Bật lại» (key tạm tắt) đứng trước; đổi đúng nút «Tạm tắt» trong «Xem chi tiết» (CI 20/12/2026).
+    ('lb-25: Tạm tắt / Bật báo ở đầu bảng', 'plugin', K + 'panel.tsx', "onPress={() => lenhDong(d.id, yeuCau('key.bat', { id: d.id, bat: !d.bat })", "onPress={() => lenh(yeuCau('key.bat', { id: d.id, bat: !d.bat })"),
     ('lb-26: kết quả dòng không hiện', 'plugin', K + 'panel.tsx', "          {read(kqDong)[d.id] ? (", "          {false ? ("),
     ('lb-27: xóa key mà câu «Đã lưu key (dòng mới…)» còn nguyên', 'plugin', K + 'panel.tsx', '                    set(ketQuaLuu, null)\n', ''),
     ('py-2: chạy OpenCode không tìm đuôi .cmd (npm)', 'py', 'goi_cong.py', 'subprocess.Popen(phan_giai_lenh(lenh, env), env=env', 'subprocess.Popen(lenh, env=env'),
@@ -349,22 +354,23 @@ CA: list[tuple] = [
     ('xn-4: nhãn tự đặt đếm số dòng (trùng sau khi xóa)', 'plugin', K + 'kho-key.ts', '`${gocNhan} ${Math.max(0, ...soCo) + 1}`', '`${gocNhan} ${this.meta.filter((m) => m.nha === o.nha).length + 1}`'),
     ('xn-5: Bước 3 ghi cứng 3101', 'plugin', K + 'panel.tsx', '`127.0.0.1:${c?.congCaiDat ?? 3101}`', "'127.0.0.1:3101'"),
     ('xn-6: kiểm tra nhanh OpenCode không nói chưa có token', 'plugin', K + 'panel.tsx', '        : !c.coToken\n          ? {', '        : false\n          ? {'),
-    ('xn-7: thẻ Cổng không nói Thu hồi rồi lưu key sẽ tạo token mới', 'plugin', K + 'panel.tsx', 'tới khi có token mới (bấm «Đổi token», hoặc lần «Lưu key» kế tiếp tự tạo) rồi chạy lại lệnh', 'tới khi chạy lại lệnh'),
+    ('xn-7: thẻ Cổng không nói Thu hồi rồi lưu key sẽ tạo token mới', 'plugin', K + 'panel.tsx', 'tới khi có token mới (bấm «Đổi token», hoặc lần «Kiểm và lưu» kế tiếp tự tạo) rồi chạy lại lệnh', 'tới khi chạy lại lệnh'),
     ('xn-8: mẫu cấu hình OpenCode thiếu npm', 'plugin', K + 'huong-dan.ts', "npm: '@ai-sdk/openai-compatible',", ''),
     ('xn-9: một lệnh lỗi làm trống cả bảng (Promise.all)', 'plugin', K + 'panel.tsx', "  if (c.status === 'fulfilled') set(congAtom, c.value)\n", "  if (c.status === 'fulfilled' && k.status === 'fulfilled') set(congAtom, c.value)\n"),
     ('xn-10: không ghi log khi KhoGhi từ chối', 'plugin', K + 'worker-key.ts', '          ra = { ok: false, ma: e.ma } as O\n          log(`[key] ${ten} ${e.ma}`)\n', '          ra = { ok: false, ma: e.ma } as O\n'),
     ('xn-11: ghi log cả lệnh đọc', 'plugin', K + 'worker-key.ts', '        if (!LENH_DOC.has(ten)) log(`[key] ${ten} ${(ra', '        if (true) log(`[key] ${ten} ${(ra'),
     ('xn-12: cột Lỗi gần nhất hiện mã', 'plugin', K + 'panel.tsx', '{`Lỗi gần nhất: ${chu(d.maLoi)}`}', '{`Lỗi gần nhất: ${d.maLoi}`}'),
-    ('xn-13: bỏ nút Trang lấy key', 'plugin', K + 'panel.tsx', '          <ThongTinNha n={ch?.nha.find(', '          <ThongTinNha n={null} k={ch?.nha.find('),
+    ('xn-13: bỏ nút Trang lấy key', 'plugin', K + 'panel.tsx', '              <Button size="sm" icon="open-external" variant="outline" onPress={() => moLink(n.linkKey)}>\n                Mở trang lấy key\n              </Button>\n', ''),
     # Vòng tiếp (nhánh lớn): tin khuyến mại, nhà mới, «Nhà khác…», key chờ xóa đọc lỗi (bàn giao 18/12 ~23:30).
     ('vt-1: nhà tự nhập CHƯA xác nhận vẫn nhận key (baseCua)', 'plugin', K + 'nha-cung-cap.ts', '  if (!n || (n.tuNhap && !n.daXacNhan)) return null\n', '  if (!n) return null\n'),
     ('vt-2: danh sách đích có nhà chưa xác nhận', 'plugin', K + 'nha-cung-cap.ts', '    .filter((n) => !n.tuNhap || n.daXacNhan)\n', ''),
     ('vt-3: kiemBaseKhac nhận IP / tên máy lạ', 'plugin', K + 'nha-cung-cap.ts', 'if (!MAU_TEN_MAY.test(host) || DUOI_NOI_BO.test(host))', 'if (DUOI_NOI_BO.test(host))'),
     ('vt-4: kiemBaseKhac nhận localhost / đuôi nội bộ', 'plugin', K + 'nha-cung-cap.ts', 'if (!MAU_TEN_MAY.test(host) || DUOI_NOI_BO.test(host))', 'if (!MAU_TEN_MAY.test(host))'),
     ('vt-5: kiemBaseKhac nhận http', 'plugin', K + 'nha-cung-cap.ts', "  if (u.protocol !== 'https:') return { ok: false, ma: 'url_khong_https' }\n", ''),
-    ('vt-6: kiemBaseKhac nhận cổng / chuỗi truy vấn', 'plugin', K + 'nha-cung-cap.ts', 'u.username || u.password || u.search || u.hash || u.port', 'u.username || u.password || u.hash'),
-    ('vt-7: cổng bỏ baseCua (gửi key cả nhà chưa xác nhận)', 'plugin', K + 'cong.ts', '    return goc === null ? null : (this.cfg.baseUrl?.[key.nha] ?? goc)', '    return this.cfg.baseUrl?.[key.nha] ?? goc'),
-    ('vt-8: Thử key gửi key tới nhà chưa xác nhận', 'plugin', K + 'worker-key.ts', "    if (goc === null) return { ok: false, ma: kho.ghimHongCua(String(i.id)) ? 'ghim_hong' : (lyDoKhoaGui(k) ?? 'nha_chua_xac_nhan') }\n", ''),
+    # Cổng và «?» còn bị lớp thứ hai (regex trên chuỗi gốc) chặn với cùng mã: đổi một lớp là ca tương đương (CI 20/12/2026).
+    ('vt-6: kiemBaseKhac nhận cổng / chuỗi truy vấn', 'plugin', K + 'nha-cung-cap.ts', [('u.username || u.password || u.search || u.hash || u.port', 'u.username || u.password || u.hash'), ("/^https:\\/\\/[A-Za-z0-9.-]+(?:\\/[A-Za-z0-9._~-]+)*\\/?$/i", "/^https:\\/\\/[A-Za-z0-9.:-]+(?:\\/[A-Za-z0-9._~-]+)*\\/?(?:\\?.*)?$/i")], ''),
+    ('vt-7: cổng bỏ baseCua (gửi key cả nhà chưa xác nhận)', 'plugin', K + 'nha-cung-cap.ts', [("  if (n.tuNhap && !n.daXacNhan) return { ok: false, lyDo: 'nha_chua_xac_nhan' }\n", ''), ('  const base = baseCua(key.nha, key.taiKhoan)\n  if (base === null)', "  const base = n.baseUrl.replace(CHO_TAI_KHOAN, key.taiKhoan ?? '')\n  if (base === null)")], ''),
+    ('vt-8: Thử key gửi key tới nhà chưa xác nhận', 'plugin', K + 'worker-key.ts', "    if (!pg.ok) return { ok: false, ma: kho.ghimHongCua(id) ? 'ghim_hong' : pg.lyDo }\n", ''),
     ('vt-9: nhà cần mã tài khoản nhận mã sai mẫu', 'plugin', K + 'nha-cung-cap.ts', "typeof taiKhoan === 'string' && MAU_TAI_KHOAN.test(taiKhoan) ?", "typeof taiKhoan === 'string' ?"),
     ('vt-10: key chờ xóa đọc lỗi vẫn làm nạp thiếu', 'plugin', K + 'kho-key.ts', '        if (!m.choXoa) du = false\n', '        du = false\n'),
     ('vt-11: key chờ xóa không thử xóa lại khi nạp', 'plugin', K + 'kho-key.ts', '      if (m.choXoa && !daXoa.has(m.id) && MAU_ID.test(m.id)) {', '      if (false) {'),
@@ -431,8 +437,8 @@ CA: list[tuple] = [
     # PR #12 bước 1 Key API (kiểm mù Neon). Chữ cấm «kho mật khẩu»: một ca cho mỗi nguồn chữ mà chu-cam.test.ts quét.
     # Tệp ngoài plugin/ ghi đường dẫn tương đối từ plugin/ (bản sao tạm chép cả cong-cu/key-api và docs/).
     ('b1-1: MA_CHU nói «kho mật khẩu Windows»', 'plugin', K + 'panel.tsx', 'Kho bí mật của Orca chưa xóa được key', 'Kho mật khẩu Windows chưa xóa được key'),
-    ('b1-2: chữ Bước 2 nói «kho mật khẩu Windows»', 'plugin', K + 'panel.tsx', 'Key nằm trong kho bí mật của Orca (được hệ điều hành bảo vệ)', 'Key nằm trong kho mật khẩu của Windows'),
-    ('b1-3: CACH-DUNG.md nói «kho mật khẩu Windows»', 'plugin', '../docs/key-api/CACH-DUNG.md', 'kho khóa của hệ điều hành chưa sẵn sàng', 'kho mật khẩu Windows chưa sẵn sàng'),
+    ('b1-2: chữ Bước 2 nói «kho mật khẩu Windows»', 'plugin', K + 'panel.tsx', 'cất key trong kho bí mật mã hóa của Orca, rồi gửi', 'cất key trong kho mật khẩu của Windows, rồi gửi'),
+    ('b1-3: CACH-DUNG.md nói «kho mật khẩu Windows»', 'plugin', '../docs/key-api/CACH-DUNG.md', 'Key chỉ nằm trong kho bí mật của Orca', 'Key chỉ nằm trong kho mật khẩu Windows'),
     ('b1-4: tệp src khác nói «kho mật khẩu»', 'plugin', K + 'cred.ts', "import { spawn } from 'node:child_process'\n", "import { spawn } from 'node:child_process' // ghi vào kho mật khẩu Windows\n"),
     ('b1-5: goi_cong.py nói «kho mật khẩu Windows»', 'plugin', '../cong-cu/key-api/goi_cong.py', 'Đọc token cổng từ Windows Credential Manager', 'Đọc token cổng từ kho mật khẩu Windows'),
     ('b1-6: manifest nói «kho mật khẩu»', 'plugin', 'orca-plugin.json', 'tab Key API: kho key cùng cổng', 'tab Key API: kho mật khẩu cùng cổng'),
@@ -471,11 +477,11 @@ CA: list[tuple] = [
     ('b2-7: tin từ mạng không thu gọn', 'plugin', K + 'panel.tsx', 'open={read(tinMo)}', 'open={true}'),
     ('b2-8: kiểm tra nhanh đếm cả key đang nghỉ', 'plugin', K + 'panel.tsx', '  const dung = ds.filter((d) => dungNgay(d)).length\n', '  const dung = ds.length\n'),
     ('b2-9: chuỗi mac-dinh gợi ý bật sẵn chuyển nhà', 'plugin', K + 'worker-key.ts', "{ 'mac-dinh': { dich: dichMacDinh(), nhomDuPhong: null } }", "{ 'mac-dinh': { dich: dichMacDinh(), nhomDuPhong: ['openrouter'] } }"),
-    ('b2-10: Nhà khác còn ở thẻ Key', 'plugin', K + 'panel.tsx', '      <Text size="sm" muted>Nhà bạn cần không có trong ô', '      <NhaKhac />\n      <Text size="sm" muted>Nhà bạn cần không có trong ô'),
+    ('b2-10: Nhà khác còn ở thẻ Key', 'plugin', K + 'panel.tsx', '      <ThemKey khoaKho={k.khoa} dsNha={ch?.nha ?? []} />', '      <NhaKhac />\n      <ThemKey khoaKho={k.khoa} dsNha={ch?.nha ?? []} />'),
     ('b2-11: kiểm tra nhanh chỉ 2 dòng', 'plugin', K + 'panel.tsx', '{kiemNhanh(read(keysAtom), c).map(', '{kiemNhanh(read(keysAtom), c).slice(0, 2).map('),
     ('b2-12: Đổi token còn ở thẻ OpenCode', 'plugin', K + 'panel.tsx', '      <KhoiChep muc="json" nhan="Nội dung opencode.json"', '      <TabCong />\n      <KhoiChep muc="json" nhan="Nội dung opencode.json"'),
     # Phản biện Opus bước 2 (3 VỪA + NHẸ kho khóa)
-    ('b2-13: câu tổng chỉ «bên dưới»', 'plugin', K + 'panel.tsx', "phu: 'Thêm key đầu tiên ở thẻ «Key» (làm theo «Cách dùng»).' }", "phu: 'Làm theo «Cách dùng» bên dưới để thêm key đầu tiên.' }"),
+    ('b2-13: câu tổng chỉ «bên dưới»', 'plugin', K + 'panel.tsx', "phu: 'Thêm key đầu tiên ở thẻ «Key»: làm theo 3 bước của khung «Thêm key».' }", "phu: 'Làm theo «Cách dùng» bên dưới để thêm key đầu tiên.' }"),
     ('b2-14: câu tổng không nói cổng hỏng khi mọi key nghỉ', 'plugin', K + 'panel.tsx', '  const congHong = c && !c.dangNghe ?', '  const congHong = false ?'),
     ('b2-15: nút Nguồn không khóa khi sẽ bị từ chối', 'plugin', K + 'panel.tsx', ' disabled={!nguon.moDuoc}', ''),
     ('b2-16: không báo trước link chưa mở được', 'plugin', K + 'panel.tsx', '      {chuaXacMinh ? (', '      {false ? ('),
@@ -538,6 +544,156 @@ CA: list[tuple] = [
      '} else if (kd0 === null && kdNay !== null && glHop && klSo !== null && kdNay >= klSo - DUNG_SAI_KD_MS) {', '} else if (false) {'),
     ('p18-6: không có uptime lúc nạp thì chỉ theo mốc gốc (đổi giờ trước lưu làm gửi sớm, ô 28)', 'plugin', K + 'cong.ts',
      't = glHop && klSo !== null ? theoLuu(0) : Math.max(0, gNay - g0, coCon ? daLuu : 0)', 't = Math.max(0, gNay - g0, coCon ? daLuu : 0)'),
+    # Bước 3 (20/12/2026): trình hướng dẫn thêm key 3 bước, «Kiểm và lưu», hỏi lại khi key của nhà khác.
+    ('b3-1: không hỏi lại khi key trông như của nhà khác', 'plugin', K + 'panel.tsx', '  const lech = nhaLech(o, n.id, dsNha)', '  const lech = null as NhaBang | null'),
+    ('b3-2: «Kiểm và lưu» không gọi key.thu', 'plugin', K + 'panel.tsx', "      thu = kq.id ? await yeuCau('key.thu', { id: kq.id })", "      thu = kq.id ? { ok: false, ma: 'thu_chua_kiem_duoc' }"),
+    ('b3-4: worker không trả id key vừa lưu', 'plugin', K + 'worker-key.ts', '    return maToken ? { ok: true, id: kq.id, maToken } : { ok: true, id: kq.id }', '    return maToken ? { ok: true, maToken } : { ok: true }'),
+    ('b3-5: nhà không cho kiểm trước mà báo «Dùng được»', 'plugin', K + 'panel.tsx', "  if (thu?.ok) return { tone: token ? 'warning' : 'success'", "  if (thu?.ok || thu?.ma === 'thu_chua_kiem_duoc') return { tone: token ? 'warning' : 'success'"),
+    ('b3-6: đang hỏi lại mà nút «Kiểm và lưu» vẫn bấm được', 'plugin', K + 'panel.tsx', 'const tat = !!khoaKho || !o.trim() || !!lech || dang', 'const tat = !!khoaKho || !o.trim() || dang'),
+    ('b3-7: nhà tự nhập lên đầu danh sách', 'plugin', K + 'them-key.ts', '    if (i < 0) return 10_000', '    if (i < 0) return -1'),
+    ('b3-8: bước 1 hiện nhà tự nhập chưa xác nhận', 'plugin', K + 'panel.tsx', 'ds.filter((n) => !n.tuNhap || n.daXacNhan)', 'ds.filter((n) => !n.tuNhap || true)'),
+    ('b3-9: kho khóa mà «Kiểm và lưu» vẫn bấm được', 'plugin', K + 'panel.tsx', 'const tat = !!khoaKho || !o.trim()', 'const tat = !o.trim()'),
+    # Không có ca «bấm hai lần gửi key hai lần»: ô key bị xóa NGAY khi bấm nên nút đã tắt; bỏ cờ `dangLuu` hay `|| dang`
+    # không đổi hành vi (ca tương đương, chạy thử 20/12/2026 HỞ đúng như vậy). Phép thử vẫn giữ nút tắt khi đang lưu.
+    ('b3-12: nhaLech không cắt khoảng trắng', 'plugin', K + 'panel.tsx', '  const id = nhaCuaTienTo(khoa.trim())', '  const id = nhaCuaTienTo(khoa)'),
+    ('b3-13: bước 2 nhà tự nhập có nút mở link', 'plugin', K + 'panel.tsx', "          {n.tuNhap ? (\n            n.linkKey ? <Text size=\"sm\" muted>{`Trang lấy key (anh tự nhập, tự mở): ${n.linkKey}`}</Text> : null\n          ) : (", "          {false ? (\n            null\n          ) : ("),
+    ('b3-14: bước 2 mở link không qua bộ lọc', 'plugin', K + 'panel.tsx', 'variant="outline" onPress={() => moLink(n.linkKey)}>\n                Mở trang lấy key', 'variant="outline" onPress={() => shell.openExternal(n.linkKey)}>\n                Mở trang lấy key'),
+    ('b3-15: kho khóa mà bước 1 không nói lý do', 'plugin', K + 'panel.tsx', '  const khoaLoi = khoaKho ? <Callout tone="danger" title="Tạm chưa thêm được key">{chu(khoaKho)}</Callout> : null', '  const khoaLoi = null'),
+    ('b3-16: «Lưu vào nhà đúng» không đổi nhà', 'plugin', K + 'panel.tsx', '                    set(nhaNhap, lech.id)\n', ''),
+    # Muse soát chữ (20/12/2026): Cloudflare thiếu Account ID phải chặn nút; chưa kiểm được thì không đẩy sang OpenCode.
+    ('b3-17: Cloudflare thiếu Account ID mà nút vẫn bật', 'plugin', K + 'panel.tsx', 'const tat = !!khoaKho || !o.trim() || !!lech || dang || thieuTk', 'const tat = !!khoaKho || !o.trim() || !!lech || dang'),
+    ('b3-18: chưa kiểm được mà vẫn chỉ sang OpenCode', 'plugin', K + 'panel.tsx', '            {kq.dungDuoc ? <Text size="sm">Dùng với OpenCode', '            {true ? <Text size="sm">Dùng với OpenCode'),
+    # Phản biện Opus (20/12/2026): chỉ 401 mới tự bỏ key; bỏ đúng key vừa lưu; nhà tự nhập mất xác nhận thì về bước 1.
+    ('b3-22: nhà tự nhập mất xác nhận vẫn mở bước 3', 'plugin', K + 'panel.tsx', [('  const nha = nhaChonDuoc(dsNha).find((x) => x.id === read(nhaNhap)) ?? null', '  const nha = dsNha.find((x) => x.id === read(nhaNhap)) ?? null'), ('  const n = nhaChonDuoc(ds).find((x) => x.id === read(nhaNhap)) ?? null', '  const n = ds.find((x) => x.id === read(nhaNhap)) ?? null')], ''),
+    # Kiểm mù Codex PR #17 (20/12/2026).
+    ('b4-1: bỏ tiền tố Google dạng mới AQ.', 'plugin', K + 'tien-to-key.ts', "google: ['AIza', 'AQ.']", "google: ['AIza']"),
+    ('b4-2: worker bỏ cổng fail-closed', 'plugin', K + 'kho-key.ts', "    if (!goc || !laGocHopLe(goc) || o.noiNhan !== goc) return { ok: false, ma: 'noi_nhan_lech' }\n    if (urlGhim", "    if (!goc || !laGocHopLe(goc)) return { ok: false, ma: 'noi_nhan_lech' }\n    if (urlGhim"),
+    ('b4-3: bảng không đòi xác nhận tên máy nhận', 'plugin', K + 'panel.tsx', 'const chuaXacNhan = canXacNhan && (!n.goc || read(noiNhanXacNhan) !== n.goc)', 'const chuaXacNhan = false'),
+    ('b4-4: quay lại không xóa key nháp', 'plugin', K + 'panel.tsx', "  luotNhap++\n  set(khoaNhap, '')\n", "  luotNhap++\n"),
+    ('b4-6: kết quả lượt cũ đè biểu mẫu mới', 'plugin', K + 'panel.tsx', "    if (cungLuot()) {\n      set(thongBao, null)", "    if (true) {\n      set(thongBao, null)"),
+    ('b4-7: key chưa kiểm vào số dùng được', 'plugin', K + 'panel.tsx', "const dungNgay = (d: DongKey, m = mauKey(d)) => d.daKiem !== false && (", "const dungNgay = (d: DongKey, m = mauKey(d)) => true && ("),
+    ('b4-8: câu Mistral khẳng định tuyệt đối', 'plugin', K + 'them-key.ts', "loiIch: 'Có thể phải nạp tiền mới dùng được API, tùy tài khoản và gói.'", "loiIch: 'Không còn miễn phí: phải nạp tiền mới dùng được.'"),
+    ('b4-9: host ảnh mẫu đổi đuôi tên miền', 'plugin', K + 'nha-cung-cap.ts', "hostCuaBase(NHA[id as IdNhaCo].baseUrl) :", "hostCuaBase(NHA[id as IdNhaCo].baseUrl).replace(/\\.com$/, '.ai') :"),
+    ('b4-10: câu sau lỗi nối lại câu chung', 'plugin', K + 'panel.tsx', "  if (ma === 'key_trung') return 'Ô «Key» đã được xóa.'\n", ''),
+    ('b4-11: worker không ghi đã xác thực khi Thử key đạt', 'plugin', K + 'worker-key.ts', '        await kho.danhDauKiem(id).catch(() => false)\n', ''),
+    ('b4-12: câu bước 3 nói gửi đi kiểm cả khi nhà không có điểm kiểm', 'plugin', K + 'panel.tsx', "          {n.coDiemKiem === false\n", "          {false\n"),
+    # Phản biện Opus 2 (20/12/2026).
+    ('b4-13: lượt gửi bị lỗi tính là đã xác thực', 'plugin', K + 'cong.ts', "    this.tk(u.key.id).daDuoc = true\n", ''),
+    ('b4-14: key đã lưu mang tiền tố nhà khác vẫn gửi', 'plugin', K + 'nha-cung-cap.ts', "  if (key.khoa !== undefined && tienToLech(key.khoa, key.nha)) return { ok: false, lyDo: 'tien_to_lech' }", "  if (false) return { ok: false, lyDo: 'tien_to_lech' }"),
+    # Thủy Còi 20/12/2026: goi_cong.py chết khi in tiếng Việt trên console/ống cp1252 (python -I bỏ qua PYTHONIOENCODING).
+    ('py-utf8-1: goi_cong.py không đổi luồng ra sang UTF-8', 'py', 'goi_cong.py', '    dat_utf8()\n    try:', '    try:'),
+    ('py-utf8-2: dat_utf8 không đổi mã', 'py', 'goi_cong.py', "            doi(encoding='utf-8', errors='replace')", '            pass'),
+    # Xác nhận hẹp Codex PR #17 tại 7be7e8c: một cổng nơi nhận (docs/PHUONG-AN-NOI-NHAN-KEY.md).
+    ('nn-1: key.them miễn xác nhận nơi nhận khi tiền tố khớp', 'plugin', K + 'kho-key.ts', "    if (o.noiNhan === undefined || o.noiNhan === '') return { ok: false, ma: 'can_xac_nhan_noi_nhan' }", "    if (nhaCuaTienTo(o.khoa) === o.nha) o.noiNhan = gocNha(o.nha) ?? undefined\n    if (o.noiNhan === undefined || o.noiNhan === '') return { ok: false, ma: 'can_xac_nhan_noi_nhan' }"),
+    ('nn-2: nhà tự nhập miễn xác nhận nơi nhận của key', 'plugin', K + 'kho-key.ts', [("    if (o.noiNhan === undefined || o.noiNhan === '') return { ok: false, ma: 'can_xac_nhan_noi_nhan' }", "    if ((o.noiNhan === undefined || o.noiNhan === '') && urlGhim === undefined) return { ok: false, ma: 'can_xac_nhan_noi_nhan' }"), ("    if (!goc || !laGocHopLe(goc) || o.noiNhan !== goc) return { ok: false, ma: 'noi_nhan_lech' }\n    if (urlGhim !== undefined && o.urlNhan !== urlGhim) return { ok: false, ma: 'noi_nhan_lech' }\n", "    if (urlGhim === undefined && (!goc || !laGocHopLe(goc) || o.noiNhan !== goc)) return { ok: false, ma: 'noi_nhan_lech' }\n")], ''),
+    ('nn-3: phieuGui bỏ so origin cấu hình với ghim.goc', 'plugin', K + 'nha-cung-cap.ts', "  if (originCua(base) !== g.goc) return { ok: false, lyDo: 'noi_nhan_doi' }\n", ''),
+    ('nn-4: coi ghim chỉ có tên nhà là đã xác nhận nơi nhận', 'plugin', K + 'nha-cung-cap.ts', "  if (!laGocHopLe(g.goc)) return { ok: false, lyDo: 'chua_xac_nhan_noi_nhan' }\n  if (originCua(base) !== g.goc)", '  if (g.goc !== undefined && originCua(base) !== g.goc)'),
+    ('nn-5: goiRa nhận phiếu giả hay URL khác URL của phiếu', 'plugin', K + 'goi-ra.ts', "    if (yc.phieu !== undefined && (!laPhieu(yc.phieu) || url !== yc.phieu.url)) throw new LoiGoiRa('noi_nhan_lech')", "    if (false) throw new LoiGoiRa('noi_nhan_lech')"),
+    ('nn-6: xác nhận nơi nhận ghi lỗi vẫn đặt ghim', 'plugin', K + 'kho-key.ts', '        } catch {\n          loiGhi++\n        }\n      }\n      return { ok: true, so, boQua, loiGhi }', '        } catch {\n          this.ghim.set(m.id, moi)\n          loiGhi++\n        }\n      }\n      return { ok: true, so, boQua, loiGhi }'),
+    ('nn-7: xác nhận key cũ không so origin với cấu hình', 'plugin', K + 'kho-key.ts', "      if (!goc || !laGocHopLe(goc) || o.noiNhan !== goc) return { ok: false, ma: 'noi_nhan_lech' }\n      const url", "      if (!goc || !laGocHopLe(goc)) return { ok: false, ma: 'noi_nhan_lech' }\n      const url"),
+    ('nn-8: bảng không xóa key nháp khi nơi nhận đổi', 'plugin', K + 'panel.tsx', '  if (b && !(b.nha === read(nhaNhap) && banNhapKhop(n))) {', '  if (false) {'),
+    ('nn-9: nhà tự nhập không hỏi xác nhận nơi nhận của key', 'plugin', K + 'panel.tsx', 'const canXacNhan = !!o.trim() && !lech && !khopTienTo(o.trim(), n.id)', 'const canXacNhan = !!o.trim() && !lech && !n.tuNhap && !khopTienTo(o.trim(), n.id)'),
+    ('nn-10: «Lưu vào nhà khác» không gắn lại bản nháp', 'plugin', K + 'panel.tsx', '                    set(banNhap, lech.goc && !read(chuoiLoi) ? noiCua(lech) : null)\n', ''),
+    ('nn-11: sửa ô khi đang lưu chỉ xóa kết quả lúc rảnh', 'plugin', K + 'panel.tsx', '            set(ketQuaLuu, null)\n            // Bản nháp gắn', '            if (!read(dangLuu)) set(ketQuaLuu, null)\n            // Bản nháp gắn'),
+    ('nn-12: kết quả lượt cũ bị bỏ khi anh đã sửa ô', 'plugin', K + 'panel.tsx', '      set(thongBao, { tone: cau.tone, chu: `Key bạn bấm «Kiểm và lưu» trước đó: ${cau.chu}` })', '      void cau'),
+    ('nn-13: xét cấm model / gần hạn mức trước đã kiểm', 'plugin', K + 'panel.tsx', '  if (d.daKiem === false) {\n    const them = d.nghiModel', '  if (d.daKiem === false && !d.nghiModel && !d.cham90) {\n    const them = d.nghiModel'),
+    ('nn-14: đánh dấu thành công ngay khi nhận tiêu đề 2xx', 'plugin', K + 'cong.ts', '      try {\n        if (stream) await this.chuyenLuong(', '      this.xongHopLe(u)\n      try {\n        if (stream) await this.chuyenLuong('),
+    ('nn-15: chỉ ghi đã xác thực khi bảng mở', 'plugin', K + 'worker-key.ts', '            if (kho.ds().find((m) => m.id === id)?.kiemDat === false && (await kho.danhDauKiem(id).catch(() => false))) baoDoi()', '            void 0'),
+    ('nn-19: dữ liệu ảnh thiếu cờ điểm kiểm', 'plugin', K + 'du-lieu-chup.ts', ', coDiemKiem: coDiemKiemMau(id), ...them', ', ...them'),
+    ('nn-20: cổng báo key hỏng khi key chưa xác nhận nơi nhận', 'plugin', K + 'cong.ts', '      if (!uv.ds.length && uv.chuaXacNhan) {', '      if (false) {'),
+    ('nn-21: xác nhận key cũ nhà tự nhập đổi URL của ghim', 'plugin', K + 'kho-key.ts', [('(url !== undefined && g.url !== url)', '(false)'), ("        if (xg.ok || xg.lyDo !== 'chua_xac_nhan_noi_nhan') {", "        if (xg.ok || (xg.lyDo !== 'chua_xac_nhan_noi_nhan' && xg.lyDo !== 'url_doi')) {")], ''),
+    ('nn-22: bảng gửi xác nhận riêng của key khi chưa tích ô', 'plugin', K + 'panel.tsx', 'xacNhanKey: xacNhan || undefined }', 'xacNhanKey: nhap?.goc }'),
+    ('nn-23: worker không đòi xác nhận riêng cho key không rõ tiền tố', 'plugin', K + 'kho-key.ts', "    if (!khopTienTo(o.khoa, o.nha) && o.xacNhanKey !== goc) return { ok: false, ma: 'can_xac_nhan_noi_nhan' }\n", ''),
+    # Xác nhận hẹp Codex lần 2 PR #17 tại 09537d6.
+    ('nn-26: bảng bỏ lý do khóa nhà không còn / thiếu Account ID', 'plugin', K + 'nha-cung-cap.ts', '  return x.ok ? null : x.lyDo', "  return x.ok || x.lyDo === 'nha_khong_co' || x.lyDo === 'thieu_tai_khoan' ? null : x.lyDo"),
+    ('nn-27: «Thử key» đổi lý do nhà không còn / thiếu Account ID', 'plugin', K + 'worker-key.ts', "    if (!pg.ok) return { ok: false, ma: kho.ghimHongCua(id) ? 'ghim_hong' : pg.lyDo }", "    if (!pg.ok) return { ok: false, ma: kho.ghimHongCua(id) ? 'ghim_hong' : pg.lyDo === 'nha_khong_co' || pg.lyDo === 'thieu_tai_khoan' ? 'nha_chua_xac_nhan' : pg.lyDo }"),
+    ('nn-28: lỗi ghi khi xác nhận tính là key bỏ qua', 'plugin', K + 'kho-key.ts', '          loiGhi++\n', '          boQua++\n'),
+    ('nn-29: không ghi được key nào vẫn báo xác nhận thành công', 'plugin', K + 'worker-key.ts', "    if (kq.so === 0 && kq.loiGhi > 0) return { ok: false, ma: 'xac_nhan_ghi_loi', so: 0, boQua: kq.boQua, loiGhi: kq.loiGhi }\n", ''),
+    ('nn-30: lỗi ghi khi xác nhận lại khuyên xóa key', 'plugin', K + 'panel.tsx', 'vẫn bị khóa, bấm lại nút xác nhận sau ít phút, không cần xóa key.', 'vẫn bị khóa, xóa key đó rồi lưu lại.'),
+    ('nn-33: mất nhà đang chọn xóa nháp mà không báo', 'plugin', K + 'panel.tsx', '      if (coNhap) bao()\n', ''),
+    ('nn-34: câu «Lưu vào …» không nêu tên máy nhận mới', 'plugin', K + 'panel.tsx', "`Bấm «Lưu vào ${lech.ten}»: key sẽ được gửi tới ${lech.host}${lech.coDiemKiem === false ? ' khi dùng' : ' để kiểm'}.`", '`Bấm «Lưu vào ${lech.ten}».`'),
+    # Phản biện Opus trước khi báo xong (lần 2).
+    ('nn-35: khung xác nhận liệt kê cả key thiếu dữ liệu', 'plugin', K + 'panel.tsx', "const cho = keys.filter((d) => !d.choXoa && d.khoaGui === 'chua_xac_nhan_noi_nhan')", 'const cho = keys.filter((d) => !d.choXoa && !!d.khoaGui)'),
+    ('nn-38: hai «Thử key» đồng thời cùng gửi', 'plugin', K + 'worker-key.ts', '        if (dang && conMoi && dang.phien.st === phien.st && dang.phien.theHe === phien.theHe && dang.phien.cong === phien.cong) return { kq: dang.p }\n', ''),
+    # Xác nhận hẹp Codex lần 3 PR #17 tại 2819731 (mô hình chờ kích hoạt theo mã lượt, docs §10; nút xác nhận theo id).
+    ('nn-44: xác nhận ghim cả key cùng nhà ngoài danh sách nút', 'plugin', K + 'kho-key.ts', '      for (const id of ids) {\n        const m = this.meta.find((x) => x.id === id)', '      for (const m0 of this.meta.filter((x) => x.nha === nha)) {\n        const m = m0'),
+    ('nn-45: xác nhận không xét lại điều kiện từng key (Account ID)', 'plugin', K + 'kho-key.ts', "        if (xg.ok || xg.lyDo !== 'chua_xac_nhan_noi_nhan') {", '        if (xg.ok && false) {'),
+    ('nn-46: nút xác nhận gửi cả key cùng nhà bị chặn vì lý do khác', 'plugin', K + 'panel.tsx', 'cho.filter((d) => d.nha === n.id).map((d) => d.id)', 'keys.filter((d) => d.nha === n.id).map((d) => d.id)'),
+    # Xác nhận hẹp Codex lần 4 tại 3f3e84f: MỘT điểm áp theo thế hệ (docs §10). Các ca nn-16..18, 24, 25, 31, 32, 36, 37, 39..43,
+    # 47..54 đã XÓA: chúng đổi mục chờ / mã lượt / vòng hỏi của cơ chế tự kiểm lại Google mà anh Dũng chốt bỏ hẳn (20/12/2026).
+    ('nn-55: điểm áp bỏ so thế hệ', 'plugin', K + 'worker-key.ts', "    if (dangDoi.has(id) || theHeCua(id) !== phien.theHe || !phien.cong || phien.cong !== st.cong || !m || m.choXoa) return 'luot_het'", "    if (!phien.cong || phien.cong !== st.cong || !m || m.choXoa) return 'luot_het'"),
+    ('nn-56: bỏ mọi chặn tắt plugin (điểm áp, đọc thân bị hủy, bắt lỗi khi đã tắt)', 'plugin', K + 'worker-key.ts', [("    if (!phien || the !== phien.st || !phien.st.dangChay || phien.st.song.signal.aborted) return 'da_tat'", "    if (!phien) return 'da_tat'"), ("        if (ctl.signal.aborted && st.song.signal.aborted) return { ok: false, ma: 'da_tat' }\n        return { ok: false, ma: 'khong_ket_noi' }\n", "        than = new Uint8Array(0)\n"), ("    } catch (e) {\n      if (ctl.signal.aborted && st.song.signal.aborted) return { ok: false, ma: 'da_tat' }\n", "    } catch (e) {\n")], ''),
+    ('nn-57: lần thử mới dùng chung lần gửi khác thế hệ', 'plugin', K + 'worker-key.ts', 'if (dang && conMoi && dang.phien.st === phien.st && dang.phien.theHe === phien.theHe && dang.phien.cong === phien.cong)', 'if (dang && conMoi)'),
+    ('nn-58: tắt / bật / xóa key không tăng thế hệ', 'plugin', K + 'worker-key.ts', '        theHe.set(id, theHeCua(id) + 1)\n', ''),
+    ('nn-60: cổng chụp thế hệ lúc áp thay vì lúc gửi', 'plugin', K + 'worker-key.ts', '          void apKetQua(id, phien as PhienGui, async () => {', '          void apKetQua(id, phienGui(id), async () => {'),
+    ('nn-61: nhãn «Thử key» lượt cũ ghi đè lượt mới', 'plugin', K + 'panel.tsx', '  if (luotThu.get(id) !== luot) return\n', ''),
+    ('nn-62: nút xác nhận không chia lô theo giới hạn worker', 'plugin', K + 'panel.tsx', '    const lo = ids.slice(i, i + TOI_DA_ID_XAC_NHAN)', '    const lo = ids'),
+    # Phản biện Opus lần 4 (tại 9f581b1): đường áp / đường gửi không qua thế hệ.
+    ('nn-63: key.ds suy «đã kiểm» từ cờ trong bộ nhớ của cổng', 'plugin', K + 'worker-key.ts', '      return { ...m, daKiem: m.kiemDat !== false, khoaGui:', '      return { ...m, daKiem: m.kiemDat !== false || !!tt?.daDuoc, khoaGui:'),
+    ('nn-64: key.ds ghi «đã xác thực» từ cờ của cổng (không qua điểm áp)', 'plugin', K + 'worker-key.ts', "      const tt = st.cong?.tinhTrangKey({ id: m.id, nha: m.nha, khoa: '', bat: m.bat, duAn: m.duAn, gioiHanNgay: m.gioiHanNgay })\n", "      const tt = st.cong?.tinhTrangKey({ id: m.id, nha: m.nha, khoa: '', bat: m.bat, duAn: m.duAn, gioiHanNgay: m.gioiHanNgay })\n      if (tt?.daDuoc && m.kiemDat === false) void kho.danhDauKiem(m.id).catch(() => {})\n"),
+    ('nn-65: cổng không xét lại phiên / thế hệ ngay trước khi gửi ứng viên kế', 'plugin', K + 'cong.ts', '      if (this.nguon.phienConDung && !this.nguon.phienConDung(u.key.id, u.phien)) continue\n', ''),
+    ('nn-66: cổng chụp phiên lúc gửi thay vì lúc chọn ứng viên', 'plugin', K + 'cong.ts', [('        ds.push({ key, model: d.model, dich: x, phien: this.nguon.phienGui?.(key.id) })', '        ds.push({ key, model: d.model, dich: x })'), ('      if (this.nguon.phienConDung && !this.nguon.phienConDung(u.key.id, u.phien)) continue\n', '      u.phien = this.nguon.phienGui?.(u.key.id)\n      if (this.nguon.phienConDung && !this.nguon.phienConDung(u.key.id, u.phien)) continue\n')], ''),
+    ('nn-67: bản lưu dựng lại trạng thái của key đã xóa', 'plugin', K + 'cong.ts', '    for (const id of this.daBo) delete o.keys[id]\n    for (const k of Object.keys(o.nghi)) if (cuaKeyBo(k)) delete o.nghi[k]\n', ''),
+    # Phản biện Opus lần 5 (tại b88da4c): cổng áp phản hồi riêng của key không qua phiên chụp; bảng tự xin xóa thiếu thế hệ.
+    ('nn-70: cổng cho key nghỉ vì bị từ chối khi key đã đổi trạng thái', 'plugin', K + 'cong.ts', '      if (this.conDung(u)) {\n        this.nghiLoiKey(u.key, u.model, qd.phamVi, qd.ma as LyDoKey)', '      if (true) {\n        this.nghiLoiKey(u.key, u.model, qd.phamVi, qd.ma as LyDoKey)'),
+    ('nn-71: cổng ghi «lỗi gần nhất» khi key đã đổi trạng thái', 'plugin', K + 'cong.ts', '      if (this.conDung(u)) t.maLoi = maCuoi', '      t.maLoi = maCuoi'),
+    ('nn-72: cổng quên chuỗi lỗi khi key đã đổi trạng thái', 'plugin', K + 'cong.ts', '    if (this.conDung(u)) this.quenLoi(u.key.id, u.model)', '    this.quenLoi(u.key.id, u.model)'),
+    # Xác nhận hẹp Codex lần 5 tại 3c9fb74: CẮT PHẠM VI (Thủy Còi theo anh Dũng, 20/12/2026). Đã XÓA b3-3, b3-11, b3-19, b3-20,
+    # b3-21, nn-68, nn-73, nn-74 (đường bảng TỰ xin xóa key sau 401 đã gỡ: chỉ anh bấm «Xóa key»), b4-5, nn-59 (bộ đếm «401 lần
+    # đầu / sau 1 phút» của Google đã gỡ: mọi 401 cùng một câu), nn-69 (tăng thế hệ hai lần thay bằng hàng đợi theo key).
+    ('nn-75: bảng tự xóa key sau 401', 'plugin', K + 'panel.tsx', "      thu = kq.id ? await yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : { ok: false, ma: 'loi_noi_bo' }\n", "      thu = kq.id ? await yeuCau('key.thu', { id: kq.id }).catch(() => ({ ok: false, ma: 'loi_noi_bo' })) : { ok: false, ma: 'loi_noi_bo' }\n      if (thu.ma === 'key_hong' && kq.id) await yeuCau('key.xoa', { id: kq.id }).catch(() => null)\n"),
+    ('nn-76: worker tự tắt key sau 401', 'plugin', K + 'worker-key.ts', "          if (!(st.cong ? st.cong.ghiThuKey(keyThu, ma, so) : false)) return { ok: false, ma: 'luot_het' }\n", "          if (!(st.cong ? st.cong.ghiThuKey(keyThu, ma, so) : false)) return { ok: false, ma: 'luot_het' }\n          if (r.status === 401) await kho.bat(id, false)\n"),
+    ('nn-77: key Google vừa tạo 401 có trạng thái «lần đầu» riêng', 'plugin', K + 'worker-key.ts', "      const keyThu = { id, nha: k.nha, khoa: '', bat: true }\n", "      if (r.status === 401 && k.nha === 'google' && kho.ds().find((m) => m.id === id)?.kiemDat === false) return { ok: false, ma: 'cho_kich_hoat' }\n      const keyThu = { id, nha: k.nha, khoa: '', bat: true }\n"),
+    ('nn-78: «Thử key» chụp phiên không chờ hàng đợi của key', 'plugin', K + 'worker-key.ts', '      const { kq } = await theoKey(id, (): { kq: Promise<KqThu> } => {', '      const { kq } = await ((f: () => { kq: Promise<KqThu> }) => Promise.resolve(f()))((): { kq: Promise<KqThu> } => {'),
+    ('nn-79: điểm áp không vào hàng đợi của key', 'plugin', K + 'worker-key.ts', [('    theoKey(id, () => {\n      const het = lyDoHet(id, phien)\n      return het', '    (() => {\n      const het = lyDoHet(id, phien)\n      return het'), ("      return het ? { ok: false, ma: het } : ap()\n    })", "      return het ? { ok: false, ma: het } : ap()\n    })()")], ''),
+    ('nn-80: tắt / bật / xóa không vào hàng đợi của key', 'plugin', K + 'worker-key.ts', '        void theoKey(id, async () => {\n          try {\n            theHe.set', '        void ((f: () => Promise<void>) => f())(async () => {\n          try {\n            theHe.set'),
+    ('nn-81: bỏ dấu «đang đổi trạng thái» (cổng chụp phiên / gửi lúc đang ghi)', 'plugin', K + 'worker-key.ts', [("theHe: dangDoi.has(id) ? -1 : theHeCua(id), cong: st.cong })", "theHe: theHeCua(id), cong: st.cong })"), ("    if (dangDoi.has(id) || theHeCua(id) !== phien.theHe", "    if (theHeCua(id) !== phien.theHe")], ''),
+    ('nn-84: «Thử key» gửi key dù lúc chụp còn lệnh đổi trạng thái chưa ghi', 'plugin', K + 'worker-key.ts', "      const het = lyDoHet(id, phien)\n      if (het) return { ok: false, ma: het }\n", ''),
+    # --- PR #17 lần 7: xác nhận hẹp Codex lần 6, lỗ hổng Antigravity, kiểm mù Duet lượt cuối (tên mong đợi trong ca-sai-mong.json) ---
+    ('nn-85: lệnh đổi trạng thái nhận trường thừa (hình dạng không xét trường lạ)', 'plugin', K + 'worker-key.ts', '  Object.keys(i).every((k) => Object.prototype.hasOwnProperty.call(h, k)) &&\n', ''),
+    ('nn-86: key.xoa không kiểm hình dạng lệnh', 'plugin', K + 'worker-key.ts', "      baoDoi()\n      return kq\n    },\n    { id: laIdLenh }\n  )\n  xu(\n    'key.gioiHan',", "      baoDoi()\n      return kq\n    }\n  )\n  xu(\n    'key.gioiHan',"),
+    ('nn-87: «Thử key» đạt bắt đầu trước lần bị từ chối vẫn xóa nghỉ', 'plugin', K + 'cong.ts', '      if (!this.moiHon(key.id, so)) return false\n', ''),
+    ('nn-88: cổng không ghi số lần gửi bị từ chối', 'plugin', K + 'cong.ts', "        if (qd.phamVi === 'key') this.ghiTuChoi(u.key.id, u.so)\n", ''),
+    ('nn-90: «Thử key» đọc thân lỗi vẫn xét kết quả', 'plugin', K + 'worker-key.ts', "        if (ctl.signal.aborted && st.song.signal.aborted) return { ok: false, ma: 'da_tat' }\n        return { ok: false, ma: 'khong_ket_noi' }\n", "        if (ctl.signal.aborted && st.song.signal.aborted) return { ok: false, ma: 'da_tat' }\n        than = new Uint8Array(0)\n"),
+    ('nn-91: kết quả gửi từ cổng cũ áp lên cổng mới (bỏ so đối tượng cổng)', 'plugin', K + 'worker-key.ts', ' || phien.cong !== st.cong', ''),
+    ('nn-92: «Thử key» coi mọi 403/400 là key bị từ chối', 'plugin', K + 'worker-key.ts', "            : r.status === 403 || r.status === 400\n              ? 'nha_chan'", "            : r.status === 403 || r.status === 400\n              ? 'key_hong'"),
+    ('nn-93: bảng không thay kết quả bước 3 sau «Thử key» của chính key đó', 'plugin', K + 'panel.tsx', "  if (kl?.id === id && kl.them) set(ketQuaLuu,", "  if (false) set(ketQuaLuu,"),
+    ('nn-94: «Thử key» key khác ghi đè kết quả bước 3', 'plugin', K + 'panel.tsx', '  if (kl?.id === id && kl.them) set(ketQuaLuu,', '  if (kl?.them) set(ketQuaLuu,'),
+    ('nn-95: bảng nhận lượt tải cũ về muộn', 'plugin', K + 'panel.tsx', '  if (so < daVeTai) return\n', ''),
+    ('nn-96: đổi giới hạn ngày ngoài hàng đợi của key', 'plugin', K + 'worker-key.ts', 'const kq = await doiTrangThai(i.id, () => kho.gioiHan(i.id, i.gioiHanNgay))', 'const kq = await kho.gioiHan(i.id, i.gioiHanNgay)'),
+    ('nn-97: đổi token gọi kho bí mật không hạn giờ', 'plugin', K + 'kho-key.ts', 'await hanGio(this.secrets.set(BM_TOKEN, t))', 'await this.secrets.set(BM_TOKEN, t)'),
+    ('nn-98: xác nhận nơi nhận ngoài hàng đợi của key', 'plugin', K + 'worker-key.ts', '    const kq = await doiTrangThai(ids, () =>\n', '    const kq = await ((_: unknown, f: () => any) => f())(ids, () =>\n'),
+    ('nn-99: nút «Thử key» không khóa khi đang thử', 'plugin', K + 'panel.tsx', ' disabled={!!read(thuKq)[d.id]?.dang} onPress={() => thuKey(d.id)}', ' onPress={() => thuKey(d.id)}'),
+    ('nn-100: xác nhận nơi nhận không kiểm hình dạng lệnh', 'plugin', K + 'worker-key.ts', "  }, { nha: (v) => typeof v === 'string', noiNhan: (v) => typeof v === 'string', urlNhan: tuyChon((v) => typeof v === 'string'), ids: (v) => Array.isArray(v) })", '  })'),
+    ('nn-101: «Thử key» đạt cũ báo ĐẠT dù key vẫn nghỉ', 'plugin', K + 'worker-key.ts', "          if (!daGo) return { ok: false, ma: 'vua_bi_tu_choi' }\n", ''),
+    ('nn-102: «Thử key» xét key sai trước cần thanh toán (khác cổng)', 'plugin', K + 'worker-key.ts', "        : r.status === 402 || isPaymentRequiredError(loi)\n          ? 'nha_402'\n          : isKeyAuthError(loi)\n            ? 'key_hong'\n", "        : isKeyAuthError(loi)\n          ? 'key_hong'\n          : r.status === 402 || isPaymentRequiredError(loi)\n            ? 'nha_402'\n"),
+    ('nn-103: đổi token lỗi ghi không xóa token ghi muộn trong kho bí mật', 'plugin', K + 'kho-key.ts', '          await hanGio(this.secrets.delete(BM_TOKEN)).catch(() => {})\n          await this.ghiCred', '          await this.ghiCred'),
+    # --- Kiểm mù Antigravity tại 86ad746 (2 VỪA) ---
+    ('nn-104: «Thử key» dùng chung lượt thử bắt đầu trước lần bị từ chối', 'plugin', K + 'worker-key.ts', '        const conMoi = !!dang && !!st.cong && st.cong.moiHon(id, dang.so)\n', '        const conMoi = true\n'),
+    ('nn-105: lời từ chối của lượt thử cũ đè lần thử đạt mới hơn', 'plugin', K + 'cong.ts', '    if (truoc && so < truoc.so) return !ma && truoc.dat && this.moiHon(key.id, truoc.so)\n', ''),
+    ('nn-106: «Thử key» gửi khi không có cổng (đang khởi động lại)', 'plugin', K + 'worker-key.ts', ' || !phien.cong || phien.cong !== st.cong', ' || phien.cong !== st.cong'),
+    ('nn-107: «Thử key» bị từ chối không ghi là lần từ chối mới nhất', 'plugin', K + 'cong.ts', '      this.ghiTuChoi(key.id, so)\n', ''),
+    ('nn-108: thử đạt cũ về sau lần thử 401 mới hơn vẫn báo đạt', 'plugin', K + 'cong.ts', 'return !ma && truoc.dat && this.moiHon(key.id, truoc.so)', 'return !ma && this.moiHon(key.id, truoc.so)'),
+    ('nn-109: key giả của phép thử có thể mang tiền tố nhà khác', 'plugin', K + 'thu-chung.ts', "export const keyGia = () => ('q' + randomBytes(30)", 'export const keyGia = () => (randomBytes(30)'),
+    # --- Xác nhận hẹp Helium + Neon tại e4376f9 (NHẸ) ---
+    ('nn-110: khởi động đầu tạo cổng ngoài chuỗi khởi động lại', 'plugin', K + 'worker-key.ts', '    await khoiDongLai(false)\n    if (!st.dangChay) return', '    await taoCong()\n    if (!st.dangChay) return'),
+    ('nn-111: lời từ chối của lượt thử cũ (không áp) vẫn báo «bị từ chối»', 'plugin', K + 'worker-key.ts', "          if (!(st.cong ? st.cong.ghiThuKey(keyThu, ma, so) : false)) return { ok: false, ma: 'luot_het' }\n", "          st.cong?.ghiThuKey(keyThu, ma, so)\n"),
+    ('nn-112: thử đạt bị chặn vẫn ghi «đã xác thực»', 'plugin', K + 'worker-key.ts', "          if (!daGo) return { ok: false, ma: 'vua_bi_tu_choi' }\n          await kho.danhDauKiem(id).catch(() => false)\n          baoDoi()\n          return { ok: true }", "          await kho.danhDauKiem(id).catch(() => false)\n          baoDoi()\n          return daGo ? { ok: true } : { ok: false, ma: 'vua_bi_tu_choi' }"),
+    ('nn-82: lô xác nhận bị từ chối quy thành lỗi ghi kho', 'plugin', K + 'panel.tsx', "{ ...tong, maLo: kq.ma ?? 'loi_noi_bo', chuaChay: ids.length - i }", "{ ...tong, ok: true, ma: 'xac_nhan_mot_phan', loiGhi: (tong.loiGhi ?? 0) + ids.length - i }"),
+    ('nn-83: lô xác nhận bị từ chối mà vẫn gọi lô sau', 'plugin', K + 'panel.tsx', "chuaChay: ids.length - i } : kq\n      break\n", "chuaChay: ids.length - i } : kq\n"),
+    # Sửa UX kho khóa PR #17: nút chọn nhà bước 1 & nút sang bước dán bước 2 phải tắt, không hiện solid nổi bật.
+    ('b3-23: kho khóa mà nút chọn nhà ở bước 1 vẫn bật', 'plugin', K + 'panel.tsx',
+     '          disabled={tat}\n          onPress={() => {\n            roiBuocNhap()\n            set(nhaNhap, n.id)',
+     '          onPress={() => {\n            roiBuocNhap()\n            set(nhaNhap, n.id)'),
+    ('b3-24: kho khóa mà nút chọn nhà Nên chọn vẫn hiện kiểu solid nổi bật', 'plugin', K + 'panel.tsx',
+     "          variant={!tat && hd?.nenChon ? 'solid' : 'outline'}",
+     "          variant={hd?.nenChon ? 'solid' : 'outline'}"),
+    ('b3-25: kho khóa mà nút sang bước dán ở bước 2 vẫn bật', 'plugin', K + 'panel.tsx',
+     '              disabled={!!khoaKho}\n              onPress={() => {\n                roiBuocNhap()\n                set(themBuoc, 3)',
+     '              onPress={() => {\n                roiBuocNhap()\n                set(themBuoc, 3)'),
+    ('b3-26: bỏ nhánh dự phòng congAtom.khoa trong ThemKey', 'plugin', K + 'panel.tsx',
+     '  khoaKho = khoaKho ?? read(congAtom)?.khoa ?? null\n', ''),
+    # Phản biện Opus trước khi báo xong (lần 3).
 ]
 
 
@@ -568,16 +724,45 @@ def cac_doan(ca: tuple) -> list[tuple[str, str]]:
     return cu if isinstance(cu, list) else ([(cu, moi)] if cu else [])
 
 
+def lech_ngoac(cu: str, moi: str) -> str:
+    """Loại ngoặc mà độ chênh mở−đóng của đoạn mới khác đoạn cũ ('' nếu khớp). Thay một đoạn bằng đoạn khác độ chênh
+    thì cả tệp lệch ngoặc. Bỏ qua chữ trong nháy đơn/kép/huyền (thô, đủ cho đoạn mã một vài dòng)."""
+    def chenh(x: str) -> tuple[int, int, int]:
+        x = re.sub(r"'(?:[^'\\\n]|\\.)*'|\"(?:[^\"\\\n]|\\.)*\"|`(?:[^`\\]|\\.)*`", '', x)
+        return x.count('(') - x.count(')'), x.count('{') - x.count('}'), x.count('[') - x.count(']')
+    return ' '.join(k for k, a, b in zip('(){}[]'[::2], chenh(cu), chenh(moi)) if a != b)
+
+
+# Ca mà đoạn cần đổi CỐ Ý xuất hiện nhiều lần, nơi đầu đúng là nơi muốn đổi (đã soát tay 20/12/2026):
+# - p8-9: nơi đầu là bộ chọn URL của `key.them` (nơi thứ hai, của `key.xacNhanNoiNhan`, có ca riêng nn-2/nn-21);
+# - b1-26, b1-27: ca quét chữ, đổi lần xuất hiện đầu là đủ để phép quét chữ cấm trượt.
+MOC_LAP_CO_CHU_Y = {'p8-9: thêm key nhà tự nhập chưa xác nhận', 'b1-26: tệp .json trong docs/ nói «kho mật khẩu»', 'b1-27: cap_nhat_khuyen_mai.py nói «kho mật khẩu»'}
+
+
 def loi_doan(ca: tuple, s: str) -> str | None:
     """Lý do ca HỎNG trên nội dung tệp `s` (áp lần lượt từng chỗ đổi như lúc chạy thật), None nếu dùng được."""
     ten = ca[0]
     for c, m in cac_doan(ca):
         if c not in s:
             return 'không thấy đoạn cần đổi'
+        if lech_ngoac(c, m):
+            # Gặp 20/12/2026 (lần hai, sau py v1-15): `lb-24` đổi nửa đầu câu lệnh, bản đổi thừa «} })» nên lỗi cú pháp.
+            return f'đoạn mới lệch ngoặc so với đoạn cũ ({lech_ngoac(c, m)}): bản đổi sẽ lỗi cú pháp'
+        if s.count(c) > 1 and ten not in MOC_LAP_CO_CHU_Y:
+            # Gặp 20/12/2026 (lần hai, CI PR #17 nhóm 12): `nn-32` có đoạn cần đổi xuất hiện hai nơi; công cụ đổi nơi ĐẦU (hàm
+            # khác) nên phép thử vẫn đạt (HỞ giả). Đoạn cần đổi phải DUY NHẤT trong tệp; dùng thêm dòng bên cạnh cho đủ phân biệt.
+            return f'đoạn cần đổi xuất hiện {s.count(c)} lần trong tệp (chỉ đổi nơi đầu): thêm dòng bên cạnh cho duy nhất'
         if chi_trung_chu_thich(s, c) and 'ghi công' not in ten:
             # Gặp 17/12/2026: ca `redirect: 'follow'` đổi nhầm chữ trong chú thích nên phép kiểm vẫn đạt.
             return 'đoạn cần đổi chỉ trúng chú thích'
         s = s.replace(c, m, 1)
+    if ca[2].endswith('.py') and cac_doan(ca):
+        # Bản đã đổi phải còn là Python hợp lệ: ca làm hỏng cú pháp thì phép thử không chạy, không đo được gì
+        # (gặp 20/12/2026: `py v1-15` xóa dòng duy nhất trong `finally:` → IndentationError, chỉ lộ trên CI).
+        try:
+            compile(s, ca[2], 'exec')
+        except SyntaxError as e:
+            return f'bản đã đổi lỗi cú pháp Python: {type(e).__name__} dòng {e.lineno}'
     return None
 
 
@@ -614,6 +799,8 @@ CA_HONG_MAU = [
     ('mẫu: tệp không có', 'plugin', K + 'khong-co.ts', 'x', ''),
     ('mẫu: đoạn thứ hai không có', 'plugin', K + 'cong.ts', [("s.listen(this.cfg.cong, '127.0.0.1'", 'x'), ('ĐOẠN-NÀY-KHÔNG-CÓ', '')], ''),
     ('mẫu: chỉ trúng chú thích', 'plugin', K + 'goi-ra.ts', "//  2. luôn `redirect: 'manual'`", ''),
+    ('mẫu: đoạn mới lệch ngoặc', 'plugin', K + 'panel.tsx', "return set(kqDong, { ...read(kqDong), [d.id]: { tone: 'danger', chu: 'Giới hạn", "return set(thongBao, { tone: 'danger', chu: 'Giới hạn"),
+    ('mẫu: ca py làm hỏng cú pháp', 'py', 'test_goi_cong.py', '            self._thu_muc.cleanup()\n', ''),
 ]
 
 
@@ -631,7 +818,9 @@ CA_LOI_LA_BAT = {
 
 BAT_DUNG, TREO_DUNG, HO, QUA_GIO, LOI_CONG_CU, CHUA_GAN = 'bat_dung', 'treo_dung', 'ho', 'qua_gio', 'loi_cong_cu', 'chua_gan'
 # Lỗi nạp tệp thử (không phải khẳng định sai): ca không đo được gì. `cannot import`: Orca báo tệp nhập không có trong plugin.
-DAU_LOI_NAP = ('ERR_MODULE_NOT_FOUND', 'ERR_INVALID_TYPESCRIPT_SYNTAX', 'ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING', 'SyntaxError:', 'ModuleNotFoundError', 'ImportError', 'cannot import')
+# Dấu công cụ tự chèn khi một tệp thử Python chết mà không có tổng kết unittest (xem `gop_py`): coi như lỗi nạp.
+DAU_TEP_CHET = 'LOI_TEP_THU_CHET'
+DAU_LOI_NAP = (DAU_TEP_CHET, 'ERR_MODULE_NOT_FOUND', 'ERR_INVALID_TYPESCRIPT_SYNTAX', 'ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING', 'SyntaxError:', 'ModuleNotFoundError', 'ImportError', 'cannot import')
 
 # Tên phép thử MONG ĐỢI trượt của từng ca (xác nhận hẹp PR #8, A5: trước đây phép thử nào trượt cũng tính là bắt đúng,
 # kể cả trượt vì lỗi dựng bộ thử). Ca chỉ «bắt đúng» khi ít nhất một phép thử trượt nằm trong danh sách này.
@@ -751,6 +940,42 @@ def kiem_no_dong_bang(no: list[str], no_goc: list[str] | None, nguon: str) -> li
             for t in sorted(set(no) - set(no_goc))]
 
 
+def ten_thu_co_that(goc: str = GOC) -> tuple[set[str], list[re.Pattern[str]], set[str]]:
+    """(tên phép thử khai báo nguyên văn `test('…')`/`test("…")`, mẫu của tên khai báo bằng template `test(`…${…}…`)`, tên hàm thử
+    Python). Chỉ đọc KHAI BÁO phép thử, không nhận chữ bất kỳ trong nháy (kiểm mù Codex PR #17, NHẸ: «Kiểm và lưu» từng lọt)."""
+    nguon = ''
+    for thu_muc, _, tep in os.walk(os.path.join(goc, 'plugin', 'src')):
+        for f in tep:
+            if re.search(r'\.test\.tsx?$', f):
+                nguon += doc_tep(os.path.join(thu_muc, f))
+    khai = r'\b(?:test|it|testNode)\(\s*'
+    ten = {m.group(2).replace("\\'", "'").replace('\\"', '"') for m in re.finditer(khai + r"(['\"])((?:\\.|(?!\1)[^\\\n])*)\1", nguon)}
+    # Template quá chung (`${a} ${b}`) khớp mọi tên: chỉ dùng template có ≥ 12 ký tự chữ cố định.
+    mau = [re.compile('^' + '.+'.join(re.escape(x) for x in phan) + '$')
+           for m in re.finditer(khai + r'`((?:[^`\\]|\\.)*)`', nguon)
+           if len(''.join(phan := re.split(r'\$\{[^}]*\}', m.group(1)))) >= 12]
+    for m in re.finditer(khai + r'`((?:[^`\\$]|\\.)*)`', nguon):
+        ten.add(m.group(1))
+    py = set()
+    for f in os.listdir(os.path.join(goc, 'cong-cu', 'key-api')):
+        if f.startswith('test_') and f.endswith('.py'):
+            py |= set(re.findall(r'^\s*def (test_\w+)\(', doc_tep(os.path.join(goc, 'cong-cu', 'key-api', f)), re.M))
+    return ten, mau, py
+
+
+def kiem_ten_mong_co_that(mong: dict[str, list[str]], co_that: tuple[set[str], list[re.Pattern[str]], set[str]]) -> list[str]:
+    """Tên mong đợi phải là một phép thử có thật: tên khai báo, khớp tên template, hoặc hàm thử Python.
+    Vì sao (CI 20/12/2026): đổi tên phép thử mà quên tệp mong đợi thì ca âm thầm HỞ (`lb-3` trỏ tên cũ)."""
+    ten, mau, py = co_that
+    loi = []
+    for ca, ds in mong.items():
+        for t in ds:
+            if t in py or t in ten or any(m.match(t) for m in mau):
+                continue
+            loi.append(f'tên mong đợi không còn phép thử nào (đổi tên phép thử thì sửa {os.path.basename(TEP_MONG)}): {ca} → {t[:120]}')
+    return loi
+
+
 def kiem_do_phu(ten_ca: list[str], mong: dict[str, list[str]], no: list[str]) -> list[str]:
     """Đối chiếu HAI CHIỀU giữa danh mục ca và tên mong đợi (chạy trước mọi lượt chạy). Trả danh sách lỗi."""
     ca = set(ten_ca)
@@ -774,6 +999,21 @@ def ten_truot(loai: str, ra: str) -> tuple[set[str], set[str]]:
             return set(), set()
         return {m.group(1) for m in re.finditer(r'^✖ (.+?) \([\d.]+m?s\)\s*$', ra[i:], re.M)}, set()
     return set(re.findall(r'^FAIL: (\w+)', ra, re.M)), set(re.findall(r'^ERROR: (\w+)', ra, re.M))
+
+
+def gop_py(phan: list[tuple[str, int, str]]) -> tuple[int, str]:
+    """Gộp kết quả TỪNG tệp thử Python (tên, mã thoát, đầu ra), có dòng ngăn theo tệp. Tệp thoát khác 0 mà không có tổng kết
+    unittest (`OK` / `FAILED (…)`) là chết lạ: chèn `DAU_TEP_CHET` để cả ca thành LỖI CÔNG CỤ, không để tệp kia trượt đúng tên
+    che mất (xác nhận hẹp Helium tại e4376f9, NHẸ). Mã thoát: mã khác 0 đầu tiên."""
+    ma, ra = 0, ''
+    for ten, m, r in phan:
+        ra += f'\n===== {ten} (mã {m}) =====\n' + r
+        # Thoát lỗi thì CHỈ tổng kết `FAILED (…)` là hợp lệ: in `OK` rồi chết lạ vẫn là tệp chết (xác nhận hẹp Helium tại 18b706b).
+        if m != 0 and not re.search(r'^FAILED \((?:failures|errors)=\d+', r, re.M):
+            ra += f'\n{DAU_TEP_CHET}: {ten}\n'
+        if ma == 0:
+            ma = m
+    return ma, ra
 
 
 def la_ten_tep(t: str) -> bool:
@@ -832,17 +1072,53 @@ MAU_PHAN_LOAI = [
 ]
 
 
+# Mẫu «đoạn cần đổi không duy nhất» dựng TRONG BỘ NHỚ (không tìm trong mã thật: xác nhận hẹp Codex lần 5, VỪA — mẫu cũ tìm
+# đoạn `choKH` của cơ chế đã gỡ, nên bị bắt vì «không thấy đoạn», nhánh kiểm trùng không còn được kiểm).
+MAU_TRUNG = ('mẫu: đoạn cần đổi không duy nhất', 'plugin', K + 'mau.ts', 'const a = 1\n', 'const a = 2\n')
+MAU_TRUNG_NOI_DUNG = 'const a = 1\nconst b = 2\nconst a = 1\n'
+
+
+def kiem_mau_trung(xet=None) -> list[str]:
+    """`xet` (mặc định `loi_doan`) phải báo mẫu hai đoạn giống nhau ĐÚNG nguyên nhân «xuất hiện 2 lần», và không báo gì
+    khi đoạn chỉ còn một lần (đối chứng)."""
+    xet = xet or loi_doan
+    ly = xet(MAU_TRUNG, MAU_TRUNG_NOI_DUNG) or ''
+    loi = [] if 'xuất hiện 2 lần' in ly else [f'phép kiểm nhanh BỎ SÓT đoạn cần đổi không duy nhất (lý do nhận được: {ly!r})']
+    if xet(MAU_TRUNG, 'const a = 1\nconst b = 2\n'):
+        loi.append('phép kiểm nhanh báo hỏng cả đoạn duy nhất (đối chứng)')
+    return loi
+
+
 def tu_kiem() -> list[str]:
     """Phép kiểm nhanh tự kiểm: ca mẫu hỏng phải bị bắt, ca thật phải không ca nào hỏng, bộ phân loại đúng mẫu."""
     loi = [f'phép kiểm nhanh BỎ SÓT ca mẫu: {c[0]}' for c in CA_HONG_MAU if not kiem_doan([c])]
+    loi += kiem_mau_trung()
     loi += [f'phân loại SAI: {l}/{m}/{r[:60]!r}/{g} → {phan_loai(l, m, r, g)}, phải là {d}' for l, m, r, g, d in MAU_PHAN_LOAI if phan_loai(l, m, r, g) != d]
     # Ca khai báo «lỗi là bắt»: đúng phép thử báo ERROR → bắt; phép thử KHÁC báo ERROR → lỗi công cụ.
     mau_e = 'ERROR: test_a (__main__.X.test_a)\nFAILED (errors=1)\n'
     if phan_loai('py', 1, mau_e, ['test_a'], 'test_a') != BAT_DUNG or phan_loai('py', 1, mau_e, ['test_b'], 'test_b') != LOI_CONG_CU:
         loi.append('phân loại SAI: ca khai báo lỗi-là-bắt')
+    # Gộp hai tệp thử Python: một tệp chết lạ (không tổng kết) mà tệp kia trượt đúng tên → LỖI CÔNG CỤ; đối chứng: tệp kia đạt → bắt.
+    truot_a = 'FAIL: test_a (__main__.X.test_a)\nFAILED (failures=1)\n'
+    if phan_loai('py', *gop_py([('a.py', 1, 'Traceback\nRuntimeError: x\n'), ('b.py', 1, truot_a)]), ['test_a']) != LOI_CONG_CU:
+        loi.append('phân loại SAI: một tệp thử Python chết lạ bị tệp kia trượt đúng tên che mất')
+    if phan_loai('py', *gop_py([('a.py', 1, 'Ran 3 tests\nOK\nTraceback\nRuntimeError: x\n'), ('b.py', 1, truot_a)]), ['test_a']) != LOI_CONG_CU:
+        loi.append('phân loại SAI: tệp thử Python in OK rồi chết lạ (mã thoát lỗi) bị coi là có tổng kết')
+    if phan_loai('py', *gop_py([('a.py', 0, 'Ran 3 tests\nOK\n'), ('b.py', 1, truot_a)]), ['test_a']) != BAT_DUNG:
+        loi.append('phân loại SAI: gộp hai tệp thử Python (một đạt, một trượt đúng tên) không ra bắt đúng')
+    if phan_loai('py', *gop_py([('a.py', 1, 'FAIL: test_b (__main__.X.test_b)\nFAILED (failures=1)\n'), ('b.py', 1, truot_a)]), ['test_a']) != BAT_DUNG:
+        loi.append('phân loại SAI: gộp hai tệp thử Python (cả hai trượt có tổng kết) không ra bắt đúng')
     mong = doc_mong()
+    loi += kiem_mau_xuyen_suot(mong.get(XUYEN_SUOT_CA))
     ten_ca = [c[0] for c in CA]
     loi += kiem_do_phu(ten_ca, mong, doc_no())
+    co_that = ten_thu_co_that()
+    loi += kiem_ten_mong_co_that(mong, co_that)
+    # Ca cố ý sai CỦA CHÍNH phép kiểm tên: tên bịa phải bị bắt; tên template có thật thì không.
+    if len(kiem_ten_mong_co_that({'mẫu': ['tên phép thử không có ở đâu cả, có khoảng trắng'], 'mẫu 2': ['anh Dũng 18/12: mở bảng → thấy ngay ô dán key và nút «Lưu key» (không phải tìm thẻ)'], 'mẫu 3': ['Kiểm và lưu'], 'mẫu 4': ['Key']}, co_that)) != 4:
+        loi.append('kiểm tên mong đợi BỎ SÓT tên không có')
+    if kiem_ten_mong_co_that({'mẫu': ['phản hồi thành công (SSE): key trong id, model, fingerprint, usage lồng, trường lạ, tool id, header: không lọt', 'test_may_gia_tat_thi_don_thu_muc_tam']}, co_that):
+        loi.append('kiểm tên mong đợi bắt NHẦM tên template hay tên hàm Python có thật')
     try:
         loi += kiem_no_cac_ban(doc_no(), doc_no_cac_ban())
         loi += kiem_ngoai_le(CA_CHO_TREO, CA_LOI_LA_BAT)
@@ -868,7 +1144,10 @@ def tu_kiem() -> list[str]:
     return loi + kiem_doan(CA)
 
 
-def chay(ca: tuple, mong: list[str] | None = None) -> tuple[str, str, set[str]]:
+def chay(ca: tuple, mong: list[str] | None = None, them_doi: list[tuple[str, str, str]] | None = None, bo_tep: list[str] | None = None) -> tuple[str, str, set[str]]:
+    """Chạy một ca trên bản sao ĐỦ mọi tệp thử (không xóa tệp nào: kiểm mù Codex PR #17, NẶNG — xóa tệp thử khiến lỗi nạp
+    do chính bản đổi gây ra ở tệp khác không bị thấy). `them_doi`: (tệp trong bản sao, đoạn cũ, đoạn mới) đổi thêm, chỉ cho
+    phép kiểm xuyên suốt."""
     ten, loai, tep, cu, moi = ca
     with tempfile.TemporaryDirectory(prefix='ca-sai-') as T:
         if loai == 'plugin':
@@ -894,6 +1173,14 @@ def chay(ca: tuple, mong: list[str] | None = None) -> tuple[str, str, set[str]]:
             s = s.replace(c, m, 1)
         if doi:
             open(p, 'w', encoding='utf-8', newline='').write(s)
+        for tep_k, c, m in them_doi or []:
+            pk = os.path.join(dich, tep_k)
+            sk = doc_tep(pk)
+            if c not in sk:
+                return LOI_CONG_CU, f'CA HỎNG: {ten} (đổi thêm không thấy đoạn trong {tep_k})', set()
+            open(pk, 'w', encoding='utf-8', newline='').write(sk.replace(c, m, 1))
+        for tep_b in bo_tep or []:  # chỉ cho ca cố ý sai của phép kiểm xuyên suốt (mô phỏng bộ chạy bỏ tệp thử)
+            os.remove(os.path.join(dich, tep_b))
         if loai == 'plugin':
             orca = shutil.which('orca') or 'orca'
             thu = os.path.join(dich, 'src', 'key-api')
@@ -906,12 +1193,13 @@ def chay(ca: tuple, mong: list[str] | None = None) -> tuple[str, str, set[str]]:
         doc_ra = lambda: open(ra_txt, 'rb').read().decode('utf-8', 'replace')
         try:
             if lenh is None:
-                # Chạy TỪNG tệp thử như script (`-m unittest` dưới `-I` không nhập được mô-đun, gặp 17/12/2026).
-                ma, ra = 0, ''
+                # Chạy TỪNG tệp thử như script (`-m unittest` dưới `-I` không nhập được mô-đun, gặp 17/12/2026). Chạy ĐỦ cả hai tệp
+                # và gộp đầu ra: dừng sau tệp đầu trượt thì phép thử mong đợi ở tệp sau không được chạy — ca py RST ra «lỗi công cụ»
+                # khi tệp đầu chỉ có một ngoại lệ RST theo thời điểm (CI 113e48b, nhóm 3).
+                phan = []
                 for tep_thu in ('test_goi_cong.py', 'test_vong1.py'):
-                    if ma == 0:
-                        ma = chay_lenh([sys.executable, '-I', os.path.join(dich, tep_thu)], dich, 180)
-                        ra = doc_ra()
+                    phan.append((tep_thu, chay_lenh([sys.executable, '-I', os.path.join(dich, tep_thu)], dich, 180), doc_ra()))
+                ma, ra = gop_py(phan)
             else:
                 ma = chay_lenh(lenh, dich, 180)
                 ra = doc_ra()
@@ -938,6 +1226,53 @@ def chay(ca: tuple, mong: list[str] | None = None) -> tuple[str, str, set[str]]:
         }[kq], truot
 
 
+# Phép kiểm XUYÊN SUỐT (kiểm mù Codex PR #17, NẶNG): đúng phép thử mong đợi trượt (ca b3-12) và CÙNG LÚC một tệp thử khác lỗi
+# nạp chỉ trên bản đổi → phải ra LỖI CÔNG CỤ. Đối chứng: chỉ ca b3-12 → phải ra TRƯỢT đúng. Bộ chạy mà xóa hay bỏ qua tệp
+# thử khác (bỏ sót lỗi nạp) thì phép kiểm này trượt.
+XUYEN_SUOT_CA = 'b3-12: nhaLech không cắt khoảng trắng'
+XUYEN_SUOT_DOI = [(os.path.join('src', 'key-api', 'vong2.test.ts'), "import { boId,", "throw new Error('xuyên suốt: lỗi nạp cố ý')\nimport { boId,")]
+
+
+def xuyen_suot_dat(kq: str, truot: set[str], mong: list[str] | None) -> bool:
+    """Lượt xuyên suốt đạt khi ra LỖI CÔNG CỤ mà tập tên trượt có CẢ tệp lỗi nạp (vong2.test.ts) LẪN ít nhất một phép thử
+    mong đợi (xác nhận hẹp Codex PR #17, NHẸ: trước đây dò chuỗi mô tả cắt 300 ký tự, chỉ có lỗi nạp vẫn qua)."""
+    return kq == LOI_CONG_CU and any(la_ten_tep(t) and t.endswith('vong2.test.ts') for t in truot) and bool(truot & set(mong or []))
+
+
+# Ca cố ý sai CỦA CHÍNH phép xuyên suốt (chạy trong kiểm nhanh, không tốn lượt nặng): (kết quả, tập trượt, phải đạt?).
+MAU_XUYEN_SUOT = [
+    (LOI_CONG_CU, {'vong2.test.ts', '<mong>'}, True),
+    (LOI_CONG_CU, {'vong2.test.ts'}, False),  # chỉ lỗi nạp, không phép thử mong đợi nào trượt
+    (LOI_CONG_CU, {'<mong>'}, False),  # phép thử mong đợi trượt nhưng không thấy tệp lỗi nạp
+    (BAT_DUNG, {'vong2.test.ts', '<mong>'}, False),
+]
+
+
+def kiem_mau_xuyen_suot(mong: list[str] | None) -> list[str]:
+    if not mong:
+        return [f'xuyên suốt: ca {XUYEN_SUOT_CA} chưa có tên mong đợi']
+    return [f'xuyên suốt: mẫu {kq}/{sorted(t)} phân loại sai' for kq, t, dat in MAU_XUYEN_SUOT
+            if xuyen_suot_dat(kq, {mong[0] if x == '<mong>' else x for x in t}, mong) != dat]
+
+
+def kiem_xuyen_suot() -> list[str]:
+    ca = next(c for c in CA if c[0] == XUYEN_SUOT_CA)
+    mong = doc_mong().get(XUYEN_SUOT_CA)
+    loi = []
+    kq, chu, truot = chay(ca, mong, XUYEN_SUOT_DOI)
+    # Phải là lỗi công cụ VÌ tệp lỗi nạp VÀ đúng phép thử mong đợi trượt (xét tập tên trượt, không xét chuỗi mô tả).
+    if not xuyen_suot_dat(kq, truot, mong):
+        loi.append(f'xuyên suốt: phép thử đúng trượt + tệp khác lỗi nạp mà KHÔNG ra lỗi công cụ do tệp đó ({kq}): {chu[:200]}')
+    kq, chu, _ = chay(ca, mong)
+    if kq != BAT_DUNG:
+        loi.append(f'xuyên suốt (đối chứng): chỉ ca {XUYEN_SUOT_CA} mà không TRƯỢT đúng ({kq}): {chu[:200]}')
+    # Ca cố ý sai của chính phép kiểm: bộ chạy bỏ tệp lỗi nạp (cách cũ) thì lỗi bị giấu, ra TRƯỢT đúng — phép kiểm phân biệt được.
+    kq, chu, _ = chay(ca, mong, XUYEN_SUOT_DOI, [XUYEN_SUOT_DOI[0][0]])
+    if kq != BAT_DUNG:
+        loi.append(f'xuyên suốt (ca cố ý sai): bỏ tệp lỗi nạp mà không ra TRƯỢT đúng ({kq}): phép kiểm không phân biệt được')
+    return loi
+
+
 DOI_CHUNG = [('ĐỐI CHỨNG plugin (không đổi gì)', 'plugin', K + 'cong.ts', '', ''), ('ĐỐI CHỨNG py (không đổi gì)', 'py', 'goi_cong.py', '', '')]
 
 
@@ -948,6 +1283,7 @@ def main() -> int:
     ts.add_argument('--kiem-doan', action='store_true', help='chỉ kiểm nhanh: mọi ca tìm thấy đoạn cần đổi (vài giây, không chạy phép thử)')
     ts.add_argument('--nhom', default='', help='i/n: chạy nhóm thứ i (1..n) trong n nhóm nhỏ (chạy dần qua cho_may.py --nhe)')
     ts.add_argument('--liet-ke', action='store_true', help='in tên các ca sẽ chạy rồi thôi')
+    ts.add_argument('--xuyen-suot', action='store_true', help='chỉ chạy phép kiểm xuyên suốt (lỗi nạp tệp khác phải ra lỗi công cụ)')
     ts.add_argument('--ghi-nhan', action='store_true', help='ca CHƯA gắn tên mong đợi: ghi tên phép thử đã trượt vào tệp CHỜ DUYỆT trong thư mục tạm (soát bằng mắt rồi mới chuyển sang ca-sai-mong.json)')
     a = ts.parse_args()
     # Luôn kiểm nhanh TRƯỚC: một ca hỏng thì dừng, không tốn lượt chạy nặng nào.
@@ -961,6 +1297,12 @@ def main() -> int:
           f'NỢ {len(doc_no())} ca chưa gắn (trần {NO_TOI_DA}, chỉ được giảm)', flush=True)
     if a.kiem_doan:
         return 0
+    if a.xuyen_suot:
+        loi = kiem_xuyen_suot()
+        for x in loi:
+            print(x, flush=True)
+        print('xuyên suốt: ' + ('HỎNG' if loi else 'đạt (lỗi nạp tệp khác → lỗi công cụ; đối chứng → trượt đúng)'), flush=True)
+        return 1 if loi else 0
     loc = a.loc
     # Nhiều mẫu ngăn bằng «|» (chạy vài ca rời trong một lượt, một lần đối chứng).
     ds = [c for c in CA if not loc or any(x in c[0] for x in loc.split('|'))]
@@ -989,8 +1331,9 @@ def main() -> int:
     mong = doc_mong()
     no = set(doc_no())
     for ca in ds:
+        t0 = time.monotonic()
         kq, chu, truot = chay(ca, mong.get(ca[0]))
-        print(chu, flush=True)
+        print(f'{chu} ({time.monotonic() - t0:.0f} s)', flush=True)
         if kq == CHUA_GAN and a.ghi_nhan and truot:
             # Ghi vào tệp CHỜ DUYỆT, không vào ca-sai-mong.json: tên do lần chạy sinh ra phải được người soát bằng mắt rồi
             # mới chuyển sang (xác nhận hẹp PR #8 lượt 2: không tự duyệt). Đọc lại rồi ghi (nhóm nối tiếp không đè nhau).

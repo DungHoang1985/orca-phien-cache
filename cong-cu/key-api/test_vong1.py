@@ -188,18 +188,43 @@ class Diem12(unittest.TestCase):
 class TramLoiSom(unittest.TestCase):
     def test_tram_tra_401_doc_duoc_20_lan_lien_khong_bi_reset(self):
         """Trạm trả lỗi sớm (sai mã phiên) khi khách đã gửi thân: khách phải đọc được 401, không bị RST."""
-        import http.client
         tram = g.TramChuyenTiep(t.cong_trong(), lambda: TOKEN, [t.NODE])
         threading.Thread(target=tram.serve_forever, daemon=True).start()
         self.addCleanup(lambda: (tram.shutdown(), tram.server_close()))
-        than = b'{"model":"m","messages":[' + b'{"role":"user","content":"x"},' * 2000 + b'{"role":"user","content":"x"}]}'
-        for _ in range(20):
-            c = http.client.HTTPConnection('127.0.0.1', tram.cong, timeout=5)
+        # Ca cố ý sai «trạm trả lỗi sớm không đọc bỏ thân» HỞ HAI lần (CI và máy 20/12/2026 với thân 60 KB; CI aaa9bbe với thân
+        # 3 MB): RST tới sau khi khách đã đọc được 401 nên phép kiểm theo thời điểm đạt suông. Kiểm TẤT ĐỊNH theo thứ tự: khách gửi
+        # tiêu đề và NỬA thân rồi chờ — trạm đúng phải đọc bỏ hết thân (Content-Length) trước khi trả lời, nên CHƯA trả lời gì; trạm
+        # không đọc bỏ thân thì trả lời ngay. Sau đó gửi nốt thân: trạm đúng trả 401 và đóng êm, không RST.
+        than = b'{"model":"m","messages":[' + b'{"role":"user","content":"x"},' * 2_000 + b'{"role":"user","content":"x"}]}'
+        dau = (f'POST /v1/chat/completions HTTP/1.1\r\nHost: 127.0.0.1:{tram.cong}\r\nAuthorization: Bearer sai\r\n'
+               f'Content-Type: application/json\r\nContent-Length: {len(than)}\r\nConnection: close\r\n\r\n').encode()
+        nua = len(than) // 2
+        for lan in range(5):
+            s = socket.create_connection(('127.0.0.1', tram.cong), timeout=5)
             try:
-                c.request('POST', '/v1/chat/completions', body=than, headers={'Authorization': 'Bearer sai', 'Content-Type': 'application/json'})
-                self.assertEqual(c.getresponse().status, 401)
+                s.sendall(dau + than[:nua])
+                s.settimeout(1.0)
+                try:
+                    som = s.recv(65536)
+                except socket.timeout:
+                    som = None
+                except (ConnectionResetError, ConnectionAbortedError) as e:
+                    som = repr(e).encode()
+                self.assertIsNone(som, f'lần {lan + 1}: trạm trả lời trước khi nhận hết thân (không đọc bỏ thân): {som!r:.80}')
+                s.settimeout(5)
+                try:
+                    s.sendall(than[nua:])
+                    nhan = b''
+                    while True:
+                        k = s.recv(65536)
+                        if not k:
+                            break
+                        nhan += k
+                except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError) as e:
+                    self.fail(f'lần {lan + 1}: kết nối bị cắt (RST): {e!r}')
+                self.assertTrue(nhan.startswith(b'HTTP/1.') and b' 401 ' in nhan.split(b'\r\n', 1)[0], f'lần {lan + 1}: {nhan[:80]!r}')
             finally:
-                c.close()
+                s.close()
 
 
 @unittest.skipUnless(WIN, 'cần Windows và node')

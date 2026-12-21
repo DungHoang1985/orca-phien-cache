@@ -11,17 +11,19 @@ import * as https from 'node:https'
 import * as dns from 'node:dns'
 import { isIP } from 'node:net'
 import { Readable } from 'node:stream'
+import { laPhieu, type PhieuGui } from './nha-cung-cap'
 
 export class LoiGoiRa extends Error {
-  constructor(readonly ma: 'chuyen_huong' | 'dich_cam' | 'mang' | 'het_gio' | 'qua_lon' | 'ip_noi_bo') {
+  constructor(readonly ma: 'chuyen_huong' | 'dich_cam' | 'mang' | 'het_gio' | 'qua_lon' | 'ip_noi_bo' | 'noi_nhan_lech') {
     super(ma)
   }
 }
 
 export type YeuCauRa = {
   method?: 'GET' | 'POST'
-  /** Khóa của nhà cung cấp (đặt thành `Authorization: Bearer …`). */
-  khoa?: string
+  /** Phiếu gửi key (nha-cung-cap.ts `phieuGui`): CÁCH DUY NHẤT để gắn key (`Authorization: Bearer …`) vào yêu cầu. URL
+   *  gọi phải đúng `phieu.url`; phiếu giả hay URL khác → `noi_nhan_lech`, không mở kết nối (docs/PHUONG-AN-NOI-NHAN-KEY.md BB-3). */
+  phieu?: PhieuGui
   /** Thân JSON đã dựng (chuỗi). */
   than?: string
   accept?: string
@@ -167,24 +169,35 @@ export type TuyChonGoiRa = {
   kiemIp?: (url: URL) => boolean
   /** Chỉ phép thử: bộ phân giải giả. */
   phanGiai?: BoPhanGiai
+  /** CHỈ PHÉP THỬ: đổi URL thật sang máy chủ giả, SAU khi đã xét phiếu và danh sách đích (nha-cung-cap.ts `doiDichThu`). */
+  doiDich?: (url: string) => string
+  /** CHỈ PHÉP THỬ: URL đã đổi phải nằm trong danh sách này. */
+  dichThu?: () => readonly string[]
 }
 
 /** Dựng hàm gọi ra với danh sách đích lấy lúc gọi (công tắc tải tin có thể đổi). */
 export function taoGoiRa(dichChoPhep: () => readonly string[], tcg: TuyChonGoiRa = {}): GoiRa {
   return async (url, yc) => {
+    // Cổng nơi nhận (BB-3): có phiếu thì phiếu phải do `phieuGui` dựng và URL phải đúng URL của phiếu.
+    if (yc.phieu !== undefined && (!laPhieu(yc.phieu) || url !== yc.phieu.url)) throw new LoiGoiRa('noi_nhan_lech')
     if (!trongDanhSach(url, dichChoPhep())) throw new LoiGoiRa('dich_cam')
+    let gui = url
+    if (tcg.doiDich) {
+      gui = tcg.doiDich(url)
+      if (gui !== url && !trongDanhSach(gui, tcg.dichThu?.() ?? [])) throw new LoiGoiRa('dich_cam')
+    }
     const headers: Record<string, string> = { Accept: yc.accept ?? 'application/json' }
     if (yc.than !== undefined) headers['Content-Type'] = 'application/json'
-    if (yc.khoa) headers.Authorization = `Bearer ${yc.khoa}`
+    if (yc.phieu) headers.Authorization = `Bearer ${yc.phieu.khoa}`
     const method = yc.method ?? (yc.than !== undefined ? 'POST' : 'GET')
     let r: Response
     try {
-      const u = new URL(url)
+      const u = new URL(gui)
       if (tcg.kiemIp?.(u)) {
         if (u.protocol !== 'https:') throw new LoiGoiRa('dich_cam')
-        r = await goiKiemIp(url, { method, headers, body: yc.than, signal: yc.signal }, tcg.phanGiai)
+        r = await goiKiemIp(gui, { method, headers, body: yc.than, signal: yc.signal }, tcg.phanGiai)
       } else
-      r = await fetch(url, {
+      r = await fetch(gui, {
         method,
         headers,
         body: yc.than,
