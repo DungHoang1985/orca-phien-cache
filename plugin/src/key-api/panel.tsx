@@ -1489,7 +1489,9 @@ async function doiBatKm(bat: boolean): Promise<void> {
   set(dangQuetKm, true)
   set(kqQuetKm, { tone: 'neutral', chu: bat ? 'Đang bật và quét tin khuyến mại…' : 'Đang tắt tải tin khuyến mại…' })
   try {
-    const kq = await yeuCau('km.bat', { bat }).catch(() => ({ ok: false, ma: 'loi_noi_bo' as const }))
+    const kq = await yeuCau('km.bat', { bat }).catch(
+      (): KetQua & { bat?: boolean; soTinMoi?: number; luc?: number; locOk?: boolean; locLyDo?: string | null } => ({ ok: false, ma: 'loi_noi_bo' })
+    )
     if (!kq.ok) {
       set(kqQuetKm, { tone: 'danger', chu: chu(kq.ma) })
     } else if (!bat) {
