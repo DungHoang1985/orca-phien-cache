@@ -158,6 +158,7 @@ export function keHoach(v: DauVao): KeHoach {
     if (nghi > GIU_TOI_DA) return khong('đã quá thời gian giữ ấm tối đa')
     const mocGui = v.hetCacheLuc - TRUOC_HAN
     if (v.now < mocGui) return khong('chưa tới giờ trước hạn cache (expires_at)')
+    if (v.daGui.some((g) => g >= mocGui)) return khong('đã gửi cho mốc hết hạn này (expires_at)')
   } else if (nghi < moc[n]) return khong(`chưa tới phút ${moc[n] / PHUT}`)
   if (v.cacheKind !== 'warm' && v.cacheKind !== 'low') return khong('cache đã nguội hoặc chưa rõ: không làm ấm')
   return { gui: true, tat: false, lyDo: `làm ấm lần ${n + 1}` }

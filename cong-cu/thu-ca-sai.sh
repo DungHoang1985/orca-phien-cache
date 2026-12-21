@@ -394,6 +394,8 @@ ca "Item 50: expiry bỏ qua prompt_cache.expires_at" src/core/logic.ts "  if (v
 ca "Item 50: keHoach bỏ hẹn làm ấm theo expires_at" src/lam-am.ts "  if (v.hetCacheLuc !== undefined && Number.isFinite(v.hetCacheLuc) && v.hetCacheLuc > cuoi) {" "  if (false && v.hetCacheLuc !== undefined && Number.isFinite(v.hetCacheLuc) && v.hetCacheLuc > cuoi) {"
 ca "Item 50: keHoach vẫn gửi làm ấm sau khi quá expires_at" src/lam-am.ts "    if (v.now >= v.hetCacheLuc) return khong('cache đã hết hạn theo expires_at: không làm ấm')
 " ""
+ca "Item 50: keHoach gửi làm ấm lặp trong cùng mốc expires_at" src/lam-am.ts "    if (v.daGui.some((g) => g >= mocGui)) return khong('đã gửi cho mốc hết hạn này (expires_at)')
+" ""
 ca "Item 50: docCodex không đọc hạn mức rate_limits" src/adapters/codex.ts "    if (p.rate_limits) {" "    if (false && p.rate_limits) {"
 ca "Item 50: bảng không hiện huy hiệu hạn mức Codex" src/panel.tsx "        {hm ? <Badge tone={hm.tone}>{hm.chu}</Badge> : null}
 " ""
