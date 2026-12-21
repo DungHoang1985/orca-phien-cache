@@ -5,6 +5,26 @@ Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git sta
 
 Kỹ năng nên gọi: `orca-plugin-authoring`, `orca-cli`, `orchestration` (khi gọi Codex review).
 
+## Nợ giai đoạn
+
+### PR #18 · Key API và worker Orca trên Windows · 21/12/2026
+
+Nguồn của năm điểm NHẸ dưới đây là báo cáo kiểm mù Duet vòng 1
+(`kq-duet-kiem-mu-goi-cong-d9a86f4.md`, lưu nội bộ). Duet đã gọi `security-review` và duyệt
+`d9a86f444d4148908ded9ab527f9e04460eedbcc`. Số dòng tính theo bản này.
+
+1. **`cong-cu/key-api/goi_cong.py:201–211`** — Máy chuyển thư mục qua junction, symlink hoặc ổ mạng có thể bị từ chối với lỗi chung `khong_phai_orca`, kể cả khi chạy Orca.exe trực tiếp. Nên tách mã lỗi và ghi điều kiện về ổ đĩa, đường dẫn trong `CACH-DUNG.md`. Máy thử đã qua bước này.
+2. **`cong-cu/key-api/goi_cong.py:453`** — Trạm OpenCode có thể đóng kết nối nếu bước xác minh ném ngoại lệ ngoài `KhongXacMinh` và `OSError`, chẳng hạn khi Python quá cũ chưa hỗ trợ `realpath(strict=True)`. Nên quy định Python từ 3.11 hoặc trả HTTP 502 cho các lỗi xác minh còn lại.
+3. **`cong-cu/key-api/test_goi_cong.py:146–247`** — Phép thử giả lập quan hệ cha con chưa phát hiện thay đổi cách Orca khởi chạy worker. Đã ghi lần đo thực tế dưới đây. Có thể bổ sung phép thử Windows tạo tiến trình con thật, kể cả khi cha đã thoát.
+4. **`cong-cu/key-api/goi_cong.py:262`** — Chưa có ca riêng cho trường hợp danh sách cho phép chứa chính đường dẫn runtime. Nên thử truyền đường dẫn này với cha sai và thêm ca cố ý bỏ điều kiện kiểm tên tệp.
+5. **Thân và trạng thái PR #18** — Lúc kiểm mù còn thiếu hai mục «Tiêu chí kiểm», «Kết quả cổng» và lượt `[CODEX-REVIEW]`. Bổ sung hai mục trong đợt này, giữ PR nháp và chờ soát trước khi chuyển trạng thái.
+
+**Đo thật trên Windows.** Chủ cổng 3101 là `%APPDATA%\orca\runtime\bun-aot\1.4.315\orca-runtime.exe`
+(PID 24616, không có chữ ký), cha trực tiếp là `%LOCALAPPDATA%\Programs\orca\Orca.exe` (PID 6348, chữ ký hợp lệ).
+Lần gọi trong worktree với câu hỏi 17 nhân 23 qua được xác minh, nhận HTTP 400
+(`yeu_cau_sai`, OpenRouter). Thủy Còi thử riêng bản `d9a86f4` và xác nhận
+`openrouter/nvidia/nemotron-3.5-super-vl:free` trả HTTP 200 trong 2 giây.
+
 ## BÀN GIAO 21/12/2026 (trưa) — PR #17: sửa UX kho khóa (781f485) và 2 NHẸ kiểm mù Duet
 Viết 21/12/2026. Phiên sau: kiểm lại trạng thái thật (`git log -3`, `gh pr checks 17`) trước khi làm tiếp. Kỹ năng nên gọi: `orca-cli`, `orchestration`.
 - **Commit `781f485` (sửa UX kho khóa bước 1/3 & 2/3, CI 20/20 xanh tại run `50718680933`):**
