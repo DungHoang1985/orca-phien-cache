@@ -818,7 +818,7 @@ export function nhaLech(khoa: string, nhaChon: string, ds: readonly NhaBang[]): 
 }
 
 /** Một dòng nhà ở bước 1: tên, huy hiệu, câu lợi ích, nút chọn. */
-function DongNha({ n }: { n: NhaBang }) {
+function DongNha({ n, tat }: { n: NhaBang; tat?: boolean }) {
   const hd = huongDanCua(n.id)
   return (
     <Stack gap="xs">
@@ -835,8 +835,9 @@ function DongNha({ n }: { n: NhaBang }) {
       <Row gap="xs">
         <Button
           size="sm"
-          variant={hd?.nenChon ? 'solid' : 'outline'}
-          tone={hd?.nenChon ? 'accent' : undefined}
+          variant={!tat && hd?.nenChon ? 'solid' : 'outline'}
+          tone={!tat && hd?.nenChon ? 'accent' : undefined}
+          disabled={tat}
           onPress={() => {
             roiBuocNhap()
             set(nhaNhap, n.id)
@@ -919,6 +920,7 @@ export function XacNhanKeyCu({ keys, dsNha }: { keys: DongKey[]; dsNha: NhaBang[
 
 /** Trình hướng dẫn thêm key 3 bước (DE-XUAT.md §4.1, bước 3 của §6). */
 function ThemKey({ khoaKho, dsNha }: { khoaKho: string | null; dsNha: NhaBang[] }) {
+  khoaKho = khoaKho ?? read(congAtom)?.khoa ?? null
   // Chỉ nhà chọn được ở bước 1: nhà tự nhập vừa mất xác nhận (đổi địa chỉ) thì quay về bước 1 (phản biện Opus, NHẸ).
   const nha = nhaChonDuoc(dsNha).find((x) => x.id === read(nhaNhap)) ?? null
   // Nhà đã chọn không còn (nhà tự nhập bị xóa): quay về bước 1.
@@ -934,12 +936,12 @@ function ThemKey({ khoaKho, dsNha }: { khoaKho: string | null; dsNha: NhaBang[] 
           {khoaLoi}
           <Text size="sm" muted>Chọn một nhà cung cấp. «Nên chọn» là nhà dễ bắt đầu nhất: miễn phí lâu dài, không cần thẻ ngân hàng (điều kiện do nhà cung cấp quyết, có thể đổi). Trong «Các nhà khác» cũng có nhà miễn phí.</Text>
           {nen.map((n) => (
-            <DongNha key={n.id} n={n} />
+            <DongNha key={n.id} n={n} tat={!!khoaKho} />
           ))}
           <Collapsible title={`Các nhà khác (${khac.length})`} open={read(nhaKhacRong)} onChange={(v) => set(nhaKhacRong, v)}>
             <Stack gap="sm">
               {khac.map((n) => (
-                <DongNha key={n.id} n={n} />
+                <DongNha key={n.id} n={n} tat={!!khoaKho} />
               ))}
               <Text size="sm" muted>Không thấy nhà bạn cần? Mở thẻ «Nâng cao», mục «Nhà khác (tự nhập)».</Text>
             </Stack>
@@ -976,6 +978,7 @@ function ThemKey({ khoaKho, dsNha }: { khoaKho: string | null; dsNha: NhaBang[] 
             <Button
               size="sm"
               tone="accent"
+              disabled={!!khoaKho}
               onPress={() => {
                 roiBuocNhap()
                 set(themBuoc, 3)

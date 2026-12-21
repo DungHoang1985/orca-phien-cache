@@ -1204,5 +1204,15 @@
  ],
  "nn-112: thử đạt bị chặn vẫn ghi «đã xác thực»": [
   "VỪA (kiểm mù Duet lượt cuối): «Thử key» ĐẠT về chậm, giữa chừng lượt cổng bị 401 → key VẪN nghỉ «bị từ chối» (lượt thử bắt đầu trước lần từ chối không xóa nó); đối chứng: thử bắt đầu SAU lần từ chối thì hết nghỉ"
+ ],
+ "b3-23: kho khóa mà nút chọn nhà ở bước 1 vẫn bật": [
+  "kho bị khóa: bảng hiện lý do, nút Thêm và Đổi token bị tắt",
+  "kho bị khóa (bước 1 & 2): mọi nút chọn nhà (cả «Nên chọn» lẫn «Các nhà khác») và nút sang bước dán đều tắt, không hiện kiểu solid nổi bật; đối chứng khi kho mở thì bật"
+ ],
+ "b3-24: kho khóa mà nút chọn nhà Nên chọn vẫn hiện kiểu solid nổi bật": [
+  "kho bị khóa (bước 1 & 2): mọi nút chọn nhà (cả «Nên chọn» lẫn «Các nhà khác») và nút sang bước dán đều tắt, không hiện kiểu solid nổi bật; đối chứng khi kho mở thì bật"
+ ],
+ "b3-25: kho khóa mà nút sang bước dán ở bước 2 vẫn bật": [
+  "kho bị khóa (bước 1 & 2): mọi nút chọn nhà (cả «Nên chọn» lẫn «Các nhà khác») và nút sang bước dán đều tắt, không hiện kiểu solid nổi bật; đối chứng khi kho mở thì bật"
  ]
 }

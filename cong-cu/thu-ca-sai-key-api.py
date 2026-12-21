@@ -681,6 +681,16 @@ CA: list[tuple] = [
     ('nn-112: thử đạt bị chặn vẫn ghi «đã xác thực»', 'plugin', K + 'worker-key.ts', "          if (!daGo) return { ok: false, ma: 'vua_bi_tu_choi' }\n          await kho.danhDauKiem(id).catch(() => false)\n          baoDoi()\n          return { ok: true }", "          await kho.danhDauKiem(id).catch(() => false)\n          baoDoi()\n          return daGo ? { ok: true } : { ok: false, ma: 'vua_bi_tu_choi' }"),
     ('nn-82: lô xác nhận bị từ chối quy thành lỗi ghi kho', 'plugin', K + 'panel.tsx', "{ ...tong, maLo: kq.ma ?? 'loi_noi_bo', chuaChay: ids.length - i }", "{ ...tong, ok: true, ma: 'xac_nhan_mot_phan', loiGhi: (tong.loiGhi ?? 0) + ids.length - i }"),
     ('nn-83: lô xác nhận bị từ chối mà vẫn gọi lô sau', 'plugin', K + 'panel.tsx', "chuaChay: ids.length - i } : kq\n      break\n", "chuaChay: ids.length - i } : kq\n"),
+    # Sửa UX kho khóa PR #17: nút chọn nhà bước 1 & nút sang bước dán bước 2 phải tắt, không hiện solid nổi bật.
+    ('b3-23: kho khóa mà nút chọn nhà ở bước 1 vẫn bật', 'plugin', K + 'panel.tsx',
+     '          disabled={tat}\n          onPress={() => {\n            roiBuocNhap()\n            set(nhaNhap, n.id)',
+     '          onPress={() => {\n            roiBuocNhap()\n            set(nhaNhap, n.id)'),
+    ('b3-24: kho khóa mà nút chọn nhà Nên chọn vẫn hiện kiểu solid nổi bật', 'plugin', K + 'panel.tsx',
+     "          variant={!tat && hd?.nenChon ? 'solid' : 'outline'}",
+     "          variant={hd?.nenChon ? 'solid' : 'outline'}"),
+    ('b3-25: kho khóa mà nút sang bước dán ở bước 2 vẫn bật', 'plugin', K + 'panel.tsx',
+     '              disabled={!!khoaKho}\n              onPress={() => {\n                roiBuocNhap()\n                set(themBuoc, 3)',
+     '              onPress={() => {\n                roiBuocNhap()\n                set(themBuoc, 3)'),
     # Phản biện Opus trước khi báo xong (lần 3).
 ]
 

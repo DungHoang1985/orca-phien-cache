@@ -134,23 +134,26 @@ test('mở link khi danh sách chưa xác minh (chưa tải lần nào): chỉ l
 })
 
 test('kho bị khóa: bảng hiện lý do, nút Thêm và Đổi token bị tắt', async () => {
-  panel = await mount(panelModule, {
-    host: host({
+  const h = () =>
+    host({
       'cong.trangThai': { khoa: 'khong_bao_ve', dangNghe: false, diaChi: null, loi: null, coToken: false, congCaiDat: 3101, luotHomNay: 0, nganSach: { key: 500, nha: 1000, tong: 2000 }, conTong: 2000 },
       'key.ds': { khoa: 'khong_bao_ve', keys: [] }
     })
-  })
-  // Thẻ Key (mở đầu): trình hướng dẫn nói lý do ngay từ bước 1; tới bước 3 thì nút «Kiểm và lưu» tắt.
+  panel = await mount(panelModule, { host: h() })
+  // Thẻ Key (mở đầu): trình hướng dẫn nói lý do ngay từ bước 1 và vô hiệu nút chọn nhà.
   assert.ok(panel.find({ type: 'Callout', text: /^Tạm chưa thêm được key/ }), 'bước 1 không nói vì sao chưa thêm được key')
-  await denBuocDan(panel, 'OpenRouter')
+  assert.equal(panel.find({ type: 'Button', text: 'Chọn OpenRouter' })?.disabled, true, 'kho khóa mà nút chọn nhà ở bước 1 vẫn bật')
+  await moNangCao(panel, 'cong')
+  assert.ok(panel.summary().some((x) => x.includes('Đã khóa kho key và cổng')))
+  assert.equal(panel.find({ text: 'Đổi token' })?.props.disabled, true)
+  // Nếu bảng đã lưu ở bước 3 từ trước khi kho khóa: vẫn nói lý do và tắt nút «Kiểm và lưu».
+  await panel.unmount()
+  panel = await mount(panelModule, { host: h(), persisted: { plugin: { 'keyApi.themBuoc': 3, 'keyApi.themNha': 'openrouter' } } })
   // Key đúng tiền tố OpenRouter: chỉ còn kho khóa làm nút tắt (không lẫn với ô xác nhận tên máy).
   await panel.type({ label: 'Key' }, 'sk-or-v1-' + keyGia())
   assert.equal(panel.find({ type: 'Checkbox' }), null)
   assert.equal(panel.find({ type: 'Button', text: 'Kiểm và lưu' })?.props.disabled, true)
   assert.ok(panel.find({ type: 'Callout', text: /^Tạm chưa thêm được key/ }), 'bước 3 không nói vì sao nút tắt')
-  await moNangCao(panel, 'cong')
-  assert.ok(panel.summary().some((x) => x.includes('Đã khóa kho key và cổng')))
-  assert.equal(panel.find({ text: 'Đổi token' })?.props.disabled, true)
 })
 
 // ---------- Codex vòng 1, điểm 13: điều khiển cấu hình trên bảng ----------
@@ -1327,4 +1330,40 @@ test('NHẸ (gợi ý Duet): đang thử key thì nút «Thử key» của key �
   await panel.settled()
   assert.deepEqual(nut(), [false, false], 'thử xong mà nút vẫn khóa')
   assert.equal(soGoi, 1)
+})
+
+test('kho bị khóa (bước 1 & 2): mọi nút chọn nhà (cả «Nên chọn» lẫn «Các nhà khác») và nút sang bước dán đều tắt, không hiện kiểu solid nổi bật; đối chứng khi kho mở thì bật', async () => {
+  const hKhoa = () =>
+    host({
+      'cong.trangThai': { khoa: 'khong_bao_ve', dangNghe: false, diaChi: null, loi: null, coToken: false, congCaiDat: 3101, luotHomNay: 0, nganSach: { key: 500, nha: 1000, tong: 2000 }, conTong: 2000 },
+      'key.ds': { khoa: 'khong_bao_ve', keys: [] },
+      'chuoi.ds': CHUOI_MAU
+    })
+  panel = await mount(panelModule, { host: hKhoa() })
+  assert.ok(panel.find({ type: 'Callout', text: /^Tạm chưa thêm được key/ }), 'thiếu chữ giải thích khi kho khóa')
+  const nen = panel.findAll({ type: 'Button', text: /^Chọn / })
+  assert.equal(nen.length, 3, 'phép thử suông: bước 1 phải có 3 nút «Nên chọn»')
+  for (const b of nen) {
+    assert.equal(b.disabled, true, `kho khóa mà «${b.text}» vẫn bấm được`)
+    assert.equal(b.props.variant, 'outline', `kho khóa mà «${b.text}» vẫn hiện kiểu solid nổi bật`)
+  }
+  await panel.toggle({ type: 'Collapsible', label: /^Các nhà khác/ })
+  const tatCa = panel.findAll({ type: 'Button', text: /^Chọn / })
+  assert.ok(tatCa.length > 3, 'phép thử suông: không thấy nút trong «Các nhà khác»')
+  for (const b of tatCa) assert.equal(b.disabled, true, `kho khóa mà «${b.text}» trong «Các nhà khác» vẫn bấm được`)
+  // Bước 2 (persisted trước khi kho khóa): nút dẫn tới bước dán key cũng tắt.
+  await panel.unmount()
+  panel = await mount(panelModule, { host: hKhoa(), persisted: { plugin: { 'keyApi.themBuoc': 2, 'keyApi.themNha': 'groq' } } })
+  assert.equal(panel.find({ type: 'Button', text: 'Đã chép key, sang bước dán' })?.disabled, true, 'kho khóa mà nút sang bước dán ở bước 2 vẫn bật')
+  // Đối chứng: kho mở thì các nút chọn nhà bật (nhóm «Nên chọn» giữ kiểu solid) và nút sang bước dán ở bước 2 bật.
+  await panel.unmount()
+  panel = await mount(panelModule, { host: host({ 'key.ds': { khoa: null, keys: [] }, 'chuoi.ds': CHUOI_MAU }) })
+  const nenMo = panel.findAll({ type: 'Button', text: /^Chọn / })
+  assert.equal(nenMo.length, 3)
+  for (const b of nenMo) {
+    assert.equal(b.disabled, false, `đối chứng: kho mở mà «${b.text}» bị tắt`)
+    assert.equal(b.props.variant, 'solid', `đối chứng: kho mở mà «${b.text}» mất kiểu solid`)
+  }
+  await panel.press({ type: 'Button', text: 'Chọn Groq' })
+  assert.equal(panel.find({ type: 'Button', text: 'Đã chép key, sang bước dán' })?.disabled, false, 'đối chứng: kho mở mà nút sang bước dán bị tắt')
 })
