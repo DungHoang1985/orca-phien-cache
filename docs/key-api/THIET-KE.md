@@ -148,12 +148,16 @@ Cách làm:
 1. **Mở kết nối TCP trước**, chưa ghi byte nào.
 2. Lấy cặp 4 thành phần của kết nối vừa mở (`getsockname`, `getpeername`). Tra bảng TCP của Windows (`GetExtendedTcpTable`, `TCP_TABLE_OWNER_PID_ALL`) tìm **đúng một** dòng `ESTABLISHED` có local `127.0.0.1:<cổng>` và remote `127.0.0.1:<cổng-khách>`. Chủ của dòng đó là tiến trình giữ đầu bên kia của **chính kết nối này**. Dòng này có ngay khi bắt tay xong, kể cả khi máy chủ chưa `accept`.
 3. `OpenProcess` tới PID đó (giữ handle thì PID chưa thể bị tái dùng) rồi kiểm:
-   - đường dẫn tệp chạy (`QueryFullProcessImageNameW`) là Orca đã cài, mặc định `%LOCALAPPDATA%\Programs\orca\Orca.exe` (worker của plugin chạy bằng chính tệp này, đo 17/12);
-   - tiến trình chạy **cùng tài khoản** (SID trong token trùng SID của mình). Không mở được tiến trình (thường là của tài khoản khác) thì coi là sai.
+   - SID trong token của chủ kết nối phải trùng SID của khách. Không mở được tiến trình hoặc không đọc được SID thì từ chối.
+   - Chấp nhận Orca đã cài tại `%LOCALAPPDATA%\Programs\orca\Orca.exe` hoặc worker tại `%APPDATA%\orca\runtime\bun-aot\<phiên bản>\orca-runtime.exe`. Phiên bản gồm ba nhóm chữ số ASCII cách nhau bằng dấu chấm, ví dụ `1.4.315`. Lấy hai thư mục gốc từ Windows cho tài khoản hiện tại bằng `SHGetFolderPathW`.
+   - Với mọi đường dẫn do `QueryFullProcessImageNameW` trả về, chỉ nhận đường tuyệt đối trên ổ cố định, loại UNC và thành phần `..`. Giải liên kết bằng `realpath(strict=True)` rồi yêu cầu đường dẫn vẫn khớp đường ban đầu khi so không phân biệt hoa thường. Vì vậy cả junction chuyển thư mục phiên bản ra ngoài cũng bị từ chối.
+   - Riêng worker phải có **cha trực tiếp** là Orca đã cài, cùng SID và còn chạy. Lấy PID cha từ handle của worker bằng `NtQueryInformationProcess`. Mở handle cha và kiểm tra thời điểm tạo bằng `GetProcessTimes`. Cha phải ra đời trước worker để loại trường hợp PID cha cũ đã được cấp lại.
 4. **Tra lại bảng**: dòng của kết nối vẫn thuộc đúng PID đó, rồi mới đóng handle.
 5. Đạt cả bốn bước mới ghi token và prompt **lên chính socket đó**. Sai bất kỳ bước nào: đóng socket, không gửi gì. `connect()` của `http.client` được ghi đè, nên mỗi kết nối mới (kể cả khi `http.client` tự mở lại) đều xác minh lại; không lưu kết quả.
 
 Vì sao đủ: một kết nối TCP đã thiết lập không chuyển được sang tiến trình khác (trừ khi tiến trình đang giữ nó tự nhân bản handle). Nếu Orca dừng sau bước 4, kết nối đã xác minh bị đóng theo, dữ liệu không tới ai; kết nối mới tới kẻ chiếm cổng thì trượt bước 3.
+
+**Giới hạn của phép kiểm cha.** Bản runtime 1.4.315 đo ngày 21/12 không có chữ ký Authenticode. Tài khoản hiện tại có quyền ghi vào `%APPDATA%\orca\runtime`. Nếu một tiến trình tự đặt tệp giả đúng chỗ rồi tự khởi chạy, phép kiểm cha sẽ loại nó. Phép kiểm này không chứng minh nội dung tệp là bản gốc. Nếu cùng tài khoản thay tệp trước khi Orca khởi chạy nó hoặc can thiệp được vào quan hệ cha con, kiểm tra vẫn có thể đạt. Tiến trình cùng tài khoản cũng vốn có thể đọc token trong Credential Manager. Khách không kiểm chữ ký khi kết nối.
 
 **OpenCode** không tự xác minh được, nên không cho nó nối thẳng vào cổng. Lệnh `python goi_cong.py opencode -- <lệnh opencode>`:
 - chạy một **trạm chuyển tiếp** trên `127.0.0.1:<cổng ngẫu nhiên>`, sống cùng tiến trình OpenCode (gắn Job Object `KILL_ON_JOB_CLOSE`: trạm chết thì OpenCode chết theo);

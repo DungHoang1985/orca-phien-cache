@@ -25,6 +25,8 @@ import sys
 import tempfile
 import time
 import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import goi_cong as g  # noqa: E402
@@ -129,6 +131,119 @@ def xoa_cred(target: str) -> None:
     adv = ctypes.WinDLL('advapi32', use_last_error=True)
     adv.CredDeleteW.argtypes = [wt.LPCWSTR, wt.DWORD, wt.DWORD]
     adv.CredDeleteW(target, 1, 0)
+
+
+@unittest.skipUnless(sys.platform == 'win32', 'cần Windows')
+class TestRuntimeWin32(unittest.TestCase):
+    def test_runtime_doc_handle_that(self):
+        h = g._k32.GetCurrentProcess()
+        self.assertGreater(g._luc_tao(h), 0)
+        self.assertEqual(g._pid_cha(h), os.getppid())
+        self.assertTrue(g._thu_muc(0x1a))
+        self.assertTrue(g.orca_mac_dinh())
+
+
+@unittest.skipUnless(sys.platform == 'win32', 'cần Windows')
+class TestRuntime(unittest.TestCase):
+    """Đường và junction thật trong thư mục tạm. Giả lập hai handle và bảng TCP."""
+    def setUp(self):
+        tam = tempfile.TemporaryDirectory()
+        self.addCleanup(tam.cleanup)
+        self.goc = Path(tam.name).resolve()
+        self.roaming = self.goc / 'Roaming'
+        self.bun = self.roaming / 'orca/runtime/bun-aot'
+        self.con = self.tep(self.bun / '1.4.315/orca-runtime.exe')
+        self.cha = self.tep(self.goc / 'Local/Programs/orca/Orca.exe')
+        self.sock = Mock()
+        self.sock.getsockname.return_value = ('127.0.0.1', 12345)
+        self.sock.getpeername.return_value = ('127.0.0.1', 3101)
+        self.enterContext(patch.object(g, '_thu_muc', side_effect={
+            0x1a: str(self.roaming), 0x1c: str(self.goc / 'Local')}.__getitem__))
+        self.enterContext(patch.object(g, 'chu_dau_ben_kia', return_value=22))
+        self.enterContext(patch.object(g, '_duong_dan', side_effect=lambda h: str(self.con if h == 22 else self.cha)))
+        self.enterContext(patch.object(g, '_pid_cha', return_value=11))
+        self.luc = self.enterContext(patch.object(g, '_luc_tao', side_effect=lambda h: h))
+        self.sid = self.enterContext(patch.object(g, '_cung_tai_khoan', return_value=True))
+        self.k = self.enterContext(patch.object(g, '_k32', wraps=g._k32))
+        self.k.OpenProcess.side_effect = lambda quyen, ke_thua, pid: pid
+        self.k.CloseHandle.return_value = True
+        self.k.WaitForSingleObject.return_value = 258
+
+    @staticmethod
+    def tep(p):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.touch()
+        return p
+
+    def tu_choi(self):
+        with self.assertRaises(g.KhongXacMinh):
+            g.xac_minh_ket_noi(self.sock, g.orca_mac_dinh())
+
+    def test_runtime_dung(self):
+        self.con = str(self.con).upper()
+        try:
+            self.assertEqual(g.xac_minh_ket_noi(self.sock, g.orca_mac_dinh()), 22)
+        except g.KhongXacMinh as e:
+            self.fail(f'Từ chối runtime hợp lệ ({e})')
+        self.assertEqual([c.args[0] for c in self.k.CloseHandle.call_args_list], [11, 22])
+        with self.assertRaises(g.KhongXacMinh):
+            g.xac_minh_ket_noi(self.sock, [])
+
+    def test_runtime_sai_goc(self):
+        for p in (self.goc / 'Temp/Orca-runtime.exe', self.goc / 'Temp/1.4.315/orca-runtime.exe',
+                  self.goc / 'khac/Roaming/orca/runtime/bun-aot/1.4.315/orca-runtime.exe',
+                  self.bun / 'them/1.4.315/orca-runtime.exe'):
+            with self.subTest(p=p):
+                self.con = self.tep(p)
+                self.tu_choi()
+
+    def test_runtime_ten(self):
+        self.con = self.tep(self.con.with_suffix('.exe.exe'))
+        self.tu_choi()
+
+    def test_runtime_phien_ban(self):
+        self.con = self.tep(self.bun / 'latest/orca-runtime.exe')
+        self.tu_choi()
+
+    def test_runtime_hai_cham(self):
+        self.con = self.bun / '1.4.315/../1.4.315/orca-runtime.exe'
+        self.tu_choi()
+
+    def test_runtime_junction(self):
+        import _winapi
+        ngoai = self.tep(self.goc / 'ngoai/orca-runtime.exe')
+        lien_ket = self.bun / '1.4.316'
+        _winapi.CreateJunction(str(ngoai.parent), str(lien_ket))
+        self.con = lien_ket / ngoai.name
+        self.assertEqual(self.con.resolve(strict=True), ngoai)
+        self.tu_choi()
+
+    def test_runtime_o_mang(self):
+        self.k.GetDriveTypeW.return_value = 4
+        self.tu_choi()
+        self.k.GetDriveTypeW.reset_mock()
+        self.assertFalse(g._chuan(r'\\may\share\orca-runtime.exe'))
+        self.k.GetDriveTypeW.assert_not_called()
+
+    def test_runtime_sai_cha(self):
+        self.cha = self.tep(self.goc / 'Temp/Orca.exe')
+        self.tu_choi()
+
+    def test_runtime_sid_cha(self):
+        self.sid.side_effect = lambda h: h != 11
+        self.tu_choi()
+
+    def test_runtime_sid_con(self):
+        self.sid.side_effect = lambda h: h != 22
+        self.tu_choi()
+
+    def test_runtime_pid_dung_lai(self):
+        self.luc.side_effect = lambda h: 33 if h == 11 else 22
+        self.tu_choi()
+
+    def test_runtime_cha_da_thoat(self):
+        self.k.WaitForSingleObject.return_value = 0
+        self.tu_choi()
 
 
 @unittest.skipUnless(sys.platform == 'win32' and NODE, 'cần Windows và node')
