@@ -14,7 +14,7 @@
 import { promises as fs } from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { SAP_NGUOI_MS } from './model'
+import { canBaoSapNguoi, SAP_NGUOI_MS } from './model'
 import type { CongTac } from './protocol'
 import type { DongTom } from './theo-doi'
 
@@ -40,6 +40,8 @@ export type DongMay = {
   hetLuc: number | null
   /** Hạn cache là ước lượng (Codex, Antigravity), không biết chắc. */
   uocLuong: boolean
+  /** Phiên là một cuộc chạy lịch tự động (không báo sắp nguội). */
+  lichTuDong: boolean
   sapNguoi: boolean
   daNguoi: boolean
   /** Đang bật làm ấm. */
@@ -69,7 +71,8 @@ export function dongMay(d: DongTom & { sessionId: string }, now: number, ct: Con
     phutCon: kind === 'cold' ? 0 : coSo ? phutCon(d.cache!.hetLuc, now) : null,
     hetLuc: coSo ? (d.cache!.hetLuc ?? null) : null,
     uocLuong: coSo ? d.cache!.uocLuong === true : false,
-    sapNguoi: kind === 'low',
+    lichTuDong: d.lichTuDong === true,
+    sapNguoi: canBaoSapNguoi(d),
     daNguoi: kind === 'cold',
     lamAm: ct?.bat === true,
     khoa: ct ? !ct.bat && !!ct.khoaLyDo : true,
