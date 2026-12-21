@@ -936,6 +936,29 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
   xu('km.ds', async () => {
     return { bat: await batTai(), tin: await km.tin(), loc: await km.loc() }
   })
+  xu(
+    'km.bat',
+    async (i: { bat: boolean }) => {
+      try {
+        await orca.settings.set('taiTinKhuyenMai', i.bat)
+      } catch {
+        return { ok: false, ma: 'cai_dat_loi' }
+      }
+      taiBat = i.bat
+      if (!i.bat) {
+        baoDoi()
+        return { ok: true, bat: false }
+      }
+      const kq = await km.kiem(false)
+      const loc = await km.loc()
+      baoDoi()
+      if (!kq.ok) return { ...kq, bat: true }
+      const locOk = !!loc.lanTai?.ok && !loc.watchLoi
+      const locLyDo = loc.lanTai && !loc.lanTai.ok ? loc.lanTai.lyDo : loc.watchLoi ? 'watchlist_chua_xac_minh' : null
+      return { ok: true, bat: true, soTinMoi: kq.soTinMoi ?? 0, luc: loc.lanTai?.luc ?? now(), locOk, locLyDo }
+    },
+    { bat: (v) => typeof v === 'boolean' }
+  )
   xu('km.kiem', async (i: { ep?: boolean }) => {
     const kq = await km.kiem(i.ep === true)
     baoDoi()
