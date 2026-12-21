@@ -717,6 +717,24 @@ CA: list[tuple] = [
      '              onPress={() => {\n                roiBuocNhap()\n                set(themBuoc, 3)'),
     ('b3-26: bỏ nhánh dự phòng congAtom.khoa trong ThemKey', 'plugin', K + 'panel.tsx',
      '  khoaKho = khoaKho ?? read(congAtom)?.khoa ?? null\n', ''),
+    # Việc 1 (21/12/2026): bật quét khuyến mại ngay trong tab Key API.
+    ('km-1: bỏ khung bật quét khuyến mại ở thẻ Miễn phí', 'plugin', K + 'panel.tsx',
+     '      <HopQuetKm bat={bat} loc={loc} soTin={km?.tin.length ?? 0} now={now} />\n', ''),
+    ('km-2: không nói trước đích mạng trong khung bật quét khuyến mại', 'plugin', K + 'panel.tsx',
+     '        <Switch label="Tải tin khuyến mại" checked={bat} disabled={dang} onChange={(b) => void doiBatKm(b)} />\n        <Text size="sm" muted>{MO_TA_MANG_KM}</Text>\n',
+     '        <Switch label="Tải tin khuyến mại" checked={bat} disabled={dang} onChange={(b) => void doiBatKm(b)} />\n'),
+    ('km-3: km.bat bật xong không quét ngay', 'plugin', K + 'worker-key.ts',
+     '      const kq = await km.kiem(false)\n',
+     '      const kq = { ok: true, soTinMoi: 0 }\n'),
+    ('km-4: km.bat không lưu cài đặt taiTinKhuyenMai', 'plugin', K + 'worker-key.ts',
+     "        await orca.settings.set('taiTinKhuyenMai', i.bat)\n",
+     '        void i.bat\n'),
+    ('km-5: km.bat bật không cập nhật taiBat trước khi quét', 'plugin', K + 'worker-key.ts',
+     '      taiBat = i.bat\n      if (!i.bat) {',
+     '      if (!i.bat) {'),
+    ('km-6: km.bat không kiểm hình dạng đầu vào', 'plugin', K + 'worker-key.ts',
+     "    { bat: (v) => typeof v === 'boolean' }\n  )\n  xu('km.kiem',",
+     "  )\n  xu('km.kiem',"),
     # Phản biện Opus trước khi báo xong (lần 3).
 ]
 

@@ -100,6 +100,7 @@ declare module 'orca' {
     'cong.thuHoi': { output: KetQua }
     'cong.nganSach': { input: { key: number; nha: number; tong: number }; output: KetQua }
     'km.ds': { output: { bat: boolean; tin: Tin[]; loc: TrangThaiLoc } }
+    'km.bat': { input: { bat: boolean }; output: KetQua & { bat?: boolean; soTinMoi?: number; luc?: number; locOk?: boolean; locLyDo?: string | null } }
     'km.kiem': { input: { ep?: boolean }; output: KetQua & { soTinMoi?: number } }
     'km.daXem': { input: { id: string }; output: KetQua }
     'km.goChan': { input: { domain: string }; output: KetQua }

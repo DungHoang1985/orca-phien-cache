@@ -26,7 +26,7 @@ afterEach(async () => {
 
 const TEN_LENH = [
   'key.ds', 'key.them', 'key.xoa', 'key.gioiHan', 'key.bat', 'key.thu', 'huongDan.chep', 'chuoi.ds', 'chuoi.dat', 'model.dat', 'cong.trangThai', 'cong.doiToken',
-  'cong.thuHoi', 'cong.nganSach', 'km.ds', 'km.kiem', 'km.daXem', 'km.goChan', 'nha.them', 'nha.xacNhan', 'nha.xoa', 'key.xacNhanNoiNhan'
+  'cong.thuHoi', 'cong.nganSach', 'km.ds', 'km.bat', 'km.kiem', 'km.daXem', 'km.goChan', 'nha.them', 'nha.xacNhan', 'nha.xoa', 'key.xacNhanNoiNhan'
 ]
 
 /** Log không chứa mảnh 8 ký tự nào của key (Thủy Còi 18/12: log chỉ ghi mã). */
@@ -670,4 +670,100 @@ test('VỪA: nhà không có điểm kiểm (NVIDIA) → câu bước 3 nói ch�
   await p.select({ type: 'Tabs' }, 'opencode')
   assert.equal(chuCua(p).includes('Có 1 key dùng được'), false, 'thẻ OpenCode đếm key chưa kiểm là dùng được')
   assert.ok(chuCua(p).includes('Có key chưa kiểm được'))
+})
+
+test('bật quét khuyến mại (worker thật): bật công tắc ghi setting taiTinKhuyenMai=true, quét ngay, cập nhật giờ kiểm và danh sách; tắt ghi false, không gọi mạng; sai dạng bị từ chối', async () => {
+  const moc = Date.UTC(2026, 11, 21, 9, 30, 0)
+  panelModule.dongHoBang.now = () => moc
+  const gio = panelModule.gioDungLai(moc, moc)
+  const duong: string[] = []
+  const mayKm = await mayGia((req, res) => {
+    const u = req.url ?? ''
+    duong.push(u)
+    res.statusCode = 200
+    if (u.includes('videos.xml')) {
+      res.setHeader('content-type', 'application/atom+xml; charset=utf-8')
+      res.end('<feed><entry><id>v1</id><title>Ưu đãi thử</title><link rel="alternate" href="https://www.youtube.com/watch?v=1"/><published>2026-12-21T08:00:00Z</published><media:description>xem vi-du.example</media:description></entry></feed>')
+    } else if (u.includes('blocklist.yaml')) {
+      res.setHeader('content-type', 'text/plain; charset=utf-8')
+      res.end('- domain: xau.example\n')
+    } else if (u.includes('watchlist.yaml')) {
+      res.setHeader('content-type', 'text/plain; charset=utf-8')
+      res.end('watched:\n  - domains: [theo-doi.example]\n    checked_on: 2026-12-20\n')
+    } else if (u.includes('providers.json')) {
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({ providers: [{ slug: 'nha-a', free_tier: 'free', website: 'https://nha-a.example' }] }))
+    } else {
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({ models: [{ id: 'nha-a/m1:free' }] }))
+    }
+  })
+  const { w, p } = await dung({
+    now: () => moc,
+    gocThu: { 'https://www.youtube.com': mayKm.url, 'https://raw.githubusercontent.com': mayKm.url },
+    dichThem: [mayKm.url]
+  })
+  // Mặc định tắt: không gọi mạng cho khuyến mại.
+  assert.equal(duong.length, 0, 'mặc định tắt mà worker đã gọi mạng khuyến mại')
+  assert.equal(w.host.data().settings.taiTinKhuyenMai, false)
+  // Đầu vào sai dạng bị từ chối lenh_sai, không đổi setting.
+  assert.deepEqual(await (w.request as any)('km.bat', { bat: 'co' }, { panel: 'key-api' }), { ok: false, ma: 'lenh_sai' })
+  assert.equal(w.host.data().settings.taiTinKhuyenMai, false)
+  // Bật công tắc ngay trong thẻ «Miễn phí».
+  await p.select({ type: 'Tabs' }, 'km')
+  await p.toggle({ type: 'Switch', label: 'Tải tin khuyến mại' })
+  await p.settled()
+  assert.equal(w.host.data().settings.taiTinKhuyenMai, true, 'bật công tắc không lưu setting taiTinKhuyenMai=true')
+  assert.ok(duong.length >= 5, `bật công tắc không quét ngay các nguồn khuyến mại (chỉ gọi ${duong.length} lần)`)
+  const s = chuCua(p)
+  assert.ok(s.includes(gio) && s.includes('1 tin mới') && s.includes('đã xác minh'), `không hiện kết quả/giờ kiểm sau khi bật: ${s}`)
+  assert.equal(p.find({ type: 'Callout', text: /Một số link chưa mở được/ }), null, 'đã xác minh danh sách mà vẫn báo link chưa mở được')
+  // Tắt công tắc: ghi setting=false và không gọi thêm mạng.
+  const truocTat = duong.length
+  await p.toggle({ type: 'Switch', label: 'Tải tin khuyến mại' })
+  await p.settled()
+  assert.equal(w.host.data().settings.taiTinKhuyenMai, false, 'tắt công tắc không lưu setting taiTinKhuyenMai=false')
+  assert.equal(duong.length, truocTat, 'tắt công tắc lại gọi mạng')
+})
+
+test('km.bat cập nhật taiBat ngay trước khi quét (không phụ thuộc sự kiện onDidChange đến kịp)', async () => {
+  const moc = Date.UTC(2026, 11, 21, 9, 45, 0)
+  const duong: string[] = []
+  const mayKm = await mayGia((req, res) => {
+    duong.push(req.url ?? '')
+    res.statusCode = 200
+    if ((req.url ?? '').includes('blocklist.yaml')) res.end('- domain: xau.example\n')
+    else if ((req.url ?? '').includes('watchlist.yaml')) res.end('watched:\n  - domains: [theo-doi.example]\n    checked_on: 2026-12-20\n')
+    else if ((req.url ?? '').includes('videos.xml')) res.end('<feed></feed>')
+    else if ((req.url ?? '').includes('providers.json')) res.end(JSON.stringify({ providers: [] }))
+    else res.end(JSON.stringify({ models: [] }))
+  })
+  const hw = mockHost({
+    capabilities: ['storage:own', 'settings:own', 'secrets:own'],
+    results: { 'secrets.protection': { status: 'os-keyring' } },
+    settings: { taiTinKhuyenMai: false }
+  })
+  let cho: Promise<void> = Promise.resolve()
+  const w = await mountWorker(
+    {
+      default: (orca: any) => {
+        // Giả lập onDidChange đến chậm sau khi km.bat đã bắt đầu quét: km.bat vẫn phải cập nhật taiBat đồng bộ.
+        const orcaCham = { ...orca, settings: { ...orca.settings, onDidChange: () => ({ dispose() {} }) } }
+        cho = kichHoatKeyApi(orcaCham, {
+          cong: 0,
+          now: () => moc,
+          ghiCred: async () => true,
+          gocThu: { 'https://www.youtube.com': mayKm.url, 'https://raw.githubusercontent.com': mayKm.url },
+          dichThem: [mayKm.url]
+        })
+      },
+      deactivate: tatKeyApi
+    } as any,
+    { host: hw }
+  )
+  await cho
+  const kq = (await (w.request as any)('km.bat', { bat: true }, { panel: 'key-api' })) as any
+  assert.equal(kq.ok, true)
+  assert.equal(kq.locOk, true, 'taiBat chưa cập nhật nên goiRa chặn các nguồn khuyến mại')
+  assert.ok(duong.length >= 5, `phải tải được cả 5 nguồn ngay cả khi onDidChange chưa kịp chạy (chỉ tải ${duong.length})`)
 })

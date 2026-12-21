@@ -126,6 +126,7 @@ const MAU_DAU_VAO: Record<string, (k: string) => unknown> = {
   'cong.thuHoi': () => undefined,
   'cong.nganSach': () => ({ key: 1, nha: 1, tong: 1 }),
   'km.ds': () => undefined,
+  'km.bat': (k) => ({ bat: k }),
   'km.kiem': () => ({}),
   'km.daXem': (k) => ({ id: k }),
   'km.goChan': (k) => ({ domain: `${k.slice(0, 20).toLowerCase()}.com` }),
