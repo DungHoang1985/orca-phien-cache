@@ -13,6 +13,8 @@ import { kichHoatKeyApi, tatKeyApi } from './key-api/worker-key'
 
 export const ID_THANH = 'phien-cache'
 export const CHU_KY_MS = 20_000
+/** Phiên chờ đặt tên quá bấy lâu thì thôi (đã đóng, hay không có tệp nhật ký). */
+export const CHO_DAT_TEN_MS = 24 * 3_600_000
 // Giới hạn lời nhắc (256 ký tự, đo 15/12/2026) đặt ở theo-doi.ts. Lỗi vượt giới hạn làm thanh đứng yên
 // từ khoảng 13:06 tới 15:46 cùng ngày.
 
@@ -26,17 +28,6 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   let dsCu = ''
 
   const ma = (e: unknown) => String((e as { code?: string })?.code ?? 'loi') // chỉ mã lỗi, không ghi thông điệp
-
-  // Dọn công tắc cũ một lần khi khởi động, độc lập với hai bảng id chat.
-  async function donCongTacCu(): Promise<void> {
-    try {
-      const cu = await orca.storage.get('lamAm.phien')
-      if (cu && Object.keys(cu).length) await orca.storage.set('lamAm.phien', {})
-    } catch (e) {
-      orca.log(`[loi] don cong tac ${ma(e)}`)
-    }
-  }
-  void donCongTacCu()
 
   const bangId = new BangIdChat({
     kho: { get: (k) => orca.storage.get(k), set: (k, v) => orca.storage.set(k, v as any) },
@@ -114,14 +105,15 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const batDatTen = async () => (await orca.settings.get('datTen')) !== false
   void batDatTen().then((bat) => (bat ? datTen.damBaoMoc() : undefined)).catch(() => {})
 
-  /** Phiên chat chờ đặt tên: id gốc (sessionId) → id Orca. Xét lại ở mỗi chu kỳ tới khi xong. */
+  /** Phiên chat chờ đặt tên: id gốc (sessionId) → id Orca và lúc xếp hàng. Xét lại ở mỗi chu kỳ tới khi xong hoặc quá hạn. */
   // Lưu trong storage: worker khởi động lại (lưu mã, mở lại Orca) không được làm mất phiên đang chờ.
   const KHOA_CHO = 'datTen.cho'
-  const choDatTen = new Map<string, string>()
+  const choDatTen = new Map<string, { id: string; luc: number }>()
   const napCho = orca.storage
     .get(KHOA_CHO)
     .then((v) => {
-      for (const [a, b] of Object.entries((v as Record<string, string> | null) ?? {})) choDatTen.set(a, b)
+      // Bản cũ lưu thẳng id, không có giờ: tính hạn từ lúc nạp.
+      for (const [a, b] of Object.entries((v as Record<string, string | { id: string; luc: number }> | null) ?? {})) choDatTen.set(a, typeof b === 'string' ? { id: b, luc: Date.now() } : b)
     })
     .catch(() => {})
   const luuCho = () => orca.storage.set(KHOA_CHO, Object.fromEntries([...choDatTen].slice(-200))).catch(() => {})
@@ -129,7 +121,12 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     await napCho
     if (choDatTen.size === 0 || !(await batDatTen())) return
     const truoc = choDatTen.size
-    for (const [sid, idOrca] of [...choDatTen]) {
+    for (const [sid, { id: idOrca, luc }] of [...choDatTen]) {
+      // Xét TRƯỚC thongTin: phiên đã rời danh bạ thì thongTin trả null, mục không bao giờ được dọn.
+      if (Date.now() - luc > CHO_DAT_TEN_MS || (await datTen.daXet(idOrca))) {
+        choDatTen.delete(sid)
+        continue
+      }
       const tt = td.thongTin(sid)
       if (!tt) continue // chưa có trong danh bạ, hay ở máy khác
       if (!tt.tep) continue // chưa thấy tệp nhật ký: chờ chu kỳ sau
@@ -160,7 +157,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     await viecId?.catch((e) => orca.log(`[loi] bang id ${ma(e)}`))
     if (id && p.sessionId && !choDatTen.has(p.sessionId)) {
       await napCho
-      choDatTen.set(p.sessionId, id)
+      choDatTen.set(p.sessionId, { id, luc: Date.now() })
       await luuCho()
     }
     await capNhat()

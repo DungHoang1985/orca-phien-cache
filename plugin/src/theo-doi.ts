@@ -90,6 +90,8 @@ export type DongTom = {
   tyLeTrung?: number
   model?: string
   buocCuoiLuc?: number
+  /** Phiên `working` mà im quá IM_LAU_MS: im từ lúc nào (bước cuối, hoặc lúc bắt đầu chạy nếu muộn hơn). */
+  imTu?: number
   /** Giờ của bước cũ nhất worker đang giữ: để đối chiếu đúng phạm vi. */
   buocDauLuc?: number
   /** Hạn mức Codex đọc cục bộ từ nhật ký (5h/7d), không gọi mạng hay đọc token. */
@@ -104,13 +106,15 @@ export const SO_BUOC_CHI_TIET = 30
  * Chỉ ẩn, không thôi theo dõi: có tin mới thì cache ấm lại, phiên hiện lại.
  */
 export const AN_SAU_NGUOI_MS = 60 * 60_000
+/** Phiên `working` không có bước mới từ bấy lâu thì ghi rõ đã im. */
+export const IM_LAU_MS = 30 * 60_000
 
 /**
- * Phiên còn hiện không: ẩn khi đã nguội quá AN_SAU_NGUOI_MS. Hàm thuần. Không xét trạng thái Orca
- * (`working` có thể bị kẹt, Codex review 16/12): chỉ bước mới trong nhật ký làm phiên hiện lại.
+ * Phiên còn hiện không: ẩn khi đã nguội quá AN_SAU_NGUOI_MS. Hàm thuần. Phiên `working` luôn hiện: chờ lệnh dài hay CI thì
+ * nhật ký im hàng giờ. Trạng thái có thể bị kẹt nên bảng ghi kèm đã im bao lâu (`imTu`).
  */
 export function conHien(d: DongTom, now: number): boolean {
-  if (d.cache?.kind !== 'cold' || d.cache.hetLuc === undefined) return true
+  if (d.trangThai === 'working' || d.cache?.kind !== 'cold' || d.cache.hetLuc === undefined) return true
   return now - d.cache.hetLuc <= AN_SAU_NGUOI_MS
 }
 
@@ -344,7 +348,7 @@ export class TheoDoi {
     return { dong, nenLam, buoc: m.buoc.slice(-SO_BUOC_CHI_TIET).map(({ khoa: _k, ...b }) => b) }
   }
 
-  /** Các phiên hiện cho người và máy (bỏ phiên đã nguội quá 1 giờ, xem conHien). */
+  /** Các phiên hiện cho người và máy (bỏ phiên không chạy đã nguội quá 1 giờ, xem conHien). */
   tomHien(): DongTom[] {
     const bay = this.now()
     return this.tom().filter((d) => conHien(d, bay))
@@ -398,6 +402,8 @@ export class TheoDoi {
         d.model = v.model || undefined
         d.buocCuoiLuc = m.buoc.at(-1)?.at
         d.buocDauLuc = m.buoc[0]?.at
+        const imTu = Math.max(d.buocCuoiLuc ?? 0, m.doiLuc)
+        if (m.trangThai === 'working' && bay - imTu >= IM_LAU_MS) d.imTu = imTu
         if (m.hanMucCodex) d.hanMucCodex = m.hanMucCodex
       }
       out.push(d)
@@ -417,7 +423,7 @@ const TEN: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigrav
 const phut = (ms: number) => `${Math.max(1, Math.round(ms / 60_000))} phút`
 
 /** Chữ, màu và lời nhắc khi rê chuột của thanh trạng thái. Hàm thuần. */
-export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' | 'danger'; icon: 'gauge' | 'warning'; tooltip: string } {
+export function thanhTrangThai(ds: DongTom[], now = Date.now()): { text: string; tone: 'neutral' | 'danger'; icon: 'gauge' | 'warning'; tooltip: string } {
   if (ds.length === 0) return { text: 'Không có agent', tone: 'neutral', icon: 'gauge', tooltip: 'Phiên & cache: không có agent nào đang chạy.' }
   let amIt = 0
   let am = 0
@@ -456,6 +462,7 @@ export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' |
     if (d.tinhTrang === 'khong-theo-doi-duoc') return `${ten}: không theo dõi được`
     if (d.tinhTrang !== 'theo-doi') return `${ten}: chưa có số`
     const bits: string[] = []
+    if (d.imTu !== undefined) bits.push(`im ${phut(now - d.imTu)}`)
     if (d.cache?.kind === 'warm' || d.cache?.kind === 'low') bits.push(`còn ${d.cache.uocLuong ? '~' : ''}${phut(d.cache.conLaiMs)}`)
     else if (d.cache?.kind === 'cold') bits.push('đã nguội')
     if (d.nguCanh !== undefined) bits.push(`${k(d.nguCanh)}${d.mucNguCanh === 2 ? ' mở phiên mới' : d.mucNguCanh === 1 ? ' nên /compact' : ''}`)

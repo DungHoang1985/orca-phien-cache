@@ -371,7 +371,7 @@ test('phiên nguội 59 phút vẫn hiện, 61 phút thì ẩn; có tin mới th
   assert.equal(td.tomHien()[0].cache?.kind, 'warm')
 })
 
-test('Codex (hạn ước lượng) nguội quá 1 giờ cũng ẩn; trạng thái working (có thể kẹt) không làm hiện lại', async (ctx) => {
+test('Codex (hạn ước lượng) nguội quá 1 giờ cũng ẩn; phiên working im lâu vẫn hiện, ghi đã im bao lâu', async (ctx) => {
   const goc = await taoGoc(ctx)
   let bay = NOW
   const host = hostGia({ w1: [ag('codex', 'codex-1')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }])
@@ -383,7 +383,16 @@ test('Codex (hạn ước lượng) nguội quá 1 giờ cũng ẩn; trạng th�
   assert.equal(td.tomHien().length, 0)
   host.ds.w1 = [ag('codex', 'codex-1', 'working')]
   await td.lamMoi()
-  assert.equal(td.tomHien().length, 0, 'working mà không có bước mới vẫn ẩn')
+  const [d] = td.tomHien()
+  assert.equal(d?.sessionId, 'codex-1', 'phiên đang chạy mà im lâu phải còn trên bảng')
+  assert.equal(d.imTu, NOW - 60_000)
+  assert.ok(thanhTrangThai([d], bay).tooltip.includes('im 91 phút'))
+  // Vừa chạy lại sau khi nghỉ lâu: tính im từ lúc bắt đầu chạy, không từ bước cũ.
+  host.ds.w1 = [{ ...ag('codex', 'codex-1', 'working'), stateStartedAt: bay - 29 * 60_000 }]
+  await td.lamMoi()
+  assert.equal(td.tomHien()[0].imTu, undefined)
+  bay += 60_000
+  assert.equal(td.tomHien()[0].imTu, bay - 30 * 60_000)
 })
 
 test('conHien: biên 60 phút, phiên không có số vẫn hiện', () => {
@@ -395,7 +404,8 @@ test('conHien: biên 60 phút, phiên không có số vẫn hiện', () => {
   assert.equal(conHien(d('cold', NOW - 59 * 60_000), NOW), true)
   assert.equal(conHien(d('cold', NOW - 60 * 60_000), NOW), true)
   assert.equal(conHien(d('cold', NOW - 61 * 60_000), NOW), false)
-  assert.equal(conHien(d('cold', NOW - 61 * 60_000, 'working'), NOW), false)
+  assert.equal(conHien(d('cold', NOW - 10 * 3_600_000, 'working'), NOW), true)
+  assert.equal(conHien(d('cold', NOW - 61 * 60_000, 'waiting'), NOW), false)
   assert.equal(conHien(d('warm', NOW - 61 * 60_000), NOW), true)
   assert.equal(conHien(d('cold', undefined), NOW), true)
   assert.equal(conHien({ agent: 'khac', sessionId: null, workspace: 'w', trangThai: 'done', tinhTrang: 'khong-ho-tro', soBuoc: 0 }, NOW), true)

@@ -8,18 +8,13 @@
 // - Claude chat trong Orca ghi cache loại 1 giờ (`cache_creation.ephemeral_1h_input_tokens`).
 // - `input_tokens` KHÔNG gồm phần đọc cache.
 import { docHanPromptCache } from '../claude-dashboard'
-import { cacDong, coLenhDieuPhoi, gio, so, type Buoc, type KetQuaDoc } from '../model'
+import { cacDong, gio, so, type Buoc, type KetQuaDoc } from '../model'
 
 export function docClaude(text: string): KetQuaDoc {
   const theoReq = new Map<string, Buoc>()
   const khongReq: Buoc[] = []
   let soDong = 0
   let dongHong = 0
-  /** Tin người dùng gần nhất có phải tin làm ấm của plugin không (chỉ xét tiền tố). */
-  let sauLamAm = false
-  let dieuPhoi = false
-  /** Tin người dùng có chữ gần nhất có phải dấu "bị dừng" không; vắng nếu đoạn này không có tin nào. */
-  let dungGiua: boolean | undefined
   for (const d of cacDong(text)) {
     if ('hong' in d) {
       dongHong++
@@ -27,20 +22,7 @@ export function docClaude(text: string): KetQuaDoc {
     }
     soDong++
     const o = d.o
-    if (o?.type === 'user' && o.isSidechain !== true) {
-      const c = o.message?.content
-      const dau = typeof c === 'string' ? c : Array.isArray(c) ? (c.find((x: any) => x?.type === 'text')?.text ?? null) : null
-      // Tin có chữ (không phải kết quả công cụ) thì quyết định lượt sau là làm ấm hay tin thật.
-      if (typeof dau === 'string') {
-        sauLamAm = dau.startsWith('[phien-cache]')
-        // Anh bấm dừng: Claude Code ghi tin "[Request interrupted by user]" (có thể kèm " for tool use").
-        dungGiua = dau.startsWith('[Request interrupted by user')
-      }
-      continue
-    }
     if (o?.type !== 'assistant' || o.isSidechain === true) continue
-    const nd = o.message?.content
-    if (!dieuPhoi && Array.isArray(nd)) dieuPhoi = nd.some((x: any) => x?.type === 'tool_use' && (x.name === 'Bash' || x.name === 'PowerShell') && coLenhDieuPhoi(x.input?.command))
     const u = o.message?.usage
     if (!u || typeof u.input_tokens !== 'number') continue
     const model = typeof o.message?.model === 'string' ? o.message.model : undefined
@@ -71,8 +53,7 @@ export function docClaude(text: string): KetQuaDoc {
       ngu: moi + doc + ghi,
       ...(cuaSo !== undefined ? { cuaSo } : {}),
       ...(phanTramNguCanh !== undefined ? { phanTramNguCanh } : {}),
-      khoa: typeof o.requestId === 'string' ? o.requestId : undefined,
-      ...(sauLamAm ? { lamAm: true } : {})
+      khoa: typeof o.requestId === 'string' ? o.requestId : undefined
     }
     if (typeof o.requestId === 'string') {
       theoReq.delete(o.requestId) // giữ thứ tự theo lần xuất hiện cuối
@@ -80,5 +61,5 @@ export function docClaude(text: string): KetQuaDoc {
     } else khongReq.push(b)
   }
   const buoc = [...theoReq.values(), ...khongReq].sort((a, b) => a.at - b.at)
-  return { buoc, soDong, dongHong, khongCoSo: false, dieuPhoi, dungGiua }
+  return { buoc, soDong, dongHong, khongCoSo: false }
 }
