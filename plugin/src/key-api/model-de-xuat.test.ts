@@ -502,12 +502,14 @@ test('máy đã cài (NẶNG Duet PR #23): đã lưu 5 model lỗi = true và ch
   // 4. Bật lại tay 1 model → ghi kèm _pb = PHIEN_BAN_MODEL; khởi động lại worker vẫn GIỮ lựa chọn bật tay, 4 model kia vẫn tắt.
   assert.deepEqual(await (w1.request as any)('model.dat', { dich: 'groq/llama-3.3-70b-versatile', bat: true }, P), { ok: true })
   const luuSau = JSON.parse(JSON.stringify(host1.data().storage))
-  const secSau = { ...host1.data().secrets }
+  const secSau: Record<string, string> = Object.fromEntries(
+    Object.entries(host1.data().secrets).filter((e): e is [string, string] => typeof e[1] === 'string')
+  )
   assert.equal(luuSau['keyApi.models'][KHOA_PB_MODEL], PHIEN_BAN_MODEL)
   await tatKeyApi()
 
   const host2 = khoBase(luuSau, secSau)
-  const w2 = await khoiChay(host2)
+  await khoiChay(host2)
   const tok2 = { gia: host2.data().secrets['cong.token'] as string }
   const port2 = congHienTai()!.diaChi!.port
   const rGiu = await goiCong({ port: port2, token: tok2 }, { body: { model: 'groq/llama-3.3-70b-versatile', messages: [{ role: 'user', content: 'hi' }] } })
