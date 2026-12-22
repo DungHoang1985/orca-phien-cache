@@ -31,6 +31,9 @@ export const PHUT = 60_000
 export const GIU_TOI_DA = 120 * PHUT
 /** Làm ấm trước hạn cache bấy lâu. */
 export const TRUOC_HAN = 2 * PHUT
+/** Khoảng cách tối thiểu giữa hai lần gửi làm ấm liên tiếp (dùng chung cho cả nhánh `expires_at` và lịch dự phòng),
+ *  đồng thời là dung sai quanh `mocGui` khi `expires_at` dịch nhẹ. */
+export const GIAN_CACH_GUI = 5 * PHUT
 
 /**
  * Hạn cache dùng để lập lịch làm ấm, theo loại agent (anh Dũng quyết 15/12/2026):
@@ -145,7 +148,7 @@ export function keHoach(v: DauVao): KeHoach {
   const truocThat = cacThat.at(-2)
   if (truocThat?.model && cuoiThat.model && truocThat.model !== cuoiThat.model) return khong('vừa đổi model: không làm ấm')
   const { moc, tat } = lich(v.agent)
-  const n = v.daGui.filter((g) => g > that).length
+  const n = v.daGui.filter((g) => g > that && g <= v.now).length
   const nghi = v.now - that
   if (n >= moc.length) {
     return nghi >= tat ? { gui: false, tat: true, lyDo: `đã làm ấm đủ ${moc.length} lần (2 giờ nghỉ) mà không có tin thật: tự tắt` } : khong(`đã làm ấm đủ ${moc.length} lần`)
@@ -158,8 +161,9 @@ export function keHoach(v: DauVao): KeHoach {
     if (nghi > GIU_TOI_DA) return khong('đã quá thời gian giữ ấm tối đa')
     const mocGui = v.hetCacheLuc - TRUOC_HAN
     if (v.now < mocGui) return khong('chưa tới giờ trước hạn cache (expires_at)')
-    if (v.daGui.some((g) => g >= mocGui)) return khong('đã gửi cho mốc hết hạn này (expires_at)')
+    if (v.daGui.some((g) => g >= mocGui - GIAN_CACH_GUI && g < v.hetCacheLuc!)) return khong('đã gửi cho mốc hết hạn này (expires_at)')
   } else if (nghi < moc[n]) return khong(`chưa tới phút ${moc[n] / PHUT}`)
+  if (v.daGui.some((g) => g <= v.now && v.now - g < GIAN_CACH_GUI)) return khong('vừa gửi làm ấm: chưa đủ giãn cách cho lần kế tiếp')
   if (v.cacheKind !== 'warm' && v.cacheKind !== 'low') return khong('cache đã nguội hoặc chưa rõ: không làm ấm')
   return { gui: true, tat: false, lyDo: `làm ấm lần ${n + 1}` }
 }

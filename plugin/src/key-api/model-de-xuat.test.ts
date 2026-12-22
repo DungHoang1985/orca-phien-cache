@@ -4,8 +4,8 @@ import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
 import { chuoiViec, dichMacDinh, DS_VIEC, MODEL_DE_XUAT, TEN_CHUOI_VIEC, TEN_SAI_DA_BIET, tuBat } from './model-de-xuat'
 import { datNhaKhac, modelHopLe, MODEL_MOI, NHA, NHA_MAC_DINH, tachDich } from './nha-cung-cap'
 import { NHA_CHUOI_MAC_DINH } from './model-de-xuat'
-import { donDep } from './thu-chung'
-import { kichHoatKeyApi, tatKeyApi } from './worker-key'
+import { choiceOk, donDep, goiCong, keyGia, mayGia, traJson } from './thu-chung'
+import { congHienTai, kichHoatKeyApi, tatKeyApi } from './worker-key'
 
 afterEach(async () => {
   await tatKeyApi()
@@ -271,5 +271,126 @@ test('VỪA PR #8: bảng hiện điều kiện và ngày kiểm cạnh model c�
   const c = dieuKienModel('cerebras/gpt-oss-120b')
   assert.ok(c.includes('CÓ THỂ TÍNH PHÍ') && c.includes('30 ngày') && c.includes('2026-12-18'), c)
   assert.ok(dieuKienModel('cohere/command-a-plus-05-2026').includes('1.000 lượt/tháng'))
-  assert.equal(dieuKienModel(NEMO), '')
+  const t = dieuKienModel(NEMO)
+  assert.ok(t.includes('TẠM TẮT') && t.includes('400') && t.includes('2026-12-21'), t)
+  assert.equal(dieuKienModel('openrouter/z-ai/glm-5.3:free'), '')
+})
+
+const NAM_MODEL_LOI = [
+  'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free',
+  'groq/llama-3.3-70b-versatile',
+  'sambanova/GLM-5.3',
+  'sambanova/gpt-oss-120b',
+  'sambanova/MiniMax-M3.1-Flash'
+] as const
+
+test('5 model lỗi (kiểm 21/12/2026) bị tạm tắt mặc định, giữ nguyên cấu hình và không nằm trong chuỗi gợi ý', async () => {
+  for (const dich of NAM_MODEL_LOI) {
+    const m = MODEL_DE_XUAT.find((x) => x.dich === dich)
+    assert.ok(m, `mất cấu hình model: ${dich}`)
+    assert.equal(m!.tamTat, true, `thiếu cờ tamTat: ${dich}`)
+    assert.equal(tuBat(m!), false, `tuBat vẫn bật: ${dich}`)
+    assert.ok(m!.dieuKien && m!.kiemNgay, `thiếu lý do/ngày kiểm: ${dich}`)
+    assert.equal(dichMacDinh().includes(dich), false, `còn trong dichMacDinh: ${dich}`)
+    for (const v of DS_VIEC) assert.equal(chuoiViec(v).includes(dich), false, `còn trong chuoiViec(${v}): ${dich}`)
+  }
+  const { ds } = await dung()
+  const d = await ds()
+  for (const dich of NAM_MODEL_LOI) {
+    const m = d.models.find((x: any) => x.dich === dich)
+    assert.ok(m, `không còn trong chuoi.ds().models: ${dich}`)
+    assert.equal(m.bat, false, `model lỗi đang bật mặc định: ${dich}`)
+  }
+  // Model sống cùng nhà vẫn bật mặc định.
+  for (const song of ['openrouter/z-ai/glm-5.3:free', 'groq/qwen/qwen3.8-27b', 'sambanova/gemma-4-31B-it']) {
+    assert.equal(d.models.find((x: any) => x.dich === song)?.bat, true, `model sống bị tắt nhầm: ${song}`)
+  }
+})
+
+test('cổng Key API không chọn 5 model lỗi (GET /v1/models, gọi trực tiếp 400, chuỗi bỏ qua; vẫn bật lại tay được)', async () => {
+  const daGoi: string[] = []
+  const A = await mayGia((_q, r, n) => {
+    try {
+      const b = JSON.parse(n.body)
+      if (typeof b.model === 'string') daGoi.push(b.model)
+    } catch {}
+    traJson(r, 200, choiceOk())
+  })
+  const kOr = 'sk-or-v1-' + keyGia()
+  const kGr = 'gsk_' + keyGia().slice(0, 40)
+  const kSn = keyGia().slice(0, 32)
+  const host = mockHost({
+    capabilities: ['storage:own', 'settings:own', 'secrets:own'],
+    results: { 'secrets.protection': { status: 'os-keyring' } },
+    settings: { taiTinKhuyenMai: false },
+    storage: {
+      'keyApi.keys': [
+        { id: 'a1a1a1a1a1a1', nha: 'openrouter', nhan: 'or', duoi: kOr.slice(-4), bat: true, them: 1 },
+        { id: 'b2b2b2b2b2b2', nha: 'groq', nhan: 'gr', duoi: kGr.slice(-4), bat: true, them: 1 },
+        { id: 'c3c3c3c3c3c3', nha: 'sambanova', nhan: 'sn', duoi: kSn.slice(-4), bat: true, them: 1 }
+      ]
+    } as any,
+    secrets: {
+      'key.a1a1a1a1a1a1': kOr,
+      'ghim.a1a1a1a1a1a1': JSON.stringify({ nha: 'openrouter', goc: 'https://openrouter.ai' }),
+      'key.b2b2b2b2b2b2': kGr,
+      'ghim.b2b2b2b2b2b2': JSON.stringify({ nha: 'groq', goc: 'https://api.groq.com' }),
+      'key.c3c3c3c3c3c3': kSn,
+      'ghim.c3c3c3c3c3c3': JSON.stringify({ nha: 'sambanova', goc: 'https://api.sambanova.ai' })
+    }
+  })
+  let cho: Promise<void> = Promise.resolve()
+  const w = await mountWorker(
+    {
+      default: (orca: any) =>
+        void (cho = kichHoatKeyApi(orca, {
+          cong: 0,
+          ghiCred: async () => true,
+          baseThu: { openrouter: A.url, groq: A.url, sambanova: A.url },
+          dichThem: [A.url]
+        })),
+      deactivate: tatKeyApi
+    } as any,
+    { host }
+  )
+  await cho
+  await (w.request as any)('cong.doiToken', undefined, P)
+  const token = { gia: host.data().secrets['cong.token'] as string }
+  const port = congHienTai()!.diaChi!.port
+
+  // 1. GET /v1/models không liệt kê 5 model lỗi, vẫn liệt kê model sống.
+  const dsMod = await goiCong({ port, token }, { method: 'GET', path: '/v1/models' })
+  assert.equal(dsMod.status, 200)
+  const ids = (JSON.parse(dsMod.body).data as { id: string }[]).map((x) => x.id)
+  for (const dich of NAM_MODEL_LOI) assert.equal(ids.includes(dich), false, `/v1/models còn ${dich}`)
+  assert.ok(ids.includes('openrouter/z-ai/glm-5.3:free'))
+  assert.ok(ids.includes('sambanova/gemma-4-31B-it'))
+
+  // 2. Gọi trực tiếp từng model lỗi → 400 model_khong_ro, 0 yêu cầu gửi ra ngoài.
+  for (const dich of NAM_MODEL_LOI) {
+    const r = await goiCong({ port, token }, { body: { model: dich, messages: [{ role: 'user', content: 'hi' }] } })
+    assert.equal(r.status, 400, dich)
+    assert.equal(JSON.parse(r.body).error?.code, 'model_khong_ro', dich)
+  }
+  assert.equal(daGoi.length, 0)
+
+  // 3. Gọi qua chuoi:mac-dinh → bỏ qua nemotron-3-ultra, gọi model sống đứng đầu.
+  const rMacDinh = await goiCong({ port, token }, { body: { model: 'chuoi:mac-dinh', messages: [{ role: 'user', content: 'hi' }] } })
+  assert.equal(rMacDinh.status, 200)
+  assert.deepEqual(daGoi, ['z-ai/glm-5.3:free'])
+
+  // 4. Chuỗi có chứa model tắt đứng trước model sống → bỏ qua model tắt, chọn đúng model sống.
+  assert.deepEqual(
+    await (w.request as any)('chuoi.dat', { ten: 'sn-thu', dich: ['sambanova/GLM-5.3', 'sambanova/gemma-4-31B-it'], nhomDuPhong: null }, P),
+    { ok: true }
+  )
+  const rSn = await goiCong({ port, token }, { body: { model: 'chuoi:sn-thu', messages: [{ role: 'user', content: 'hi' }] } })
+  assert.equal(rSn.status, 200)
+  assert.deepEqual(daGoi, ['z-ai/glm-5.3:free', 'gemma-4-31B-it'])
+
+  // 5. Không xóa cấu hình: anh vẫn bật lại tay được khi nhà khắc phục.
+  assert.deepEqual(await (w.request as any)('model.dat', { dich: 'groq/llama-3.3-70b-versatile', bat: true }, P), { ok: true })
+  const rBatLai = await goiCong({ port, token }, { body: { model: 'groq/llama-3.3-70b-versatile', messages: [{ role: 'user', content: 'hi' }] } })
+  assert.equal(rBatLai.status, 200)
+  assert.equal(daGoi.at(-1), 'llama-3.3-70b-versatile')
 })

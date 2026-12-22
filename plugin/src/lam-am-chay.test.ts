@@ -594,3 +594,53 @@ test('bảng: phiên ngữ cảnh nhỏ thì báo lý do sẽ không gửi, khô
   assert.ok(la2.lanToi('s1', (du2[KHOA_LAM_AM] as any).s1).luc)
 })
 
+test('expires_at tích hợp (Muse VỪA 3): gửi lỗi vẫn giữ daGui để không gửi lặp 21s sau; qua khởi động lại và tách biệt nhiều phiên', async () => {
+  const het1 = T0 + 42 * PHUT
+  const moc1 = het1 - 2 * PHUT
+  let bay = moc1
+  const { la, du, daGui } = dung({
+    now: () => bay,
+    dl: { hetCacheLuc: het1 },
+    gui: async (id) => (daGui.push(id), { ok: false, ma: 'gui_loi' })
+  })
+  await la.xet()
+  assert.deepEqual(daGui, [C])
+  assert.deepEqual((du[KHOA_LAM_AM] as any).s1.daGui, [moc1])
+  assert.deepEqual((du[KHOA_LAM_AM] as any).s1.cuoi, { luc: moc1, ok: false, ma: 'gui_loi' })
+  // 21 giây sau: dù lần trước trả lỗi và trạng thái vẫn done, KHÔNG gửi lặp.
+  bay = moc1 + 21_000
+  await la.xet()
+  assert.equal(daGui.length, 1)
+  // lanToi cũng báo lý do không gửi (kể cả khi lần gửi trước muộn 5 giây so với moc1).
+  const ltMuon = la.lanToi('s1', { bat: true, daGui: [moc1 + 5_000] })
+  assert.equal(ltMuon.luc, undefined)
+  assert.ok(/đã gửi cho mốc hết hạn này/.test(ltMuon.lyDoKhong ?? ''))
+
+  // Khởi động lại worker với cùng storage (chỉ re-verify id chat): vẫn nhớ daGui, không gửi lại trong cùng mốc.
+  const daGuiSau = dung({ now: () => moc1 + 40_000, dl: { hetCacheLuc: het1 }, kho0: du })
+  await daGuiSau.la.xet()
+  assert.equal(daGuiSau.daGui.length, 0)
+
+  // Hai phiên riêng biệt (s1 đã gửi, s2 chưa gửi): daGui của s1 không chặn s2.
+  const C2 = '22222222-2222-2222-2222-222222222222'
+  const hai = dung({
+    now: () => moc1 + 21_000,
+    kho0: {
+      [KHOA_LAM_AM]: { s1: { bat: true, daGui: [moc1] }, s2: { bat: true, daGui: [] } },
+      [KHOA_ID_ORCA]: { s1: C, s2: C2 },
+      [KHOA_PHIEN_CUA_ID]: { [C]: 's1', [C2]: 's2' }
+    },
+    duLieu: (sid) => ({
+      agent: 'claude', trangThai: 'done', doiLuc: T0, workspaceId: 'w1', tenWs: sid,
+      buoc: [{ at: T0 - PHUT, ...lon }, { at: T0, ...lon }], cacheKind: 'low', ttl: '1h', hetCacheLuc: het1
+    }),
+    danhBa: async () => [
+      { sessionId: 's1', terminalId: null, state: 'done' },
+      { sessionId: 's2', terminalId: null, state: 'done' }
+    ]
+  })
+  await hai.la.nhoIdOrca('s2', C2)
+  await hai.la.xet()
+  assert.deepEqual(hai.daGui, [C2])
+})
+

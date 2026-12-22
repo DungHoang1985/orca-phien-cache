@@ -149,8 +149,11 @@ export class LamAm {
   }
 
   /**
-   * Một thao tác: công tắc còn bật thì ghi lần gửi (trước khi gửi) và trả bản công tắc TRƯỚC khi ghi (để kiểm luật);
-   * tắt thì không ghi, trả null.
+   * Một thao tác: công tắc còn bật thì ghi lần gửi vào `daGui` TRƯỚC khi gọi `p.gui` và trả bản công tắc trước khi ghi
+   * (để kiểm luật); tắt thì không ghi, trả null.
+   * Ngữ nghĩa `daGui`: ghi mọi lượt đã thử gửi (chỉ hoàn tác nếu `lyDoLuat` chặn trước khi gọi `p.gui`); khi `p.gui` trả
+   * lỗi/hết hạn vẫn giữ nguyên trong `daGui` (kết quả lưu ở `cuoi`) vì lệnh gửi có thể đã tới đích — không tự thử lại
+   * trong cùng mốc để tránh gửi lặp.
    */
   private ghiNeuBat(sid: string, now: number): Promise<TrangLamAm | null> {
     return this.quaHangTrang(async () => {
@@ -468,7 +471,7 @@ export class LamAm {
     const that = [...dl.buoc].reverse().find((b) => !b.lamAm)?.at
     if (that === undefined) return { lyDoKhong: 'chưa có tin thật' }
     const { moc } = lich(dl.agent)
-    const n = tt.daGui.filter((g) => g > that).length
+    const n = tt.daGui.filter((g) => g > that && g <= this.p.now()).length
     if (n >= moc.length) return {}
     const cuoi = dl.buoc.at(-1)?.at ?? that
     const luc =
