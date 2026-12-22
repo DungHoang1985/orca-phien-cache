@@ -1,10 +1,12 @@
 // Công cụ chung cho phép thử Key API (chỉ phép thử nhập tệp này). Máy chủ giả cục bộ, key và token giả.
 import * as http from 'node:http'
+import { strict as assert } from 'node:assert'
+import { EventEmitter } from 'node:events'
 import * as net from 'node:net'
 import { randomBytes } from 'node:crypto'
 import type { AddressInfo } from 'node:net'
 import { BoChe } from './che'
-import { Cong, type Chuoi, type KeyCong, type NguonCong, CAU_HINH_MAC_DINH, type CauHinhCong } from './cong'
+import { Cong, khachDaNgat, type Chuoi, type KeyCong, type NguonCong, CAU_HINH_MAC_DINH, type CauHinhCong } from './cong'
 import { taoGoiRa } from './goi-ra'
 import { dichNha, doiDichThu, type IdNha } from './nha-cung-cap'
 import { KhoKey, type BiMat, type GhiCred, type HostKho } from './kho-key'
@@ -63,6 +65,7 @@ export type MayGia = { url: string; port: number; nhan: NhanDuoc[]; dong: () => 
 
 /** Máy chủ giả: ghi mọi yêu cầu nhận được (gồm cả khi bị hủy giữa chừng). */
 export async function mayGia(xl: (req: http.IncomingMessage, res: http.ServerResponse, n: NhanDuoc) => void | Promise<void>): Promise<MayGia> {
+  kiemCloseDuThan()
   const nhan: NhanDuoc[] = []
   const s = http.createServer((req, res) => {
     const n: NhanDuoc = { method: req.method ?? '', url: req.url ?? '', headers: req.headers, body: '', huy: false }
@@ -122,6 +125,19 @@ export type BoThu = {
   dong: () => Promise<void>
 }
 
+// Node phát close cả khi đã nhận đủ thân POST. Nếu nhầm là khách ngắt thì cổng
+// không trả lời, mỗi phép thử HTTP nối tiếp lại chờ hết hạn socket.
+export function kiemCloseDuThan(): void {
+  const req = Object.assign(new EventEmitter(), { complete: true }) as http.IncomingMessage
+  const res = new EventEmitter() as http.ServerResponse
+  const ctl = new AbortController()
+  const lyDo: string[] = []
+  khachDaNgat(req, res, ctl, (ma) => lyDo.push(ma))
+  req.emit('close')
+  assert.equal(ctl.signal.aborted, false, 'req.close sau khi nhận đủ thân không được hủy lượt')
+  assert.deepEqual(lyDo, [])
+}
+
 /** Dựng cổng thật (node:http trên 127.0.0.1, cổng ngẫu nhiên) trỏ các nhà sang máy chủ giả. */
 export async function dungCong(o: {
   baseUrl: Partial<Record<IdNha, string>>
@@ -171,7 +187,7 @@ export type TraVe = { status: number; headers: http.IncomingHttpHeaders; body: s
 /** Gọi cổng bằng node:http (Host và Bearer mặc định đúng). */
 export function goiCong(
   b: { port: number; token: { gia: string | null } },
-  o: { method?: string; path?: string; body?: unknown; headers?: Record<string, string>; token?: string | null; host?: string } = {}
+  o: { method?: string; path?: string; body?: unknown; headers?: Record<string, string>; token?: string | null; host?: string; hanChoMs?: number } = {}
 ): Promise<TraVe> {
   return new Promise((ok, loi) => {
     const headers: Record<string, string> = { Host: o.host ?? `127.0.0.1:${b.port}`, ...o.headers }
@@ -186,8 +202,8 @@ export function goiCong(
       res.on('error', loi)
     })
     req.on('error', loi)
-    // Cổng không trả lời thì phép thử TRƯỢT sau 5 giây, không treo (gặp 17/12/2026 khi chạy ca cố ý sai).
-    req.setTimeout(5_000, () => req.destroy(new Error('goiCong_qua_gio')))
+    // Cổng không trả lời thì phép thử TRƯỢT sau thời hạn (mặc định 5 giây), không treo (gặp 17/12/2026 khi chạy ca cố ý sai).
+    req.setTimeout(o.hanChoMs ?? 5_000, () => req.destroy(new Error('goiCong_qua_gio')))
     req.end(than)
   })
 }

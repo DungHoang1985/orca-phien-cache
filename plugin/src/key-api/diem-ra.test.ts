@@ -238,7 +238,8 @@ test('Codex lần 4 ca 3: nhà trả K viết thường, mảnh MNopQRst, K tác
     const token = await tokenCua(b.rq, host)
     for (const c of cac) {
       ca = c
-      const t = await goiCong({ port: congHienTai()!.diaChi!.port, token }, { body: { model: 'groq/m1', stream: c.stream, messages: [{ role: 'user', content: 'x' }] } })
+      // CI 50976079300: socket thử hết 5 giây khi chạy đối chứng. Giới hạn riêng từng yêu cầu, không thử lại.
+      const t = await goiCong({ port: congHienTai()!.diaChi!.port, token }, { hanChoMs: 15_000, body: { model: 'groq/m1', stream: c.stream, messages: [{ role: 'user', content: 'x' }] } })
       assert.equal(t.status, 200, JSON.stringify(c))
       assert.deepEqual(coManh(t.body, [K]), [], JSON.stringify(c))
       // Chữ không phải key giữ nguyên (không che thừa).

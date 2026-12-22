@@ -23,6 +23,7 @@ import {
   Text,
   type PanelContext
 } from 'orca'
+import { hourMinute } from './core/insights'
 import { k } from './core/dinh-dang'
 import { canBaoSapNguoi, GIA_DOC_CACHE, type CuaSoHanMuc, type HanMucCodex } from './model'
 import './protocol'
@@ -54,13 +55,13 @@ const TINH_TRANG: Record<Exclude<DongTom['tinhTrang'], 'theo-doi'>, string> = {
 }
 
 /** Nhãn cache: chữ và màu. Codex/Antigravity không có hạn cache biết chắc. */
-function nhanCache(d: DongTom): { chu: string; tone: Tone } | null {
+export function nhanCache(d: DongTom): { chu: string; tone: Tone } | null {
   if (d.tinhTrang !== 'theo-doi') return null
   switch (d.cache?.kind) {
     case 'warm':
       return { chu: d.cache.uocLuong ? 'ấm (ước lượng)' : 'cache ấm', tone: 'success' }
     case 'low':
-      if (d.trangThai === 'done' || d.lichTuDong) return { chu: d.cache.uocLuong ? 'ấm (ước lượng)' : 'cache ấm', tone: 'success' }
+      if (d.trangThai === 'done' || d.lichTuDong) return { chu: 'còn ấm ít phút', tone: 'neutral' }
       return { chu: d.cache.uocLuong ? 'sắp nguội (ước lượng)' : 'sắp nguội', tone: 'danger' }
     case 'cold':
       return { chu: d.cache.uocLuong ? 'đã nguội (ước lượng)' : 'đã nguội', tone: 'neutral' }
@@ -85,26 +86,39 @@ const tenCuaSo = (phut: number | undefined, macDinh: string): string => {
 }
 
 /** Chuỗi tóm tắt hạn mức Codex cục bộ (vd «hạn mức 5h 46% · 7d 42%»). */
-export function nhanHanMucCodex(hm: HanMucCodex | undefined): { chu: string; tone: Tone } | null {
+export function nhanHanMucCodex(hm: HanMucCodex | undefined, now = Date.now()): { chu: string; tone: Tone; cu?: string } | null {
   if (!hm || (!hm.chinh && !hm.phu)) return null
   const phan: string[] = []
+  const cu: string[] = []
+  let maxPct = 0
   const muc = (c: CuaSoHanMuc | undefined, md: string) => {
-    if (c) phan.push(`${tenCuaSo(c.phut, md)} ${c.daDung}%`)
+    if (!c) return
+    const ten = tenCuaSo(c.phut, md)
+    if (c.datLaiLuc !== undefined && c.datLaiLuc <= now) {
+      cu.push(ten)
+      return
+    }
+    phan.push(`${ten} ${c.daDung}%`)
+    maxPct = Math.max(maxPct, c.daDung)
   }
   muc(hm.chinh, '5h')
   muc(hm.phu, '7d')
-  const maxPct = Math.max(hm.chinh?.daDung ?? 0, hm.phu?.daDung ?? 0)
+  const daDatLai = `${cu.join(' · ')} đã đặt lại, chờ số mới`
+  if (!phan.length) return { chu: `hạn mức ${daDatLai}`, tone: 'neutral' }
   const tone: Tone = maxPct >= 95 ? 'danger' : maxPct >= 80 ? 'warning' : 'neutral'
-  return { chu: `hạn mức ${phan.join(' · ')}`, tone }
+  const gio = hm.luc !== undefined ? ` · đo lúc ${hourMinute(hm.luc)}` : ''
+  return { chu: `hạn mức ${phan.join(' · ')}${gio}`, tone, ...(cu.length ? { cu: daDatLai } : {}) }
 }
 
 /** Một câu "nên làm gì" ngắn cho trang tổng (phản biện GĐ3: lời khuyên không được chôn ở trang chi tiết). */
 export function nenLamNgan(d: DongTom): string | undefined {
   if (d.tinhTrang !== 'theo-doi') return undefined
-  if (baoDong(d)) return 'Nhắn tiếp trước khi cache nguội'
+  const dongTu = d.cache?.uocLuong ? 'có thể phải nạp lại' : 'phải ghi lại'
+  const so = d.nguCanh && d.nguCanh > 0 ? ` khoảng ${k(d.nguCanh).replace(/,0+(?=[KM]$)/, '')} token` : ''
+  if (baoDong(d)) return 'Nhắn tiếp trước khi cache nguội' + (so ? `: để nguội ${dongTu}${so}` : '')
+  if (d.cache?.kind === 'cold') return `Cache đã nguội: lần nhắn tới ${dongTu}${so}`
   if (d.mucNguCanh === 2) return 'Nên mở phiên mới'
   if (d.mucNguCanh === 1) return 'Xong việc thì /compact'
-  if (d.cache?.kind === 'cold') return 'Cache đã nguội: lần nhắn tới phải ghi lại'
   return undefined
 }
 
@@ -115,9 +129,9 @@ export function nenLamNgan(d: DongTom): string | undefined {
  */
 export const baoDong = (d: DongTom) => canBaoSapNguoi(d)
 
-/** Phiên cần chú ý: báo động sắp nguội, hoặc đang chờ anh / chờ duyệt (không phải lịch tự động). */
+/** Lịch tự động vẫn có thể cần người duyệt. */
 export const canChuY = (d: DongTom) =>
-  baoDong(d) || ((d.trangThai === 'waiting' || d.trangThai === 'blocked') && d.lichTuDong !== true)
+  baoDong(d) || d.trangThai === 'waiting' || d.trangThai === 'blocked'
 
 async function taiDs(): Promise<void> {
   try {
@@ -198,6 +212,7 @@ function DongPhien(props: { d: DongTom }) {
         {d.lichTuDong ? <Badge tone="neutral">lịch tự động</Badge> : null}
         {nc ? <Badge tone={nc.tone}>{nc.chu}</Badge> : null}
         {d.tyLeTrung !== undefined ? <Badge tone="neutral">{`dùng lại cache ${Math.round(d.tyLeTrung * 100)}%`}</Badge> : null}
+        {hm?.cu ? <Text muted size="xs">{hm.cu}</Text> : null}
         {hm ? <Badge tone={hm.tone}>{hm.chu}</Badge> : null}
       </Row>
       {(d.cache?.kind === 'warm' || d.cache?.kind === 'low') && d.cache.hetLuc ? (
@@ -250,7 +265,7 @@ function TrangTong() {
         ))}
       </Stack>
       <Text size="xs" muted>
-        Chỉ Claude cho biết chắc cache còn bao lâu. Codex và Antigravity: hạn 30 phút là ước lượng (đo ngày 15/12/2026), không bảo đảm. Chi phí ($) chưa tính ở bản này: cần bảng giá theo model.
+        Chỉ Claude cho biết chắc cache còn bao lâu. Codex và Antigravity: hạn 30 phút là ước lượng (đo ngày 15/12/2026), không bảo đảm.
       </Text>
     </Stack>
   )
@@ -330,9 +345,9 @@ function TrangChiTiet(props: { id: string }) {
     { label: 'Cache', value: nc?.chu ?? '—', tone: nc?.tone },
     { label: 'Ngữ cảnh', value: d.nguCanh === undefined ? '—' : `${k(d.nguCanh)}${d.cuaSo ? ` / ${k(d.cuaSo)} (${Math.round((d.nguCanh / d.cuaSo) * 100)}%)` : ''}`, tone: d.mucNguCanh === 2 ? 'danger' : d.mucNguCanh === 1 ? 'warning' : undefined },
     { label: 'Dùng lại cache', value: d.tyLeTrung === undefined ? '—' : `${Math.round(d.tyLeTrung * 100)}%` },
+    ...(hm?.cu ? [{ label: 'Hạn mức Codex', value: hm.cu }] : []),
     ...(hm ? [{ label: `Hạn mức Codex${d.hanMucCodex?.goi ? ` (${d.hanMucCodex.goi})` : ''}`, value: hm.chu.replace(/^hạn mức /, ''), tone: hm.tone }] : []),
     { label: 'Giá đọc lại cache', value: `${String(GIA_DOC_CACHE[d.agent as keyof typeof GIA_DOC_CACHE] ?? '—').replace('.', ',')} × giá đầu vào` },
-    { label: 'Chi phí', value: 'chưa tính ở bản này' },
     { label: 'Model', value: d.model ?? '—' },
     { label: 'Số bước đang giữ', value: d.soBuoc }
   ]

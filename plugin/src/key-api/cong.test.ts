@@ -8,9 +8,11 @@ import { Cong, CAU_HINH_MAC_DINH } from './cong'
 import { BoChe } from './che'
 import { taoGoiRa, LoiGoiRa } from './goi-ra'
 import { RetryHintTracker, docHanMuc, docThoiLuong } from './loi'
-import { cho, choiceOk, dungCong, goiCong, guiTho, keyCua, maLoiCua, mayGia, tokenGia, traJson, donDep } from './thu-chung'
+import { cho, choiceOk, dungCong, goiCong, guiTho, keyCua, kiemCloseDuThan, maLoiCua, mayGia, tokenGia, traJson, donDep } from './thu-chung'
 
 afterEach(donDep)
+
+test('req.close sau khi nhận đủ thân không được hủy lượt', kiemCloseDuThan)
 
 const M = 'groq/llama-x'
 const chat = (model = M, them: Record<string, unknown> = {}) => ({ model, messages: [{ role: 'user', content: 'hỏi' }], ...them })

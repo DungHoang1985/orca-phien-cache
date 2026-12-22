@@ -1,5 +1,6 @@
 // Kịch bản cho `orca plugin check` và `orca plugin shot --scenario`: dữ liệu tự dựng, không có
 // tiêu đề phiên. Giờ tính theo lúc chạy để đồng hồ đếm ngược có nghĩa.
+import { hourMinute } from './core/insights'
 import { defineCheck } from 'orca/testing'
 import type { ChiTiet, DongTom } from './theo-doi'
 
@@ -29,7 +30,7 @@ const buoc = Array.from({ length: 30 }, (_, i) => {
 const chiTiet: ChiTiet = {
   dong: binhThuong[0],
   nenLam: [
-    { tone: 'warning', title: 'Cache sắp nguội', detail: 'Còn khoảng 8 phút. Nhắn tiếp trước lúc đó để đọc lại từ cache.' },
+    { tone: 'warning', ma: 'giu-cache', title: `Gửi tin trước ${hourMinute(now + 8 * 60_000)} để giữ cache.`, detail: 'Để nguội phải ghi lại khoảng 283K token.' },
     { tone: 'warning', title: 'Ngữ cảnh đã lớn', detail: 'Từ 250K nên /compact.' }
   ],
   buoc

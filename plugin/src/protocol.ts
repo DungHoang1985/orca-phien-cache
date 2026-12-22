@@ -7,7 +7,7 @@ declare module 'orca' {
   interface PluginRequests {
     /** Danh sách phiên đang theo dõi, phiên cần chú ý lên đầu. */
     'phien.ds': { output: DongTom[] }
-    /** Lối cho máy (Thủy Còi): mọi phiên kèm phút còn lại, làm ấm, khóa và lý do. Xem src/may.ts. */
+    /** Lối cho máy (Thủy Còi): mọi phiên kèm phút còn lại, cờ tương thích của chức năng đã ngừng. Xem src/may.ts. */
     'phien.may': { output: DongMay[] }
     /** Chi tiết một phiên; null nếu không còn theo dõi. */
     'phien.chiTiet': { input: { sessionId: string }; output: ChiTiet | null }

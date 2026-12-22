@@ -1,6 +1,5 @@
 // Tìm tệp nhật ký theo id gốc (sessionId mà agents.list trả trong plugin; đo GĐ0, GĐ1).
-// Không chắc thì không đoán: id lạ, hoặc nhiều tệp cùng khớp thì trả null (cả 3 hãng). Tệp sai thì
-// sai cả cờ điều phối/dừng giữa việc mà luật làm ấm dựa vào (phản biện 19/12/2026), không chỉ số liệu.
+// Không chắc thì không đoán. Id lạ hoặc nhiều tệp cùng khớp thì trả null.
 import { promises as fs } from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'

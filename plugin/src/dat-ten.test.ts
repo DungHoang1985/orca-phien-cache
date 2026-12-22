@@ -237,3 +237,97 @@ test('đường orca.exe: biến môi trường lạ thì không dùng', async (
     else process.env.ORCA_CLI_COMMAND = cu
   }
 })
+
+// Thay lệnh CLI thật trong suốt phép thử, kể cả khi worker nhập execFile theo tên.
+async function orcaGia(ctx: TestContext) {
+  const { createRequire, syncBuiltinESMExports } = await import('node:module')
+  const cp = createRequire(import.meta.url)('node:child_process')
+  const cu = cp.execFile
+  const goi: string[][] = []
+  cp.execFile = (_tep: string, args: string[], _opts: unknown, cb: Function) => {
+    goi.push(args)
+    cb(null, JSON.stringify({ ok: true, result: { runs: [] } }))
+  }
+  process.env.PHIEN_CACHE_ORCA_GIA = '1'
+  syncBuiltinESMExports()
+  ctx.after(() => {
+    delete process.env.PHIEN_CACHE_ORCA_GIA
+    cp.execFile = cu
+    syncBuiltinESMExports()
+  })
+  return goi
+}
+
+test('Claude nghỉ 55,5 phút, công tắc cũ bật: chỉ đọc lịch Orca', async (ctx) => {
+  const goi = await orcaGia(ctx)
+  const { mountWorker, mockHost } = await import('orca/testing')
+  const main = await import('./worker')
+  tepSapNguoiTam(ctx, 'dt-may-')
+  // Home giả: worker tìm tệp nhật ký Claude của phiên ở đây (os.homedir đọc USERPROFILE/HOME).
+  const home = thuMucTam(ctx, 'dt-home-')
+  const cu = { u: process.env.USERPROFILE, h: process.env.HOME }
+  ctx.after(() => {
+    for (const [k, v] of [['USERPROFILE', cu.u], ['HOME', cu.h]] as const) if (v === undefined) delete process.env[k]; else process.env[k] = v
+  })
+  process.env.USERPROFILE = home
+  process.env.HOME = home
+  const thuMuc = path.join(home, '.claude', 'projects', 'D--du-an')
+  await fs.mkdir(thuMuc, { recursive: true })
+  const dong = JSON.stringify({ type: 'assistant', requestId: 'r1', timestamp: new Date(Date.now() - 55.5 * 60_000).toISOString(), message: { model: 'claude-x', usage: { input_tokens: 2, cache_read_input_tokens: 230000, cache_creation_input_tokens: 100, cache_creation: { ephemeral_1h_input_tokens: 100 }, output_tokens: 5 } } }) + '\n'
+  await fs.writeFile(path.join(thuMuc, 's-may.jsonl'), dong)
+  const host = mockHost({
+    storage: {
+      'lamAm.phien': { 's-may': { bat: true, daGui: [] } },
+      'lamAm.idOrca': { 's-may': ID1 },
+      'lamAm.phienCuaId': { [ID1]: 's-may' }
+    },
+    results: {
+      'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'du-an', path: 'p', branch: null, hostId: 'local' }], truncated: false },
+      'agents.list': { agents: [{ terminalId: 'gia', title: 't', agent: 'claude', state: 'waiting', stateStartedAt: Date.now(), sessionId: 's-may' }] }
+    }
+  })
+  const w = await mountWorker(main, { host })
+  try {
+    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: `structured-agent-session-${ID1}:x`, state: 'waiting', receivedAt: Date.now(), sessionId: 's-may' })
+    const ds = await w.request('phien.may', {} as any) as any[]
+    assert.equal(ds[0]?.phutCon, 4)
+    assert.ok(goi.length > 0)
+    for (const args of goi) assert.deepEqual(args.slice(0, 2), ['automations', 'runs'])
+  } finally {
+    await w.deactivate()
+  }
+})
+
+for (const treo of [true, false]) {
+  test('worker vẫn cập nhật thanh trạng thái khi đọc công tắc cũ ' + (treo ? 'treo' : 'lỗi'), async (ctx) => {
+    await orcaGia(ctx)
+    const { mountWorker, mockHost } = await import('orca/testing')
+    const main = await import('./worker')
+    tepSapNguoiTam(ctx, 'dt-don-')
+    const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false } } })
+    const log: string[] = []
+    let doc = 0
+    const mo = mountWorker({ ...main, default: (api: any) => main.default({
+      ...api, log: (s: string) => log.push(s),
+      storage: { ...api.storage, get: async (k: string) => {
+        if (k !== 'lamAm.phien') return api.storage.get(k)
+        doc++
+        if (treo) return new Promise(() => {})
+        throw Object.assign(new Error('than-loi'), { code: 'EIO' })
+      } }
+    }) }, { host })
+    let hen: ReturnType<typeof setTimeout> | undefined
+    try {
+      const w = await Promise.race([mo, new Promise<never>((_, reject) => {
+        hen = setTimeout(() => reject(new Error('worker chưa sẵn sàng')), 3000)
+      })])
+      try {
+        await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'p', state: 'working', receivedAt: 1 })
+        assert.equal(doc, 1)
+        assert.ok(w.host.callsOf('statusBar.update').length > 0)
+        if (!treo) assert.ok(log.includes('[loi] don cong tac EIO'))
+        assert.ok(!log.join('').includes('than-loi'))
+      } finally { await w.deactivate() }
+    } finally { clearTimeout(hen) }
+  })
+}

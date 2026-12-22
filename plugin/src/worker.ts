@@ -36,7 +36,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       orca.log(`[loi] don cong tac ${ma(e)}`)
     }
   }
-  const donCu = donCongTacCu()
+  void donCongTacCu()
 
   const bangId = new BangIdChat({
     kho: { get: (k) => orca.storage.get(k), set: (k, v) => orca.storage.set(k, v as any) },
@@ -180,7 +180,6 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   hen = setInterval(() => void capNhat(), CHU_KY_MS)
   // Không giữ tiến trình sống chỉ vì bộ hẹn giờ (Orca tự giữ worker khi có statusBarItems).
   ;(hen as { unref?: () => void }).unref?.()
-  await donCu
 }
 
 export async function deactivate(): Promise<void> {

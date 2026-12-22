@@ -819,9 +819,17 @@ export class Cong {
     let nghiChon: { ma: LyDoKey | 'model_cam' | 'model_402' | 'vua_duoc' | 'nha_429' | 'nha_5xx'; nha: IdNha; den: number; tuHet: boolean } | null = null
     // Chừa lượt cho key khác sau hai model đòi tiền. Không khóa key ở lượt kế tiếp.
     const doiTien = new Map<string, Set<string>>()
-    for (const u of ds) {
+    // Mỗi ứng viên chỉ hoãn một lần. Hàng thứ hai không thêm lại vào chính nó.
+    const hoan: UngVien[] = []
+    function* thuTu() {
+      for (const u of ds) {
+        if ((doiTien.get(u.key.id)?.size ?? 0) >= 2) hoan.push(u)
+        else yield u
+      }
+      yield* hoan
+    }
+    for (const u of thuTu()) {
       if (dem >= this.cfg.toiDaLanGoi) break
-      if ((doiTien.get(u.key.id)?.size ?? 0) >= 2) continue
       if (ctl.signal.aborted) throw new LoiLuot(lyDo() === 'khach_ngat' ? 'khach_ngat' : 'het_gio', nhaCuoi)
       // Đang nghỉ (gồm ngưỡng 90%): bỏ qua, không gọi.
       const den = this.hetNghiLuc(u)
@@ -1122,7 +1130,7 @@ export class Cong {
       const d = tachDich(dich)
       if (d?.nha !== nha) continue
       coModel = true
-      if (!this.nghiLoi(`p:${id}|${d.model}`, 'nha_402')) return false
+      if ((this.dot.get(`p:${id}|${d.model}`)?.nha_402?.lan ?? 0) <= 0) return false
     }
     return coModel
   }

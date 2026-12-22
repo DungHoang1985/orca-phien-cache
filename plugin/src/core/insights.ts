@@ -1,20 +1,21 @@
-// Chép nguyên từ phien-cache 0.6.0 (hooks/insights.ts) ngày 15/12/2026; chỉ đổi đường import.
+// Dựa trên phien-cache 0.6.0, dùng chung ngưỡng cảnh báo của plugin.
 // Trạng thái phiên dùng chung cho mọi phần của bảng, và "Nên làm gì". Hàm thuần.
 //
 // Bài học từ phản biện 02/12/2026: trạng thái cache từng được suy ra ở ba nơi (đồng hồ, ô nhỏ,
 // "Nên làm gì"), mỗi nơi xét một tập điều kiện, nên có lúc đồng hồ báo xấu mà "Nên làm gì" nói
 // "đang tốt". Từ nay chỉ `cacheNow` và `ctxLevel` quyết; phép kiểm ghép trong tests chặn lặp lại.
 // Mọi số tiền là ước tính theo tỷ lệ giá Claude, suy từ chi phí các bước gần nhất (`unitPrice`).
+import { loaiCache } from '../model'
 import type { Step, View } from './view'
 import { k, usd } from './dinh-dang'
-import { TTL, expiry, hitRate, isTrusted, isUnsure, stepNo, warmBlock } from './logic'
+import { TTL, expiry, hitRate, isUnsure, stepNo } from './logic'
 
-export type Insight = { tone: 'error' | 'warning' | 'success'; title: string; detail?: string; action?: 'warm' }
+export type Insight = { tone: 'error' | 'warning' | 'success'; title: string; detail?: string; ma?: 'giu-cache' }
 
 /**
  * none: chưa có số liệu cache. reset: vừa nén hội thoại hoặc đổi model, tin kế tiếp chắc chắn ghi lại.
- * unknown: có cache nhưng không biết hạn. warm / low: còn hạn (low là dưới 1/4 thời gian).
- * unsure: đã làm ấm sau tin cuối, chưa kiểm chứng. cold: đã hết hạn.
+ * unknown: có cache nhưng không biết hạn. warm / low: còn hạn, theo ngưỡng chung.
+ * unsure: chưa kiểm chứng. cold: đã hết hạn.
  */
 export type CacheKind = 'none' | 'reset' | 'unknown' | 'warm' | 'low' | 'unsure' | 'cold'
 export type CacheNow = { kind: CacheKind; left: number; life: number; end?: number; cool: number }
@@ -26,7 +27,7 @@ export function cacheNow(v: View): CacheNow {
   const end = expiry(v)
   if (end === undefined) return { kind: 'unknown', left: 0, life, cool: 2 }
   const left = end - v.now
-  if (left > 0) return { kind: left / life <= 0.25 ? 'low' : 'warm', left, life, end, cool: 1 - left / life }
+  if (left > 0) return { kind: loaiCache(left, life), left, life, end, cool: 1 - left / life }
   if (isUnsure(v)) return { kind: 'unsure', left: 0, life, end, cool: 2 }
 
   return { kind: 'cold', left: 0, life, end, cool: 2 }
@@ -166,7 +167,7 @@ export function insights(v: View): Insight[] {
     out.push({
       tone: 'warning',
       title: 'Chưa biết cache còn hay đã nguội.',
-      detail: 'Đã làm ấm sau tin cuối nhưng chưa kiểm chứng lần làm ấm đó; tin kế tiếp sẽ cho biết.',
+      detail: 'Tin kế tiếp sẽ cho biết cache có được dùng lại hay không.',
     })
   if (now.kind === 'cold') {
     const fixed = convo !== undefined ? Math.max(0, ctx - convo) : undefined
@@ -180,20 +181,11 @@ export function insights(v: View): Insight[] {
     })
   }
   if (now.kind === 'low') {
-    const isTry = !isTrusted(v)
-    // Cùng một điều kiện với nút ở Cài đặt.
-    const canPress = warmBlock(v, v.now) === undefined
     out.push({
       tone: 'warning',
       title: `Gửi tin trước ${hourMinute(now.end!)} để giữ cache.`,
-      detail: canPress
-        ? isTry
-          ? 'Hoặc bấm Làm ấm thử: gửi một lượt ngắn, tính vào hạn mức; chưa kiểm chứng là giữ được cache.'
-          : 'Hoặc bấm Làm ấm: gửi một lượt ngắn, tính vào hạn mức.'
-        : isUnsure(v)
-          ? 'Đã làm ấm 1 lần sau tin cuối nhưng chưa kiểm chứng, nên hạn vẫn tính từ tin cuối.'
-          : undefined,
-      action: canPress ? 'warm' : undefined,
+      detail: next.recache > 0 ? `Để nguội phải ghi lại khoảng ${k(next.recache).replace(/,0+(?=[KM]$)/, '')} token.` : undefined,
+      ma: 'giu-cache',
     })
   }
 

@@ -1,4 +1,7 @@
 {
+ "hủy theo req close không kiểm req.complete": [
+  "req.close sau khi nhận đủ thân không được hủy lượt"
+ ],
  "py runtime: bỏ hỗ trợ worker": [
   "test_runtime_dung"
  ],

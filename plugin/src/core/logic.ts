@@ -84,25 +84,6 @@ export function isFailed(v: View): boolean {
   return v.proof?.isOk === false && v.proof.ttl === v.cache?.ttl
 }
 
-/**
- * Bấm tay "Làm ấm" lúc này có tác dụng không: một nguồn cho cả nút ở "Nên làm gì" và ở Cài đặt.
- * Ngoài `blocker`:
- * - chưa tự kiểm đạt mà đã làm ấm sau tin cuối: lượt nữa không giữ thêm được gì, chỉ tốn hạn mức;
- * - tự kiểm cho loại cache này đã hỏng;
- * - cache còn quá nửa đời: làm ấm lúc này chỉ đẩy hạn thêm ít, mỗi lần bấm vẫn tốn một lượt.
- * Ý kiến ngoài và phản biện 02/12/2026: trước đây nút vẫn hiện nên bấm lặp được.
- */
-export function warmBlock(v: View, now: number): string | undefined {
-  if (isUnsure(v)) return 'đã làm ấm 1 lần sau tin cuối, chờ tin kế tiếp kiểm chứng'
-  const blocked = blocker(v, now)
-  if (blocked) return blocked
-  if (isFailed(v)) return 'lần tự kiểm cho thấy làm ấm không giữ được cache'
-  const end = expiry(v)!
-  if (v.cache && end - now > TTL[v.cache.ttl] / 2) return 'cache còn hơn nửa thời gian, chưa cần làm ấm'
-
-  return undefined
-}
-
 export function plan(v: View, now: number, isBusy: boolean): Plan {
   const no = (reason: string): Plan => ({ isDue: false, reason })
   if (!v.isOn) return no('tự làm ấm đang tắt')

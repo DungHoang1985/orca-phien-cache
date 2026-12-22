@@ -140,12 +140,16 @@ test('Item 50: docHanPromptCache, docClaude, tuPhien và expiry dùng chính xá
   assert.equal(v.cache?.expiresAt, hetMs)
   // expiry phải trả đúng expires_at (T0 + 42m), KHÔNG phải đoán T0 + 60m.
   assert.equal(expiry(v), hetMs)
+  const cu = tuPhien({ agent: 'claude', sessionId: 's1', hanCache: 'chac',
+    buoc: [...kq.buoc, { ...kq.buoc[0], at: hetMs + 1, hetCacheLuc: undefined }] }, hetMs + 2)
+  assert.equal(cu.cache?.expiresAt, undefined)
 })
 
 // ---------- 3. Hạn mức Codex cục bộ (an toàn, không gọi mạng/codex exec) ----------
 
 test('Item 50: docCodex đọc hạn mức Codex cục bộ từ token_count.rate_limits và bảng hiện đúng', async () => {
   const nho: NhoCodex = {}
+  const T0 = Date.now()
   const reset5h = Math.floor((T0 + 120 * PHUT) / 1000)
   const reset7d = Math.floor((T0 + 3 * 24 * 60 * PHUT) / 1000)
   const dong1 = j({
@@ -177,6 +181,11 @@ test('Item 50: docCodex đọc hạn mức Codex cục bộ từ token_count.rat
   const kq2 = docCodex(j({ type: 'turn_context', timestamp: new Date(T0 + 1000).toISOString(), payload: { model: 'gpt-6-luna' } }), nho)
   assert.equal(kq2.hanMucCodex?.chinh?.daDung, 46)
 
+  const khac = JSON.parse(dong1)
+  khac.payload.rate_limits.limit_id = 'khac'
+  khac.payload.rate_limits.primary.used_percent = 99
+  assert.equal(docCodex(dong1 + j(khac), {}).hanMucCodex?.chinh?.daDung, 46)
+
   // Bảng hiện huy hiệu hạn mức (warning vì 82% >= 80%) và % ngữ cảnh.
   const row: DongTom = {
     agent: 'codex',
@@ -191,7 +200,9 @@ test('Item 50: docCodex đọc hạn mức Codex cục bộ từ token_count.rat
     hanMucCodex: kq1.hanMucCodex
   }
   const hmNhan = panelModule.nhanHanMucCodex(row.hanMucCodex)
-  assert.deepEqual(hmNhan, { chu: 'hạn mức 5h 46% · 7d 82%', tone: 'warning' })
+  const gio = new Date(T0)
+  const doLuc = [gio.getHours(), gio.getMinutes()].map((x) => String(x).padStart(2, '0')).join(':')
+  assert.deepEqual(hmNhan, { chu: `hạn mức 5h 46% · 7d 82% · đo lúc ${doLuc}`, tone: 'warning' })
   assert.equal(panelModule.nhanHanMucCodex({ chinh: { daDung: 96, phut: 300 } })?.tone, 'danger')
   panel = await mount(panelModule, { host: mockHost({ requests: { 'phien.ds': [row] } }) })
   const s = JSON.stringify(panel.tree())
@@ -229,4 +240,14 @@ test('Item 50 (bảo mật & giấy phép): cấm codex exec 1+1=, cấm curl ma
   assert.ok(notices.includes('uppinote20/claude-dashboard'), 'THIRD_PARTY_NOTICES.md thiếu nguồn claude-dashboard')
   assert.ok(notices.includes('7ea5cbd5f2970fa7efc2261c5aa091a19a2cf3d9'), 'THIRD_PARTY_NOTICES.md thiếu commit SHA claude-dashboard')
   assert.ok(notices.includes('Copyright (c) 2026 uppinote'), 'THIRD_PARTY_NOTICES.md thiếu bản quyền MIT claude-dashboard')
+})
+
+test('D2 hạn mức Codex đã đặt lại bỏ số cũ và màu đỏ, giữ giờ đo của cửa sổ còn hiệu lực', () => {
+  const chinh = { daDung: 97, datLaiLuc: T0, phut: 300 }
+  const cu = panelModule.nhanHanMucCodex({ chinh, luc: T0 - PHUT }, T0)
+  assert.deepEqual(cu, { chu: 'hạn mức 5h đã đặt lại, chờ số mới', tone: 'neutral' })
+  const caHai = panelModule.nhanHanMucCodex({ chinh, phu: { daDung: 46, phut: 10080, datLaiLuc: T0 + PHUT }, luc: T0 }, T0)
+  assert.equal(caHai?.tone, 'neutral')
+  assert.equal(caHai?.cu, '5h đã đặt lại, chờ số mới')
+  assert.ok(/^hạn mức 7d 46% · đo lúc [0-9]{2}:[0-9]{2}$/.test(caHai?.chu ?? ''))
 })

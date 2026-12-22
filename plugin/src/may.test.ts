@@ -175,10 +175,12 @@ test('thanh trạng thái báo động: sắp nguội mà agent chờ anh thì �
   assert.equal(xong.tone, 'neutral')
   assert.equal(xong.icon, 'gauge')
   assert.equal(xong.text.includes('sắp nguội'), false)
+  assert.equal(xong.text, '1 còn ấm ít phút')
   const lich = thanhTrangThai([{ ...sap, lichTuDong: true }])
   assert.equal(lich.tone, 'neutral')
   assert.equal(lich.icon, 'gauge')
   assert.equal(lich.text.includes('sắp nguội'), false)
+  assert.equal(lich.text, '1 còn ấm ít phút')
   assert.ok(thanhTrangThai([d({ cache: { kind: 'cold', conLaiMs: 0 } })]).tooltip.includes('đã nguội'))
 })
 
