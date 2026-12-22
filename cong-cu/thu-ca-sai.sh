@@ -114,14 +114,6 @@ PY
   rm -f -- "$T.ra"
   rm -r -- "$T"
 }
-ca "Quét lỗi vẫn đánh dấu đã quét" src/theo-doi.ts "        } catch {
-          /* tệp đang bị khóa" "        } catch {
-          m.quetTep = tep
-          /* tệp đang bị khóa"
-ca "Không quét lại khi không có chữ mới" src/theo-doi.ts "      if (r.text) {
-" "      if (!r.text) return
-      if (r.text) {
-"
 ca "Claude không khử trùng requestId" src/adapters/claude.ts "theoReq.set(o.requestId, b)" "theoReq.set(o.requestId + Math.random(), b)"
 ca "Claude tính cả agent con" src/adapters/claude.ts "o.isSidechain === true" "false"
 ca "Nhận dòng ghi dở" src/model.ts "const end = text.lastIndexOf('\n')" "const end = text.length"
@@ -193,18 +185,10 @@ ca "Đổi tên lỗi mà vẫn tính số" src/dat-ten.ts "      if (!(await th
 ca "Đổi tên cả pane terminal" src/dat-ten.ts "const PANE = /^structured-agent-session-([0-9a-f-]{36}):/i" "const PANE = /([0-9a-f-]{36})/i"
 ca "Claude nhiều tệp khớp vẫn chọn một" src/tim-tep.ts "    return hits.length === 1 ? hits[0] : null // nhiều thư mục" "    return hits.length >= 1 ? hits[0] : null // nhiều thư mục"
 ca "Antigravity nhiều chỗ khớp vẫn chọn một" src/tim-tep.ts "  return hits.length === 1 ? hits[0] : null // nhiều chỗ" "  return hits[0] ?? null // nhiều chỗ"
-ca "Quét cả tệp lỗi không giãn cách" src/theo-doi.ts "(!m.quetLoi || this.now() - m.quetLoi.luc >= cho)" "true"
 ca "Lời nhắc thanh trạng thái vượt 256 ký tự" src/theo-doi.ts "tooltip: chon.join('\\n').slice(0, TOOLTIP_TOI_DA)" "tooltip: dong.join('\\n')"
 ca "Phiên mới phải chờ 2 phút mới tìm tệp" src/theo-doi.ts "const moi = m.thayLuc !== undefined && bay - m.thayLuc < MOI_THAY_MS" "const moi = false"
 ca "Danh sách chờ đặt tên không lưu storage" src/worker.ts "      choDatTen.set(p.sessionId, id)
       await luuCho()" "      choDatTen.set(p.sessionId, id)"
-# Làm ấm (luật)
-ca "Antigravity dùng ngưỡng trượt của Claude" src/lam-am.ts "antigravity: 0.8 }" "antigravity: 0.9 }"
-ca "Làm ấm khi agent đang chờ anh" src/lam-am.ts "if (v.trangThai !== 'done') return khong(\`agent đang \${v.trangThai}\`)" ""
-ca "Mặc định bật làm ấm" src/lam-am.ts "if (!v.bat) return khong('chưa bật')" ""
-ca "Gửi lần thứ ba (giữ ấm quá 2 giờ)" src/lam-am.ts "export const GIU_TOI_DA = 120 * PHUT" "export const GIU_TOI_DA = 180 * PHUT"
-ca "Làm ấm khi cache đã nguội" src/lam-am.ts "if (v.cacheKind !== 'warm' && v.cacheKind !== 'low') return khong('cache đã nguội hoặc chưa rõ: không làm ấm')" ""
-ca "Coi lượt làm ấm là tin thật" src/lam-am.ts "for (let i = buoc.length - 1; i >= 0; i--) if (!buoc[i].lamAm) return buoc[i].at" "for (let i = buoc.length - 1; i >= 0; i--) return buoc[i].at"
 ca "Bộ đọc không gắn cờ lượt làm ấm" src/adapters/claude.ts "sauLamAm = dau.startsWith('[phien-cache]')" "sauLamAm = false"
 ca "Coi tin thật ngay sau làm ấm là làm ấm" src/adapters/claude.ts "sauLamAm = dau.startsWith('[phien-cache]')" "if (dau.startsWith('[phien-cache]')) sauLamAm = true"
 ca "Đặt tên hai phiên song song không nối tiếp" src/dat-ten.ts "    const viec = this.hang.then(() => this.xetMot(idOrca, tep, duAn))" "    const viec = this.xetMot(idOrca, tep, duAn)"
@@ -212,27 +196,9 @@ ca "Tin đường dẫn orca lạ từ biến môi trường" src/dat-ten.ts "pa
 # Hạn ước lượng Codex/Antigravity
 ca "Codex không có hạn ước lượng" src/model.ts "  codex: 30 * 60_000," ""
 ca "Không báo sắp nguội với hạn ước lượng" src/theo-doi.ts "d.cache = { kind: loaiCache(con, han)," "d.cache = { kind: con <= 0 ? 'cold' : 'warm',"
-# Làm ấm: luật cũ mục 6
-ca "Làm ấm cả ngữ cảnh nhỏ" src/lam-am.ts "if (cuoiThat.moi !== undefined && ngu < NGU_TOI_THIEU) return khong('ngữ cảnh nhỏ, không đáng làm ấm')" ""
-ca "Làm ấm khi vừa đổi model" src/lam-am.ts "if (truocThat?.model && cuoiThat.model && truocThat.model !== cuoiThat.model) return khong('vừa đổi model: không làm ấm')" ""
-ca "Trượt cache mà không tự tắt" src/lam-am.ts "if (truot >= (SO_LAN_TRUOT_TAT[v.agent] ?? 1)) return" "if (false) return"
-# Làm ấm: phần chạy
-ca "Khóa tổng đóng mà vẫn gửi" src/lam-am-chay.ts "        if (!this.p.mo || !LOAI_DUOC_MO.includes(dl.agent)) {" "        if (false) {"
-ca "Bảng cho bật làm ấm khi đang khóa" src/lam-am-chay.ts "    if (!this.p.mo) return 'Làm ấm đang khóa" "    if (false) return 'Làm ấm đang khóa"
-# Làm ấm Codex/Antigravity
 ca "Codex không gắn cờ lượt làm ấm" src/adapters/codex.ts "if (typeof t === 'string' && !t.startsWith('<')) sauLamAm = t.startsWith('[phien-cache]')" ""
 ca "Antigravity không nhận tin làm ấm bọc trong thẻ" src/adapters/antigravity.ts " || c.includes('\\n[phien-cache]')" ""
-ca "Lịch Codex sai (làm ấm muộn ở phút 55)" src/lam-am.ts "codex: 30 * PHUT," "codex: 57 * PHUT,"
-# Sửa theo review trước mở khóa
-ca "Không có trần cứng mỗi lần bật" src/lam-am.ts "  if (v.batLuc !== undefined && v.daGui.filter((g) => g >= v.batLuc!).length >= TRAN_MOI_LAN_BAT)" "  if (false)"
-ca "Bảng tổng dùng lanToi bỏ qua id chat" src/lam-am-chay.ts "    const lt = await this.lanToiDu(sid, tt)" "    const lt = this.lanToi(sid, tt)"
-ca "Claude trượt cache mà không tắt ngay" src/lam-am.ts "{ claude: 1, codex: 3, antigravity: 3 }" "{ claude: 3, codex: 3, antigravity: 3 }"
-ca "Đếm cả lượt trượt trước lúc bật" src/lam-am.ts "(v.batLuc === undefined || b.at >= v.batLuc) && " ""
-ca "Bảng báo giờ gửi dù luật sẽ chặn" src/lam-am-chay.ts "    return k.gui ? { luc } : { lyDoKhong: k.lyDo }" "    return { luc }"
 # Hoàn thiện 16/12/2026
-ca "Bảng kéo theo node: qua lam-am.ts (lỗi nạp bảng thật 16/12)" src/lam-am.ts "export const PHUT = 60_000" "import { execFile } from 'node:child_process'
-export const _x = execFile
-export const PHUT = 60_000"
 ca "Bảng kéo theo node: viết kiểu import nhiều dòng" src/model.ts "export type LoaiAgent" "import {
   readFileSync
 } from 'node:fs'
@@ -243,18 +209,8 @@ ca "Nhận nhầm lời dặn trong tin người dùng là điều phối" src/a
 ca "Nhận dispatch-show là lệnh giao việc" src/model.ts "(?:worker-start|dispatch|run-create)(?![\w-])" "(?:worker-start|dispatch|run-create)"
 ca "Codex không nhận ra phiên điều phối" src/adapters/codex.ts "if (!dieuPhoi) dieuPhoi = coLenhDieuPhoi(lenh, true)" ""
 ca "Antigravity tính cả lệnh trong nội dung ghi tệp" src/adapters/antigravity.ts "t?.name === 'run_command' && coLenhDieuPhoi(t?.args?.CommandLine, true)" "coLenhDieuPhoi(JSON.stringify(t?.args), true)"
-ca "Luật làm ấm bỏ qua phiên điều phối" src/lam-am.ts "  if (v.dieuPhoi) return" "  if (false) return"
-ca "Bảng cho bật làm ấm phiên điều phối" src/lam-am-chay.ts "    if (dl.dieuPhoi) return" "    if (false) return"
 ca "Không nhận dấu dừng giữa việc (Claude)" src/adapters/claude.ts "dungGiua = dau.startsWith('[Request interrupted by user')" "dungGiua = false"
 ca "Codex không nhớ lượt dở qua lần đọc" src/adapters/codex.ts "let dangDo = nho.dangDo ?? false" "let dangDo = false"
-ca "Luật làm ấm gửi cả khi dừng giữa việc" src/lam-am.ts "  if (v.dungGiua) return" "  if (false) return"
-ca "Worker không chuyển cờ dừng giữa việc cho luật" src/lam-am-chay.ts "chuaRoDieuPhoi: dl.chuaRoDieuPhoi, dungGiua: dl.dungGiua })
-        if (k.tat)" "chuaRoDieuPhoi: dl.chuaRoDieuPhoi })
-        if (k.tat)"
-ca "Công tắc trang tổng không khóa khi có lý do" src/panel.tsx "  const khoa = !ct.bat && !!ct.khoaLyDo" "  const khoa = false && !!ct.khoaLyDo"
-ca "Công tắc trang tổng khóa mà không nêu lý do" src/panel.tsx "      {khoa ? <Text size=\"xs\" tone=\"warning\">{\`Khóa: \${ct.khoaLyDo}\`}</Text> : null}" ""
-ca "Trang tổng không có công tắc làm ấm" src/panel.tsx "      {d.sessionId && LOAI_DUOC_MO.includes(d.agent) ? <CongTacDong id={d.sessionId} /> : null}" ""
-ca "Bấm công tắc bị từ chối mà không báo lý do" src/panel.tsx "    return r.ok ? con : { ...con, [id]: r.lyDo ?? 'Không bật được.' }" "    return con"
 # Báo sắp nguội 10 phút, lối cho máy (anh Dũng 16/12/2026)
 ca "Ngưỡng sắp nguội về lại 25% hạn (15 phút)" src/model.ts "Math.min(SAP_NGUOI_MS, Math.round(han * 0.4))" "Math.round(han * 0.25)"
 ca "Hạn 5 phút mà vẫn báo ở 10 phút" src/model.ts "Math.min(SAP_NGUOI_MS, Math.round(han * 0.4))" "SAP_NGUOI_MS"
@@ -266,8 +222,8 @@ ca "Tệp sắp nguội không xếp nguội sớm lên đầu" src/may.ts ".sor
 ca "Tệp không ghi ngay khi danh sách đổi" src/may.ts "if (dau === this.dauCu && now - this.lanCuoi < this.moiMs) return false" "if (now - this.lanCuoi < this.moiMs) return false"
 ca "Tệp ghi thẳng, không qua tệp tạm" src/may.ts "  await fs.writeFile(tam, JSON.stringify(noiDung, null, 1), 'utf8')
   await fs.rename(tam, duong)" "  await fs.writeFile(tam, JSON.stringify(noiDung, null, 1), 'utf8')"
-ca "Dòng cho máy báo sai trạng thái làm ấm" src/may.ts "    lamAm: ct?.bat === true," "    lamAm: false,"
-ca "Dòng cho máy không báo khóa" src/may.ts "    khoa: ct ? !ct.bat && !!ct.khoaLyDo : true," "    khoa: false,"
+ca "D1: máy báo đang làm ấm" src/may.ts "    lamAm: false," "    lamAm: true,"
+ca "Dòng cho máy không báo khóa" src/may.ts "    khoa: true," "    khoa: false,"
 ca "Worker không ghi tệp sắp nguội" src/worker.ts "      await tepSapNguoi.capNhat(await dsMay(), Date.now())" ""
 ca "Thanh trạng thái không báo động đỏ" src/theo-doi.ts "    tone: canhBao ? 'danger' : 'neutral'," "    tone: canhBao ? 'warning' : 'neutral',"
 ca "Bảng không đổi nền đỏ khi sắp nguội" src/panel.tsx "background={baoDong(d) ? 'danger' : undefined}" ""
@@ -279,12 +235,6 @@ ca "Phép kiểm dựng worker ghi đè tệp thật" src/dat-ten.test.ts "proce
 ca "Claude 12 phút còn lại báo sắp nguội (ngưỡng 15 phút cũ)" src/model.ts "export const SAP_NGUOI_MS = 10 * 60_000" "export const SAP_NGUOI_MS = 15 * 60_000"
 ca "Không bỏ thân heredoc khi dò lệnh giao việc" src/model.ts ".test(boThanHeredoc(lenh))" ".test(lenh)"
 ca "Bỏ cả lệnh nằm sau heredoc" src/model.ts "[\\s\\S]*?(?:\\n[ \\t]*\\2[ \\t]*(?=\\n|\$)|\$)/g, '<<\\n')" "[\\s\\S]*\$/g, '<<\\n')"
-# Codex review gd5: quét cả tệp tìm lệnh giao việc
-ca "Không quét cả tệp tìm lệnh giao việc" src/theo-doi.ts "          if (await this.quet(tep, co)) m.dieuPhoi = true" "          await this.quet(tep, co)"
-ca "Quét bỏ sót dòng có lệnh" src/quet-dieu-phoi.ts "if (dong.includes('orchestration') && coDieuPhoi(dong + '\\n')) return true" "if (!dong.includes('orchestration') && coDieuPhoi(dong + '\\n')) return true"
-ca "Luật làm ấm gửi khi chưa rõ phiên điều phối" src/lam-am.ts "  if (v.chuaRoDieuPhoi) return khong" "  if (false) return khong"
-ca "Bảng cho bật làm ấm khi chưa rõ phiên điều phối" src/lam-am-chay.ts "    if (dl.chuaRoDieuPhoi) return" "    if (false) return"
-ca "Tệp bị ghi lại mà không quét lại lệnh giao việc" src/theo-doi.ts "        m.quetTep = undefined" ""
 # Anh Dũng 16/12/2026: ẩn phiên đã nguội quá 1 giờ
 ca "Ẩn phiên nguội từ 59 phút (ngưỡng 30 phút)" src/theo-doi.ts "export const AN_SAU_NGUOI_MS = 60 * 60_000" "export const AN_SAU_NGUOI_MS = 30 * 60_000"
 ca "Không ẩn phiên nguội quá 1 giờ" src/theo-doi.ts "  return now - d.cache.hetLuc <= AN_SAU_NGUOI_MS" "  return true"
@@ -294,64 +244,28 @@ ca "Bảng (phien.ds) trả cả phiên ẩn" src/worker.ts "    return JSON.par
 ca "Lối cho máy (phien.may) trả cả phiên ẩn" src/worker.ts "    const ds = td.tomHien().filter((d): d is DongTom" "    const ds = td.tom().filter((d): d is DongTom"
 ca "sap-nguoi: capNhat không xếp hàng" src/may.ts '    const p = this.hang.then(() => this.capNhatMot(ds, now))' '    const p = this.capNhatMot(ds, now)'
 ca "sap-nguoi: một lần ghi lỗi làm kẹt hàng" src/may.ts '    this.hang = p.catch(() => {})' '    this.hang = p'
-# Cổng gửi duy nhất (docs/PHUONG-AN-CHON-DICH-LAM-AM.md, sau kiểm mù Neon 20/12/2026): mỗi điều kiện một ca
-ca "Tin: đổi một chữ" src/lam-am.ts "không làm tiếp việc đang dở. Chỉ trả lời" "không làm tiếp việc đang dở, Chỉ trả lời"
-ca "Tin: bỏ cụm không làm tiếp việc dở" src/lam-am.ts ", không làm tiếp việc đang dở. Chỉ" ". Chỉ"
-ca "Tin thiếu lời dặn (chỉ còn tiền tố)" src/lam-am.ts " Tin tự động của plugin giữ ấm cache, không phải lời anh Dũng; không phải duyệt hay trả lời câu hỏi nào, không làm tiếp việc đang dở. Chỉ trả lời \".\" rồi dừng, không gọi công cụ.'" "'"
-ca "Danh bạ: nhận mục đầu, bỏ qua mục trùng" src/lam-am-chay.ts "  if (khop.length > 1) return 'phiên mở ở nhiều chỗ'
+ca "Tin bảng id từ lần chạy trước" src/bang-id-chat.ts "      if (this.daXacMinh.get(x) !== sid) return { id: null, lyDo: LY_DO_CHUA_XAC_MINH }
 " ""
-ca "Danh bạ: nhận phiên trong terminal" src/lam-am-chay.ts "  if (khop[0].terminalId !== null) return" "  if (false) return"
-ca "Danh bạ: agent không done vẫn gửi" src/lam-am-chay.ts "  if (khop[0].state !== 'done') return" "  if (false) return"
-ca "Danh bạ hỏi lỗi vẫn gửi" src/lam-am-chay.ts "  if (!ds) return 'không hỏi được danh bạ agent'" "  if (!ds) return null"
-ca "Phiên đã đóng vẫn gửi" src/lam-am-chay.ts "  if (khop.length === 0) return" "  if (false) return"
-ca "Không hỏi chính chat X" src/lam-am-chay.ts " ?? loiChat(await hanGio(this.p.xemChat(x), han))" " ?? null"
-ca "Chat X không phải chat vẫn gửi" src/lam-am-chay.ts "  if (x.kind !== 'chat') return" "  if (false) return"
-ca "Chat X mở nhiều chỗ vẫn gửi" src/lam-am-chay.ts "  if (!Array.isArray(x.places) || x.places.length !== 1) return" "  if (!Array.isArray(x.places)) return"
-ca "Chat X đang chờ vẫn gửi" src/lam-am-chay.ts "  if (x.places[0]?.state !== 'done') return" "  if (false) return"
-ca "Chat X hỏi lỗi vẫn gửi" src/lam-am-chay.ts "  if (!x) return 'không hỏi được chat'" "  if (!x) return null"
-ca "Hỏi Orca không có hạn giờ" src/lam-am-chay.ts "    return await Promise.race([p.catch(() => null), new Promise<null>((r) => (h = setTimeout(() => r(null), ms)))])" "    return await p.catch(() => null)"
-ca "Tin bảng id từ lần chạy trước" src/lam-am-chay.ts "    if (this.daXacMinh.get(x) !== sid) return { id: null, lyDo: LY_DO_CHUA_XAC_MINH }
+ca "Bỏ qua lỗi ghi storage" src/bang-id-chat.ts "    if (this.khongTin.has(\`c:\${x}\`) || this.khongTin.has(\`s:\${sid}\`)) return" "    if (false) return"
+ca "Thiếu chiều ngược coi như đúng phiên" src/bang-id-chat.ts "    if (chu !== sid) {" "    if (chu && chu !== sid) {"
+ca "Bảng id ghi không tuần tự (chạy chồng ghi đè)" src/bang-id-chat.ts "    const p = this.hangId.then(f)" "    const p = f()"
+ca "nhoIdOrca không ghi chiều ngược" src/bang-id-chat.ts "        await this.ghiCuoi(KHOA_PHIEN_CUA_ID, x, sessionId)
 " ""
-ca "Bỏ qua lỗi ghi storage" src/lam-am-chay.ts "    if (this.khongTin.has(\`c:\${x}\`) || this.khongTin.has(\`s:\${sid}\`)) return" "    if (false) return"
-ca "Thiếu chiều ngược coi như đúng phiên" src/lam-am-chay.ts "    if (chu !== sid) {" "    if (chu && chu !== sid) {"
-ca "Chat chuyển phiên mà không tự tắt" src/lam-am-chay.ts "      if (a.tatDuoc) await this.sua(" "      if (false) await this.sua("
-ca "Tự tắt theo bảng chưa xác minh" src/lam-am-chay.ts "tatDuoc: this.daXacMinh.get(x) === chu }" "tatDuoc: true }"
-ca "Pha A đọc ngoài hàng đợi" src/lam-am-chay.ts "    const a = await this.noiTiep(() => this._tinh(sid))" "    const a = await this._tinh(sid)"
-ca "Pha C không kiểm lại số đời" src/lam-am-chay.ts "      if (c.id !== x || c.doi !== a.doi) {" "      if (c.id !== x) {"
-ca "Số đời chung cho mọi chat" src/lam-am-chay.ts "    return \`\${this.doi.get(\`c:\${x}\`) ?? 0}|\${this.doi.get(\`s:\${s}\`) ?? 0}\`" "    return String([...this.doi.values()].reduce((a, b) => a + b, 0))"
-ca "Không đọc lại công tắc trước khi gửi" src/lam-am-chay.ts "      if (!truoc?.bat) return null
-" ""
-ca "Không ghi lần gửi trước khi gửi" src/lam-am-chay.ts "      t[sid] = { ...truoc, daGui: [...truoc.daGui, now].slice(-50) }" "      t[sid] = { ...truoc }"
-ca "Sửa công tắc không tuần tự" src/lam-am-chay.ts "    const p = this.hangTrang.then(f)" "    const p = f()"
-ca "Bảng id ghi không tuần tự (chạy chồng ghi đè)" src/lam-am-chay.ts "    const p = this.hangId.then(f)" "    const p = f()"
-ca "Ghi storage có trường undefined (Orca từ chối)" src/lam-am-chay.ts "      // Storage của Orca chỉ nhận JSON thuần: trường \`undefined\` bị từ chối (invalid_params, 15/12/2026).
-      await this.p.kho.set(KHOA_LAM_AM, JSON.parse(JSON.stringify(t)))" "      await this.p.kho.set(KHOA_LAM_AM, t)"
-ca "nhoIdOrca không ghi chiều ngược" src/lam-am-chay.ts "        if (await this.ghiCuoi(KHOA_PHIEN_CUA_ID, x, sessionId)) this.tangDoi(...khoa)
-" ""
-ca "Bảng id không đưa mục vừa thấy lên cuối" src/lam-am-chay.ts "    if (!doi && keys[keys.length - 1] === k) return false
+ca "Bảng id không đưa mục vừa thấy lên cuối" src/bang-id-chat.ts "    if (!doi && keys[keys.length - 1] === k) return false
     delete m[k]
 " "    if (!doi) return false
 "
-ca "Phiên đổi chat không dọn chiều ngược cũ" src/lam-am-chay.ts "        if (cuCuaS && cuCuaS !== x) {" "        if (false) {"
-ca "Lỗi ghi bảng id bị nuốt im" src/lam-am-chay.ts "      for (const k of khoa) this.khongTin.add(k)
+ca "Phiên đổi chat không dọn chiều ngược cũ" src/bang-id-chat.ts "        if (cuCuaS && cuCuaS !== x) {" "        if (false) {"
+ca "Lỗi ghi bảng id bị nuốt im" src/bang-id-chat.ts "      for (const k of khoa) this.khongTin.add(k)
       this.p.log(" "      this.p.log("
-ca "Gỡ lỗi ghi sai khóa" src/lam-am-chay.ts "      for (const k of khoa) this.khongTin.delete(k)" "      this.khongTin.clear()"
-ca "xoaChat không bỏ chủ cũ" src/lam-am-chay.ts "        delete nguoc[x]
+ca "Gỡ lỗi ghi sai khóa" src/bang-id-chat.ts "      for (const k of khoa) this.khongTin.delete(k)" "      this.khongTin.clear()"
+ca "xoaChat không bỏ chủ cũ" src/bang-id-chat.ts "        delete nguoc[x]
 " ""
-ca "quenIdOrca xóa chiều ngược của phiên khác" src/lam-am-chay.ts "        if (nguoc[cu] === sessionId) {" "        if (nguoc[cu] !== undefined) {"
-ca "Worker không quên id chat khi phiên sang terminal" src/worker.ts "      : p.sessionId && p.paneKey ? lamAm.quenIdOrca(p.sessionId)" "      : p.sessionId && p.paneKey ? undefined"
-ca "Worker bỏ qua sự kiện chat thiếu phiên" src/worker.ts "      : id ? lamAm.xoaChat(id)" "      : id ? undefined"
+ca "quenIdOrca xóa chiều ngược của phiên khác" src/bang-id-chat.ts "        if (nguoc[cu] === sessionId) {" "        if (nguoc[cu] !== undefined) {"
+ca "Worker không quên id chat khi phiên sang terminal" src/worker.ts "      : p.sessionId && p.paneKey ? bangId.quenIdOrca(p.sessionId)" "      : p.sessionId && p.paneKey ? undefined"
+ca "Worker bỏ qua sự kiện chat thiếu phiên" src/worker.ts "      : id ? bangId.xoaChat(id)" "      : id ? undefined"
 ca "Id chat không chuẩn chữ thường" src/dat-ten.ts "  return m ? m[1].toLowerCase() : null" "  return m ? m[1] : null"
-ca "Lối cho máy đọc thẳng bảng id chat" src/worker.ts "(await lamAm.idGuiDuoc(d.sessionId)).id ?? undefined" "((await orca.storage.get('lamAm.idOrca')) as any)?.[d.sessionId]"
-ca "Sau gửi: bỏ qua mục trùng" src/lam-am-chay.ts "khop.length > 1 ? 'phiên mở ở nhiều chỗ sau khi làm ấm'" "false ? 'phiên mở ở nhiều chỗ sau khi làm ấm'"
-ca "Sau gửi: không tự tắt khi chờ anh" src/lam-am-chay.ts "    const cho = khop.find((a) => a.state === 'waiting' || a.state === 'blocked')" "    const cho = undefined as MucDanhBa | undefined"
-ca "Sau gửi: hỏi lỗi coi như ổn" src/lam-am-chay.ts "!ds ? 'không hỏi được danh bạ sau khi làm ấm'" "false ? 'không hỏi được danh bạ sau khi làm ấm'"
-ca "Bảng hứa giờ gửi dù cổng tĩnh không đạt" src/lam-am-chay.ts "    return t.id ? r : { lyDoKhong: t.lyDo ?? LY_DO_THIEU_ID }" "    return r"
-ca "Gửi thêm từ chỗ khác ngoài cổng" src/lam-am-chay.ts "  async kiemSauGui(sid: string, workspaceId: string, tenWs: string): Promise<void> {
-" "  async kiemSauGui(sid: string, workspaceId: string, tenWs: string): Promise<void> {
-    if (sid === '__') await this.p.gui(sid)
-"
-ca "Đọc chat X bỏ qua ok:false" src/gui-lam-am.ts "    if (d?.ok !== true || typeof d.result !== 'object' || d.result === null) return null" "    if (typeof d.result !== 'object' || d.result === null) return null"
+ca "Lối cho máy đọc thẳng bảng id chat" src/worker.ts "(await bangId.idGuiDuoc(d.sessionId)).id ?? undefined" "((await orca.storage.get('lamAm.idOrca')) as any)?.[d.sessionId]"
 ca "Antigravity không nhận dừng giữa việc" src/adapters/antigravity.ts "    if (huy) dungGiua = true" "    if (false) dungGiua = true"
 ca "Antigravity không nhận ERROR_MESSAGE" src/adapters/antigravity.ts "trangThai === 'CANCELED' || loai === 'ERROR_MESSAGE'" "trangThai === 'CANCELED'"
 ca "Antigravity: USER_INPUT không đặt lại" src/adapters/antigravity.ts "      if (!huy) dungGiua = false
@@ -360,21 +274,10 @@ ca "Codex: cùng id ở hai gốc vẫn chọn một" src/tim-tep.ts "      awai
     }" "      await timTheoDuoi(root, \`-\${id}.jsonl\`, sau, hits)
       if (hits.length) return hits[0]
     }"
-# Xác nhận hẹp Neon 20/12/2026
-ca "Pha C không kiểm lại luật trên số liệu mới" src/lam-am-chay.ts "      const lyDo = this.lyDoLuat(sid, truoc, now)" "      const lyDo = null as string | null"
-ca "Không bỏ lần ghi khi luật chặn" src/lam-am-chay.ts "        await this.sua(sid, (t) => ({ ...t, daGui: t.daGui.filter((g) => g !== now) })) // không gửi: bỏ lần ghi
-" ""
-# Không có ca «kiểm lại bỏ qua khóa tổng»: `mo` là hằng trong suốt đời tiến trình, bỏ lần kiểm lại không đổi kết quả.
-ca "Báo không gửi lặp lại mỗi lượt" src/lam-am-chay.ts "    if (this.daBao.get(sid) === lyDo) return
-" ""
-ca "Gửi được mà không xóa lý do đã báo" src/lam-am-chay.ts "      this.daBao.delete(sid)
-" ""
-ca "Gửi không nhắm Orca của máy này" src/gui-lam-am.ts "TIN_LAM_AM, '--environment', 'local', '--json']" "TIN_LAM_AM, '--json']"
-ca "Hỏi chat không nhắm Orca của máy này" src/gui-lam-am.ts "['agent', 'show', idOrca, '--environment', 'local', '--json']" "['agent', 'show', idOrca, '--json']"
 ca "Antigravity: tin người dùng bị hủy vẫn gỡ cờ" src/adapters/antigravity.ts "      if (!huy) dungGiua = false" "      dungGiua = false"
-ca "Phiên chuyển workspace vẫn hỏi workspace cũ" src/theo-doi.ts "          cu.workspaceId = w.id
+ca "Phiên chuyển workspace vẫn thuộc danh bạ cũ" src/theo-doi.ts "          cu.workspaceId = w.id
 " ""
-ca "Lỗi đọc bảng id bị nuốt im" src/lam-am-chay.ts "      this.p.log(\`[lamAm] loi doc bang id \${String((e as { code?: string })?.code ?? 'loi')}\`)
+ca "Lỗi đọc bảng id bị nuốt im" src/bang-id-chat.ts "      this.p.log(\`[lamAm] loi doc bang id \${String((e as { code?: string })?.code ?? 'loi')}\`)
 " ""
 # Item 50 (21/12/2026): học claude-dashboard (MIT) — expires_at, resolveContextBasis, hạn mức Codex cục bộ
 ca "Item 50: resolveContextBasis luôn trả cửa sổ đầy đủ" src/claude-dashboard.ts "  if (configuredWindow && configuredWindow <= windowSize && fits(configuredWindow)) {
@@ -391,21 +294,6 @@ ca "Item 50: expiry bỏ qua prompt_cache.expires_at" src/core/logic.ts "  if (v
     return v.cache.expiresAt
   }
 " ""
-ca "Item 50: keHoach bỏ hẹn làm ấm theo expires_at" src/lam-am.ts "  if (v.hetCacheLuc !== undefined && Number.isFinite(v.hetCacheLuc) && v.hetCacheLuc > cuoi) {" "  if (false && v.hetCacheLuc !== undefined && Number.isFinite(v.hetCacheLuc) && v.hetCacheLuc > cuoi) {"
-ca "Item 50: keHoach vẫn gửi làm ấm sau khi quá expires_at" src/lam-am.ts "    if (v.now >= v.hetCacheLuc) return khong('cache đã hết hạn theo expires_at: không làm ấm')
-" ""
-ca "Item 50: keHoach gửi làm ấm lặp trong cùng mốc expires_at" src/lam-am.ts "    if (v.daGui.some((g) => g >= mocGui - GIAN_CACH_GUI && g < v.hetCacheLuc!)) return khong('đã gửi cho mốc hết hạn này (expires_at)')
-" ""
-ca "PR 22: expires_at bỏ dung sai dịch hạn quanh mocGui" src/lam-am.ts "g >= mocGui - GIAN_CACH_GUI && g < v.hetCacheLuc!" "g >= mocGui && g < v.hetCacheLuc!"
-ca "PR 22: expires_at bỏ chặn trên < hetCacheLuc (bản ghi tương lai chặn mốc mới)" src/lam-am.ts "g >= mocGui - GIAN_CACH_GUI && g < v.hetCacheLuc!" "g >= mocGui - GIAN_CACH_GUI"
-ca "PR 22: expires_at biên phải <= hetCacheLuc thay vì <" src/lam-am.ts "g >= mocGui - GIAN_CACH_GUI && g < v.hetCacheLuc!" "g >= mocGui - GIAN_CACH_GUI && g <= v.hetCacheLuc!"
-ca "PR 22: expires_at dùng every thay vì some" src/lam-am.ts "if (v.daGui.some((g) => g >= mocGui - GIAN_CACH_GUI" "if (v.daGui.every((g) => g >= mocGui - GIAN_CACH_GUI"
-ca "PR 22: nhánh dự phòng không tính mốc kế tiếp từ lần gửi gần nhất" src/lam-am.ts "const mocDuPhong = henDuPhong(that, v.daGui, moc[0])" "const mocDuPhong = that + moc[n]"
-ca "PR 23: đồng hồ lùi làm gửi lặp" src/lam-am.ts "henDuPhong(that, v.daGui, moc[0])" "henDuPhong(that, daGuiSauThat, moc[0])"
-ca "PR 23: lanToi bỏ lần gửi khi đồng hồ lùi" src/lam-am-chay.ts "henDuPhong(that, tt.daGui, moc[0])" "henDuPhong(that, daGuiSauThat, moc[0])"
-ca "PR 23: lấy lần gửi sớm nhất sau tin thật" src/lam-am.ts "Math.max(...sauThat)" "Math.min(...sauThat)"
-ca "PR 22: đếm n tính cả bản ghi daGui ở tương lai" src/lam-am.ts "const daGuiSauThat = v.daGui.filter((g) => g > that && g <= v.now)" "const daGuiSauThat = v.daGui.filter((g) => g > that)"
-ca "PR 22: lanToi đếm n tính cả bản ghi daGui ở tương lai" src/lam-am-chay.ts "const daGuiSauThat = tt.daGui.filter((g) => g > that && g <= this.p.now())" "const daGuiSauThat = tt.daGui.filter((g) => g > that)"
 ca "Item 50: docCodex không đọc hạn mức rate_limits" src/adapters/codex.ts "    if (p.rate_limits) {" "    if (false && p.rate_limits) {"
 ca "Item 50: bảng không hiện huy hiệu hạn mức Codex" src/panel.tsx "        {hm ? <Badge tone={hm.tone}>{hm.chu}</Badge> : null}
 " ""
@@ -423,8 +311,12 @@ ca "Item 59: thanh trạng thái báo sắp nguội phiên done/lịch tự đ�
 ca "Item 59: bảng vẫn hiện nhãn đỏ sắp nguội cho phiên done/lịch tự động" src/panel.tsx "      if (d.trangThai === 'done' || d.lichTuDong) return { chu: d.cache.uocLuong ? 'ấm (ước lượng)' : 'cache ấm', tone: 'success' }
 " ""
 ca "Item 59: sap-nguoi.json bỏ lọc canBaoSapNguoi" src/may.ts "    sapNguoi: canBaoSapNguoi(d)," "    sapNguoi: kind === 'low',"
-ca "Item 59: đọc lịch tự động không nhắm Orca của máy này" src/gui-lam-am.ts "['automations', 'runs', '--limit', '100', '--environment', 'local', '--json']" "['automations', 'runs', '--limit', '100', '--json']"
-ca "Item 59: đọc lịch tự động bỏ qua ok:false" src/gui-lam-am.ts "    if (d?.ok !== true || !Array.isArray(d?.result?.runs)) return null" "    if (!Array.isArray(d?.result?.runs)) return null"
+ca "Item 59: đọc lịch tự động không nhắm Orca của máy này" src/lich-tu-dong.ts "['automations', 'runs', '--limit', '100', '--environment', 'local', '--json']" "['automations', 'runs', '--limit', '100', '--json']"
+ca "Item 59: đọc lịch tự động bỏ qua ok:false" src/lich-tu-dong.ts "    if (d?.ok !== true || !Array.isArray(d?.result?.runs)) return null" "    if (!Array.isArray(d?.result?.runs)) return null"
+ca "D1: bỏ dọn công tắc" src/worker.ts "  const donCu = donCongTacCu()" "  const donCu = Promise.resolve()"
+ca "D1: dọn nhầm id chat" src/worker.ts "orca.storage.set('lamAm.phien', {})" "orca.storage.set('lamAm.idOrca', {})"
+ca "D1: đưa lại lệnh gửi" src/lich-tu-dong.ts "export const thamSoLichTuDong" "const _cam = ['agent', 'send']
+export const thamSoLichTuDong"
 if [ "$KIEM_DOAN" = 1 ]; then
   # Tự kiểm: đoạn không tồn tại phải bị bắt.
   if khop_doan "$GOC/src/model.ts" "đoạn không tồn tại 7f3a"; then echo "TỰ KIỂM HỎNG: đoạn không tồn tại vẫn khớp"; exit 1; fi

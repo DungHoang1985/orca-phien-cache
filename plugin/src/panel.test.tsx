@@ -49,7 +49,9 @@ test('trang tổng: phiên cần chú ý, nhãn cache, các tình trạng không
 
 test('bấm một phiên thì mở chi tiết, bấm "Trang tổng" thì quay về', async () => {
   panel = await mount(panelModule, { host: mockHost({ requests: { 'phien.ds': ds, 'phien.chiTiet': chiTiet } }) })
+  assert.equal(panel.find({ type: 'Switch' }), null)
   await panel.press({ testId: 'ct-s-sap' })
+  assert.equal(panel.find({ type: 'Switch' }), null)
   assert.ok(panel.find({ type: 'Heading', text: 'Claude · phap-ly' }))
   assert.ok(panel.summary().some((x) => x.includes('Cache sắp nguội')))
   assert.ok(panel.find({ type: 'Heading', text: '2 bước gần nhất' }))
@@ -104,47 +106,6 @@ test('trả lời chi tiết về muộn của phiên cũ không ghi đè phiên
   moCham() // giờ trả lời của phiên cũ mới về
   await panel.settled()
   assert.ok(panel.find({ type: 'Heading', text: 'Claude · orca' }))
-})
-
-// ---------- công tắc làm ấm trên trang tổng (anh Dũng 16/12/2026) ----------
-const congTac = {
-  's-sap': { bat: false, khoaLyDo: null, tatLyDo: null, lanToi: null, lyDoKhong: null },
-  's-am': { bat: false, khoaLyDo: 'Đang kiểm lịch sử phiên (có phải phiên điều phối không): thử lại sau ít phút.', tatLyDo: null, lanToi: null, lyDoKhong: null },
-  c1: { bat: true, khoaLyDo: null, tatLyDo: null, lanToi: now + 20 * 60_000, lyDoKhong: null }
-}
-
-test('trang tổng: mỗi phiên làm ấm được có công tắc ngay trên dòng; khóa thì hiện lý do ngay cạnh', async () => {
-  panel = await mount(panelModule, { host: mockHost({ requests: { 'phien.ds': ds, 'lamAm.ds': congTac } as any }) })
-  assert.deepEqual(panel.errors, [])
-  const mo = panel.find({ testId: 'la-s-sap' })
-  const khoa = panel.find({ testId: 'la-s-am' })
-  assert.ok(mo && khoa && panel.find({ testId: 'la-c1' }))
-  assert.notEqual((mo as any).props.disabled, true)
-  assert.equal((khoa as any).props.disabled, true)
-  assert.ok(panel.find({ text: 'Khóa: Đang kiểm lịch sử phiên (có phải phiên điều phối không): thử lại sau ít phút.' }))
-  // Phiên không đọc được (không có trong lamAm.ds) thì không có công tắc.
-  assert.equal(panel.find({ testId: 'la-x' }), null)
-})
-
-test('trang tổng: bấm công tắc gửi lamAm.dat đúng phiên; worker từ chối thì hiện lý do trên dòng', async () => {
-  const goi: any[] = []
-  const host = mockHost({
-    requests: {
-      'phien.ds': ds,
-      'lamAm.ds': congTac,
-      'lamAm.dat': async (input: any) => {
-        goi.push(input)
-        return input.sessionId === 's-sap' ? { ok: false, lyDo: 'Đây là phiên điều phối (đã giao việc cho worker): không làm ấm.' } : { ok: true }
-      }
-    } as any
-  })
-  panel = await mount(panelModule, { host })
-  await panel.toggle({ testId: 'la-s-sap' })
-  assert.deepEqual(goi, [{ sessionId: 's-sap', bat: true }])
-  // So đúng câu: lý do khóa mẫu của dòng khác cũng có chữ «phiên điều phối» (ca cố ý sai lọt 19/12/2026).
-  assert.ok(panel.find({ text: 'Đây là phiên điều phối (đã giao việc cho worker): không làm ấm.' }))
-  await panel.toggle({ testId: 'la-c1' })
-  assert.deepEqual(goi[1], { sessionId: 'c1', bat: false })
 })
 
 test('báo động sắp nguội: dòng sắp nguội mà agent chờ anh thì nền đỏ; đang chạy, đã xong (done) hoặc lịch tự động thì không; hết hạn ghi "đã nguội"', async () => {

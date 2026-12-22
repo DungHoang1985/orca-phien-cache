@@ -35,17 +35,8 @@ const chiTiet: ChiTiet = {
   buoc
 }
 
-// Công tắc làm ấm trên trang tổng: một phiên bật được, một phiên khóa vì chưa quét xong lịch sử,
-// một phiên khóa vì là phiên điều phối, một phiên đang bật.
-const congTac = {
-  's-sap': { bat: false, khoaLyDo: null, tatLyDo: null, lanToi: null, lyDoKhong: null },
-  's-am': { bat: false, khoaLyDo: 'Đây là phiên điều phối (đã giao việc cho worker): không làm ấm.', tatLyDo: null, lanToi: null, lyDoKhong: null },
-  's-nguoi': { bat: false, khoaLyDo: 'Đang kiểm lịch sử phiên (có phải phiên điều phối không): thử lại sau ít phút.', tatLyDo: null, lanToi: null, lyDoKhong: null },
-  c1: { bat: true, khoaLyDo: null, tatLyDo: null, lanToi: now + 20 * 60_000, lyDoKhong: null }
-}
-
 export default defineCheck({
-  'binh-thuong': { requests: { 'phien.ds': binhThuong, 'lamAm.ds': congTac } },
+  'binh-thuong': { requests: { 'phien.ds': binhThuong } },
   'khong-co-agent': { requests: { 'phien.ds': [] } },
   'chua-nhan-ra': {
     requests: {

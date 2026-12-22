@@ -2,18 +2,15 @@
 //  1. bảng không nhập (trực tiếp hay gián tiếp) mô-đun `node:`: khung bảng chạy trong hộp cát, chặn
 //     `node:`, bảng không nạp được (lỗi thật 16/12 08:17: "Failed to fetch dynamically imported
 //     module: src/panel.tsx"). `orca plugin test`/`check` không bắt được vì chạy ngoài hộp cát;
-//  2. nhận ra phiên điều phối (đã tự gọi lệnh giao việc của Orca) và không làm ấm;
-//  3. lượt cuối bị dừng giữa việc thì không làm ấm.
+//  2. giữ kiểm tra cờ điều phối và dừng giữa việc của bộ đọc.
 // Dữ liệu tự dựng, không lấy từ nhật ký thật.
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assert, test } from 'orca/testing'
 import { docAntigravity } from './adapters/antigravity'
 import { docClaude } from './adapters/claude'
 import { docCodex, type NhoCodex } from './adapters/codex'
-import { keHoach, PHUT, type DauVao } from './lam-am'
-import { LamAm, type DuLieuPhien, type PhuThuoc } from './lam-am-chay'
 import { coLenhDieuPhoi } from './model'
 
 const SRC = path.dirname(fileURLToPath(import.meta.url))
@@ -59,7 +56,7 @@ test('máy dò nhập node: bắt được ca sai (tự kiểm)', () => {
   const sai: string[] = []
   for (const [tep, ngoai] of keoTheo(path.join(SRC, 'worker.ts')))
     for (const t of ngoai) if (NODE_GOC.test(t)) sai.push(`${path.basename(tep)} → ${t}`)
-  assert.ok(sai.some((x) => x.startsWith('gui-lam-am.ts → node:child_process')), sai.join(', '))
+  assert.ok(sai.some((x) => x.startsWith('lich-tu-dong.ts → node:child_process')), sai.join(', '))
 })
 
 // ---------- nhận ra phiên điều phối ----------
@@ -166,105 +163,16 @@ test('Antigravity: bước CANCELED hay ERROR_MESSAGE → dừng giữa việc; 
   assert.equal(docAntigravity(b('GENERIC', 'DONE')).dungGiua, undefined)
 })
 
-// ---------- luật làm ấm ----------
-const T0 = Date.parse('2026-12-16T01:00:00Z')
-const v = (o: Partial<DauVao>): DauVao => ({
-  bat: true,
-  agent: 'claude',
-  trangThai: 'done',
-  doiLuc: T0,
-  now: T0 + 55 * PHUT,
-  cacheKind: 'low',
-  ttl: '1h',
-  buoc: [{ at: T0 - 10 * PHUT, moi: 10, doc: 50_000 }, { at: T0, moi: 10, doc: 50_000 }],
-  daGui: [],
-  ...o
-})
-
-test('luật: phiên điều phối thì tự tắt, không gửi', () => {
-  assert.equal(keHoach(v({})).gui, true)
-  const k = keHoach(v({ dieuPhoi: true }))
-  assert.equal(k.gui, false)
-  assert.equal(k.tat, true)
-})
-
-test('luật: chưa quét xong lịch sử giao việc thì không gửi (không tự tắt); bảng không cho bật', async () => {
-  const k = keHoach(v({ chuaRoDieuPhoi: true }))
-  assert.equal(k.gui, false)
-  assert.equal(k.tat, false)
-  const r = await lamAmGia({ chuaRoDieuPhoi: true }).la.dat('s1', true)
-  assert.equal(r.ok, false)
-  assert.ok(/lịch sử phiên/.test(r.lyDo ?? ''))
-})
-
-test('luật: lượt cuối bị dừng giữa việc thì không gửi (không tự tắt)', () => {
-  const k = keHoach(v({ dungGiua: true }))
-  assert.equal(k.gui, false)
-  assert.equal(k.tat, false)
-})
-
-function lamAmGia(dl: Partial<DuLieuPhien>) {
-  let hoi = 0
-  const kho = new Map<string, unknown>()
-  const gui: string[] = []
-  const p: PhuThuoc = {
-    mo: true,
-    now: () => T0 + 55 * PHUT,
-    kho: { get: async (k) => kho.get(k) ?? null, set: async (k, x) => void kho.set(k, x) },
-    duLieu: () => ({
-      agent: 'claude',
-      trangThai: 'done',
-      doiLuc: T0,
-      workspaceId: 'w',
-      tenWs: 'ws',
-      buoc: v({}).buoc,
-      cacheKind: 'low',
-      ttl: '1h',
-      ...dl
-    }),
-    danhBa: async () => (hoi++, [{ sessionId: 's1', terminalId: null, state: 'done' }]),
-    xemChat: async () => ({ kind: 'chat', places: [{ state: 'done' }] }),
-    gui: async (id) => {
-      gui.push(id)
-      return { ok: true }
-    },
-    hen: () => {},
-    log: () => {}
+test('mã plugin không gửi tin vào agent và không còn lệnh làm ấm', () => {
+  function kiem(thuMuc: string) {
+    for (const muc of readdirSync(thuMuc, { withFileTypes: true })) {
+      const tep = path.join(thuMuc, muc.name)
+      if (muc.isDirectory()) kiem(tep)
+      else if (!muc.name.includes('.test.')) {
+        const s = readFileSync(tep, 'utf8')
+        assert.ok(!/['"\x60]agent['"\x60]\s*,\s*['"\x60]send['"\x60]|\bagent\s+send\b|lamAm\.(dat|xem|ds)\b/.test(s), muc.name)
+      }
+    }
   }
-  return { la: new LamAm(p), kho, gui, hoi: () => hoi }
-}
-
-test('bảng: không cho bật làm ấm phiên điều phối', async () => {
-  const { la } = lamAmGia({ dieuPhoi: true })
-  const r = await la.dat('s1', true)
-  assert.equal(r.ok, false)
-  assert.ok(/điều phối/.test(r.lyDo ?? ''))
-  assert.equal((await lamAmGia({}).la.dat('s1', true)).ok, true)
-})
-
-test('worker: phiên đã bật rồi mới thành điều phối thì tự tắt, không gửi', async () => {
-  const { la, kho, gui } = lamAmGia({ dieuPhoi: true })
-  kho.set('lamAm.phien', { s1: { bat: true, daGui: [] } })
-  kho.set('lamAm.idOrca', { s1: 'orca-1' })
-  await la.xet()
-  assert.deepEqual(gui, [])
-  assert.equal((await la.trang()).s1.bat, false)
-})
-
-test('worker: dừng giữa việc thì không gửi; hết dừng thì gửi', async () => {
-  const a = lamAmGia({ dungGiua: true })
-  a.kho.set('lamAm.phien', { s1: { bat: true, daGui: [] } })
-  a.kho.set('lamAm.idOrca', { s1: 'orca-1' })
-  a.kho.set('lamAm.phienCuaId', { 'orca-1': 's1' })
-  await a.la.nhoIdOrca('s1', 'orca-1') // cặp đã xác minh: chỉ cờ dừng giữa việc còn chặn
-  await a.la.xet()
-  assert.deepEqual(a.gui, [])
-  assert.equal(a.hoi(), 0) // luật chặn ngay ở bước xét, không đi tới cổng hỏi Orca
-  const b = lamAmGia({ dungGiua: false })
-  b.kho.set('lamAm.phien', { s1: { bat: true, daGui: [] } })
-  b.kho.set('lamAm.idOrca', { s1: 'orca-1' })
-  b.kho.set('lamAm.phienCuaId', { 'orca-1': 's1' }) // id chat vẫn chứa đúng phiên s1
-  await b.la.nhoIdOrca('s1', 'orca-1') // sự kiện của lần chạy này xác minh cặp chat–phiên
-  await b.la.xet()
-  assert.deepEqual(b.gui, ['orca-1'])
+  kiem(SRC)
 })

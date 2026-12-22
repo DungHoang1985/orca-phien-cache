@@ -1,11 +1,9 @@
-// Lối cho máy (anh Dũng 16/12/2026: bật/tắt làm ấm giao Thủy Còi phụ trách). Chỉ worker dùng
+// Lối cho máy, chỉ worker dùng
 // (có `node:`; bảng không được nhập tệp này, phép kiểm hoan-thien.test.ts chặn).
 //
 // 1. Yêu cầu `phien.may`: danh sách phiên cho máy đọc, gọi bằng
 //      orca plugin dev request local.phien-cache phien.may --json
-// 2. Bật/tắt làm ấm theo sessionId (yêu cầu có sẵn `lamAm.dat`):
-//      orca plugin dev request local.phien-cache lamAm.dat --data "{\"sessionId\":\"<id>\",\"bat\":true}" --json
-// 3. Tệp %LOCALAPPDATA%\phien-cache\sap-nguoi.json: phiên sắp nguội, ghi lại mỗi phút (và ngay khi
+// 2. Tệp %LOCALAPPDATA%\phien-cache\sap-nguoi.json: phiên sắp nguội, ghi lại mỗi phút (và ngay khi
 //    danh sách đổi), để lịch theo dõi của Thủy Còi đọc mà không tốn token gọi Orca.
 //
 // Phiên đã nguội quá 1 giờ không có trong danh sách (theo-doi.ts conHien, anh Dũng 16/12/2026).
@@ -15,17 +13,13 @@ import { promises as fs } from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { canBaoSapNguoi, SAP_NGUOI_MS } from './model'
-import type { CongTac } from './protocol'
 import type { DongTom } from './theo-doi'
 
 export const PHIEN_BAN_MAY = 1
 
 export type DongMay = {
   sessionId: string
-  /**
-   * Id phiên chat của Orca để NHẬN DIỆN phiên (báo cáo của Thủy Còi, `orca agent show`); KHÔNG phải quyền gửi tin làm
-   * ấm (chỉ cổng lam-am-chay.ts guiNeuDuoc gửi). Chỉ đưa id đã qua phần tĩnh của cổng; null nếu chưa xác minh.
-   */
+  /** Id chat khớp hai chiều trong lần chạy này, null nếu chưa xác minh. */
   idOrca: string | null
   duAn: string
   workspace: string
@@ -44,9 +38,8 @@ export type DongMay = {
   lichTuDong: boolean
   sapNguoi: boolean
   daNguoi: boolean
-  /** Đang bật làm ấm. */
+  /** Ba trường giữ tương thích với máy đọc phiên bản 1. */
   lamAm: boolean
-  /** Không bật được làm ấm lúc này; lý do ở `khoaLyDo`. Phiên không làm ấm được (loại agent, không có số) cũng là khóa. */
   khoa: boolean
   khoaLyDo: string | null
 }
@@ -57,7 +50,7 @@ export function phutCon(hetLuc: number | undefined, now: number): number | null 
   return Math.max(0, Math.floor((hetLuc - now) / 60_000))
 }
 
-export function dongMay(d: DongTom & { sessionId: string }, now: number, ct: CongTac | undefined, idOrca: string | undefined): DongMay {
+export function dongMay(d: DongTom & { sessionId: string }, now: number, idOrca: string | undefined): DongMay {
   const coSo = d.tinhTrang === 'theo-doi' && !!d.cache
   const kind = coSo ? d.cache!.kind : undefined
   return {
@@ -74,9 +67,9 @@ export function dongMay(d: DongTom & { sessionId: string }, now: number, ct: Con
     lichTuDong: d.lichTuDong === true,
     sapNguoi: canBaoSapNguoi(d),
     daNguoi: kind === 'cold',
-    lamAm: ct?.bat === true,
-    khoa: ct ? !ct.bat && !!ct.khoaLyDo : true,
-    khoaLyDo: ct ? ct.khoaLyDo : d.tinhTrang === 'theo-doi' ? 'Loại agent này không làm ấm.' : 'Chưa có số liệu của phiên này.'
+    lamAm: false,
+    khoa: true,
+    khoaLyDo: 'Đã thôi tự làm ấm từ 22/12/2026.'
   }
 }
 
