@@ -1194,6 +1194,9 @@ def tu_kiem() -> list[str]:
         loi.append('phân loại SAI: gộp hai tệp thử Python (một đạt, một trượt đúng tên) không ra bắt đúng')
     if phan_loai('py', *gop_py([('a.py', 1, 'FAIL: test_b (__main__.X.test_b)\nFAILED (failures=1)\n'), ('b.py', 1, truot_a)]), ['test_a']) != BAT_DUNG:
         loi.append('phân loại SAI: gộp hai tệp thử Python (cả hai trượt có tổng kết) không ra bắt đúng')
+    mau = ly_do_cong_cu('plugin', 'SyntaxError: x\n✖ failing tests:\n✖ a.test.ts (1ms)\n')
+    if not all(x in mau for x in ('SyntaxError', 'mục mang tên tệp: a.test.ts', 'không có dòng tổng kết')):
+        loi.append('lý do lỗi công cụ BỎ SÓT dấu lỗi nạp, mục tên tệp hay thiếu tổng kết')
     mong = doc_mong()
     loi += kiem_mau_xuyen_suot(mong.get(XUYEN_SUOT_CA))
     ten_ca = [c[0] for c in CA]
@@ -1228,6 +1231,22 @@ def tu_kiem() -> list[str]:
     ten_ca = {c[0] for c in CA}
     loi += [f'CA_CHO_TREO có tên không thuộc CA: {t}' for t in CA_CHO_TREO if t not in ten_ca]
     return loi + kiem_doan(CA)
+
+
+def ly_do_cong_cu(loai: str, ra: str) -> str:
+    """Vì sao một lượt chạy bị xếp «lỗi công cụ». Đầu ra dài, chỉ in đuôi thì mất lý do (ca v1-5 ở run 50978200546:
+    không tái hiện được và log không còn gì để tra)."""
+    dong = []
+    for d in DAU_LOI_NAP:
+        i = ra.find(d)
+        if i >= 0:
+            dong.append(f'dấu lỗi nạp {d!r}: …{ra[max(0, i - 300):i + 300]}…')
+    truot, _ = ten_truot(loai, ra)
+    dong += [f'mục mang tên tệp: {t}' for t in sorted(truot) if la_ten_tep(t)]
+    if loai == 'plugin':
+        dong += [f'tổng kết: {x}' for x in re.findall(r'^ℹ (?:tests|fail|cancelled) \d+', ra, re.M)] or ['không có dòng tổng kết']
+    dong.append(f'trượt ({len(truot)}): ' + ' | '.join(sorted(truot)))
+    return 'LÝ DO LỖI CÔNG CỤ\n' + '\n'.join(dong)
 
 
 def chay(ca: tuple, mong: list[str] | None = None, them_doi: list[tuple[str, str, str]] | None = None, bo_tep: list[str] | None = None) -> tuple[str, str, set[str]]:
@@ -1299,6 +1318,7 @@ def chay(ca: tuple, mong: list[str] | None = None, them_doi: list[tuple[str, str
             print(ra[-3000:], flush=True)
         if kq == LOI_CONG_CU:
             print(ra[-1500:], flush=True)
+            print(ly_do_cong_cu(loai, ra), flush=True)
         if kq == QUA_GIO and ten in CA_CHO_TREO:
             kq = TREO_DUNG
         ngoai = sorted(truot - set(mong or [])) if kq == BAT_DUNG else []
