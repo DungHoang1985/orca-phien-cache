@@ -1366,11 +1366,12 @@ function TabKey() {
   )
 }
 
-/** Điều kiện dùng của model đề xuất (tín dụng có hạn…) kèm ngày kiểm, hiện ngay cạnh công tắc (kiểm mù PR #8, VỪA). */
+/** Điều kiện dùng của model đề xuất (tín dụng có hạn, lý do tạm tắt…) kèm ngày kiểm, hiện ngay cạnh công tắc (kiểm mù PR #8, VỪA). */
 export function dieuKienModel(dich: string): string {
   const m = MODEL_DE_XUAT.find((x) => x.dich === dich)
   if (!m?.dieuKien) return ''
-  return ` — ${m.coTheTinhPhi ? 'CÓ THỂ TÍNH PHÍ, không tự bật: ' : ''}${m.dieuKien} (kiểm ${m.kiemNgay ?? '?'})`
+  const nhan = m.coTheTinhPhi ? 'CÓ THỂ TÍNH PHÍ, không tự bật: ' : m.tamTat ? 'TẠM TẮT, không tự bật: ' : ''
+  return ` — ${nhan}${m.dieuKien} (kiểm ${m.kiemNgay ?? '?'})`
 }
 
 function TabChuoi() {

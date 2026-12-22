@@ -107,17 +107,72 @@ test('Codex: làm ấm ở phút 28 dù không có ttl; chưa tới phút 28 th�
   assert.equal(keHoach(v({ agent: 'codex', ttl: undefined, now: T0 + 28 * PHUT, doiLuc: T0 })).gui, true)
 })
 
-test('expires_at: mỗi mốc hết hạn chỉ gửi một lần dù 21 giây sau agent vẫn done', () => {
-  const het1 = T0 + 57 * PHUT
+test('expires_at: mỗi mốc hết hạn chỉ gửi một lần dù 21 giây sau agent vẫn done (mốc lệch lịch dự phòng)', () => {
+  // Dùng mốc lệch hẳn lịch dự phòng Claude (55m, 110m) để phép thử tự đứng vững hoàn toàn trên nhánh expires_at.
+  const het1 = T0 + 42 * PHUT
   const moc1 = het1 - 2 * PHUT
   assert.equal(keHoach(v({ hetCacheLuc: het1, now: moc1 - 1_000, doiLuc: T0, daGui: [] })).gui, false)
   assert.equal(keHoach(v({ hetCacheLuc: het1, now: moc1, doiLuc: T0, daGui: [] })).gui, true)
-  // Lần gửi trước lỗi hoặc trạng thái chưa đổi: 21 giây sau không được gửi lặp.
+  // Lần gửi trước lỗi hoặc trạng thái chưa đổi: 21 giây sau không được gửi lặp (cả gửi đúng mốc lẫn gửi muộn vài giây).
   const lap = keHoach(v({ hetCacheLuc: het1, now: moc1 + 21_000, doiLuc: T0, daGui: [moc1] }))
   assert.equal(lap.gui, false)
   assert.equal(lap.tat, false)
-  // Sang mốc hết hạn mới sau khi cache được gia hạn thì được gửi tiếp.
-  const het2 = T0 + 112 * PHUT
+  const lapMuon = keHoach(v({ hetCacheLuc: het1, now: moc1 + 26_000, doiLuc: T0, daGui: [moc1 + 5_000] }))
+  assert.equal(lapMuon.gui, false)
+  assert.equal(lapMuon.tat, false)
+  // Sang mốc hết hạn mới sau khi cache được gia hạn (có bước trả lời làm ấm trong buoc) thì được gửi tiếp.
+  const het2 = T0 + 82 * PHUT
   const moc2 = het2 - 2 * PHUT
-  assert.equal(keHoach(v({ hetCacheLuc: het2, now: moc2, doiLuc: T0, daGui: [moc1] })).gui, true)
+  const buocSau1 = [{ at: T0 - 10 * PHUT }, { at: T0 }, { at: moc1 + 5_000, lamAm: true }]
+  assert.equal(keHoach(v({ hetCacheLuc: het2, now: moc2, doiLuc: T0, buoc: buocSau1, daGui: [moc1 + 5_000] })).gui, true)
+})
+
+test('expires_at (Muse VỪA 1): gửi sát trước mocGui hoặc expires_at dịch nhẹ sớm/muộn không gửi lặp', () => {
+  const het1 = T0 + 42 * PHUT
+  const moc1 = het1 - 2 * PHUT
+  // Gửi ở mocGui - 1ms → tới mocGui không được gửi lặp.
+  assert.equal(keHoach(v({ hetCacheLuc: het1, now: moc1, doiLuc: T0, daGui: [moc1 - 1] })).gui, false)
+  // expires_at dịch muộn +4 phút (mocGui mới = moc1 + 4m), kể cả khi now đã qua GIAN_CACH_GUI (5m30s sau moc1) nhưng vẫn trước hạn mới.
+  const hetDichMuon = het1 + 4 * PHUT
+  assert.equal(keHoach(v({ hetCacheLuc: hetDichMuon, now: moc1 + 5 * PHUT + 30_000, doiLuc: T0, daGui: [moc1] })).gui, false)
+  // Nhiều phần tử không sắp xếp trong daGui: vẫn chặn khi có đúng một phần tử nằm trong cửa sổ (bắt đột biến some → every).
+  assert.equal(
+    keHoach(v({ hetCacheLuc: hetDichMuon, now: moc1 + 5 * PHUT + 30_000, doiLuc: T0, daGui: [T0 - 60 * PHUT, moc1, T0 + 180 * PHUT] })).gui,
+    false
+  )
+  // expires_at dịch sớm nhẹ -30 giây → vẫn chặn gửi lặp.
+  assert.equal(keHoach(v({ hetCacheLuc: het1 - 30_000, now: moc1 + 21_000, doiLuc: T0, daGui: [moc1] })).gui, false)
+})
+
+test('expires_at (Muse VỪA 2): bản ghi daGui ở tương lai (đồng hồ lệch) không chặn mốc hiện tại hay mốc mới', () => {
+  const het1 = T0 + 42 * PHUT
+  const moc1 = het1 - 2 * PHUT
+  const tuongLai = T0 + 180 * PHUT
+  // Bản ghi ở tương lai (> het1 và > now) không chặn mốc het1.
+  assert.equal(keHoach(v({ hetCacheLuc: het1, now: moc1, doiLuc: T0, daGui: [tuongLai] })).gui, true)
+  // Kèm 1 lần gửi thật ở moc1 + 1 bản ghi tương lai: sang mốc het2 không bị đếm nhầm đủ moc.length và không bị chặn.
+  const het2 = T0 + 82 * PHUT
+  const moc2 = het2 - 2 * PHUT
+  const buocSau1 = [{ at: T0 - 10 * PHUT }, { at: T0 }, { at: moc1 + 5_000, lamAm: true }]
+  assert.equal(keHoach(v({ hetCacheLuc: het2, now: moc2, doiLuc: T0, buoc: buocSau1, daGui: [tuongLai, moc1] })).gui, true)
+  // Đồng hồ lùi nhẹ 20 giây trong CÙNG cửa sổ [moc1, het1): bản ghi moc1 + 30s < het1 vẫn chặn gửi lặp.
+  assert.equal(keHoach(v({ hetCacheLuc: het1, now: moc1 + 10_000, doiLuc: T0, daGui: [moc1 + 30_000] })).gui, false)
+  // Biên phải (Duet NHẸ 3): bản ghi đúng bằng hạn (het1) nằm NGOÀI cửa sổ (< het1) nên không chặn; het1 - 1 thì chặn.
+  assert.equal(keHoach(v({ hetCacheLuc: het1, now: moc1, doiLuc: T0, daGui: [het1] })).gui, true)
+  assert.equal(keHoach(v({ hetCacheLuc: het1, now: moc1, doiLuc: T0, daGui: [het1 - 1] })).gui, false)
+})
+
+test('expires_at (Muse VỪA 4 + Duet NHẸ 2): sau khi gửi mà expires_at mất/không hợp lệ rơi sang lịch dự phòng thì tính chu kỳ từ lần gửi gần nhất', () => {
+  // Phiên xong lượt ở phút 110, gửi lần 1 ở phút 112 theo expires_at = 114m; 21 giây sau expires_at thành undefined/NaN/<=cuoi.
+  // Rơi sang nhánh lịch phút: tính mốc kế tiếp từ lần gửi gần nhất + chu kỳ (55 phút), không gửi lại sau 21 giây hay 5 phút.
+  const moc1 = T0 + 112 * PHUT
+  for (const hetSau of [undefined, Number.NaN, T0]) {
+    const k = keHoach(v({ hetCacheLuc: hetSau, now: moc1 + 21_000, doiLuc: T0 + 110 * PHUT, daGui: [moc1] }))
+    assert.equal(k.gui, false, String(hetSau))
+    assert.equal(k.tat, false, String(hetSau))
+  }
+  assert.equal(keHoach(v({ hetCacheLuc: undefined, now: moc1 + 5 * PHUT, doiLuc: T0 + 110 * PHUT, daGui: [moc1] })).gui, false)
+  assert.equal(keHoach(v({ hetCacheLuc: undefined, now: moc1 + 55 * PHUT - 1_000, doiLuc: T0 + 110 * PHUT, daGui: [moc1] })).gui, false)
+  // Đối chứng: đúng một chu kỳ (55 phút) sau lần gửi gần nhất thì lịch dự phòng gửi tiếp.
+  assert.equal(keHoach(v({ hetCacheLuc: undefined, now: moc1 + 55 * PHUT, doiLuc: T0 + 110 * PHUT, daGui: [moc1] })).gui, true)
 })

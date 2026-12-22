@@ -1272,5 +1272,36 @@
  ],
  "km-6: km.bat không kiểm hình dạng đầu vào": [
   "bật quét khuyến mại (worker thật): bật công tắc ghi setting taiTinKhuyenMai=true, quét ngay, cập nhật giờ kiểm và danh sách; tắt ghi false, không gọi mạng; sai dạng bị từ chối"
+ ],
+ "md-9: bỏ tắt 5 model lỗi trong tuBat": [
+  "5 model lỗi (kiểm 21/12/2026) bị tạm tắt mặc định, giữ nguyên cấu hình và không nằm trong chuỗi gợi ý",
+  "cổng Key API không chọn 5 model lỗi (GET /v1/models, gọi trực tiếp 400, chuỗi bỏ qua; vẫn bật lại tay được)"
+ ],
+ "md-10: chuỗi mặc định vẫn giữ model tạm tắt": [
+  "5 model lỗi (kiểm 21/12/2026) bị tạm tắt mặc định, giữ nguyên cấu hình và không nằm trong chuỗi gợi ý",
+  "model mặc định cũ (llama-3.3-70b:free) đã bị OpenRouter gỡ: chuỗi mac-dinh còn nguyên bản cũ thì chuyển sang mặc định mới"
+ ],
+ "md-11: chuỗi theo việc vẫn giữ model tạm tắt": [
+  "5 model lỗi (kiểm 21/12/2026) bị tạm tắt mặc định, giữ nguyên cấu hình và không nằm trong chuỗi gợi ý"
+ ],
+ "md-12: bỏ cờ tạm tắt trên model lỗi Groq": [
+  "5 model lỗi (kiểm 21/12/2026) bị tạm tắt mặc định, giữ nguyên cấu hình và không nằm trong chuỗi gợi ý",
+  "cổng Key API không chọn 5 model lỗi (GET /v1/models, gọi trực tiếp 400, chuỗi bỏ qua; vẫn bật lại tay được)"
+ ],
+ "md-13: bỏ cờ tạm tắt trên 3 model SambaNova 402": [
+  "5 model lỗi (kiểm 21/12/2026) bị tạm tắt mặc định, giữ nguyên cấu hình và không nằm trong chuỗi gợi ý",
+  "cổng Key API không chọn 5 model lỗi (GET /v1/models, gọi trực tiếp 400, chuỗi bỏ qua; vẫn bật lại tay được)"
+ ],
+ "md-14: bảng không gắn nhãn TẠM TẮT cạnh model tạm tắt": [
+  "VỪA PR #8: bảng hiện điều kiện và ngày kiểm cạnh model có tín dụng có hạn; model không điều kiện thì không thêm chữ"
+ ],
+ "md-15: bỏ chuyển đổi một lần tắt 5 model lỗi khi nạp keyApi.models cũ": [
+  "máy đã cài (NẶNG Duet PR #23): đã lưu 5 model lỗi = true và chuỗi cũ (gồm dự phòng) → chuyển đổi một lần tắt cả 5; bật lại tay giữ qua khởi động lại"
+ ],
+ "md-16: model.dat không ghi số phiên bản _pb": [
+  "máy đã cài (NẶNG Duet PR #23): đã lưu 5 model lỗi = true và chuỗi cũ (gồm dự phòng) → chuyển đổi một lần tắt cả 5; bật lại tay giữ qua khởi động lại"
+ ],
+ "md-17: luôn tắt lại 5 model tamTat ở mọi lần mở (bỏ kiểm _pb)": [
+  "máy đã cài (NẶNG Duet PR #23): đã lưu 5 model lỗi = true và chuỗi cũ (gồm dự phòng) → chuyển đổi một lần tắt cả 5; bật lại tay giữ qua khởi động lại"
  ]
 }

@@ -149,8 +149,11 @@ export class LamAm {
   }
 
   /**
-   * Một thao tác: công tắc còn bật thì ghi lần gửi (trước khi gửi) và trả bản công tắc TRƯỚC khi ghi (để kiểm luật);
-   * tắt thì không ghi, trả null.
+   * Một thao tác: công tắc còn bật thì ghi lần gửi vào `daGui` TRƯỚC khi gọi `p.gui` và trả bản công tắc trước khi ghi
+   * (để kiểm luật); tắt thì không ghi, trả null.
+   * Ngữ nghĩa `daGui`: ghi mọi lượt đã thử gửi (chỉ hoàn tác nếu `lyDoLuat` chặn trước khi gọi `p.gui`); khi `p.gui` trả
+   * lỗi/hết hạn vẫn giữ nguyên trong `daGui` (kết quả lưu ở `cuoi`) vì lệnh gửi có thể đã tới đích — không tự thử lại
+   * trong cùng mốc để tránh gửi lặp.
    */
   private ghiNeuBat(sid: string, now: number): Promise<TrangLamAm | null> {
     return this.quaHangTrang(async () => {
@@ -468,13 +471,16 @@ export class LamAm {
     const that = [...dl.buoc].reverse().find((b) => !b.lamAm)?.at
     if (that === undefined) return { lyDoKhong: 'chưa có tin thật' }
     const { moc } = lich(dl.agent)
-    const n = tt.daGui.filter((g) => g > that).length
+    const daGuiSauThat = tt.daGui.filter((g) => g > that && g <= this.p.now())
+    const n = daGuiSauThat.length
     if (n >= moc.length) return {}
     const cuoi = dl.buoc.at(-1)?.at ?? that
     const luc =
       dl.hetCacheLuc !== undefined && Number.isFinite(dl.hetCacheLuc) && dl.hetCacheLuc > cuoi
         ? Math.max(dl.hetCacheLuc - TRUOC_HAN, cuoi)
-        : that + moc[n]
+        : n > 0
+          ? Math.max(...daGuiSauThat) + moc[0]
+          : that + moc[n]
     // Thử luật ở đúng giờ đó, giả như agent đã xong lượt và cache còn: lý do tĩnh thì báo trước.
     const k = keHoach({ bat: true, agent: dl.agent, trangThai: 'done', doiLuc: 0, now: luc, cacheKind: 'low', ttl: dl.ttl, hetCacheLuc: dl.hetCacheLuc, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, chuaRoDieuPhoi: dl.chuaRoDieuPhoi, dungGiua: dl.dungGiua })
     return k.gui ? { luc } : { lyDoKhong: k.lyDo }

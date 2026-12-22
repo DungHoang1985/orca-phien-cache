@@ -211,8 +211,9 @@ test('model mặc định cũ (llama-3.3-70b:free) đã bị OpenRouter gỡ: ch
   await cho
   const ds = (await (w.request as any)('chuoi.ds', undefined, { panel: 'key-api' })) as any
   assert.deepEqual(ds.chuoi['mac-dinh'].dich, dichMacDinh())
-  assert.equal(ds.chuoi['mac-dinh'].dich[0], 'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free')
-  assert.ok(ds.models.some((m: any) => m.dich === 'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' && m.bat))
+  assert.equal(ds.chuoi['mac-dinh'].dich[0], 'openrouter/z-ai/glm-5.3:free')
+  assert.ok(ds.models.some((m: any) => m.dich === 'openrouter/z-ai/glm-5.3:free' && m.bat))
+  assert.ok(ds.models.some((m: any) => m.dich === 'openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' && !m.bat))
 })
 
 // ——— Sửa theo kiểm mù PR #7 (18/12/2026) ———
