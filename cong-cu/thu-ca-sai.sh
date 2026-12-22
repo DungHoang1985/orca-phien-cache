@@ -322,6 +322,16 @@ ca "D2: đếm gộp phiên done" src/theo-doi.ts "|| d.lichTuDong) amIt++" "|| 
 ca "D2: bỏ lịch đang chờ" src/panel.tsx "baoDong(d) || d.trangThai === 'waiting' || d.trangThai === 'blocked'" "baoDong(d) || (!d.lichTuDong && (d.trangThai === 'waiting' || d.trangThai === 'blocked'))"
 ca "D1: bỏ dọn công tắc" src/worker.ts "  void donCongTacCu()" ""
 ca "D1: dọn nhầm id chat" src/worker.ts "orca.storage.set('lamAm.phien', {})" "orca.storage.set('lamAm.idOrca', {})"
+ca "D1: đưa lại lệnh gửi" src/lich-tu-dong.ts "export const thamSoLichTuDong" "const _cam = ['agent', 'send']
+export const thamSoLichTuDong"
+ca "Nợ PR27: gửi bằng spawn" src/lich-tu-dong.ts "    childProcess.execFile(duongOrca(), thamSoLichTuDong()," "    if (process.env.PHIEN_CACHE_ORCA_GIA) childProcess.spawn(duongOrca(), ['agent', 'se' + 'nd'])
+    childProcess.execFile(duongOrca(), thamSoLichTuDong(),"
+ca "Nợ PR27: gửi qua host API từ bộ hẹn giờ" src/worker.ts "  hen = setInterval(() => void capNhat(), CHU_KY_MS)" "  hen = setInterval(() => { void orca.host.call('agents.' + 'send' as any, {} as any).catch(() => {}); void capNhat() }, CHU_KY_MS)"
+ca "Nợ PR27: qua giờ đặt lại không báo bảng" src/worker.ts "quaDatLai: [daQua(d.hanMucCodex?.chinh), daQua(d.hanMucCodex?.phu)]" "quaDatLai: []"
+ca "Nợ PR27: bỏ cờ cửa sổ phụ" src/worker.ts ", daQua(d.hanMucCodex?.phu)]" "]"
+ca "Nợ PR27: báo bảng lặp theo đồng hồ" src/worker.ts "quaDatLai: [daQua(d.hanMucCodex?.chinh), " "quaDatLai: [daQua(d.hanMucCodex?.chinh) && now, "
+ca "Nợ PR27: trang tổng bỏ dòng đã đặt lại" src/panel.tsx "{hm?.cu ? <Text muted size=\"xs\">{hm.cu}</Text> : null}" ""
+ca "Nợ PR27: trang chi tiết bỏ dòng đã đặt lại" src/panel.tsx "...(hm?.cu ? [{ label: 'Hạn mức Codex', value: hm.cu }] : [])," ""
 ca "D1: đưa lại lệnh gửi qua biến" src/lich-tu-dong.ts "    childProcess.execFile(duongOrca(), thamSoLichTuDong()," "    const lenh = 'send'
     if (process.env.PHIEN_CACHE_ORCA_GIA) childProcess.execFile(duongOrca(), ['agent', lenh, 'gia', 'thu'], {}, () => {})
     childProcess.execFile(duongOrca(), thamSoLichTuDong(),"

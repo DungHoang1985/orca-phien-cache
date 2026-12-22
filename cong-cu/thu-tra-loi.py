@@ -4,6 +4,7 @@
 # Chỉ ghi: có đúng "." không, có gọi công cụ không, loại các bước, số token. Không ghi nội dung.
 #
 # Dùng: python -I thu-tra-loi.py <codex|antigravity> <orcaSessionId> <số lần> <tệp kết quả .jsonl>
+raise SystemExit('Đã ngừng 22/12/2026: công cụ này gửi tin thật vào phiên agent, không chạy nữa.')
 import glob
 import json
 import os

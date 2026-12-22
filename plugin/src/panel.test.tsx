@@ -165,3 +165,14 @@ test('D2 lời nhắc ghi rõ số token và mức chắc chắn', () => {
     assert.equal(panelModule.canChuY(row), trangThai !== 'done')
   }
 })
+
+for (const trang of ['tổng', 'chi tiết'] as const)
+  test(`trang ${trang}: một cửa sổ Codex đã đặt lại, cửa sổ kia còn hạn thì vẫn có dòng «đã đặt lại, chờ số mới»`, async () => {
+    const dong = d({ agent: 'codex', sessionId: 'c-hm', workspace: 'orca-hm', hanMucCodex: { chinh: { daDung: 97, phut: 300, datLaiLuc: now - 1000 }, phu: { daDung: 46, phut: 10080, datLaiLuc: now + 86_400_000 }, luc: now } })
+    panel = await mount(panelModule, { host: mockHost({ requests: { 'phien.ds': [dong], 'phien.chiTiet': { ...chiTiet, dong } } }) })
+    if (trang === 'chi tiết') {
+      await panel.press({ testId: 'ct-c-hm' })
+      assert.ok(panel.find({ type: 'Heading', text: '2 bước gần nhất' }), 'chưa mở được trang chi tiết')
+    }
+    assert.ok(JSON.stringify(panel.tree()).includes('5h đã đặt lại, chờ số mới'))
+  })

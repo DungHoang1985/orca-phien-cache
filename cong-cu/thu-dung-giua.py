@@ -7,6 +7,7 @@
 #       gửi tin làm ấm N lần (phiên đang dừng giữa một việc nhiều bước), sau mỗi lần đọc phần mới
 #   python -I thu-dung-giua.py trang-thai <orcaSessionId>
 #       in trạng thái Orca của phiên
+raise SystemExit('Đã ngừng 22/12/2026: công cụ này gửi tin thật vào phiên agent, không chạy nữa.')
 import glob
 import json
 import os

@@ -5,7 +5,7 @@ import { Cong, CAU_HINH_MAC_DINH } from './cong'
 import { taoGoiRa } from './goi-ra'
 import { BoChe } from './che'
 import { thoiNghiLoiKey } from './loi'
-import { choiceOk, donDep, dungCong, goiCong, keyCua, mayGia, traJson, type BoThu } from './thu-chung'
+import { choiceOk, donDep, dungCong, goiCong, keyCua, maLoiCua, mayGia, traJson, type BoThu } from './thu-chung'
 
 afterEach(donDep)
 
@@ -1573,8 +1573,11 @@ test('D2 thành công song song sau 402: còn hạn nghỉ nhưng không báo đ
   tra.status = 402
   assert.equal((await goiCong(b, { body: chat() })).status, 402)
   assert.equal(b.cong.hetMoiModel402(key.id, 'groq'), true)
+  assert.equal(b.cong.choModel402(key.id, 'groq'), false, 'đã đỏ thì không đồng thời «chờ thử lại»')
   ;(b.cong as unknown as { quenLoi(id: string, m: string): void }).quenLoi(key.id, 'm')
   assert.equal(b.cong.hetMoiModel402(key.id, 'groq'), false)
+  // Vẫn còn hạn nghỉ nên gọi model đó nhận 503: không được tính là «đang dùng được».
+  assert.equal(b.cong.choModel402(key.id, 'groq'), true)
 })
 
 test('D2 hai model 402 lệch hai phút: hết nghỉ một cặp chưa phải gọi được', async () => {
@@ -1585,5 +1588,52 @@ test('D2 hai model 402 lệch hai phút: hết nghỉ một cặp chưa phải g
   assert.equal((await goiCong(b, { body: chat('groq/n') })).status, 402)
   dh.t += 4 * PHUT
   assert.equal(tt(b, key).nghiModel402?.so, 1)
-  assert.equal(b.cong.hetMoiModel402(key.id, 'groq'), true)
+  // Một model đã hết nghỉ nhưng chưa thử lại: chưa đỏ, hiện «chờ thử lại».
+  assert.equal(b.cong.hetMoiModel402(key.id, 'groq'), false)
+  assert.equal(b.cong.choModel402(key.id, 'groq'), true)
 })
+
+for (const [ma, status, header] of [['nha_429', 429, { 'Retry-After': '20' }], ['nha_5xx', 503, {}]] as const)
+  test(`lỗi tự hết ${status} của nhà dự phòng không bị 402 của model bị hoãn che`, async () => {
+    const A = await mayGia((_q, r) => traJson(r, 402, { error: 'x' }))
+    const B = await mayGia((_q, r) => traJson(r, status, { error: 'x' }, header))
+    const dich = ['groq/a', 'groq/b', 'groq/c', 'openrouter/x']
+    const b = await dungCong({ baseUrl: { groq: A.url, openrouter: B.url }, keys: [keyCua('groq', 'a'), keyCua('openrouter', 'o')], models: dich,
+      chuoi: { c: { dich, nhomDuPhong: ['groq', 'openrouter'] } } })
+    const t = await goiCong(b, { body: chat('chuoi:c') })
+    assert.equal(A.nhan.length, 3, 'phép thử suông: model bị hoãn không được gọi sau cùng')
+    assert.equal(B.nhan.length, 1)
+    assert.equal(maLoiCua(t), ma)
+    assert.equal(t.status, ma === 'nha_429' ? 429 : 502)
+    // Mã, nhà và giờ đặt lại đều của lượt tự hết, không phải của lượt 402 sau cùng.
+    const loi = JSON.parse(t.body).error
+    assert.equal(loi.nha, 'openrouter')
+    assert.equal(t.headers['x-phien-cache-nha'], 'openrouter')
+    if (ma === 'nha_429') {
+      assert.equal(t.headers['retry-after'], '20')
+      const con = loi.dat_lai_luc - Date.now()
+      assert.ok(con > 10_000 && con <= 21_000, `${con} ms`)
+    }
+  })
+
+// Một key groq: m1 trả 429, m2 trả 401 (khóa cả key). Lượt 429 không được che lỗi cần người sửa.
+for (const [ten, them, mong] of [
+  ['429 rồi 401 cùng key: báo key hỏng', [], ['key_hong', 502, 'groq']],
+  ['429, 401 cùng key rồi 402 key khác: báo 402, không báo 429 của key đã hỏng', ['openrouter/n'], ['model_402', 402, 'openrouter']],
+  ['429 của key khác còn tốt vẫn được ưu tiên dù lượt 429 gần hơn thuộc key đã hỏng', ['truoc'], ['nha_429', 429, 'openrouter']]
+] as const)
+  test(`lỗi tự hết: ${ten}`, async () => {
+    const A = await mayGia((_q, r, n) => JSON.parse(n.body).model === 'm1'
+      ? traJson(r, 429, { error: 'x' }, { 'Retry-After': '5' }) : traJson(r, 401, { error: 'invalid api key' }))
+    const truoc = (them as readonly string[]).includes('truoc')
+    const B = await mayGia((_q, r) => truoc ? traJson(r, 429, { error: 'x' }, { 'Retry-After': '20' }) : traJson(r, 402, { error: 'x' }))
+    const dich = [...(truoc ? ['openrouter/n'] : []), 'groq/m1', 'groq/m2', ...(!truoc ? (them as readonly string[]) : [])]
+    const b = await dungCong({ baseUrl: { groq: A.url, openrouter: B.url }, keys: [keyCua('groq', 'a'), keyCua('openrouter', 'o')], models: dich,
+      chuoi: { c: { dich, nhomDuPhong: ['groq', 'openrouter'] } } })
+    const t = await goiCong(b, { body: chat('chuoi:c') })
+    assert.equal(A.nhan.length, 2, 'phép thử suông: cả hai model của key groq phải được gọi')
+    assert.equal(B.nhan.length, them.length ? 1 : 0)
+    const loi = JSON.parse(t.body).error
+    assert.deepEqual([maLoiCua(t), t.status, loi.nha], [...mong])
+    if (mong[0] !== 'nha_429') assert.equal(loi.dat_lai_luc, undefined)
+  })

@@ -181,6 +181,15 @@ CA: list[tuple] = [
     ('v1-3: thu hồi không khóa ngay', 'plugin', K + 'kho-key.ts', '    this.theHe++\n    this.tk = null\n    return this.xepHang(', '    return this.xepHang('),
     ('py v1-4: gán Job lỗi vẫn cho chạy', 'py', 'goi_cong.py', '    if not _gan_vao_job(job, h) or not _chay_tiep(h):', '    _gan_vao_job(job, h)\n    _chay_tiep(h)\n    if False:'),
     ('py v1-4: sinh tiến trình con không tạm dừng', 'py', 'goi_cong.py', 'creationflags=CREATE_SUSPENDED)', 'creationflags=0)'),
+    ('n27-1: lượt bị từ chối sau cùng che lỗi tự hết', 'plugin', K + 'cong.ts', '      if (con) ({ ma: maCuoi, nha: nhaCuoi, goi: goiCuoi, thuLai: thuLaiCuoi } = con)', '      void con'),
+    ('n27-5: tự hết che key đã bị từ chối', 'plugin', K + 'cong.ts', '.find(({ goi }) => chuaBiTuChoi(`k:${goi.key.id}`) && chuaBiTuChoi(`p:${goi.key.id}|${goi.model}`))', '.find(() => true)'),
+    ('n27-6: lượt tự hết không mang theo nhà và ứng viên', 'plugin', K + 'cong.ts', '({ ma: maCuoi, nha: nhaCuoi, goi: goiCuoi, thuLai: thuLaiCuoi } = con)', '({ ma: maCuoi, thuLai: thuLaiCuoi } = con)'),
+    ('n27-7: đã đỏ vẫn gắn cờ chờ thử lại', 'plugin', K + 'cong.ts', 'return !this.hetMoiModel402(id, nha) && ds.length', 'return ds.length'),
+    ('n27-8: bảng để cờ chờ thử lại hạ câu tổng đỏ', 'plugin', K + 'panel.tsx', '!d.nghiDen && !d.hetMoiModel402 && (d.choModel402 ||', '!d.nghiDen && (d.choModel402 ||'),
+    ('n27-9: worker hỏi cờ chờ thử lại sai key', 'plugin', K + 'worker-key.ts', 'st.cong?.choModel402(m.id, m.nha)', "st.cong?.choModel402('sai', m.nha)"),
+    ('n27-2: model đã hết nghỉ vẫn báo đỏ', 'plugin', K + 'cong.ts', 'ds.every((m) => m.doiTien && m.nghi)', 'ds.every((m) => m.doiTien)'),
+    ('n27-3: bảng bỏ cờ chờ thử lại', 'plugin', K + 'panel.tsx', '  if (d.choModel402) return {', '  if (false) return {'),
+    ('n27-4: worker không đưa cờ chờ thử lại', 'plugin', K + 'worker-key.ts', 'choModel402: !!st.cong?.choModel402(m.id, m.nha),', 'choModel402: false,'),
     ('v1-5: tắt plugin không lưu lần cuối', 'plugin', K + 'worker-key.ts', '  await st.dongVaLuu()\n  st.cong = null\n}', '  await st.cong?.dong()\n  st.cong = null\n}'),
     ('v1-5: đổi cổng không lưu trước khi nạp lại', 'plugin', K + 'worker-key.ts', '      await dongVaLuu()\n      if (st.dangChay) await taoCong()', '      await st.cong?.dong()\n      st.cong = null\n      if (st.dangChay) await taoCong()'),
     # v1-6 «xóa lỗi vẫn bỏ metadata» đã bỏ 18/12/2026: đoạn cần đổi không còn từ lần sửa Duet NHẸ 2; `xh-9l` phủ đúng ý đó.
@@ -473,7 +482,7 @@ CA: list[tuple] = [
     ('b1-10: «Xóa» không hỏi xác nhận', 'plugin', K + 'panel.tsx', 'onPress={() => set(xoaChoAtom, d.id)}', "onPress={() => void yeuCau('key.xoa', { id: d.id })}"),
     ('b1-11: xóa nhầm key đầu danh sách', 'plugin', K + 'panel.tsx', "yeuCau('key.xoa', { id: d.id })", "yeuCau('key.xoa', { id: k.keys[0].id })"),
     ('b1-12: nút mở trang cho nhà tự nhập', 'plugin', K + 'panel.tsx', ' && !!linkNha && !nhaObj?.tuNhap', ' && !!linkNha'),
-    ('b1-13: «chờ thử lại» đếm cả key đã tắt / mất / khóa gửi', 'plugin', K + 'panel.tsx', '  d.bat && !d.choXoa && !d.matKhoa && !d.khoaGui && !d.nghiDen && (', '  !d.nghiDen && ('),
+    ('b1-13: «chờ thử lại» đếm cả key đã tắt / mất / khóa gửi', 'plugin', K + 'panel.tsx', '  d.bat && !d.choXoa && !d.matKhoa && !d.khoaGui && !d.nghiDen && !d.hetMoiModel402 && (', '  !d.nghiDen && !d.hetMoiModel402 && ('),
     ('b1-14: link bị chặn in mã thô', 'plugin', K + 'panel.tsx', "chu: `Không mở ${kq.host ?? 'link'}: ${chu(kq.lyDo)}.`", "chu: `Không mở ${kq.host ?? 'link'}: ${kq.lyDo}.`"),
     ('b1-15: «Thử key» hiện ở key chờ xóa / mất', 'plugin', K + 'panel.tsx', '{d.choXoa || d.matKhoa ? null : (', '{false ? null : ('),
     ('b1-16: key xanh không nói số lượt hôm nay', 'plugin', K + 'panel.tsx', "chu: 'Dùng được', them: `Hôm nay đã dùng ${d.luot} lượt.` }", "chu: 'Dùng được' }"),
@@ -490,7 +499,7 @@ CA: list[tuple] = [
     ('b1-25: thiet-ke/ nói «kho mật khẩu»', 'plugin', '../thiet-ke/key-api-ux/anh-that-buoc1/README.md', 'Key nằm trong kho bí mật của Orca;', 'Key nằm trong kho mật khẩu Windows;'),
     ('b1-26: tệp .json trong docs/ nói «kho mật khẩu»', 'plugin', '../docs/key-api/model-de-xuat-muse-18-12.json', '[', '["key nằm trong kho mật khẩu Windows",'),
     ('b1-27: cap_nhat_khuyen_mai.py nói «kho mật khẩu»', 'plugin', '../cong-cu/cap_nhat_khuyen_mai.py', '\nimport ', '\n# key nằm trong kho mật khẩu Windows\nimport '),
-    ('b1-28: «chờ thử lại» đếm key khóa gửi', 'plugin', K + 'panel.tsx', '  d.bat && !d.choXoa && !d.matKhoa && !d.khoaGui && !d.nghiDen && (', '  d.bat && !d.choXoa && !d.matKhoa && !d.nghiDen && ('),
+    ('b1-28: «chờ thử lại» đếm key khóa gửi', 'plugin', K + 'panel.tsx', '  d.bat && !d.choXoa && !d.matKhoa && !d.khoaGui && !d.nghiDen && !d.hetMoiModel402 && (', '  d.bat && !d.choXoa && !d.matKhoa && !d.nghiDen && !d.hetMoiModel402 && ('),
     # --- Bước 2 (bố cục 4 thẻ): mỗi ca gắn tên phép thử mong đợi trong ca-sai-mong.json ---
     ('b2-1: câu tổng chỉ tới thẻ cũ «Cổng»', 'plugin', K + 'panel.tsx', "'Mở thẻ «Nâng cao», mục «Đường nội bộ cho OpenCode» để xem lý do.'", "'Mở thẻ «Cổng» để xem lý do.'"),
     ('b2-2: goi_cong.py chỉ tới thẻ cũ «Cổng»', 'plugin', '../cong-cu/key-api/goi_cong.py', 'xem thẻ «Nâng cao», mục «Đường nội bộ cho OpenCode» trên bảng', 'xem thẻ «Cổng» trên bảng'),
@@ -1190,6 +1199,9 @@ def tu_kiem() -> list[str]:
         loi.append('phân loại SAI: gộp hai tệp thử Python (một đạt, một trượt đúng tên) không ra bắt đúng')
     if phan_loai('py', *gop_py([('a.py', 1, 'FAIL: test_b (__main__.X.test_b)\nFAILED (failures=1)\n'), ('b.py', 1, truot_a)]), ['test_a']) != BAT_DUNG:
         loi.append('phân loại SAI: gộp hai tệp thử Python (cả hai trượt có tổng kết) không ra bắt đúng')
+    mau = ly_do_cong_cu('plugin', 'SyntaxError: x\n✖ failing tests:\n✖ a.test.ts (1ms)\n')
+    if not all(x in mau for x in ('SyntaxError', 'mục mang tên tệp: a.test.ts', 'không có dòng tổng kết')):
+        loi.append('lý do lỗi công cụ BỎ SÓT dấu lỗi nạp, mục tên tệp hay thiếu tổng kết')
     mong = doc_mong()
     loi += kiem_mau_xuyen_suot(mong.get(XUYEN_SUOT_CA))
     ten_ca = [c[0] for c in CA]
@@ -1224,6 +1236,22 @@ def tu_kiem() -> list[str]:
     ten_ca = {c[0] for c in CA}
     loi += [f'CA_CHO_TREO có tên không thuộc CA: {t}' for t in CA_CHO_TREO if t not in ten_ca]
     return loi + kiem_doan(CA)
+
+
+def ly_do_cong_cu(loai: str, ra: str) -> str:
+    """Vì sao một lượt chạy bị xếp «lỗi công cụ». Đầu ra dài, chỉ in đuôi thì mất lý do (ca v1-5 ở run 50978200546:
+    không tái hiện được và log không còn gì để tra)."""
+    dong = []
+    for d in DAU_LOI_NAP:
+        i = ra.find(d)
+        if i >= 0:
+            dong.append(f'dấu lỗi nạp {d!r}: …{ra[max(0, i - 300):i + 300]}…')
+    truot, _ = ten_truot(loai, ra)
+    dong += [f'mục mang tên tệp: {t}' for t in sorted(truot) if la_ten_tep(t)]
+    if loai == 'plugin':
+        dong += [f'tổng kết: {x}' for x in re.findall(r'^ℹ (?:tests|fail|cancelled) \d+', ra, re.M)] or ['không có dòng tổng kết']
+    dong.append(f'trượt ({len(truot)}): ' + ' | '.join(sorted(truot)))
+    return 'LÝ DO LỖI CÔNG CỤ\n' + '\n'.join(dong)
 
 
 def chay(ca: tuple, mong: list[str] | None = None, them_doi: list[tuple[str, str, str]] | None = None, bo_tep: list[str] | None = None) -> tuple[str, str, set[str]]:
@@ -1295,6 +1323,7 @@ def chay(ca: tuple, mong: list[str] | None = None, them_doi: list[tuple[str, str
             print(ra[-3000:], flush=True)
         if kq == LOI_CONG_CU:
             print(ra[-1500:], flush=True)
+            print(ly_do_cong_cu(loai, ra), flush=True)
         if kq == QUA_GIO and ten in CA_CHO_TREO:
             kq = TREO_DUNG
         ngoai = sorted(truot - set(mong or [])) if kq == BAT_DUNG else []

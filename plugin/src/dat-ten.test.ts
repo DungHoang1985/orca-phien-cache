@@ -238,21 +238,29 @@ test('đường orca.exe: biến môi trường lạ thì không dùng', async (
   }
 })
 
-// Thay lệnh CLI thật trong suốt phép thử, kể cả khi worker nhập execFile theo tên.
+// Thay MỌI hàm mở tiến trình trong suốt phép thử, kể cả khi worker nhập theo tên. Chỉ cho qua `orca automations runs`
+// bằng execFile; lệnh khác bị ghi lại dưới tên hàm để phép khẳng định trượt, và không bao giờ chạy thật.
+const HAM_MO_TIEN_TRINH = ['execFile', 'execFileSync', 'exec', 'execSync', 'spawn', 'spawnSync', 'fork'] as const
 async function orcaGia(ctx: TestContext) {
   const { createRequire, syncBuiltinESMExports } = await import('node:module')
   const cp = createRequire(import.meta.url)('node:child_process')
-  const cu = cp.execFile
+  const cu = Object.fromEntries(HAM_MO_TIEN_TRINH.map((h) => [h, cp[h]]))
   const goi: string[][] = []
-  cp.execFile = (_tep: string, args: string[], _opts: unknown, cb: Function) => {
-    goi.push(args)
-    cb(null, JSON.stringify({ ok: true, result: { runs: [] } }))
-  }
+  for (const h of HAM_MO_TIEN_TRINH)
+    cp[h] = (_tep: string, args: string[], _opts: unknown, cb: Function) => {
+      if (h === 'execFile' && args?.[0] === 'automations' && args[1] === 'runs') {
+        goi.push(args)
+        cb(null, JSON.stringify({ ok: true, result: { runs: [] } }))
+        return
+      }
+      goi.push([h, String(_tep)])
+      throw new Error('tiến trình ngoài danh sách cho phép')
+    }
   process.env.PHIEN_CACHE_ORCA_GIA = '1'
   syncBuiltinESMExports()
   ctx.after(() => {
     delete process.env.PHIEN_CACHE_ORCA_GIA
-    cp.execFile = cu
+    Object.assign(cp, cu)
     syncBuiltinESMExports()
   })
   return goi
@@ -286,13 +294,23 @@ test('Claude nghỉ 55,5 phút, công tắc cũ bật: chỉ đọc lịch Orca'
       'agents.list': { agents: [{ terminalId: 'gia', title: 't', agent: 'claude', state: 'waiting', stateStartedAt: Date.now(), sessionId: 's-may' }] }
     }
   })
+  // Bộ hẹn giờ giả: đường gửi từ chu kỳ định kỳ cũng phải lọt vào rào.
+  const { CHU_KY_MS } = main
+  ctx.mock.timers.enable({ apis: ['setInterval'] })
   const w = await mountWorker(main, { host })
   try {
     await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: `structured-agent-session-${ID1}:x`, state: 'waiting', receivedAt: Date.now(), sessionId: 's-may' })
+    for (let i = 0; i < 3; i++) {
+      ctx.mock.timers.tick(CHU_KY_MS)
+      await new Promise((r) => setTimeout(r, 100))
+    }
     const ds = await w.request('phien.may', {} as any) as any[]
     assert.equal(ds[0]?.phutCon, 4)
     assert.ok(goi.length > 0)
     for (const args of goi) assert.deepEqual(args.slice(0, 2), ['automations', 'runs'])
+    // Host API: chỉ các lệnh đọc và cập nhật thanh trạng thái.
+    const duocPhep = /^(workspace\.list|agents\.list|statusBar\.update|panels\.post|log|(storage|settings|secrets)\.[A-Za-z]+|(events|panels|commands)\.(on|handle|register|subscribe))$/
+    assert.deepEqual([...new Set(w.host.calls.map((c) => c.method))].filter((m) => !duocPhep.test(m)), [])
   } finally {
     await w.deactivate()
   }
@@ -331,3 +349,56 @@ for (const treo of [true, false]) {
     } finally { clearTimeout(hen) }
   })
 }
+
+for (const coGioPhu of [true, false])
+test(`qua giờ đặt lại hạn mức Codex, cửa sổ phụ ${coGioPhu ? 'có' : 'thiếu'} giờ đặt lại: bảng vẽ lại đúng một lần mỗi mốc (đồng hồ giả)`, async (ctx) => {
+  await orcaGia(ctx)
+  const { mountWorker, mockHost } = await import('orca/testing')
+  const main = await import('./worker')
+  tepSapNguoiTam(ctx, 'dt-may-')
+  const home = thuMucTam(ctx, 'dt-home-')
+  const cu = { u: process.env.USERPROFILE, h: process.env.HOME }
+  ctx.after(() => {
+    for (const [k, v] of [['USERPROFILE', cu.u], ['HOME', cu.h]] as const) if (v === undefined) delete process.env[k]; else process.env[k] = v
+  })
+  process.env.USERPROFILE = home
+  process.env.HOME = home
+  const t0 = Date.now()
+  const thuMuc = path.join(home, '.codex', 'sessions', '2026', '12', '22')
+  await fs.mkdir(thuMuc, { recursive: true })
+  const dong = JSON.stringify({ type: 'event_msg', timestamp: new Date(t0 - 60_000).toISOString(), payload: { type: 'token_count',
+    info: { total_token_usage: { total_tokens: 1000 }, last_token_usage: { input_tokens: 800, cached_input_tokens: 600, output_tokens: 200 }, model_context_window: 258_400 },
+    rate_limits: { limit_id: 'codex', primary: { used_percent: 97, window_minutes: 300, resets_at: Math.floor(t0 / 1000) + 60 }, secondary: { used_percent: 46, window_minutes: 10080, ...(coGioPhu ? { resets_at: Math.floor(t0 / 1000) + 120 } : {}) } } } }) + '\n'
+  await fs.writeFile(path.join(thuMuc, 'rollout-2026-12-22-s-cx.jsonl'), dong)
+  const host = mockHost({
+    results: {
+      'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'du-an', path: 'p', branch: null, hostId: 'local' }], truncated: false },
+      'agents.list': { agents: [{ terminalId: 'gia', title: 't', agent: 'codex', state: 'waiting', stateStartedAt: t0, sessionId: 's-cx' }] }
+    }
+  })
+  ctx.mock.timers.enable({ apis: ['Date'], now: t0 })
+  let bao = 0
+  const w = await mountWorker({ ...main, default: (api: any) => main.default({ ...api, panels: { ...api.panels, handle: api.panels.handle.bind(api.panels), post: (ten: string) => void (ten === 'phien.doi' && bao++) } }) }, { host })
+  try {
+    const luot = () => w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'terminal-1', state: 'waiting', receivedAt: Date.now(), sessionId: 's-cx' })
+    await luot()
+    await luot()
+    const ds = (await w.request('phien.ds', {} as any)) as any[]
+    assert.equal(ds[0]?.hanMucCodex?.chinh?.daDung, 97, 'phép thử suông: không đọc được hạn mức')
+    // Đồng hồ trôi từng chu kỳ: chỉ lượt đầu tiên sau mỗi mốc đặt lại mới báo.
+    const sau = async (ms: number) => {
+      const truoc = bao
+      ctx.mock.timers.setTime(t0 + ms)
+      await luot()
+      return bao - truoc
+    }
+    const { CHU_KY_MS } = main
+    assert.equal(await sau(CHU_KY_MS), 0)
+    assert.equal(await sau(61_000), 1, 'qua mốc cửa sổ chính')
+    assert.equal(await sau(61_000 + CHU_KY_MS), 0, 'qua rồi thì không báo lặp')
+    assert.equal(await sau(121_000), coGioPhu ? 1 : 0, 'qua mốc cửa sổ phụ')
+    assert.equal(await sau(121_000 + CHU_KY_MS), 0)
+  } finally {
+    await w.deactivate()
+  }
+})

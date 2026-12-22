@@ -814,6 +814,8 @@ export class Cong {
     let thuLaiCuoi: number | undefined
     let biNganSach = false
     let biDongThoi = false
+    // Lỗi tự hết (429, 5xx) của lượt đã gọi: lượt sau đó bị từ chối (vd 402 của model bị hoãn) không được che nó.
+    const luotTuHet: { ma: MaLoi; nha: IdNha; goi: UngVien; thuLai: number | undefined }[] = []
     // Mọi ứng viên đều nghỉ thì mã, nhà và giờ thử lại lấy từ MỘT ứng viên: ứng viên tự hết nghỉ (hạn mức, lỗi nhà,
     // `vua_duoc`) trước ứng viên bị từ chối (cần người sửa), rồi hạn sớm nhất, rồi thứ tự trong chuỗi.
     let nghiChon: { ma: LyDoKey | 'model_cam' | 'model_402' | 'vua_duoc' | 'nha_429' | 'nha_5xx'; nha: IdNha; den: number; tuHet: boolean } | null = null
@@ -871,6 +873,7 @@ export class Cong {
       thuLaiCuoi = kq.status === 429 ? kq.retryAfterMs : undefined
       // Cấm một model (403) không phải key hỏng: khách và bảng cùng nhận mã riêng.
       maCuoi = kq.hienThi ?? kq.ma
+      if (kq.ma === 'nha_429' || kq.ma === 'nha_5xx') luotTuHet.push({ ma: kq.ma, nha: u.key.nha, goi: u, thuLai: thuLaiCuoi })
       if (kq.status === 402) {
         const models = doiTien.get(u.key.id) ?? new Set<string>()
         models.add(u.model)
@@ -887,7 +890,13 @@ export class Cong {
       throw new LoiLuot('key_hong', nhaCuoi) // không có key nào bật cho đích này
     }
     // Đã gọi ít nhất một lần: mã, nhà, Retry-After và giờ đặt lại đều của CHÍNH ứng viên gọi cuối (một nguồn). Ứng viên
-    // khác (gọi trước, hay bỏ qua vì đang nghỉ) có thể hết nghỉ sớm hơn: lượt sau của khách vẫn thử lại cả chuỗi.
+    // khác (gọi trước, hay bỏ qua vì đang nghỉ) có thể hết nghỉ sớm hơn: lượt sau của khách vẫn thử lại cả chuỗi. Ngoại lệ: lượt cuối bị từ chối mà trước đó có lỗi tự hết (429, 5xx) thì lấy trọn từ lượt tự hết.
+    // Chỉ lấy lượt tự hết khi key (và cặp key-model) của CHÍNH nó chưa bị từ chối, kể cả ở lượt gọi sau trong cùng yêu cầu.
+    if (maCuoi === 'key_hong' || maCuoi === 'nha_402' || maCuoi === 'model_402' || maCuoi === 'model_cam') {
+      const chuaBiTuChoi = (k: string) => (this.phanLoaiTuChoi(k)?.ma ?? 'vua_duoc') === 'vua_duoc'
+      const con = [...luotTuHet].reverse().find(({ goi }) => chuaBiTuChoi(`k:${goi.key.id}`) && chuaBiTuChoi(`p:${goi.key.id}|${goi.model}`))
+      if (con) ({ ma: maCuoi, nha: nhaCuoi, goi: goiCuoi, thuLai: thuLaiCuoi } = con)
+    }
     const datLai = maCuoi === 'nha_429' && goiCuoi ? this.hetNghiLuc(goiCuoi) : 0
     throw new LoiLuot(maCuoi ?? 'nha_5xx', nhaCuoi, thuLaiCuoi !== undefined ? retryAfterSeconds(thuLaiCuoi) : null, datLai || null)
   }
@@ -1123,16 +1132,27 @@ export class Cong {
 
   // ---------- cho bảng ----------
 
-  /** So đúng từng model đang bật vì cặp đã tắt vẫn có thể còn hạn nghỉ. */
+  /** So đúng từng model đang bật vì cặp đã tắt vẫn có thể còn hạn nghỉ. Đỏ chỉ khi model nào cũng vừa đòi tiền VÀ
+   *  còn đang nghỉ. */
   hetMoiModel402(id: string, nha: IdNha): boolean {
-    let coModel = false
-    for (const dich of this.nguon.models()) {
+    const ds = this.tt402(id, nha)
+    return ds.length > 0 && ds.every((m) => m.doiTien && m.nghi)
+  }
+
+  /** Chưa tới mức đỏ nhưng không model nào chắc gọi được: mỗi model hoặc còn nghỉ vì 402, hoặc từng đòi tiền mà chưa
+   *  thử lại. */
+  choModel402(id: string, nha: IdNha): boolean {
+    const ds = this.tt402(id, nha)
+    return !this.hetMoiModel402(id, nha) && ds.length > 0 && ds.every((m) => m.doiTien || m.nghi)
+  }
+
+  private tt402(id: string, nha: IdNha): { doiTien: boolean; nghi: boolean }[] {
+    return [...this.nguon.models()].flatMap((dich) => {
       const d = tachDich(dich)
-      if (d?.nha !== nha) continue
-      coModel = true
-      if ((this.dot.get(`p:${id}|${d.model}`)?.nha_402?.lan ?? 0) <= 0) return false
-    }
-    return coModel
+      if (d?.nha !== nha) return []
+      const k = `p:${id}|${d.model}`
+      return [{ doiTien: (this.dot.get(k)?.nha_402?.lan ?? 0) > 0, nghi: this.nghiLoi(k, 'nha_402') > 0 }]
+    })
   }
 
   /** Tình trạng một key cho bảng (chỉ số và mã). */

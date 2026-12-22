@@ -293,6 +293,9 @@ jobs:
       - name: Danh sách nợ đóng băng
         run: python -I cong-cu/chay_unittest_chat.py cong-cu "test_ca_sai_no.py"
 
+      - name: Công cụ đã ngừng phải dừng ngay ở đầu tệp
+        run: python -I cong-cu/chay_unittest_chat.py cong-cu "test_cong_cu_ngung.py"
+
       - name: Tự kiểm trình chạy unittest chặt
         run: python -I cong-cu/chay_unittest_chat.py cong-cu "test_chay_unittest_chat.py"
 

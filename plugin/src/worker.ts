@@ -69,7 +69,10 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       const ds = td.tomHien() // phiên nguội quá 1 giờ không hiện (theo-doi.ts conHien)
       // Báo các bảng đang mở khi danh sách đổi (bảng không tự hỏi lại theo giờ). Lỗi ở đây
       // không được chặn việc cập nhật thanh trạng thái.
-      const dsChu = JSON.stringify(ds.map(({ cache, ...d }) => ({ ...d, cache: cache && { kind: cache.kind, hetLuc: cache.hetLuc } })))
+      // Kèm cờ «đã qua giờ đặt lại» của từng cửa sổ Codex: qua giờ đó thì bảng phải vẽ lại dù số liệu không đổi.
+      const now = Date.now()
+      const daQua = (c?: { datLaiLuc?: number }) => c?.datLaiLuc !== undefined && c.datLaiLuc <= now
+      const dsChu = JSON.stringify(ds.map(({ cache, ...d }) => ({ ...d, cache: cache && { kind: cache.kind, hetLuc: cache.hetLuc }, quaDatLai: [daQua(d.hanMucCodex?.chinh), daQua(d.hanMucCodex?.phu)] })))
       if (dsChu !== dsCu) {
         dsCu = dsChu
         try {
