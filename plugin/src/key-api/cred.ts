@@ -5,7 +5,11 @@
 // - Định dạng tương thích `keyring` (WinVaultKeyring): CRED_TYPE_GENERIC, TargetName = dịch vụ,
 //   UserName = 'local', CredentialBlob = UTF-16LE.
 import { spawn } from 'node:child_process'
+import * as path from 'node:path'
 import type { GhiCred } from './kho-key'
+
+/** Đường dẫn đầy đủ: gọi tên trần thì tệp trùng tên đứng trước trong thứ tự tìm sẽ nhận token. */
+export const POWERSHELL = path.win32.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
 
 export const MAU_TARGET = /^phien-cache-cong(-[a-z0-9-]{1,32})?$/
 
@@ -70,7 +74,7 @@ export function taoGhiCred(target = 'phien-cache-cong'): GhiCred {
     new Promise((ok) => {
       if (process.platform !== 'win32' || !MAU_TARGET.test(target)) return ok(false)
       const ma = Buffer.from(kichBan(lenh, target), 'utf16le').toString('base64')
-      const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', ma], {
+      const p = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', ma], {
         windowsHide: true,
         stdio: ['pipe', 'pipe', 'ignore']
       })

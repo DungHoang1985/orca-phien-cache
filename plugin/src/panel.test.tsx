@@ -47,6 +47,20 @@ test('trang tổng: phiên cần chú ý, nhãn cache, các tình trạng không
   assert.deepEqual(panel.refusals, [])
 })
 
+test('phiên đang chạy mà im lâu: bảng ghi rõ im từ lúc nào; phiên thường thì không', async () => {
+  const im = d({ trangThai: 'working', imTu: now - 95 * 60_000, cache: { kind: 'cold', conLaiMs: 0, hetLuc: now - 65 * 60_000 } })
+  panel = await mount(panelModule, { host: mockHost({ requests: { 'phien.ds': [im] } }) })
+  const s = JSON.stringify(panel.tree())
+  assert.ok(s.includes('Đang chạy nhưng không có bước mới, im từ') && s.includes(String(im.imTu)))
+  panel.unmount()
+  panel = await mount(panelModule, { host: mockHost({ requests: { 'phien.ds': [d({ trangThai: 'working', imTu: im.imTu, soBuoc: 0, tinhTrang: 'chua-co-buoc' })] } }) })
+  assert.ok(JSON.stringify(panel.tree()).includes('còn chờ bước đầu tiên, im từ'))
+  panel.unmount()
+  panel = await mount(panelModule, { host: mockHost({ requests: { 'phien.ds': ds } }) })
+  const thuong = JSON.stringify(panel.tree())
+  assert.ok(thuong.includes('cache ấm') && !thuong.includes('im từ'))
+})
+
 test('bấm một phiên thì mở chi tiết, bấm "Trang tổng" thì quay về', async () => {
   panel = await mount(panelModule, { host: mockHost({ requests: { 'phien.ds': ds, 'phien.chiTiet': chiTiet } }) })
   assert.equal(panel.find({ type: 'Switch' }), null)

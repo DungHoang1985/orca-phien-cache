@@ -187,30 +187,21 @@ ca "Claude nhiều tệp khớp vẫn chọn một" src/tim-tep.ts "    return h
 ca "Antigravity nhiều chỗ khớp vẫn chọn một" src/tim-tep.ts "  return hits.length === 1 ? hits[0] : null // nhiều chỗ" "  return hits[0] ?? null // nhiều chỗ"
 ca "Lời nhắc thanh trạng thái vượt 256 ký tự" src/theo-doi.ts "tooltip: chon.join('\\n').slice(0, TOOLTIP_TOI_DA)" "tooltip: dong.join('\\n')"
 ca "Phiên mới phải chờ 2 phút mới tìm tệp" src/theo-doi.ts "const moi = m.thayLuc !== undefined && bay - m.thayLuc < MOI_THAY_MS" "const moi = false"
-ca "Danh sách chờ đặt tên không lưu storage" src/worker.ts "      choDatTen.set(p.sessionId, id)
-      await luuCho()" "      choDatTen.set(p.sessionId, id)"
-ca "Bộ đọc không gắn cờ lượt làm ấm" src/adapters/claude.ts "sauLamAm = dau.startsWith('[phien-cache]')" "sauLamAm = false"
-ca "Coi tin thật ngay sau làm ấm là làm ấm" src/adapters/claude.ts "sauLamAm = dau.startsWith('[phien-cache]')" "if (dau.startsWith('[phien-cache]')) sauLamAm = true"
+ca "Danh sách chờ đặt tên không lưu storage" src/worker.ts "      choDatTen.set(p.sessionId, { id, luc: Date.now() })
+      await luuCho()" "      choDatTen.set(p.sessionId, { id, luc: Date.now() })"
+ca "Hàng chờ đặt tên không dọn mục đã xét" src/worker.ts " || (await datTen.daXet(idOrca))) {" ") {"
+ca "Hàng chờ đặt tên không có hạn" src/worker.ts "Date.now() - luc > CHO_DAT_TEN_MS || " ""
 ca "Đặt tên hai phiên song song không nối tiếp" src/dat-ten.ts "    const viec = this.hang.then(() => this.xetMot(idOrca, tep, duAn))" "    const viec = this.xetMot(idOrca, tep, duAn)"
 ca "Tin đường dẫn orca lạ từ biến môi trường" src/dat-ten.ts "path.basename(bien).toLowerCase() === 'orca.exe' ? bien : macDinh" "true ? (bien || macDinh) : macDinh"
 # Hạn ước lượng Codex/Antigravity
 ca "Codex không có hạn ước lượng" src/model.ts "  codex: 30 * 60_000," ""
 ca "Không báo sắp nguội với hạn ước lượng" src/theo-doi.ts "d.cache = { kind: loaiCache(con, han)," "d.cache = { kind: con <= 0 ? 'cold' : 'warm',"
-ca "Codex không gắn cờ lượt làm ấm" src/adapters/codex.ts "if (typeof t === 'string' && !t.startsWith('<')) sauLamAm = t.startsWith('[phien-cache]')" ""
-ca "Antigravity không nhận tin làm ấm bọc trong thẻ" src/adapters/antigravity.ts " || c.includes('\\n[phien-cache]')" ""
 # Hoàn thiện 16/12/2026
 ca "Bảng kéo theo node: viết kiểu import nhiều dòng" src/model.ts "export type LoaiAgent" "import {
   readFileSync
 } from 'node:fs'
 export const _y = readFileSync
 export type LoaiAgent"
-ca "Không nhận ra phiên điều phối (Claude)" src/adapters/claude.ts "if (!dieuPhoi && Array.isArray(nd)) dieuPhoi =" "if (false) dieuPhoi ="
-ca "Nhận nhầm lời dặn trong tin người dùng là điều phối" src/adapters/claude.ts "sauLamAm = dau.startsWith('[phien-cache]')" "sauLamAm = dau.startsWith('[phien-cache]'); dieuPhoi = dieuPhoi || coLenhDieuPhoi(dau)"
-ca "Nhận dispatch-show là lệnh giao việc" src/model.ts "(?:worker-start|dispatch|run-create)(?![\w-])" "(?:worker-start|dispatch|run-create)"
-ca "Codex không nhận ra phiên điều phối" src/adapters/codex.ts "if (!dieuPhoi) dieuPhoi = coLenhDieuPhoi(lenh, true)" ""
-ca "Antigravity tính cả lệnh trong nội dung ghi tệp" src/adapters/antigravity.ts "t?.name === 'run_command' && coLenhDieuPhoi(t?.args?.CommandLine, true)" "coLenhDieuPhoi(JSON.stringify(t?.args), true)"
-ca "Không nhận dấu dừng giữa việc (Claude)" src/adapters/claude.ts "dungGiua = dau.startsWith('[Request interrupted by user')" "dungGiua = false"
-ca "Codex không nhớ lượt dở qua lần đọc" src/adapters/codex.ts "let dangDo = nho.dangDo ?? false" "let dangDo = false"
 # Báo sắp nguội 10 phút, lối cho máy (anh Dũng 16/12/2026)
 ca "Ngưỡng sắp nguội về lại 25% hạn (15 phút)" src/model.ts "Math.min(SAP_NGUOI_MS, Math.round(han * 0.4))" "Math.round(han * 0.25)"
 ca "Hạn 5 phút mà vẫn báo ở 10 phút" src/model.ts "Math.min(SAP_NGUOI_MS, Math.round(han * 0.4))" "SAP_NGUOI_MS"
@@ -228,17 +219,19 @@ ca "Worker không ghi tệp sắp nguội" src/worker.ts "      await tepSapNguo
 ca "Thanh trạng thái không báo động đỏ" src/theo-doi.ts "    tone: canhBao ? 'danger' : 'neutral'," "    tone: canhBao ? 'warning' : 'neutral',"
 ca "Bảng không đổi nền đỏ khi sắp nguội" src/panel.tsx "background={baoDong(d) ? 'danger' : undefined}" ""
 ca "Bảng báo động cả khi agent đang chạy" src/panel.tsx "export const baoDong = (d: DongTom) => canBaoSapNguoi(d)" "export const baoDong = (d: DongTom) => d.cache?.kind === 'low'"
-ca "Claude tính cả công cụ ghi tệp là điều phối" src/adapters/claude.ts "(x.name === 'Bash' || x.name === 'PowerShell') && coLenhDieuPhoi(x.input?.command)" "coLenhDieuPhoi(JSON.stringify(x.input), true)"
-ca "Nhận lệnh giao việc ở giữa câu (không ở đầu câu lệnh)" src/model.ts "export const LENH_DIEU_PHOI = new RegExp(String.raw" "export const LENH_DIEU_PHOI = new RegExp(ORCA + LENH) || new RegExp(String.raw"
-ca "Codex tính cả công cụ sửa tệp là điều phối" src/adapters/codex.ts ": p.name === 'exec' || p.name === 'shell' || p.name === 'exec_command' ? (p.input ?? p.arguments) : undefined" ": (p.input ?? p.arguments)"
 ca "Phép kiểm dựng worker ghi đè tệp thật" src/dat-ten.test.ts "process.env.PHIEN_CACHE_SAP_NGUOI = path.join(" "const _bo = path.join("
 ca "Claude 12 phút còn lại báo sắp nguội (ngưỡng 15 phút cũ)" src/model.ts "export const SAP_NGUOI_MS = 10 * 60_000" "export const SAP_NGUOI_MS = 15 * 60_000"
-ca "Không bỏ thân heredoc khi dò lệnh giao việc" src/model.ts ".test(boThanHeredoc(lenh))" ".test(lenh)"
-ca "Bỏ cả lệnh nằm sau heredoc" src/model.ts "[\\s\\S]*?(?:\\n[ \\t]*\\2[ \\t]*(?=\\n|\$)|\$)/g, '<<\\n')" "[\\s\\S]*\$/g, '<<\\n')"
 # Anh Dũng 16/12/2026: ẩn phiên đã nguội quá 1 giờ
 ca "Ẩn phiên nguội từ 59 phút (ngưỡng 30 phút)" src/theo-doi.ts "export const AN_SAU_NGUOI_MS = 60 * 60_000" "export const AN_SAU_NGUOI_MS = 30 * 60_000"
 ca "Không ẩn phiên nguội quá 1 giờ" src/theo-doi.ts "  return now - d.cache.hetLuc <= AN_SAU_NGUOI_MS" "  return true"
-ca "Phiên working (có thể kẹt) không bị ẩn" src/theo-doi.ts "  return now - d.cache.hetLuc <= AN_SAU_NGUOI_MS" "  return d.trangThai === 'working' || now - d.cache.hetLuc <= AN_SAU_NGUOI_MS"
+ca "Phiên working im lâu bị ẩn" src/theo-doi.ts "d.trangThai === 'working' || d.cache?.kind !== 'cold'" "d.cache?.kind !== 'cold'"
+ca "Phiên chờ anh cũng ghi là đang chạy mà im" src/theo-doi.ts " && m.trangThai === 'working' && bay - imTu" " && bay - imTu"
+ca "Phiên chưa có bước đầu không ghi đã im" src/theo-doi.ts "(d.tinhTrang === 'theo-doi' || d.tinhTrang === 'chua-co-buoc') &&" "d.tinhTrang === 'theo-doi' &&"
+ca "Hàng chờ kiểu cũ không ghi lại khi nạp" src/worker.ts "      if (muc.some(([, b]) => typeof b === 'string')) await luuCho()" ""
+ca "Chữ thanh trạng thái vượt 64 ký tự" src/theo-doi.ts "export const CHU_THANH_TOI_DA = 64" "export const CHU_THANH_TOI_DA = 80"
+ca "Im lâu tính từ bước cũ, bỏ qua lúc bắt đầu chạy" src/theo-doi.ts "Math.max(m.buoc.at(-1)?.at ?? 0, m.doiLuc)" "m.buoc.at(-1)?.at ?? 0"
+ca "Thanh trạng thái không nói đã im bao lâu" src/theo-doi.ts "    if (d.imTu !== undefined) bits.push(\`im \${phut(now - d.imTu)}\`)" ""
+ca "Bảng không nói phiên đang chạy đã im" src/panel.tsx "      {d.imTu ? (" "      {false ? ("
 ca "Ẩn hẳn (thôi theo dõi) thay vì chỉ ẩn" src/theo-doi.ts "      if ((wsDaHoi.has(m.workspaceId) && !thay.has(khoa)) || quaLau) this.muc.delete(khoa)" "      if ((wsDaHoi.has(m.workspaceId) && !thay.has(khoa)) || quaLau || this.tom().some((d) => d.sessionId === m.sessionId && !conHien(d, bay))) this.muc.delete(khoa)"
 ca "Bảng (phien.ds) trả cả phiên ẩn" src/worker.ts "    return JSON.parse(JSON.stringify(td.tomHien()))" "    return JSON.parse(JSON.stringify(td.tom()))"
 ca "Lối cho máy (phien.may) trả cả phiên ẩn" src/worker.ts "    const ds = td.tomHien().filter((d): d is DongTom" "    const ds = td.tom().filter((d): d is DongTom"
@@ -266,15 +259,10 @@ ca "Worker không quên id chat khi phiên sang terminal" src/worker.ts "      :
 ca "Worker bỏ qua sự kiện chat thiếu phiên" src/worker.ts "      : id ? bangId.xoaChat(id)" "      : id ? undefined"
 ca "Id chat không chuẩn chữ thường" src/dat-ten.ts "  return m ? m[1].toLowerCase() : null" "  return m ? m[1] : null"
 ca "Lối cho máy đọc thẳng bảng id chat" src/worker.ts "(await bangId.idGuiDuoc(d.sessionId)).id ?? undefined" "((await orca.storage.get('lamAm.idOrca')) as any)?.[d.sessionId]"
-ca "Antigravity không nhận dừng giữa việc" src/adapters/antigravity.ts "    if (huy) dungGiua = true" "    if (false) dungGiua = true"
-ca "Antigravity không nhận ERROR_MESSAGE" src/adapters/antigravity.ts "trangThai === 'CANCELED' || loai === 'ERROR_MESSAGE'" "trangThai === 'CANCELED'"
-ca "Antigravity: USER_INPUT không đặt lại" src/adapters/antigravity.ts "      if (!huy) dungGiua = false
-" ""
 ca "Codex: cùng id ở hai gốc vẫn chọn một" src/tim-tep.ts "      await timTheoDuoi(root, \`-\${id}.jsonl\`, sau, hits)
     }" "      await timTheoDuoi(root, \`-\${id}.jsonl\`, sau, hits)
       if (hits.length) return hits[0]
     }"
-ca "Antigravity: tin người dùng bị hủy vẫn gỡ cờ" src/adapters/antigravity.ts "      if (!huy) dungGiua = false" "      dungGiua = false"
 ca "Phiên chuyển workspace vẫn thuộc danh bạ cũ" src/theo-doi.ts "          cu.workspaceId = w.id
 " ""
 ca "Lỗi đọc bảng id bị nuốt im" src/bang-id-chat.ts "      this.p.log(\`[lamAm] loi doc bang id \${String((e as { code?: string })?.code ?? 'loi')}\`)
@@ -320,8 +308,6 @@ ca "D2: in cả số 0" src/panel.tsx "d.nguCanh && d.nguCanh > 0 ?" "d.nguCanh 
 ca "D2: nhãn done vẫn xanh" src/panel.tsx "chu: 'còn ấm ít phút', tone: 'neutral'" "chu: 'cache ấm', tone: 'success'"
 ca "D2: đếm gộp phiên done" src/theo-doi.ts "|| d.lichTuDong) amIt++" "|| d.lichTuDong) am++"
 ca "D2: bỏ lịch đang chờ" src/panel.tsx "baoDong(d) || d.trangThai === 'waiting' || d.trangThai === 'blocked'" "baoDong(d) || (!d.lichTuDong && (d.trangThai === 'waiting' || d.trangThai === 'blocked'))"
-ca "D1: bỏ dọn công tắc" src/worker.ts "  void donCongTacCu()" ""
-ca "D1: dọn nhầm id chat" src/worker.ts "orca.storage.set('lamAm.phien', {})" "orca.storage.set('lamAm.idOrca', {})"
 ca "D1: đưa lại lệnh gửi" src/lich-tu-dong.ts "export const thamSoLichTuDong" "const _cam = ['agent', 'send']
 export const thamSoLichTuDong"
 ca "Nợ PR27: gửi bằng spawn" src/lich-tu-dong.ts "    childProcess.execFile(duongOrca(), thamSoLichTuDong()," "    if (process.env.PHIEN_CACHE_ORCA_GIA) childProcess.spawn(duongOrca(), ['agent', 'se' + 'nd'])

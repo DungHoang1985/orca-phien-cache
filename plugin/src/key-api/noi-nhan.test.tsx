@@ -953,6 +953,17 @@ test('NHẸ (phản biện PR #17 lần 7): «Thử key» phân loại theo CÙN
   assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'key_hong' })
 })
 
+test('«Thử key» phân loại theo mã riêng của nhà: Z.ai 429 mã 1113 là cần nạp tiền, 1302 chỉ là hết lượt', async () => {
+  let code = '1302'
+  const M = await mayGia((_q, r) => traJson(r, 429, { error: { code, message: 'x' } }))
+  const { rq } = await dungWorker(hostMoi(), { baseThu: { zai: M.url }, dichThem: [M.url] })
+  const { id, ok } = await rq('key.them', { nha: 'zai', nhan: 'z', khoa: keyGia(), noiNhan: 'https://api.z.ai', xacNhanKey: 'https://api.z.ai' })
+  assert.equal(ok, true, 'phép thử suông: thêm key không được')
+  assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'nha_429' })
+  code = '1113'
+  assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'nha_402' })
+})
+
 // ——— Kiểm mù Antigravity tại 86ad746 (2 VỪA) ———
 
 test('VỪA (Antigravity tại 86ad746): «Thử key» #1 đang chờ, lượt cổng bị 401, anh bấm «Thử key» #2 → #2 gửi lượt MỚI (không dùng chung #1 bắt đầu trước 401), đạt thì hết nghỉ; #1 về sau (200 hay 401) không đè kết quả #2', async () => {
@@ -1116,8 +1127,12 @@ test('D3 cờ mọi model 402 chỉ xét đúng các model đang bật', async (
   await dat('hai', true)
   assert.equal((await goiQuaCong(rq, host, 'groq/mot')).status, 402)
   assert.equal(await het(), false)
+  assert.equal((await rq('key.ds')).keys[0].den402, null, '«hai» còn gọi được ngay: không hẹn giờ')
   assert.equal((await goiQuaCong(rq, host, 'groq/hai')).status, 402)
   assert.equal(await het(), true)
+  const d402 = (await rq('key.ds')).keys[0]
+  // Hai giờ tính ở hai lần đọc đồng hồ nên có thể lệch vài mili giây.
+  assert.ok(d402.den402 > 0 && Math.abs(d402.den402 - d402.nghiModel402.den) < 1000, JSON.stringify(d402))
   await dat('hai', false)
   await dat('tot', true)
   assert.equal(await het(), false)

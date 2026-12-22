@@ -982,3 +982,38 @@ Head PR trên GitHub vẫn 46a7209b (commit WIP này chỉ ở máy, chưa push)
 - Sau kiểm mù Duet, nếu mọi model đang bật của nhà đều đòi tiền với key này, thẻ báo đỏ. Hết nghỉ mà lỗi gần nhất vẫn là `model_402` thì chờ thử lại. Cảnh báo 90% vẫn kèm thông tin 402.
 - Trong một lượt, sau khi hai model khác nhau của cùng key trả 402, cổng bỏ qua các ứng viên còn lại của key đó để chừa lượt cho key khác. Lượt mới vẫn có thể gọi model khác của key đó.
 - Tổng cộng thêm 9 phép thử, giữ 21.323 chuỗi đối chiếu và thêm 8 ca cố ý sai Key API (549 lên 557). GitHub Actions kiểm toàn bộ. Chờ Duet xác nhận hẹp trước khi gộp.
+
+## Bàn giao 22/12/2026 21:37 · Sửa theo báo cáo kiểm toán plugin
+
+**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`gh pr checks`, `git log -1`). **Kỹ năng nên gọi:** orchestration (Codex kiểm mù).
+
+- **Lỗi nhà cung cấp (`loi.ts`)**: chỉ mã HTTP và mã có cấu trúc (`error.code`, `type`, `status`, `details[].reason`) được cho nghỉ cả key. 400 chỉ nhận mã, hoặc đúng câu mở đầu «API key not valid/expired» của Google. 5xx không bao giờ nghỉ cả key. 403/429 chỉ có chữ đòi tiền thì nghỉ riêng model. Z.ai hết tiền là 429 kèm mã 1113 (docs.z.ai/api-reference/api-code).
+- **Đổi theo**: «Thử key» gặp 403/429 chỉ có chữ đòi tiền, không có mã, nay báo «nhà chặn» hoặc «hết lượt», không báo «cần nạp tiền».
+- **Phiên `working` luôn hiện**, im từ 30 phút thì bảng và thanh trạng thái ghi đã im bao lâu. Thay luật 16/12 «working cũng ẩn»; `waiting`, `blocked` vẫn ẩn theo luật cũ. Trạng thái kẹt thì phiên còn trên bảng tới khi rời danh bạ Orca.
+- **NHẸ**: `den402` là giờ hẹn theo model đang bật (null: thử được ngay); luồng SSE im 120 giây thì cắt, dòng giữ kết nối tính là còn sống; PowerShell gọi bằng đường dẫn đầy đủ; hàng chờ đặt tên bỏ mục đã xét và mục quá 24 giờ.
+- **Đã bỏ mã làm ấm**: cờ `lamAm` của bước, `dieuPhoi`, `dungGiua`, `coLenhDieuPhoi`, `RetryHintTracker`, `donCongTacCu` (kho trên máy này đã dọn: `lamAm.phien` rỗng). Giữ hai bảng `lamAm.idOrca`, `lamAm.phienCuaId` và ba trường của `may.ts`.
+- **Ca v1-5**: đã gắn tên phép thử mong đợi, ra khỏi danh sách nợ. Gốc của lần «lỗi công cụ» ở run 50978200546 CHƯA chốt, còn hai khả năng: đầu ra có chuỗi thuộc `DAU_LOI_NAP`, hoặc dòng `ℹ tests` / `ℹ fail` bị mất hay chen chữ. Lặp lại thì đọc mục «LÝ DO LỖI CÔNG CỤ» trong log.
+- **Chưa làm**: thử trong Orca đang chạy, gọi nhà cung cấp bằng key thật, Codex kiểm mù.
+
+## Bàn giao 23/12/2026 00:01 · PR #29 sửa sau kiểm mù Duet (tại 6c61ca0: 0 NẶNG, 4 VỪA, 3 NHẸ)
+
+**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`gh pr checks 29`, `git log -1`). **Kỹ năng nên gọi:** orchestration (gửi lại Duet xác nhận hẹp).
+
+- **Một bảng phân loại duy nhất**: `BANG_LOI` trong `plugin/src/key-api/loi.ts` (nhà, mã HTTP, mã lỗi → mã nghỉ, phạm vi, có thử ứng viên kế). Nhà đổi mã thì thêm dòng ở đó và một dòng mẫu trong `loi.test.ts`.
+- **Tài liệu chính thức xác nhận** Alibaba `insufficient_quota` (429) là vượt token mỗi giây/phút, `Arrearage` (400) là nợ tiền. SambaNova cũng dùng `insufficient_quota` cho giới hạn tốc độ (Duet chưa nêu).
+- **Thêm vào bảng**: Z.ai 1316/1317 (chạm hạn 5 giờ/7 ngày), Cloudflare 3036/5035, OpenRouter `limit_source`, Alibaba quá hạn hóa đơn và hết ngân sách.
+- **«Hết hạn mức ngày» và giờ chờ viết trong câu** chỉ đọc ở mã và câu lỗi của nhà, không dò cả thân.
+- **Hạn im SSE 10 phút** (thay 120 giây). `fetch` của Node tự cắt sớm hơn, sau 300 giây im, nên hạn này chủ yếu chặn nhà tự nhập. Lệnh công cụ mà nhà im hơn 5 phút vẫn bị cắt ở nhà có sẵn; chưa đo với Z.ai thật.
+- **Chữ thanh trạng thái tối đa 64 ký tự**: đọc trong bộ kiểm dữ liệu của Orca 1.4.316 (`text: string().max(64)`, `tooltip: max(256)`); tệp `.d.ts` không ghi con số.
+- **Giữ nguyên**: 400 key sai (Google) nghỉ key nhưng không thử ứng viên kế (điểm 11 cũ); 402 khi gọi model chỉ nghỉ cặp key/model (D3).
+
+## Bàn giao 23/12/2026 01:02 · PR #29 sửa sau kiểm mù Codex (tại bc16124: 0 NẶNG, 4 VỪA, 2 NHẸ)
+
+**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`gh pr checks 29`, `git log -1`). **Kỹ năng nên gọi:** orchestration (xác nhận hẹp).
+
+- **Khớp `BANG_LOI` rồi thì loại lỗi, phạm vi và thời gian lấy từ dòng đó**; câu chữ chỉ dùng khi không khớp dòng nào. Cloudflare 3036 luôn nghỉ tới nửa đêm UTC (cột `ngayUtc`).
+- **Giờ chờ có cấu trúc** chỉ đọc ở `error`, ở gốc và RetryInfo của Google; giờ bằng 0 hay đã qua thì bỏ.
+- **403 không có mã** chỉ nghỉ cả key khi câu MỞ ĐẦU bằng lời từ chối key; còn lại nghỉ cặp key/model.
+- **Google**: `quotaId` ngày mà mọi mục đều ghi PerModel thì chỉ nghỉ model đó tới nửa đêm Pacific; có một mục không ghi PerModel thì nghỉ cả nhóm.
+- **Hàng chờ đặt tên kiểu cũ** được ghi lại ngay khi nạp. **Phiên `working` chưa có bước đầu** cũng ghi đã im bao lâu.
+- **Giữ nguyên có chủ ý**: 400 chỉ có chữ «Insufficient balance» không nghỉ key; Groq hết ngày vẫn nghỉ cả nhóm; Z.ai 1316/1317 nghỉ một phút khi nhà không gửi giờ chờ có cấu trúc.

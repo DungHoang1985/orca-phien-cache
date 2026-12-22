@@ -102,9 +102,54 @@ test('worker: phiên chat mới mà tệp nhật ký có sau sự kiện vẫn �
       sessionId: 'khong-co-tep-nay'
     })
     const cho = (await w.host.data().storage) as Record<string, unknown>
-    assert.deepEqual(cho['datTen.cho'], { 'khong-co-tep-nay': ID1 })
+    const muc = (cho['datTen.cho'] as Record<string, { id: string; luc: number }>)['khong-co-tep-nay']
+    assert.equal(muc.id, ID1)
+    assert.ok(Math.abs(Date.now() - muc.luc) < 60_000)
   } finally {
     await w.deactivate()
+  }
+})
+
+test('worker: hàng chờ đặt tên tự dọn mục đã xét (kể cả phiên đã rời danh bạ) và mục quá 24 giờ', async (ctx) => {
+  const { mountWorker, mockHost } = await import('orca/testing')
+  const main = await import('./worker')
+  tepSapNguoiTam(ctx, 'dt-worker-')
+  const luc = Date.now()
+  const host = mockHost({
+    storage: {
+      'datTen.daDat': [ID1],
+      'datTen.cho': { 'da-xet': ID1, 'qua-han': { id: ID2, luc: luc - 25 * 3_600_000 }, 'con-han': { id: ID3, luc: luc - 23 * 3_600_000 }, 'ban-cu': ID2 }
+    },
+    results: { 'workspace.list': { workspaces: [], truncated: false } }
+  })
+  const w = await mountWorker(main, { host })
+  try {
+    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'terminal-1', state: 'working', receivedAt: luc })
+    const cho = ((await w.host.data().storage) as Record<string, any>)['datTen.cho']
+    assert.deepEqual(Object.keys(cho).sort(), ['ban-cu', 'con-han'])
+    assert.equal(cho['ban-cu'].id, ID2)
+  } finally {
+    await w.deactivate()
+  }
+})
+
+test('worker: hàng chờ kiểu cũ (không có giờ) được ghi lại ngay khi nạp, hạn 24 giờ tính từ lần nạp đầu qua các lần mở Orca', async (ctx) => {
+  const { mountWorker, mockHost } = await import('orca/testing')
+  const main = await import('./worker')
+  tepSapNguoiTam(ctx, 'dt-worker-')
+  const t0 = Date.parse('2026-12-23T00:00:00Z')
+  ctx.mock.timers.enable({ apis: ['Date'], now: t0 })
+  let cho: Record<string, unknown> = { 'ban-cu': ID2 }
+  for (const [gio, con] of [[0, true], [12, true], [25, false]] as const) {
+    ctx.mock.timers.setTime(t0 + gio * 3_600_000)
+    const w = await mountWorker(main, { host: mockHost({ storage: { 'datTen.cho': cho as any }, results: { 'workspace.list': { workspaces: [], truncated: false } } }) })
+    try {
+      await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'terminal-1', state: 'working', receivedAt: 1 })
+      cho = ((await w.host.data().storage) as Record<string, any>)['datTen.cho']
+      assert.deepEqual(cho, con ? { 'ban-cu': { id: ID2, luc: t0 } } : {}, `${gio} giờ`)
+    } finally {
+      await w.deactivate()
+    }
   }
 })
 
@@ -198,7 +243,6 @@ test('worker: lối cho máy (phien.may) chỉ đưa id chat còn chứa đúng 
     assert.equal(truoc.khoa, true)
     assert.equal(truoc.khoaLyDo, 'Đã thôi tự làm ấm từ 22/12/2026.')
     const kho = (await w.host.data().storage) as Record<string, unknown>
-    assert.deepEqual(kho['lamAm.phien'], {})
     assert.deepEqual(kho['lamAm.idOrca'], { 's-may': ID1 })
     assert.deepEqual(kho['lamAm.phienCuaId'], { [ID1]: 's-may' })
     const pane = `structured-agent-session-${ID1}:x`
@@ -315,40 +359,6 @@ test('Claude nghỉ 55,5 phút, công tắc cũ bật: chỉ đọc lịch Orca'
     await w.deactivate()
   }
 })
-
-for (const treo of [true, false]) {
-  test('worker vẫn cập nhật thanh trạng thái khi đọc công tắc cũ ' + (treo ? 'treo' : 'lỗi'), async (ctx) => {
-    await orcaGia(ctx)
-    const { mountWorker, mockHost } = await import('orca/testing')
-    const main = await import('./worker')
-    tepSapNguoiTam(ctx, 'dt-don-')
-    const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false } } })
-    const log: string[] = []
-    let doc = 0
-    const mo = mountWorker({ ...main, default: (api: any) => main.default({
-      ...api, log: (s: string) => log.push(s),
-      storage: { ...api.storage, get: async (k: string) => {
-        if (k !== 'lamAm.phien') return api.storage.get(k)
-        doc++
-        if (treo) return new Promise(() => {})
-        throw Object.assign(new Error('than-loi'), { code: 'EIO' })
-      } }
-    }) }, { host })
-    let hen: ReturnType<typeof setTimeout> | undefined
-    try {
-      const w = await Promise.race([mo, new Promise<never>((_, reject) => {
-        hen = setTimeout(() => reject(new Error('worker chưa sẵn sàng')), 3000)
-      })])
-      try {
-        await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'p', state: 'working', receivedAt: 1 })
-        assert.equal(doc, 1)
-        assert.ok(w.host.callsOf('statusBar.update').length > 0)
-        if (!treo) assert.ok(log.includes('[loi] don cong tac EIO'))
-        assert.ok(!log.join('').includes('than-loi'))
-      } finally { await w.deactivate() }
-    } finally { clearTimeout(hen) }
-  })
-}
 
 for (const coGioPhu of [true, false])
 test(`qua giờ đặt lại hạn mức Codex, cửa sổ phụ ${coGioPhu ? 'có' : 'thiếu'} giờ đặt lại: bảng vẽ lại đúng một lần mỗi mốc (đồng hồ giả)`, async (ctx) => {

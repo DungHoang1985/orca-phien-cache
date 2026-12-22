@@ -28,6 +28,9 @@ export const BO_SAU_DONE = 2 * 3_600_000
 
 /** Orca từ chối lời nhắc thanh trạng thái dài hơn 256 ký tự (đo 15/12/2026). */
 export const TOOLTIP_TOI_DA = 256
+/** Chữ trên thanh: quá 64 ký tự thì Orca từ chối cả lệnh (bộ kiểm của Orca 1.4.316, `text: string().max(64)`; .d.ts không ghi số). */
+export const CHU_THANH_TOI_DA = 64
+const catChu = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1) + '…')
 
 export type HostGoi = { call(method: string, params?: unknown): Promise<any> }
 
@@ -90,6 +93,8 @@ export type DongTom = {
   tyLeTrung?: number
   model?: string
   buocCuoiLuc?: number
+  /** Phiên `working` mà im quá IM_LAU_MS: im từ lúc nào (bước cuối, hoặc lúc bắt đầu chạy nếu muộn hơn). */
+  imTu?: number
   /** Giờ của bước cũ nhất worker đang giữ: để đối chiếu đúng phạm vi. */
   buocDauLuc?: number
   /** Hạn mức Codex đọc cục bộ từ nhật ký (5h/7d), không gọi mạng hay đọc token. */
@@ -104,13 +109,15 @@ export const SO_BUOC_CHI_TIET = 30
  * Chỉ ẩn, không thôi theo dõi: có tin mới thì cache ấm lại, phiên hiện lại.
  */
 export const AN_SAU_NGUOI_MS = 60 * 60_000
+/** Phiên `working` không có bước mới từ bấy lâu thì ghi rõ đã im. */
+export const IM_LAU_MS = 30 * 60_000
 
 /**
- * Phiên còn hiện không: ẩn khi đã nguội quá AN_SAU_NGUOI_MS. Hàm thuần. Không xét trạng thái Orca
- * (`working` có thể bị kẹt, Codex review 16/12): chỉ bước mới trong nhật ký làm phiên hiện lại.
+ * Phiên còn hiện không: ẩn khi đã nguội quá AN_SAU_NGUOI_MS. Hàm thuần. Phiên `working` luôn hiện: chờ lệnh dài hay CI thì
+ * nhật ký im hàng giờ. Trạng thái có thể bị kẹt nên bảng ghi kèm đã im bao lâu (`imTu`).
  */
 export function conHien(d: DongTom, now: number): boolean {
-  if (d.cache?.kind !== 'cold' || d.cache.hetLuc === undefined) return true
+  if (d.trangThai === 'working' || d.cache?.kind !== 'cold' || d.cache.hetLuc === undefined) return true
   return now - d.cache.hetLuc <= AN_SAU_NGUOI_MS
 }
 
@@ -344,7 +351,7 @@ export class TheoDoi {
     return { dong, nenLam, buoc: m.buoc.slice(-SO_BUOC_CHI_TIET).map(({ khoa: _k, ...b }) => b) }
   }
 
-  /** Các phiên hiện cho người và máy (bỏ phiên đã nguội quá 1 giờ, xem conHien). */
+  /** Các phiên hiện cho người và máy (bỏ phiên không chạy đã nguội quá 1 giờ, xem conHien). */
   tomHien(): DongTom[] {
     const bay = this.now()
     return this.tom().filter((d) => conHien(d, bay))
@@ -370,6 +377,8 @@ export class TheoDoi {
       else if (!m.sessionId || !m.file) d.tinhTrang = 'chua-nhan-ra'
       else if (m.khongCoSo) d.tinhTrang = 'khong-co-du-lieu'
       else if (m.buoc.length === 0) d.tinhTrang = 'chua-co-buoc'
+      const imTu = Math.max(m.buoc.at(-1)?.at ?? 0, m.doiLuc)
+      if ((d.tinhTrang === 'theo-doi' || d.tinhTrang === 'chua-co-buoc') && m.trangThai === 'working' && bay - imTu >= IM_LAU_MS) d.imTu = imTu
       if (d.tinhTrang === 'theo-doi' && laLoai(m.agent)) {
         const v = tuPhien({ agent: m.agent, sessionId: m.sessionId!, hanCache: HAN_CACHE[m.agent], buoc: m.buoc }, bay)
         const c = cacheNow(v)
@@ -417,7 +426,7 @@ const TEN: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigrav
 const phut = (ms: number) => `${Math.max(1, Math.round(ms / 60_000))} phút`
 
 /** Chữ, màu và lời nhắc khi rê chuột của thanh trạng thái. Hàm thuần. */
-export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' | 'danger'; icon: 'gauge' | 'warning'; tooltip: string } {
+export function thanhTrangThai(ds: DongTom[], now = Date.now()): { text: string; tone: 'neutral' | 'danger'; icon: 'gauge' | 'warning'; tooltip: string } {
   if (ds.length === 0) return { text: 'Không có agent', tone: 'neutral', icon: 'gauge', tooltip: 'Phiên & cache: không có agent nào đang chạy.' }
   let amIt = 0
   let am = 0
@@ -454,8 +463,9 @@ export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' |
     const ten = d.agent === 'claude' ? d.workspace : `${TEN[d.agent] ?? d.agent} ${d.workspace}`
     if (d.tinhTrang === 'chua-nhan-ra') return `${ten}: chưa nhận ra`
     if (d.tinhTrang === 'khong-theo-doi-duoc') return `${ten}: không theo dõi được`
-    if (d.tinhTrang !== 'theo-doi') return `${ten}: chưa có số`
     const bits: string[] = []
+    if (d.imTu !== undefined) bits.push(`im ${phut(now - d.imTu)}`)
+    if (d.tinhTrang !== 'theo-doi') return `${ten}: ${['chưa có số', ...bits].join(', ')}`
     if (d.cache?.kind === 'warm' || d.cache?.kind === 'low') bits.push(`còn ${d.cache.uocLuong ? '~' : ''}${phut(d.cache.conLaiMs)}`)
     else if (d.cache?.kind === 'cold') bits.push('đã nguội')
     if (d.nguCanh !== undefined) bits.push(`${k(d.nguCanh)}${d.mucNguCanh === 2 ? ' mở phiên mới' : d.mucNguCanh === 1 ? ' nên /compact' : ''}`)
@@ -476,7 +486,7 @@ export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' |
   // Báo động (anh Dũng 16/12/2026): có phiên sắp nguội mà agent không đang chạy thì đổi màu đỏ và
   // biểu tượng cảnh báo. Orca không có kiểu nhấp nháy cho thanh trạng thái.
   return {
-    text: canhBao ? `⚠ ${phan.join(' · ')}` : phan.join(' · '),
+    text: catChu(`${canhBao ? '⚠ ' : ''}${phan.join(' · ')}`, CHU_THANH_TOI_DA),
     tone: canhBao ? 'danger' : 'neutral',
     icon: canhBao ? 'warning' : 'gauge',
     tooltip: chon.join('\n').slice(0, TOOLTIP_TOI_DA)

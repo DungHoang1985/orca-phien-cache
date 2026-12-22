@@ -11,10 +11,10 @@
 // - CHƯA XÁC MINH: `cache_write_input_tokens` có nằm trong `input_tokens` không (mọi sự kiện thật
 //   đều bằng 0). Đang cộng riêng vào ngữ cảnh; gặp số khác 0 thì phải đo lại.
 import { docHanPromptCache } from '../claude-dashboard'
-import { cacDong, coLenhDieuPhoi, gio, so, type Buoc, type CuaSoHanMuc, type HanMucCodex, type KetQuaDoc } from '../model'
+import { cacDong, gio, so, type Buoc, type CuaSoHanMuc, type HanMucCodex, type KetQuaDoc } from '../model'
 
 /** Nhớ giữa các lần đọc tăng dần: model đang dùng, tổng cộng dồn lần trước, và hạn mức Codex cục bộ. */
-export type NhoCodex = { model?: string; tongTruoc?: string; sauLamAm?: boolean; dangDo?: boolean; hanMuc?: HanMucCodex }
+export type NhoCodex = { model?: string; tongTruoc?: string; hanMuc?: HanMucCodex }
 
 const docCuaSoHanMuc = (w: any): CuaSoHanMuc | undefined => {
   if (!w || typeof w !== 'object') return undefined
@@ -41,12 +41,7 @@ export function docCodex(text: string, nho: NhoCodex = {}): KetQuaDoc {
   let tongTruoc = nho.tongTruoc
   let soDong = 0
   let dongHong = 0
-  /** Tin người dùng gần nhất có phải tin làm ấm không (chỉ xét tiền tố, không giữ chữ). */
-  let sauLamAm = nho.sauLamAm ?? false
-  /** Lượt đã bắt đầu (task_started) mà chưa xong (task_complete): bị dừng, hay đang chạy. */
-  let dangDo = nho.dangDo ?? false
   let hanMuc = nho.hanMuc
-  let dieuPhoi = false
   for (const d of cacDong(text)) {
     if ('hong' in d) {
       dongHong++
@@ -55,27 +50,6 @@ export function docCodex(text: string, nho: NhoCodex = {}): KetQuaDoc {
     soDong++
     const o = d.o
     const p = o?.payload
-    if (o?.type === 'response_item' && p?.type === 'message' && p?.role === 'user') {
-      const t = (p.content ?? []).find((c: any) => c?.type === 'input_text')?.text
-      // Bỏ qua khối ngữ cảnh môi trường Codex tự chèn; chỉ tin thật của người dùng quyết định.
-      if (typeof t === 'string' && !t.startsWith('<')) sauLamAm = t.startsWith('[phien-cache]')
-      continue
-    }
-    if (o?.type === 'event_msg' && p?.type === 'task_started') {
-      dangDo = true
-      continue
-    }
-    if (o?.type === 'event_msg' && p?.type === 'task_complete') {
-      dangDo = false
-      continue
-    }
-    if (o?.type === 'response_item' && (p?.type === 'custom_tool_call' || p?.type === 'function_call' || p?.type === 'local_shell_call')) {
-      // Chỉ công cụ chạy lệnh (đo 16/12/2026: `exec` nhận đoạn mã JS có chuỗi lệnh). Không xét
-      // công cụ sửa tệp, để mã hay tài liệu có nhắc lệnh không bị nhận nhầm.
-      const lenh = p.type === 'local_shell_call' ? [p.action?.command].flat().join(' ') : p.name === 'exec' || p.name === 'shell' || p.name === 'exec_command' ? (p.input ?? p.arguments) : undefined
-      if (!dieuPhoi) dieuPhoi = coLenhDieuPhoi(lenh, true)
-      continue
-    }
     if (o?.type === 'turn_context' && typeof p?.model === 'string') {
       model = p.model
       continue
@@ -114,14 +88,11 @@ export function docCodex(text: string, nho: NhoCodex = {}): KetQuaDoc {
       ra: so(last.output_tokens),
       ngu: vao + ghi,
       cuaSo: so(p.info?.model_context_window) || undefined,
-      ...(sauLamAm ? { lamAm: true } : {}),
       khoa: `${o.timestamp}|${dau}`
     })
   }
   nho.model = model
   nho.tongTruoc = tongTruoc
-  nho.sauLamAm = sauLamAm
-  nho.dangDo = dangDo
   nho.hanMuc = hanMuc
-  return { buoc, soDong, dongHong, khongCoSo: false, dieuPhoi, dungGiua: dangDo, ...(hanMuc ? { hanMucCodex: hanMuc } : {}) }
+  return { buoc, soDong, dongHong, khongCoSo: false, ...(hanMuc ? { hanMucCodex: hanMuc } : {}) }
 }

@@ -1586,11 +1586,16 @@ test('D2 hai model 402 lệch hai phút: hết nghỉ một cặp chưa phải g
   assert.equal((await goiCong(b, { body: chat() })).status, 402)
   dh.t += 2 * PHUT
   assert.equal((await goiCong(b, { body: chat('groq/n') })).status, 402)
+  assert.equal(b.cong.den402(key.id, 'groq'), T0 + 5 * PHUT)
   dh.t += 4 * PHUT
   assert.equal(tt(b, key).nghiModel402?.so, 1)
+  assert.equal(b.cong.den402(key.id, 'groq'), null, 'm đã hết nghỉ: thử được ngay, không hẹn giờ của n')
   // Một model đã hết nghỉ nhưng chưa thử lại: chưa đỏ, hiện «chờ thử lại».
   assert.equal(b.cong.hetMoiModel402(key.id, 'groq'), false)
   assert.equal(b.cong.choModel402(key.id, 'groq'), true)
+  // Tắt model m: chỉ còn n đang nghỉ, giờ hẹn là của n.
+  b.models.delete(M)
+  assert.equal(b.cong.den402(key.id, 'groq'), T0 + 7 * PHUT)
 })
 
 for (const [ma, status, header] of [['nha_429', 429, { 'Retry-After': '20' }], ['nha_5xx', 503, {}]] as const)

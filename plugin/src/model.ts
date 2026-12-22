@@ -54,12 +54,6 @@ export type Buoc = {
   cuaSo?: number
   /** Phần trăm ngữ cảnh agent báo (0–100), dùng cho `resolveContextBasis` nếu có. */
   phanTramNguCanh?: number
-  /**
-   * Lượt trả lời một tin làm ấm: tin người dùng ngay trước nó bắt đầu bằng `[phien-cache]`.
-   * Chỉ là cờ đúng/sai rút từ tiền tố; không giữ chữ của tin.
-   */
-  // Đã ngừng 22/12/2026. Giữ cờ lamAm, dieuPhoi, dungGiua để đọc nhật ký cũ.
-  lamAm?: boolean
   /** Khóa khử trùng qua nhiều lần đọc: Claude requestId; Codex giờ + số; Antigravity step_index + giờ. */
   khoa?: string
 }
@@ -75,49 +69,8 @@ export type KetQuaDoc = {
    * không được coi là 0.
    */
   khongCoSo: boolean
-  /**
-   * Phiên này đã tự gọi lệnh giao việc của Orca (`orca orchestration worker-start | dispatch |
-   * run-create`) trong một lần gọi công cụ: là phiên điều phối. Chỉ là cờ đúng/sai.
-   */
-  dieuPhoi?: boolean
-  /**
-   * Lượt cuối của phiên bị dừng giữa việc (anh bấm dừng; Codex: lượt bắt đầu mà chưa xong).
-   * Vắng (undefined) là đoạn vừa đọc không cho biết gì, giữ giá trị cũ.
-   */
-  dungGiua?: boolean
   /** Hạn mức Codex mới nhất đọc được từ nhật ký cục bộ (không gọi mạng, không đọc token). */
   hanMucCodex?: HanMucCodex
-}
-
-/**
- * Lệnh giao việc cho worker của Orca, ở ĐẦU một câu lệnh shell: đầu chuỗi, sau xuống dòng, `;`, `&`,
- * `|`, `(`; có thể có `& ` (PowerShell) và đường dẫn tới `orca` / `orca.exe`. `dispatch-show` không tính.
- * Đo 16/12/2026: chỉ tìm chữ `orchestration worker-start` ở bất kỳ đâu thì nhận nhầm phiên viết mã hay
- * tài liệu có nhắc lệnh đó (chính phiên làm plugin này bị nhận nhầm).
- */
-const ORCA = String.raw`(?:&\s*)?(?:"[^"\n]*orca(?:\.exe)?"|'[^'\n]*orca(?:\.exe)?'|[^\s"'\x60;&|()]*orca(?:\.exe)?)`
-const LENH = String.raw`\s+orchestration\s+(?:worker-start|dispatch|run-create)(?![\w-])`
-export const LENH_DIEU_PHOI = new RegExp(String.raw`(?:^|[\n;&|(])\s*` + ORCA + LENH)
-/** Như trên, nhận thêm lệnh nằm ngay sau dấu nháy (lệnh viết trong chuỗi mã JS của Codex). */
-export const LENH_DIEU_PHOI_TRONG_NHAY = new RegExp(String.raw`(?:^|[\n;&|(]|["'\x60])\s*` + ORCA + LENH)
-/**
- * Một câu lệnh shell (đầu vào công cụ chạy lệnh) có giao việc không. Không giữ chữ.
- * `trongNhay`: lệnh có thể nằm trong chuỗi của đoạn mã (Codex `exec`, Antigravity `CommandLine`).
- */
-export const coLenhDieuPhoi = (lenh: unknown, trongNhay = false): boolean => {
-  if (typeof lenh !== 'string') return false
-  return (trongNhay ? LENH_DIEU_PHOI_TRONG_NHAY : LENH_DIEU_PHOI).test(boThanHeredoc(lenh))
-}
-
-/**
- * Bỏ thân heredoc (`<<'X'` … `X`) và here-string PowerShell (`@'` … `'@`): đó là dữ liệu đưa vào lệnh
- * (thường là mã đang viết), không phải lệnh chạy. Đo 16/12/2026: phiên làm plugin này bị nhận nhầm
- * vì một heredoc Python có chuỗi `cd D:/x && orca orchestration worker-start` trong phép kiểm.
- */
-export function boThanHeredoc(lenh: string): string {
-  return lenh
-    .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?(?:\n[ \t]*\2[ \t]*(?=\n|$)|$)/g, '<<\n')
-    .replace(/@(['"])\r?\n[\s\S]*?(?:\r?\n\1@|$)/g, '@@')
 }
 
 export type Phien = {

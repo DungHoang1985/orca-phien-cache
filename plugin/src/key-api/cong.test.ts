@@ -7,7 +7,7 @@ import { afterEach, assert, test } from 'orca/testing'
 import { Cong, CAU_HINH_MAC_DINH } from './cong'
 import { BoChe } from './che'
 import { taoGoiRa, LoiGoiRa } from './goi-ra'
-import { RetryHintTracker, docHanMuc, docThoiLuong } from './loi'
+import { docHanMuc, docThoiLuong } from './loi'
 import { cho, choiceOk, dungCong, goiCong, guiTho, keyCua, kiemCloseDuThan, maLoiCua, mayGia, tokenGia, traJson, donDep } from './thu-chung'
 
 afterEach(donDep)
@@ -493,13 +493,8 @@ test('chuỗi ứng viên trùng dài 12: số lần gọi ≤ 8, không lặp c
     assert.ok(A.nhan.length <= 8, String(A.nhan.length))
     const cap = A.nhan.map((n) => `${n.headers.authorization}|${JSON.parse(n.body).model}`)
     assert.equal(new Set(cap).size, cap.length)
-    // Cùng một key lặp 12 lần trong chuỗi, nhà trả 429 «Retry-After: 0» (nghỉ hết ngay, không che việc bỏ trùng): chỉ 1 lần gọi.
-    const B = await mayGia((_q, r) => traJson(r, 429, { error: 'rate limit' }, { 'Retry-After': '0' }))
-    const b2 = await dungCong({ baseUrl: { groq: B.url }, keys: [keyCua('groq', 'x')], models: ['groq/m'], chuoi: { lap: { dich: Array(12).fill('groq/m'), nhomDuPhong: null } } })
-    await goiCong(b2, { body: chat('chuoi:lap') })
-    assert.equal(B.nhan.length, 1)
-    await b2.dong()
-    await B.dong()
+    // Key vừa lỗi thì đang nghỉ, che mất việc lặp: kiểm thẳng danh sách ứng viên.
+    assert.equal(b.cong.ungVien('chuoi:lap')!.ds.length, keys.length)
   } finally {
     await b.dong()
     await A.dong()
@@ -558,6 +553,32 @@ test('máy chủ giả treo: hủy ở hạn giờ, đúng 1 lần gọi, khách
     await b.dong()
     await A.dong()
   }
+})
+
+test('SSE im giữa luồng quá hạn: cắt, báo khong_ro_ket_qua, nhả chỗ; dòng giữ kết nối thì không bị cắt', async () => {
+  const doan = 'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: 'm', choices: [{ index: 0, delta: { content: 'a' }, finish_reason: null }] }) + '\n\n'
+  let treo = true
+  const A = await mayGia(async (_q, r) => {
+    r.writeHead(200, { 'Content-Type': 'text/event-stream' })
+    r.write(doan)
+    if (treo) return
+    for (let i = 0; i < 8; i++) {
+      await cho(100)
+      r.write(': giu ket noi\n\n')
+    }
+    r.end(doan.replace('"finish_reason":null', '"finish_reason":"stop"') + 'data: [DONE]\n\n')
+  })
+  const b = await dungCong({ baseUrl: { groq: A.url }, keys: [keyCua('groq', 'k1')], models: [M], cfg: { hanImLangMs: 500 } })
+  const t = await Promise.race([goiCong(b, { body: chat(M, { stream: true }) }), cho(5000)]) as Awaited<ReturnType<typeof goiCong>> | undefined
+  assert.ok(t, 'nhà im mà luồng không bị cắt')
+  assert.ok(t.body.includes('khong_ro_ket_qua'))
+  await cho(50)
+  assert.equal(A.nhan[0].huy, true)
+  assert.equal(b.cong.soDangGoi, 0)
+  treo = false
+  const t2 = await goiCong(b, { body: chat(M, { stream: true }) })
+  assert.ok(t2.body.includes('[DONE]') && !t2.body.includes('khong_ro_ket_qua'), t2.body)
+  assert.equal(b.cong.soHen, 0)
 })
 
 test('hai nhà, mỗi nhà chậm trước 429: hạn giờ chung không đặt lại khi sang nhà 2', async () => {
@@ -834,22 +855,6 @@ test('90%: limit=100 remaining=9 → key 2; remaining=11 → vẫn key 1; remain
   assert.equal(b.cong.tinhTrangKey(k1).phanTram, 95)
   await b.dong()
   await A.dong()
-})
-
-test('retry-hint: hai 429 có một lần thiếu thời gian chờ; 500 lẫn 429; chưa gọi lần nào: không hứa Retry-After', () => {
-  const a = new RetryHintTracker()
-  a.record(429, 1000)
-  a.record(429, undefined)
-  assert.equal(a.retryAfterMs(), undefined)
-  const b = new RetryHintTracker()
-  b.record(500, undefined)
-  b.record(429, 1000)
-  assert.equal(b.retryAfterMs(), undefined)
-  assert.equal(new RetryHintTracker().retryAfterMs(), undefined)
-  const c = new RetryHintTracker()
-  c.record(429, 3000)
-  c.record(429, 2000)
-  assert.equal(c.retryAfterMs(), 2000)
 })
 
 test('deactivate (dong): cổng đóng, không còn lịch hẹn, luồng đang chạy bị hủy, nối lại bị từ chối', async () => {

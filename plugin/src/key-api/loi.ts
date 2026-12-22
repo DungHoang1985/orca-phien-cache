@@ -1,8 +1,7 @@
 // Nhận diện lỗi nhà cung cấp, thời gian nghỉ, Retry-After, ngưỡng 90% (THIET-KE.md §3, §6.6).
 // Chép/chỉnh từ FreeLLMAPI (MIT, © 2026 Tashfeen Ahmed):
 //   server/src/providers/base.ts@294c23f (parseRetryAfterMs 33–49, findStatedDelayMs/parseStatedRetryMs 51–145),
-//   server/src/lib/retry-hint.ts@294c23f (RetryHintTracker),
-//   server/src/lib/error-classify.ts@294c23f (isRateLimitSignal 285, isKeyAuthError 402, isDailyQuotaExhaustedError 435, isPaymentRequiredError 658),
+//   server/src/lib/error-classify.ts@294c23f (isKeyAuthError 402, isDailyQuotaExhaustedError 435, isPaymentRequiredError 658; viết lại phần dò chữ),
 //   server/src/lib/fallback-loop.ts@294c23f (cooldownDecisionForError 436–471, viết lại, bỏ nhánh Cloudflare/APINex),
 //   server/src/services/ratelimit.ts@294c23f (pacificMidnight 53–61).
 // Thân lỗi chỉ dùng trong bộ nhớ để phân loại và đọc số mili giây chờ, rồi bỏ; không lưu, không trả khách.
@@ -12,13 +11,10 @@ const MAX_RETRY_AFTER_MS = 24 * 60 * 60 * 1000
 export function parseRetryAfterMs(value: string | null | undefined, now = Date.now()): number | undefined {
   if (!value) return undefined
   const trimmed = value.trim()
-  if (/^\d+(?:\.\d+)?$/.test(trimmed)) return Math.min(Math.round(Number(trimmed) * 1000), MAX_RETRY_AFTER_MS)
-  const when = Date.parse(trimmed)
-  if (!Number.isNaN(when)) return Math.min(Math.max(0, when - now), MAX_RETRY_AFTER_MS)
-  return undefined
+  return clampRetryMs(/^\d+(?:\.\d+)?$/.test(trimmed) ? Math.round(Number(trimmed) * 1000) : Date.parse(trimmed) - now)
 }
 
-const PROTOBUF_DURATION = /^(\d+(?:\.\d+)?)s$/
+const PROTOBUF_DURATION = /^(\d+(?:\.\d+)?)s?$/
 const PROSE_RETRY = /(?:try again|retry)\s+(?:in|after)\s+(\d+(?:\.\d+)?\s*[a-z]+(?:\s*\d+(?:\.\d+)?\s*[a-z]+)*)/i
 const DURATION_PART = /(\d+(?:\.\d+)?)\s*([a-z]+)/gi
 const UNIT_MS: Record<string, number> = {
@@ -38,50 +34,27 @@ const UNIT_MS: Record<string, number> = {
   hours: 3_600_000
 }
 
+/** Giờ chờ bằng 0 hay đã qua không phải lời hẹn: bỏ, dùng mốc mặc định. */
 function clampRetryMs(ms: number): number | undefined {
-  if (!Number.isFinite(ms) || ms < 0) return undefined
+  if (!Number.isFinite(ms) || ms <= 0) return undefined
   return Math.min(ms, MAX_RETRY_AFTER_MS)
 }
 
-function findStatedDelayMs(node: unknown, depth = 0): number | undefined {
-  if (depth > 6 || node === null || typeof node !== 'object') return undefined
-  if (Array.isArray(node)) {
-    for (const item of node) {
-      const found = findStatedDelayMs(item, depth + 1)
-      if (found !== undefined) return found
+/** Giờ chờ nhà nêu trong THÂN lỗi: `retry_after` ở gốc hay trong `error`, `retryDelay` của RetryInfo (Google), rồi câu lỗi
+ *  («try again in 1m26s»). Chỉ đọc đúng các chỗ đó, không đi vào trường nhắc lại nội dung. `docCau` = false: lỗi đã có trong
+ *  BANG_LOI, câu chữ không được đổi thời gian. */
+export function parseStatedRetryMs(body: unknown, docCau = true): number | undefined {
+  const { o, e, details } = tachLoi(body)
+  for (const node of [e, o, ...details.filter((d) => String(d?.['@type']).endsWith('RetryInfo'))]) {
+    if (node === null || typeof node !== 'object') continue
+    for (const [key, value] of Object.entries(node)) {
+      if (!/^retry[_-]?(?:delay|after(?:[_-]?seconds)?)$/i.test(key)) continue
+      const giay = typeof value === 'number' ? value : typeof value === 'string' ? Number(PROTOBUF_DURATION.exec(value.trim())?.[1]) : NaN
+      const ms = clampRetryMs(giay * 1000)
+      if (ms !== undefined) return ms
     }
-    return undefined
   }
-  for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
-    const normalized = key.toLowerCase().replace(/[_-]/g, '')
-    if (normalized === 'retrydelay' || normalized === 'retryafter' || normalized === 'retryafterseconds') {
-      if (typeof value === 'string') {
-        const duration = PROTOBUF_DURATION.exec(value.trim())
-        if (duration) return clampRetryMs(Number(duration[1]) * 1000)
-        if (/^\d+(\.\d+)?$/.test(value.trim())) return clampRetryMs(Number(value) * 1000)
-      }
-      if (typeof value === 'number') return clampRetryMs(value * 1000)
-    }
-    const found = findStatedDelayMs(value, depth + 1)
-    if (found !== undefined) return found
-  }
-  return undefined
-}
-
-/** Số mili giây chờ nhà cung cấp nêu trong THÂN lỗi (Gemini `retryDelay: "17s"`, Groq "try again in 1m26s"). */
-export function parseStatedRetryMs(body: unknown): number | undefined {
-  if (body == null) return undefined
-  if (typeof body !== 'string') {
-    const structured = findStatedDelayMs(body)
-    if (structured !== undefined) return structured
-  }
-  let text = ''
-  try {
-    text = typeof body === 'string' ? body : (JSON.stringify(body) ?? '')
-  } catch {
-    text = ''
-  }
-  const prose = text ? PROSE_RETRY.exec(text) : null
+  const prose = docCau ? PROSE_RETRY.exec(docLoi(body).cau) : null
   if (prose) {
     let total: number | undefined
     for (const [, amount, unitName] of prose[1].matchAll(DURATION_PART)) {
@@ -94,72 +67,100 @@ export function parseStatedRetryMs(body: unknown): number | undefined {
   return undefined
 }
 
-/** Gộp lời hẹn chờ của một lượt: chỉ hứa khi MỌI lần đều 429 và đều nêu thời gian chờ. */
-export class RetryHintTracker {
-  private minMs: number | undefined
-  private unknown = false
-  private attempts = 0
-  record(status: number, retryAfterMs: number | undefined): void {
-    this.attempts++
-    if (status !== 429 || retryAfterMs === undefined) {
-      this.unknown = true
-      return
+export const retryAfterSeconds = (ms: number) => Math.max(1, Math.ceil(ms / 1000))
+
+/** Lỗi nhà cung cấp, trong bộ nhớ: mã HTTP + thân lỗi đã hạ chữ thường (không bao giờ lưu). */
+export type LoiNha = { status: number; message: string; retryAfterMs?: number; nha?: string }
+
+/** Tách thân lỗi: `o` gốc, `e` phần lỗi (Google bọc trong mảng, Cloudflare để ở `errors[0]`). JSON hỏng hay bị cắt: rỗng. */
+function tachLoi(than: unknown): { o: any; e: any; details: any[] } {
+  let o: any = than
+  if (typeof than === 'string')
+    try {
+      o = JSON.parse(than)
+    } catch {
+      if (/^\s*[[{]/.test(than)) o = undefined
     }
-    this.minMs = this.minMs === undefined ? retryAfterMs : Math.min(this.minMs, retryAfterMs)
-  }
-  retryAfterMs(): number | undefined {
-    if (this.attempts === 0 || this.unknown) return undefined
-    return this.minMs
+  if (Array.isArray(o)) o = o[0]
+  const e = o?.error ?? o?.errors?.[0] ?? o
+  return { o, e, details: Array.isArray(e?.details) ? e.details : [] }
+}
+
+/** Mã và câu nằm ở chỗ quy ước của nhà. Trường khác có thể nhắc lại chữ của người dùng, của model hay của nhà bên dưới (vd
+ *  `failed_generation`, `metadata.raw`) nên không đọc. */
+function docLoi(than: unknown): { ma: string[]; cau: string } {
+  const { o, e, details } = tachLoi(than)
+  // Google: `reason` của ErrorInfo, `quotaId` của QuotaFailure (thân đã hạ chữ thường nên là `quotaid`).
+  const chiTiet = details.flatMap((d) => [d?.reason, ...(Array.isArray(d?.violations) ? d.violations.map((v: any) => v?.quotaid) : [])])
+  return {
+    ma: [e, e?.code, e?.type, e?.status, e?.metadata?.limit_source, o?.code, ...chiTiet].filter((x) => typeof x === 'string' || typeof x === 'number').map(String),
+    cau: [e, e?.message, o?.message, o?.detail].find((x) => typeof x === 'string') ?? ''
   }
 }
 
-export const retryAfterSeconds = (ms: number) => Math.max(1, Math.ceil(ms / 1000))
-
-/** Lỗi nhà cung cấp, trong bộ nhớ: mã HTTP + thông điệp đã hạ chữ thường (không bao giờ lưu). */
-export type LoiNha = { status: number; message: string; retryAfterMs?: number }
-
-export function isRateLimitSignal(err: LoiNha): boolean {
-  if (err.status !== 0) return err.status === 429
-  const msg = err.message.toLowerCase()
-  return msg.includes('429') || msg.includes('rate limit') || msg.includes('too many requests') || msg.includes('quota') || msg.includes('resource_exhausted')
+/** Một dòng của bảng phân loại. `nha` hay `http` vắng: mọi nhà, mọi mã 4xx. `phamVi`: xem `PhamVi`. `ke`: có thử ứng viên kế
+ *  không; vắng thì theo mã HTTP (`choThuTiep`). `ngayUtc`: nghỉ tới nửa đêm UTC, bất kể giờ chờ nhà nêu. */
+type DongLoi = { nha?: string; http?: number; ma: string[]; loi: 'nha_402' | 'key_hong' | 'nha_429'; phamVi: PhamVi; ke?: boolean; ngayUtc?: true }
+/**
+ * Bảng DUY NHẤT đổi mã lỗi có cấu trúc của nhà thành cách nghỉ. Đã khớp một dòng thì phạm vi và thời gian lấy từ dòng đó, câu
+ * chữ của nhà không đổi được; dòng khớp đầu tiên thắng, dòng riêng của nhà đứng trước dòng
+ * chung. Mã viết chữ thường. Nguồn, tra 22/12/2026:
+ * alibabacloud.com/help/en/model-studio/error-code · docs.sambanova.ai (API error codes) · docs.z.ai/api-reference/api-code ·
+ * developers.cloudflare.com/workers-ai/platform/errors · openrouter.ai/docs/api-reference/errors (Budget errors).
+ */
+export const BANG_LOI: DongLoi[] = [
+  // Alibaba: nợ tiền trả 400, đổi nhà thì gọi được; `insufficient_quota` là vượt token mỗi giây/phút của một model.
+  { nha: 'alibaba', http: 400, ma: ['arrearage'], loi: 'nha_402', phamVi: 'key', ke: true },
+  { nha: 'alibaba', http: 429, ma: ['prepaidbilloverdue', 'postpaidbilloverdue', 'budgetlimitexceeded'], loi: 'nha_402', phamVi: 'key' },
+  { nha: 'alibaba', http: 403, ma: ['allocationquota.freetieronly'], loi: 'nha_402', phamVi: 'cap' },
+  { nha: 'alibaba', http: 429, ma: ['insufficient_quota'], loi: 'nha_429', phamVi: 'capNhom' },
+  { nha: 'sambanova', http: 429, ma: ['insufficient_quota'], loi: 'nha_429', phamVi: 'capNhom' },
+  // Z.ai 1316/1317: chạm hạn 5 giờ/7 ngày, câu có chữ «Insufficient balance» nhưng tự hết.
+  { nha: 'zai', http: 429, ma: ['1113'], loi: 'nha_402', phamVi: 'key' },
+  { nha: 'zai', http: 429, ma: ['1316', '1317'], loi: 'nha_429', phamVi: 'capNhom' },
+  { nha: 'cloudflare', http: 429, ma: ['3036'], loi: 'nha_429', phamVi: 'nhom', ngayUtc: true },
+  { nha: 'cloudflare', http: 403, ma: ['5035'], loi: 'nha_402', phamVi: 'cap' },
+  { nha: 'openrouter', http: 403, ma: ['openrouter_key_limit', 'openrouter_workspace_budget', 'openrouter_guardrail_budget'], loi: 'nha_402', phamVi: 'key' },
+  // Chung (kiểu OpenAI, one-api, Google `API_KEY_INVALID`).
+  { ma: ['insufficient_quota', 'insufficient_user_quota', 'insufficient_balance', 'insufficient_credits', 'payment_required', 'billing_hard_limit_reached'], loi: 'nha_402', phamVi: 'key', ke: true },
+  { http: 400, ma: ['api_key_invalid', 'invalid_api_key', 'api_key_expired'], loi: 'key_hong', phamVi: 'key' },
+  { http: 403, ma: ['api_key_invalid', 'invalid_api_key', 'api_key_expired'], loi: 'key_hong', phamVi: 'key' }
+]
+/** 5xx là lỗi phía nhà: không tra bảng. */
+export function traBang(err: LoiNha): DongLoi | undefined {
+  if (err.status < 400 || err.status >= 500) return undefined
+  const { ma } = docLoi(err.message)
+  return BANG_LOI.find((d) => (d.nha ?? err.nha) === err.nha && (d.http ?? err.status) === err.status && ma.some((m) => d.ma.includes(m)))
 }
 
 export function isKeyAuthError(err: LoiNha): boolean {
-  const status = err.status
-  if (status === 401) return true
-  const msg = err.message.toLowerCase()
-  const keySpecific = msg.includes('api key not valid') || msg.includes('api key expired') || msg.includes('api_key_invalid')
-  if (status === 400) return keySpecific
-  const keyInvalid = keySpecific || msg.includes('invalid api key') || msg.includes('invalid_api_key') || msg.includes('incorrect api key')
-  if (status === 403) return keyInvalid
-  if (status !== 0) return false
-  return keyInvalid || msg.includes('401') || msg.includes('unauthorized') || msg.includes('authentication failed')
+  if (err.status === 401) return true
+  if (err.status !== 400 && err.status !== 403) return false
+  const d = traBang(err)
+  if (d) return d.loi === 'key_hong'
+  // Không có mã: chỉ nhận câu MỞ ĐẦU bằng lời từ chối key (400: chỉ câu của Google). Chữ nằm giữa câu có thể là trích dẫn của
+  // kiểm duyệt («Content flagged: invalid API key»): 403 đó chỉ nghỉ cặp.
+  return (err.status === 400 ? /^api key (?:not valid|expired)/ : /^(?:api key (?:not valid|expired)|(?:invalid|incorrect) api key)/).test(docLoi(err.message).cau)
 }
 
 const UPGRADE_UPSELL = /\bupgrade to [^.?!]*?\btoday\b/g
 export function isDailyQuotaExhaustedError(err: LoiNha): boolean {
-  const msg = err.message.toLowerCase().replace(UPGRADE_UPSELL, '')
+  const { ma, cau } = docLoi(err.message)
+  if (ma.some((m) => m.includes('perday'))) return true // quotaId của Google
+  const msg = [...ma, cau].join(' ').replace(UPGRADE_UPSELL, '')
   if (!/daily|per[ -_]?day|\btoday\b/.test(msg)) return false
   return /allocation|quota|limit|exhaust|used up/.test(msg)
 }
 
-const STATED_STATUS = /\bapi error (\d{3})\b|\(http (\d{3})\)/
-const STANDALONE_402 = /(?<![\w.])402(?![\w.])/
+const CHU_DOI_TIEN = /payment required|insufficient[ _](?:user )?(?:quota|credit|balance)/
+/** Chắc là hết tiền: HTTP 402 hoặc mã trong bảng. Chữ tự do chỉ đủ khi 401 đã từ chối key. */
 export function isPaymentRequiredError(err: LoiNha): boolean {
-  const msg = err.message.toLowerCase()
-  if (
-    msg.includes('payment required') ||
-    msg.includes('insufficient_quota') ||
-    msg.includes('insufficient credit') ||
-    msg.includes('insufficient balance') ||
-    msg.includes('insufficient user quota')
-  )
-    return true
-  const stated = msg.match(STATED_STATUS)
-  const status = err.status || Number(stated?.[1] ?? stated?.[2])
-  if (Number.isFinite(status) && status) return status === 402
-  return STANDALONE_402.test(msg)
+  if (err.status === 402) return true
+  const d = traBang(err)
+  return d ? d.loi === 'nha_402' && d.phamVi === 'key' : err.status === 401 && CHU_DOI_TIEN.test(docLoi(err.message).cau)
 }
+/** Gợi ý yếu: 403/429 chỉ có chữ đòi tiền, không có mã → nghỉ riêng cặp key-model. */
+const goiYDoiTien = (err: LoiNha) => (err.status === 403 || err.status === 429) && CHU_DOI_TIEN.test(docLoi(err.message).cau)
 
 /** Giờ nửa đêm Pacific kế tiếp (hạn mức ngày của Gemini), có tính giờ mùa hè. */
 const pacificDate = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: 'numeric', day: 'numeric' })
@@ -196,9 +197,9 @@ export type MaLoi =
 /**
  * Phạm vi nghỉ (§6.6; tách lại theo Codex vòng 1, điểm 10):
  * - 'cap': cặp key+model (5xx, model bị cấm, HTTP 402 khi gọi model);
- * - 'key': riêng key đó (lỗi xác thực, hết tiền theo nội dung lỗi ngoài HTTP 402) — KHÔNG lan sang key cùng dự án;
- * - 'nhom': hạn mức chung theo dự án (hết ngày); key không gắn dự án thì như 'key';
- * - 'capNhom': 429 theo phút, tính chung cho các key cùng dự án trên cùng model; không dự án thì như 'cap'.
+ * - 'key': riêng key đó (lỗi xác thực, hết tiền theo mã lỗi có cấu trúc ngoài HTTP 402) — KHÔNG lan sang key cùng dự án;
+ * - 'nhom': hạn mức chung theo dự án (hết ngày, trừ hạn mức Google ghi PerModel); key không gắn dự án thì như 'key';
+ * - 'capNhom': 429 theo phút hay hạn mức ngày theo model, tính chung cho các key cùng dự án trên cùng model; không dự án thì như 'cap'.
  */
 export type PhamVi = 'cap' | 'key' | 'nhom' | 'capNhom'
 /** `luyThua`: lỗi của key (401/402/403) — thời gian nghỉ theo số lần lỗi liên tiếp (`thoiNghiLoiKey`), cổng đếm. */
@@ -210,29 +211,38 @@ export const NGHI_LOI_KEY_GOC_MS = 5 * PHUT
 export const NGHI_LOI_KEY_TRAN_MS = 60 * PHUT
 export const thoiNghiLoiKey = (lan: number) => Math.min(NGHI_LOI_KEY_GOC_MS * 2 ** Math.max(0, lan - 1), NGHI_LOI_KEY_TRAN_MS)
 
-/** Model bị cấm với key này (403 không phải key hỏng). */
 /** Chỉ thử ứng viên khác khi đã nhận mã HTTP 401/402/403/429/5xx (điểm 11): 400/404/413… là lỗi của yêu cầu,
- *  gửi lại lịch sử sang key/nhà khác cũng hỏng như vậy. */
+ *  gửi lại lịch sử sang key/nhà khác cũng hỏng như vậy. Ngoại lệ ghi ở cột `ke` của BANG_LOI. */
 export const choThuTiep = (status: number) => status === 401 || status === 402 || status === 403 || status === 429 || (status >= 500 && status <= 599)
 
+/** Model bị cấm với key này (403 không phải key hỏng). */
 export const isModelForbidden = (err: LoiNha) => err.status === 403 && !isKeyAuthError(err)
 
 /**
  * Quyết định nghỉ theo lỗi có mã HTTP rõ ràng. `thuTiep`: có được thử ứng viên khác trong lượt không.
- * Lỗi 4xx khác (400, 404, 413…) là lỗi của yêu cầu, không thử tiếp, không nghỉ.
+ * Lỗi 4xx khác (400, 404, 413…), không có trong bảng, là lỗi của yêu cầu, không thử tiếp, không nghỉ.
  */
 export function quyetDinhNghi(err: LoiNha, now: number, ngayPacific: boolean): QuyetDinhNghi | null {
-  const loiKey = { denLuc: now + NGHI_LOI_KEY_GOC_MS, thuTiep: true, luyThua: true }
+  const d = traBang(err)
+  const loiKey = { denLuc: now + NGHI_LOI_KEY_GOC_MS, thuTiep: d?.ke ?? choThuTiep(err.status), luyThua: true }
   if (err.status === 402) return { ma: 'nha_402', phamVi: 'cap', ...loiKey }
-  if (isPaymentRequiredError(err)) return { ma: 'nha_402', phamVi: 'key', ...loiKey }
-  if (isKeyAuthError(err)) return { ma: 'key_hong', phamVi: 'key', ...loiKey }
-  if (isModelForbidden(err)) return { ma: 'key_hong', phamVi: 'cap', ...loiKey }
-  if (err.status === 429 || (err.status === 0 && isRateLimitSignal(err))) {
-    if (isDailyQuotaExhaustedError(err)) {
+  if (d && d.loi !== 'nha_429') return { ma: d.loi, phamVi: d.phamVi, ...loiKey }
+  if (!d) {
+    if (isPaymentRequiredError(err)) return { ma: 'nha_402', phamVi: 'key', ...loiKey }
+    if (isKeyAuthError(err)) return { ma: 'key_hong', phamVi: 'key', ...loiKey }
+    if (goiYDoiTien(err)) return { ma: 'nha_402', phamVi: 'cap', ...loiKey }
+    if (isModelForbidden(err)) return { ma: 'key_hong', phamVi: 'cap', ...loiKey }
+  }
+  if (err.status === 429) {
+    if (d?.ngayUtc) return { ma: 'nha_429', phamVi: d.phamVi, denLuc: nuaDemUtcKe(now), thuTiep: true }
+    if (!d && isDailyQuotaExhaustedError(err)) {
+      // Google: mọi hạn mức ngày đã chạm đều ghi PerModel thì model khác vẫn gọi được.
+      const ngay = docLoi(err.message).ma.filter((m) => m.includes('perday'))
+      const phamVi = ngay.length && ngay.every((m) => m.includes('permodel')) ? 'capNhom' : 'nhom'
       const den = ngayPacific ? Math.max(nuaDemPacificKe(now), now + (err.retryAfterMs ?? 0)) : now + (err.retryAfterMs ?? nuaDemUtcKe(now) - now)
-      return { ma: 'nha_429', phamVi: 'nhom', denLuc: den, thuTiep: true }
+      return { ma: 'nha_429', phamVi, denLuc: den, thuTiep: true }
     }
-    return { ma: 'nha_429', phamVi: 'capNhom', denLuc: now + (err.retryAfterMs ?? PHUT), thuTiep: true }
+    return { ma: 'nha_429', phamVi: d?.phamVi ?? 'capNhom', denLuc: now + (err.retryAfterMs ?? PHUT), thuTiep: true }
   }
   if (err.status >= 500) return { ma: 'nha_5xx', phamVi: 'cap', denLuc: now + 30_000, thuTiep: true }
   return null

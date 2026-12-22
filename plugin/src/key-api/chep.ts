@@ -2,6 +2,7 @@
 // Chỉ chép chữ do worker tự dựng (huong-dan.ts), không nhận chữ tùy ý từ bảng. Chữ đi trong kịch bản dưới dạng base64
 // UTF-8 để giữ dấu tiếng Việt; chạy PowerShell cửa sổ ẩn.
 import { spawn } from 'node:child_process'
+import { POWERSHELL } from './cred'
 
 export function kichBanChep(chu: string): string {
   const b = Buffer.from(chu, 'utf8').toString('base64')
@@ -14,7 +15,7 @@ export const chepClipboard: Chep = (chu) =>
   new Promise((ok) => {
     if (process.platform !== 'win32') return ok(false)
     const ma = Buffer.from(kichBanChep(chu), 'utf16le').toString('base64')
-    const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-STA', '-EncodedCommand', ma], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
+    const p = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', '-STA', '-EncodedCommand', ma], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
     let out = ''
     p.stdout.on('data', (d) => (out += String(d)))
     const h = setTimeout(() => p.kill(), 15_000)

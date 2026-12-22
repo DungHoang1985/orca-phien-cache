@@ -1366,5 +1366,118 @@
   ],
   "n27-9: worker hỏi cờ chờ thử lại sai key": [
     "D3 cờ mọi model 402 chỉ xét đúng các model đang bật"
-  ]
+  ],
+ "kt-1: 5xx có chữ đòi tiền nghỉ cả key": [
+  "chữ vô tình trùng trong thân lỗi 400/5xx không cho nghỉ cả key"
+ ],
+ "kt-2: đọc cả thân lỗi thay vì chỗ quy ước": [
+  "chữ vô tình trùng trong thân lỗi 400/5xx không cho nghỉ cả key"
+ ],
+ "kt-3: 400 nhận câu key sai ở bất kỳ đâu": [
+  "chữ vô tình trùng trong thân lỗi 400/5xx không cho nghỉ cả key"
+ ],
+ "kt-4: bỏ mã lỗi hết tiền có cấu trúc": [
+  "hết tiền thật (mã có cấu trúc) vẫn nghỉ cả key; mã 1113 chỉ của Z.ai"
+ ],
+ "kt-5: cổng không báo nhà nào khi phân loại": [
+  "qua cổng thật: 400 nhắc lại chữ «payment required» trả yeu_cau_sai và key không nghỉ; Z.ai 1113 thì key nghỉ"
+ ],
+ "kt-6: chữ đòi tiền ở 403/429 nghỉ cả key": [
+  "403/429 chỉ có chữ đòi tiền, không có mã: nghỉ riêng model, không nghỉ cả key"
+ ],
+ "kt-7: luồng SSE im không có hạn": [
+  "SSE im giữa luồng quá hạn: cắt, báo khong_ro_ket_qua, nhả chỗ; dòng giữ kết nối thì không bị cắt"
+ ],
+ "kt-8: hạn im lặng không đặt lại sau mỗi đoạn": [
+  "SSE im giữa luồng quá hạn: cắt, báo khong_ro_ket_qua, nhả chỗ; dòng giữ kết nối thì không bị cắt"
+ ],
+ "kt-9: hẹn giờ của model còn nghỉ khi model khác thử được ngay": [
+  "D2 hai model 402 lệch hai phút: hết nghỉ một cặp chưa phải gọi được"
+ ],
+ "kt-10: worker không đưa giờ hẹn 402": [
+  "D3 cờ mọi model 402 chỉ xét đúng các model đang bật"
+ ],
+ "kt-11: bảng hẹn giờ theo cả model đã tắt": [
+  "D3 mọi model 402 báo đỏ, hết nghỉ chờ thử lại, còn model thì dùng được"
+ ],
+ "kt-12: gọi powershell bằng tên trần": [
+  "PowerShell gọi bằng đường dẫn đầy đủ, không gọi tên trần"
+ ],
+ "v1-5: đổi cổng không lưu trước khi nạp lại": [
+  "NẶNG 5: lần ghi cuối khi đổi cổng bị lỗi: cổng mới vẫn giữ lượt đã trừ (ngân sách tổng 1 → het_ngan_sach, máy giả nhận 1)"
+ ],
+ "v1-5: tắt plugin không lưu lần cuối": [
+  "Codex lần 4 ca 6: key abcGioiHanNgayXYZ, gioiHanNgay=1: 200 rồi 429; khởi động lại cùng ngày vẫn 429"
+ ],
+ "kt-13: Alibaba vượt tốc độ token bị coi là hết tiền": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-14: Alibaba nợ tiền không sang nhà kế": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-15: dò «hết ngày» trong cả thân lỗi": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-16: không đọc quotaId của Google": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-17: không đọc errors[0]": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-18: không đọc type": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-19: không đọc code ở gốc": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-20: không đọc detail ở gốc": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-21: không đọc nguồn giới hạn của OpenRouter": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-22: bỏ mã api_key_expired ở 403": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-23: hạn im SSE còn 12 giây": [
+  "hạn im SSE mặc định không ngắn hơn hạn 300 giây sẵn có của fetch (lệnh công cụ dài không bị cắt oan)"
+ ],
+ "kt-24: «Thử key» không báo tên nhà khi phân loại": [
+  "«Thử key» phân loại theo mã riêng của nhà: Z.ai 429 mã 1113 là cần nạp tiền, 1302 chỉ là hết lượt"
+ ],
+ "kt-25: chỉ đếm model đòi tiền theo HTTP 402": [
+  "hai model bị đòi tiền bằng 429 (không phải 402) cũng chừa lượt cho nhà dự phòng"
+ ],
+ "kt-26: giờ chờ dò trong cả thân lỗi": [
+  "giờ chờ viết trong câu chỉ đọc ở câu lỗi của nhà, không đọc trường nhắc lại nội dung"
+ ],
+ "kt-27: câu «hết ngày» đổi phạm vi của bảng": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế",
+  "hạn mức qua cổng, hai key cùng dự án: dòng trong bảng và PerModel chỉ chặn đúng model; Cloudflare 3036 chặn cả nhóm tới nửa đêm UTC dù Retry-After bằng 0"
+ ],
+ "kt-28: câu chữ đổi loại lỗi của bảng": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-29: giờ chờ của câu đổi thời gian của bảng": [
+  "hạn mức qua cổng, hai key cùng dự án: dòng trong bảng và PerModel chỉ chặn đúng model; Cloudflare 3036 chặn cả nhóm tới nửa đêm UTC dù Retry-After bằng 0"
+ ],
+ "kt-30: RetryInfo nhận mọi mục details": [
+  "giờ chờ có cấu trúc: chỉ đọc ở lỗi, gốc và RetryInfo; bỏ giờ không dương; lỗi có trong bảng thì không đọc câu"
+ ],
+ "kt-31: nhận giờ chờ bằng 0": [
+  "giờ chờ có cấu trúc: chỉ đọc ở lỗi, gốc và RetryInfo; bỏ giờ không dương; lỗi có trong bảng thì không đọc câu"
+ ],
+ "kt-32: 403 nhận câu key sai ở giữa câu": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-33: 3036 theo Retry-After, không tới nửa đêm UTC": [
+  "hạn mức qua cổng, hai key cùng dự án: dòng trong bảng và PerModel chỉ chặn đúng model; Cloudflare 3036 chặn cả nhóm tới nửa đêm UTC dù Retry-After bằng 0"
+ ],
+ "kt-34: hạn mức ngày PerModel nghỉ cả nhóm": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế",
+  "hạn mức qua cổng, hai key cùng dự án: dòng trong bảng và PerModel chỉ chặn đúng model; Cloudflare 3036 chặn cả nhóm tới nửa đêm UTC dù Retry-After bằng 0"
+ ],
+ "kt-35: một hạn mức PerModel là đủ, bỏ qua hạn mức chung": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ]
 }

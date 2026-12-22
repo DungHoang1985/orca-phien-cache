@@ -221,6 +221,12 @@ function DongPhien(props: { d: DongTom }) {
           <RelativeTime at={d.cache.hetLuc} />
         </Text>
       ) : null}
+      {d.imTu ? (
+        <Text size="xs" tone="warning">
+          {d.soBuoc ? 'Đang chạy nhưng không có bước mới, im từ ' : 'Đang chạy, còn chờ bước đầu tiên, im từ '}
+          <RelativeTime at={d.imTu} />
+        </Text>
+      ) : null}
       {d.cache?.kind === 'cold' ? (
         <Text size="xs" muted>
           Cache đã nguội{d.cache.hetLuc ? ' ' : ''}

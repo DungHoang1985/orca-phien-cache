@@ -32,6 +32,8 @@ export type DongKey = {
   hetMoiModel402?: boolean
   /** Không model nào chắc gọi được vì 402 nhưng chưa tới mức đỏ: hiện vàng «chờ thử lại». */
   choModel402?: boolean
+  /** Giờ sớm nhất có model ĐANG BẬT hết nghỉ vì 402; null: có model thử lại được ngay. */
+  den402?: number | null
   /** Nhà đã xác thực key này ít nhất một lần («Thử key» đạt hay một lượt gọi thành công). Không có trường (dữ liệu cũ, bảng
    *  thử): coi như đã kiểm. */
   daKiem?: boolean

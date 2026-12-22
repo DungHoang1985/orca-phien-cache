@@ -44,7 +44,6 @@ Nguồn đã đọc:
 |---|---|---|---|
 | Đọc `Retry-After` (giây hoặc ngày HTTP, trần 24 giờ) | `providers/base.ts` · `parseRetryAfterMs` 33–49 | ~20 | chép nguyên |
 | Đọc thời gian chờ trong thân lỗi (`retryDelay: "17s"` của Gemini; "try again in 1m26s" của Groq) | `providers/base.ts` 51–145 (hằng số từ 53, `findStatedDelayMs` 78, `parseStatedRetryMs` 116) | ~90 | chép; chỉ lấy **số mili giây**, thân lỗi bỏ ngay |
-| Gộp lời hẹn chờ khi cả chuỗi hết | `lib/retry-hint.ts` | 38 | chép nguyên. Luật: chỉ hứa `Retry-After` khi **mọi** lần đều 429 **và** đều nêu thời gian chờ; chưa gọi lần nào thì không hứa |
 | Nhận diện lỗi 429, key hỏng (401/403), hết hạn mức ngày, 402 | `lib/error-classify.ts` · `isRateLimitSignal` 285, `isKeyAuthError` 402, `isDailyQuotaExhaustedError` 435, `isPaymentRequiredError` 658 | ~80 | chép chọn lọc; chạy trên thông điệp trong bộ nhớ, không lưu thông điệp |
 | Bậc thời gian nghỉ theo loại lỗi | `lib/fallback-loop.ts` · `cooldownDecisionForError` 436–471; `services/ratelimit.ts` · `pacificMidnight` 53–61 | ~60 | viết lại cùng luật, bỏ nhánh Cloudflare, APINex |
 | Nhận biết địa chỉ loopback | `lib/loopback.ts` · `isLoopbackAddress` | ~12 | chép nguyên |
@@ -284,6 +283,7 @@ Mỗi yêu cầu của khách:
    - **Đã nhận đủ thân:** `res` phát `close` mà `res.writableFinished === false` (phản hồi chưa ghi xong mà kết nối đã đóng), hoặc `res` phát `error`. Gọi `controller.abort()` cho lệnh gọi lên đang chạy, đánh dấu lượt «khách ngắt», không gọi thêm lần nào.
 
    Gom vào một hàm `khachDaNgat(req, res)` gắn đúng một `AbortController` cho cả lượt. Hạn giờ 45 giây và `abort` khi khách ngắt cùng dùng controller này. `res` phát `close` sau khi đã ghi xong (`writableFinished === true`) là kết thúc bình thường, không làm gì.
+   Sau byte đầu, luồng SSE im 10 phút thì cắt và trả `khong_ro_ket_qua`; dòng giữ kết nối tính là còn sống. Với `fetch`, Node tự cắt sớm hơn, ở 5 phút im.
 4. **Đã gửi header hay byte đầu tiên cho khách:** không gọi thêm lần nào nữa. Lỗi giữa luồng thì đóng luồng bằng sự kiện lỗi tự dựng.
 5. **Không gửi lại khi chưa rõ kết quả.** Lệnh gọi đã gửi đi rồi mất kết nối hay quá giờ, chưa nhận mã HTTP: trả `khong_ro_ket_qua`, **không thử key hay nhà khác**, vì nhà trước có thể đã xử lý và đã tính phí. Chỉ thử tiếp khi đã nhận **mã HTTP rõ ràng** (429, 402, 401, 403, 5xx).
 6. **Lỗi 403:**
@@ -300,9 +300,10 @@ Toàn cổng:
   | Lỗi | Nghỉ ở phạm vi |
   |---|---|
   | 429 theo phút | cặp key+model |
-  | hết ngày | cả key; với Gemini tính tới nửa đêm Pacific |
+  | hết ngày | cả key (hay nhóm dự án); Gemini tính tới nửa đêm Pacific, hạn mức ghi PerModel thì chỉ model đó |
   | HTTP 402 khi gọi model | cặp key/model |
-  | «Thử key» trả 402 hoặc mã khác báo hết tiền (ví dụ 429 insufficient_quota) | cả key |
+  | «Thử key» trả 402, hoặc mã lỗi có cấu trúc báo hết tiền (bảng `BANG_LOI` trong `loi.ts`, tra theo nhà + mã HTTP + mã lỗi) | cả key |
+  | 403/429 chỉ có chữ đòi tiền, không có mã | cặp key/model |
   | hạn mức tính theo dự án (Gemini: các key cùng project chung hạn mức) | cả nhóm key mà anh gắn chung «dự án» trên bảng |
 
 - **Tất cả key đang nghỉ:** trả lỗi ngay, gọi nhà cung cấp 0 lần.
@@ -329,7 +330,6 @@ Toàn cổng:
 | Lỗi sau khi đã gửi byte đầu: 0 lần gọi thêm | cho xoay sau byte đầu |
 | Ngân sách key bằng 0: 0 lần gọi | không kiểm ngân sách |
 | **90%:** lần gọi trước trả `limit=100, remaining=9`: yêu cầu kế dùng key 2. `remaining=11`: vẫn dùng key 1. Mọi key ≥ 90%: 0 lần gọi | bỏ kiểm 90%; đổi ngưỡng thành `>` 90% (ca ranh giới `remaining=10` phải sang key 2) |
-| `retry-hint`: hai 429 trong đó một lần thiếu thời gian chờ; 500 lẫn 429; chưa gọi lần nào: không hứa `Retry-After` | bỏ cờ `unknown` |
 
 ### 6.7 Lối vào và trạng thái
 
