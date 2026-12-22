@@ -171,7 +171,7 @@ export type TraVe = { status: number; headers: http.IncomingHttpHeaders; body: s
 /** Gọi cổng bằng node:http (Host và Bearer mặc định đúng). */
 export function goiCong(
   b: { port: number; token: { gia: string | null } },
-  o: { method?: string; path?: string; body?: unknown; headers?: Record<string, string>; token?: string | null; host?: string } = {}
+  o: { method?: string; path?: string; body?: unknown; headers?: Record<string, string>; token?: string | null; host?: string; hanChoMs?: number } = {}
 ): Promise<TraVe> {
   return new Promise((ok, loi) => {
     const headers: Record<string, string> = { Host: o.host ?? `127.0.0.1:${b.port}`, ...o.headers }
@@ -186,8 +186,8 @@ export function goiCong(
       res.on('error', loi)
     })
     req.on('error', loi)
-    // Cổng không trả lời thì phép thử TRƯỢT sau 5 giây, không treo (gặp 17/12/2026 khi chạy ca cố ý sai).
-    req.setTimeout(5_000, () => req.destroy(new Error('goiCong_qua_gio')))
+    // Cổng không trả lời thì phép thử TRƯỢT sau thời hạn (mặc định 5 giây), không treo (gặp 17/12/2026 khi chạy ca cố ý sai).
+    req.setTimeout(o.hanChoMs ?? 5_000, () => req.destroy(new Error('goiCong_qua_gio')))
     req.end(than)
   })
 }

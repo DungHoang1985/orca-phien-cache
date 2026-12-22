@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import childProcess from 'node:child_process'
 import { duongOrca } from './dat-ten'
 
 /**
@@ -37,7 +37,7 @@ export function docDanhSachLichTuDong(out: string): LichTuDongIds | null {
 /** Đọc các cuộc chạy lịch tự động gần nhất trên Orca của chính máy này (chỉ đọc), hạn 8 giây. */
 export function docLichTuDongOrca(): Promise<LichTuDongIds | null> {
   return new Promise((xong) => {
-    execFile(duongOrca(), thamSoLichTuDong(), { timeout: 8_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (loi, out) => {
+    childProcess.execFile(duongOrca(), thamSoLichTuDong(), { timeout: 8_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (loi, out) => {
       xong(loi ? null : docDanhSachLichTuDong(String(out)))
     })
   })

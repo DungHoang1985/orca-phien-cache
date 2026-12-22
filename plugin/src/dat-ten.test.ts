@@ -283,12 +283,12 @@ test('Claude nghỉ 55,5 phút, công tắc cũ bật: chỉ đọc lịch Orca'
     },
     results: {
       'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'du-an', path: 'p', branch: null, hostId: 'local' }], truncated: false },
-      'agents.list': { agents: [{ terminalId: null, title: 't', agent: 'claude', state: 'waiting', stateStartedAt: Date.now(), sessionId: 's-may' }] }
+      'agents.list': { agents: [{ terminalId: 'gia', title: 't', agent: 'claude', state: 'waiting', stateStartedAt: Date.now(), sessionId: 's-may' }] }
     }
   })
   const w = await mountWorker(main, { host })
   try {
-    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'p', state: 'waiting', receivedAt: Date.now(), sessionId: 's-may' })
+    await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: `structured-agent-session-${ID1}:x`, state: 'waiting', receivedAt: Date.now(), sessionId: 's-may' })
     const ds = await w.request('phien.may', {} as any) as any[]
     assert.equal(ds[0]?.phutCon, 4)
     assert.ok(goi.length > 0)
