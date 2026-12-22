@@ -18,7 +18,6 @@
  "coi mọi close là ngắt",
  "gọi URL lấy từ mô tả video",
  "gọi openExternal lúc nạp",
- "hủy theo req close không kiểm req.complete",
  "không giữ đuôi giữa hai sự kiện SSE",
  "không kiểm nghỉ trước khi gọi",
  "không kiểm ngân sách",

@@ -1,10 +1,12 @@
 // Công cụ chung cho phép thử Key API (chỉ phép thử nhập tệp này). Máy chủ giả cục bộ, key và token giả.
 import * as http from 'node:http'
+import { strict as assert } from 'node:assert'
+import { EventEmitter } from 'node:events'
 import * as net from 'node:net'
 import { randomBytes } from 'node:crypto'
 import type { AddressInfo } from 'node:net'
 import { BoChe } from './che'
-import { Cong, type Chuoi, type KeyCong, type NguonCong, CAU_HINH_MAC_DINH, type CauHinhCong } from './cong'
+import { Cong, khachDaNgat, type Chuoi, type KeyCong, type NguonCong, CAU_HINH_MAC_DINH, type CauHinhCong } from './cong'
 import { taoGoiRa } from './goi-ra'
 import { dichNha, doiDichThu, type IdNha } from './nha-cung-cap'
 import { KhoKey, type BiMat, type GhiCred, type HostKho } from './kho-key'
@@ -63,6 +65,7 @@ export type MayGia = { url: string; port: number; nhan: NhanDuoc[]; dong: () => 
 
 /** Máy chủ giả: ghi mọi yêu cầu nhận được (gồm cả khi bị hủy giữa chừng). */
 export async function mayGia(xl: (req: http.IncomingMessage, res: http.ServerResponse, n: NhanDuoc) => void | Promise<void>): Promise<MayGia> {
+  kiemCloseDuThan()
   const nhan: NhanDuoc[] = []
   const s = http.createServer((req, res) => {
     const n: NhanDuoc = { method: req.method ?? '', url: req.url ?? '', headers: req.headers, body: '', huy: false }
@@ -120,6 +123,19 @@ export type BoThu = {
   logs: string[]
   che: BoChe
   dong: () => Promise<void>
+}
+
+// Node phát close cả khi đã nhận đủ thân POST. Nếu nhầm là khách ngắt thì cổng
+// không trả lời, mỗi phép thử HTTP nối tiếp lại chờ hết hạn socket.
+export function kiemCloseDuThan(): void {
+  const req = Object.assign(new EventEmitter(), { complete: true }) as http.IncomingMessage
+  const res = new EventEmitter() as http.ServerResponse
+  const ctl = new AbortController()
+  const lyDo: string[] = []
+  khachDaNgat(req, res, ctl, (ma) => lyDo.push(ma))
+  req.emit('close')
+  assert.equal(ctl.signal.aborted, false, 'req.close sau khi nhận đủ thân không được hủy lượt')
+  assert.deepEqual(lyDo, [])
 }
 
 /** Dựng cổng thật (node:http trên 127.0.0.1, cổng ngẫu nhiên) trỏ các nhà sang máy chủ giả. */
