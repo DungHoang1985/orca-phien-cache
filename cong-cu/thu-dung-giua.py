@@ -1,3 +1,4 @@
+# Đã ngừng 22/12/2026. Chỉ lưu để đối chiếu, không chạy.
 # Phép thử "agent dừng giữa việc" và "hộp xin quyền" trên Orca thật (16/12/2026), phiên Claude THỬ.
 # Chỉ ghi: trạng thái Orca, có đúng "." không, có gọi công cụ không, số token. Không ghi nội dung.
 #

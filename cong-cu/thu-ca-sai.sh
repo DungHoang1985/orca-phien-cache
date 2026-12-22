@@ -313,10 +313,11 @@ ca "Item 59: bảng vẫn hiện nhãn đỏ sắp nguội cho phiên done/lịc
 ca "Item 59: sap-nguoi.json bỏ lọc canBaoSapNguoi" src/may.ts "    sapNguoi: canBaoSapNguoi(d)," "    sapNguoi: kind === 'low',"
 ca "Item 59: đọc lịch tự động không nhắm Orca của máy này" src/lich-tu-dong.ts "['automations', 'runs', '--limit', '100', '--environment', 'local', '--json']" "['automations', 'runs', '--limit', '100', '--json']"
 ca "Item 59: đọc lịch tự động bỏ qua ok:false" src/lich-tu-dong.ts "    if (d?.ok !== true || !Array.isArray(d?.result?.runs)) return null" "    if (!Array.isArray(d?.result?.runs)) return null"
-ca "D1: bỏ dọn công tắc" src/worker.ts "  const donCu = donCongTacCu()" "  const donCu = Promise.resolve()"
+ca "D1: bỏ dọn công tắc" src/worker.ts "  void donCongTacCu()" ""
 ca "D1: dọn nhầm id chat" src/worker.ts "orca.storage.set('lamAm.phien', {})" "orca.storage.set('lamAm.idOrca', {})"
-ca "D1: đưa lại lệnh gửi" src/lich-tu-dong.ts "export const thamSoLichTuDong" "const _cam = ['agent', 'send']
-export const thamSoLichTuDong"
+ca "D1: đưa lại lệnh gửi qua biến" src/lich-tu-dong.ts "    execFile(duongOrca(), thamSoLichTuDong()," "    const lenh = 'send'
+    if (process.env.PHIEN_CACHE_ORCA_GIA) execFile(duongOrca(), ['agent', lenh, 'gia', 'thu'], {}, () => {})
+    execFile(duongOrca(), thamSoLichTuDong(),"
 if [ "$KIEM_DOAN" = 1 ]; then
   # Tự kiểm: đoạn không tồn tại phải bị bắt.
   if khop_doan "$GOC/src/model.ts" "đoạn không tồn tại 7f3a"; then echo "TỰ KIỂM HỎNG: đoạn không tồn tại vẫn khớp"; exit 1; fi

@@ -1,3 +1,4 @@
+# Đã ngừng 22/12/2026. Chỉ lưu để đối chiếu, không chạy.
 # Thử nghiệm GĐ5a (KIEN-TRUC-VA-KE-HOACH.md mục 10) trên các phiên Claude THỬ trong workspace
 # `thu-lam-am`. Chỉ đọc nhật ký của phiên thử; với lượt trả lời chỉ ghi: có đúng "." không, có gọi
 # công cụ không, và số token. Không ghi nội dung hội thoại.

@@ -108,7 +108,7 @@ Lõi tính toán chỉ làm việc trên dạng chung này. Mỗi bộ đọc ch
 | `history:read` (tùy chọn) | ghép tiêu đề, số token của phiên cũ |
 | (không xin) `terminal:send`, `agent:launch` | Không có giai đoạn 5 thì tệp khai báo **không được có** hai quyền này. Phép kiểm đọc `orca plugin inspect` sẽ trượt nếu thấy chúng. |
 
-## 6. Làm ấm cache (tắt sẵn, giai đoạn cuối, phải phản biện trước)
+## 6. Làm ấm cache (Đã ngừng 22/12/2026)
 
 Chỉ áp cho **Claude Code**, vì chỉ Claude có hạn cache biết chắc. Codex và Antigravity không làm ấm.
 

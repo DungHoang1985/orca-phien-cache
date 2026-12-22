@@ -58,6 +58,7 @@ export type Buoc = {
    * Lượt trả lời một tin làm ấm: tin người dùng ngay trước nó bắt đầu bằng `[phien-cache]`.
    * Chỉ là cờ đúng/sai rút từ tiền tố; không giữ chữ của tin.
    */
+  // Đã ngừng 22/12/2026. Giữ cờ lamAm, dieuPhoi, dungGiua để đọc nhật ký cũ.
   lamAm?: boolean
   /** Khóa khử trùng qua nhiều lần đọc: Claude requestId; Codex giờ + số; Antigravity step_index + giờ. */
   khoa?: string

@@ -1,3 +1,4 @@
+# Đã ngừng 22/12/2026. Chỉ lưu để đối chiếu, không chạy.
 # Phép thử "trả đúng '.' và không gọi công cụ" cho Codex / Antigravity (anh Dũng chọn 3A, 15/12/2026).
 # Gửi tin làm ấm cố định N lần vào phiên THỬ, sau mỗi lần đọc PHẦN MỚI của nhật ký.
 # Chỉ ghi: có đúng "." không, có gọi công cụ không, loại các bước, số token. Không ghi nội dung.
