@@ -1408,5 +1408,47 @@
  ],
  "v1-5: tắt plugin không lưu lần cuối": [
   "Codex lần 4 ca 6: key abcGioiHanNgayXYZ, gioiHanNgay=1: 200 rồi 429; khởi động lại cùng ngày vẫn 429"
+ ],
+ "kt-13: Alibaba vượt tốc độ token bị coi là hết tiền": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-14: Alibaba nợ tiền không sang nhà kế": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-15: dò «hết ngày» trong cả thân lỗi": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-16: không đọc quotaId của Google": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-17: không đọc errors[0]": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-18: không đọc type": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-19: không đọc code ở gốc": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-20: không đọc detail ở gốc": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-21: không đọc nguồn giới hạn của OpenRouter": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-22: bỏ mã api_key_expired ở 403": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-23: hạn im SSE còn 12 giây": [
+  "hạn im SSE mặc định không ngắn hơn hạn 300 giây sẵn có của fetch (lệnh công cụ dài không bị cắt oan)"
+ ],
+ "kt-24: «Thử key» không báo tên nhà khi phân loại": [
+  "«Thử key» phân loại theo mã riêng của nhà: Z.ai 429 mã 1113 là cần nạp tiền, 1302 chỉ là hết lượt"
+ ],
+ "kt-25: chỉ đếm model đòi tiền theo HTTP 402": [
+  "hai model bị đòi tiền bằng 429 (không phải 402) cũng chừa lượt cho nhà dự phòng"
+ ],
+ "kt-26: giờ chờ dò trong cả thân lỗi": [
+  "giờ chờ viết trong câu chỉ đọc ở câu lỗi của nhà, không đọc trường nhắc lại nội dung"
  ]
 }

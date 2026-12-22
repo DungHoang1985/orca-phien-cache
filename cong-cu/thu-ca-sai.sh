@@ -225,6 +225,8 @@ ca "Claude 12 phút còn lại báo sắp nguội (ngưỡng 15 phút cũ)" src/
 ca "Ẩn phiên nguội từ 59 phút (ngưỡng 30 phút)" src/theo-doi.ts "export const AN_SAU_NGUOI_MS = 60 * 60_000" "export const AN_SAU_NGUOI_MS = 30 * 60_000"
 ca "Không ẩn phiên nguội quá 1 giờ" src/theo-doi.ts "  return now - d.cache.hetLuc <= AN_SAU_NGUOI_MS" "  return true"
 ca "Phiên working im lâu bị ẩn" src/theo-doi.ts "d.trangThai === 'working' || d.cache?.kind !== 'cold'" "d.cache?.kind !== 'cold'"
+ca "Phiên chờ anh cũng ghi là đang chạy mà im" src/theo-doi.ts "if (m.trangThai === 'working' && bay - imTu" "if (bay - imTu"
+ca "Chữ thanh trạng thái vượt 64 ký tự" src/theo-doi.ts "export const CHU_THANH_TOI_DA = 64" "export const CHU_THANH_TOI_DA = 80"
 ca "Im lâu tính từ bước cũ, bỏ qua lúc bắt đầu chạy" src/theo-doi.ts "Math.max(d.buocCuoiLuc ?? 0, m.doiLuc)" "d.buocCuoiLuc ?? 0"
 ca "Thanh trạng thái không nói đã im bao lâu" src/theo-doi.ts "    if (d.imTu !== undefined) bits.push(\`im \${phut(now - d.imTu)}\`)" ""
 ca "Bảng không nói phiên đang chạy đã im" src/panel.tsx "      {d.imTu ? (" "      {false ? ("
