@@ -172,6 +172,7 @@ export const MA_CHU: Record<string, string> = {
   key_dang_bearer: 'Bạn đã dán cả chữ «Bearer». Chỉ dán phần key phía sau.',
   key_co_nhay: 'Key có dấu nháy (" hoặc \'). Chỉ dán phần key, bỏ dấu nháy hai đầu.',
   key_nha_khong_ho_tro: 'Đây là key của dịch vụ plugin không hỗ trợ (OpenAI, Anthropic, GitHub, Hugging Face, xAI). Lấy key ở trang của một nhà trong danh sách.',
+  model_402: 'Nhà cung cấp yêu cầu thanh toán cho model này (402).',
   model_cam: 'Có model bị cấm với key này; model khác vẫn dùng được.',
   thu_chua_kiem_duoc: 'Nhà này không có cách kiểm key mà không tốn lượt, nên chưa kiểm được. Key vẫn đã lưu; gọi thử qua cổng để biết key đúng hay sai.',
   luu_loi: 'Không lưu được vào kho bí mật.',
@@ -271,6 +272,9 @@ export const MA_CHU: Record<string, string> = {
 const yeuCau: typeof plugin.request = ((ten: string, input?: unknown) => plugin.request(ten as any, jsonThuan(input) as any)) as any
 
 export const chu = (ma: string | null | undefined) => (ma ? (MA_CHU[ma] ?? `Mã: ${ma}`) : '')
+
+const loiGanNhat = (ma: string) =>
+  ma === 'yeu_cau_sai' ? 'Nhà cung cấp không nhận yêu cầu này (model đã ngừng, nội dung quá dài hoặc sai định dạng).' : chu(ma)
 
 /** Số lượt tải: lượt gửi SAU đã vẽ thì kết quả của lượt gửi trước về muộn bị bỏ (kiểm mù Duet: hai lượt chồng nhau, danh sách
  *  cũ đè mới — key vừa xóa hiện lại). */
@@ -498,6 +502,8 @@ export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; th
   if (!d.bat) return { nhom: 'xam', tone: 'neutral', chu: 'Tạm tắt', them: 'Bạn đã tạm tắt key này. Bấm «Bật lại» để dùng.' }
   if (d.nghiDen && d.nghiVi === 'nha_402')
     return { nhom: 'do', tone: 'danger', chu: 'Cần nạp tiền', them: `Nhà cung cấp báo cần thanh toán. Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Chờ không tự khỏi: hãy nạp tiền ở trang của họ hoặc dùng key khác.`, chiTiet: LAU_HON }
+  if (d.hetMoiModel402 && d.nghiModel402 && !d.nghiVi)
+    return { nhom: 'do', tone: 'danger', chu: 'Cần nạp tiền', them: `Mọi model đang bật đều đòi nạp tiền với key này. Thử lại lúc ${gioDungLai(d.nghiModel402.den)} hoặc dùng key khác.` }
   if (d.nghiDen && d.nghiVi === 'vua_duoc')
     return { nhom: 'vang', tone: 'warning', chu: 'Đang nghỉ', them: `Có lượt bị từ chối, nhưng lượt khác dùng key này vừa gọi được: tự dùng lại lúc ${gioDungLai(d.nghiDen)}, bạn không cần làm gì.` }
   if (d.nghiDen && d.nghiVi) {
@@ -519,27 +525,32 @@ export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; th
     return { nhom: 'vang', tone: 'warning', chu: 'Đang nghỉ', them: `${d.cham90 ? 'Gần hết hạn mức' : 'Hết lượt tạm thời'}: tự dùng lại lúc ${gioDungLai(d.nghiDen)}, bạn không cần làm gì. Trong lúc chờ, plugin dùng key khác.` }
   // Vừa hết giờ nghỉ vì bị từ chối / đòi thanh toán: xét TRƯỚC «gần hết lượt» và «model bị cấm» để khung key và câu tổng
   // nói cùng một điều (kiểm mù PR #12, NHẸ).
-  if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { nhom: 'vang', tone: 'warning', chu: 'Chờ thử lại', them: 'Đã hết thời gian nghỉ: lượt gọi kế tiếp sẽ thử lại key này.' }
+  if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402' || (d.maLoi === 'model_402' && !d.nghiModel402)) return { nhom: 'vang', tone: 'warning', chu: 'Chờ thử lại', them: 'Đã hết thời gian nghỉ: lượt gọi kế tiếp sẽ thử lại key này.' }
+  const tien = d.nghiModel402
+    ? `${d.nghiModel402.so} model đòi nạp tiền với key này, thử lại lúc ${gioDungLai(d.nghiModel402.den)}. Nếu model nào cũng vậy thì key đã hết tiền.`
+    : ''
   // Chưa từng được nhà xác thực (nhà không có điểm kiểm, kiểm lỗi mạng/429/503): không nói «Dùng được» (kiểm mù Codex PR #17).
   // Xét TRƯỚC «gần hết lượt» và «model bị cấm»: key chưa xác thực mà bị cấm một model vẫn là «Chưa kiểm» (xác nhận hẹp, VỪA).
   if (d.daKiem === false) {
     const them = d.nghiModel ? ` ${d.nghiModel.so} model bị cấm với key này, thử lại lúc ${gioDungLai(d.nghiModel.den)}.` : d.cham90 ? ' Đã dùng từ 90% hạn mức của nhà cung cấp.' : ''
-    return { nhom: 'vang', tone: 'warning', chu: 'Chưa kiểm', them: `Chưa kiểm được key này: lần dùng đầu (OpenCode) sẽ cho biết key tốt hay không.${them}` }
+    return { nhom: 'vang', tone: 'warning', chu: 'Chưa kiểm', them: `Chưa kiểm được key này: lần dùng đầu (OpenCode) sẽ cho biết key tốt hay không.${them}${tien ? ` ${tien}` : ''}` }
   }
-  if (d.cham90) return { nhom: 'vang', tone: 'warning', chu: 'Gần hết lượt', them: 'Đã dùng từ 90% hạn mức của nhà cung cấp: sắp phải nghỉ, plugin sẽ tự đổi key.' }
-  if (d.nghiModel)
-    return { nhom: 'vang', tone: 'warning', chu: 'Dùng được', them: `${d.nghiModel.so} model bị cấm với key này, thử lại lúc ${gioDungLai(d.nghiModel.den)}; model khác vẫn chạy.` }
+  if (d.cham90) return { nhom: 'vang', tone: 'warning', chu: 'Gần hết lượt', them: `Đã dùng từ 90% hạn mức của nhà cung cấp: sắp phải nghỉ, plugin sẽ tự đổi key.${tien ? ` ${tien}` : ''}` }
+  if (d.nghiModel || tien) {
+    const cam = d.nghiModel ? `${d.nghiModel.so} model bị cấm với key này, thử lại lúc ${gioDungLai(d.nghiModel.den)}; model khác vẫn chạy.` : ''
+    return { nhom: 'vang', tone: 'warning', chu: 'Dùng được', them: [cam, tien].filter(Boolean).join(' ') }
+  }
   return { nhom: 'xanh', tone: 'success', chu: 'Dùng được', them: `Hôm nay đã dùng ${d.luot} lượt.` }
 }
 
 /** Key vừa hết giờ nghỉ vì bị từ chối / đòi thanh toán: chưa chắc dùng được, lượt kế tiếp sẽ thử lại. */
 const dangThuLai = (d: DongKey) =>
-  d.bat && !d.choXoa && !d.matKhoa && !d.khoaGui && !d.nghiDen && (d.maLoi === 'key_hong' || d.maLoi === 'nha_402')
+  d.bat && !d.choXoa && !d.matKhoa && !d.khoaGui && !d.nghiDen && (d.maLoi === 'key_hong' || d.maLoi === 'nha_402' || (d.maLoi === 'model_402' && !d.nghiModel402))
 /** Key còn gọi được ngay (xanh, hay vàng mà không nghỉ cả key và không phải đang thử lại sau khi bị từ chối). */
 const dungNgay = (d: DongKey, m = mauKey(d)) => d.daKiem !== false && (m.nhom === 'xanh' || (m.nhom === 'vang' && !d.nghiDen && !dangThuLai(d)))
 /** Key chưa từng được nhà xác thực mà không vướng gì khác (bật, không khóa, không nghỉ cả key): chỉ «chưa kiểm», chưa tính
  *  là dùng được. Tính từ DỮ LIỆU, không so chữ huy hiệu (xác nhận hẹp Codex PR #17, VỪA). */
-const chuaKiem = (d: DongKey) => d.daKiem === false && d.bat && !d.choXoa && !d.matKhoa && !d.khoaGui && !d.nghiDen
+const chuaKiem = (d: DongKey) => d.daKiem === false && d.bat && !d.choXoa && !d.matKhoa && !d.khoaGui && !d.nghiDen && !d.hetMoiModel402 && !dangThuLai(d)
 
 /** Câu tổng đầu thẻ Key (DE-XUAT.md §3). Xét theo thứ tự Đỏ → Vàng → Xanh để mọi ca trộn rơi vào đúng một màu.
  *  Chưa biết anh đã cài vào dự án nào (bước 6 mới có), nên câu xanh không nói «sẵn sàng», chỉ nói đường gọi được. */
@@ -1288,7 +1299,7 @@ function TabKey() {
             <Row gap="xs">
               {moTrang ? (
                 <Button size="sm" tone="accent" icon="open-external" onPress={() => moLink(linkNha!)}>
-                  {d.nghiVi === 'nha_402' ? 'Mở trang của nhà cung cấp' : 'Mở trang lấy key'}
+                  {d.nghiVi === 'nha_402' || d.hetMoiModel402 ? 'Mở trang của nhà cung cấp' : 'Mở trang lấy key'}
                 </Button>
               ) : m.nhom === 'do' && !d.matKhoa && !d.khoaGui && linkNha && nhaObj?.tuNhap ? (
                 // Nhà tự nhập: không nút mở, nhưng vẫn chỉ đường tới trang (cùng chữ với ThongTinNha).
@@ -1313,7 +1324,7 @@ function TabKey() {
               <Stack gap="xs">
                 {m.chiTiet ? <Text size="sm">{m.chiTiet}</Text> : null}
                 <Text size="sm" muted>{`Đã dùng hạn mức: ${d.phanTram === null ? 'nhà này không cho biết' : `${d.phanTram}%`}. Số lần hết lượt tạm thời hôm nay (mã 429): ${d.so429}.`}</Text>
-                {d.maLoi && !d.nghiVi ? <Text size="sm" muted>{`Lỗi gần nhất: ${chu(d.maLoi)}`}</Text> : null}
+                {d.maLoi && !d.nghiVi ? <Text size="sm" muted>{`Lỗi gần nhất: ${loiGanNhat(d.maLoi)}`}</Text> : null}
                 {d.choXoa || m.nhom === 'xam' ? null : (
                   <Row gap="xs">
                     <Button size="sm" variant="outline" onPress={() => lenhDong(d.id, yeuCau('key.bat', { id: d.id, bat: !d.bat }), d.bat ? 'Đã tạm tắt.' : 'Đã bật.')}>

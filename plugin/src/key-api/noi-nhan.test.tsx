@@ -1068,3 +1068,61 @@ test('NHẸ (Helium tại e4376f9): đổi cổng (congKeyApi) đúng lúc plugi
     await Promise.all(daTao.filter((c) => c !== congHienTai()).map((c) => c.dong().catch(() => {})))
   }
 })
+
+test('D3 key.ds chỉ chuyển số và hạn 402, không lộ model hay thân 404', async () => {
+  let status = 404
+  const M = await mayGia((_q, r) => traJson(r, status, { error: { message: 'DAU_KIN_D3' } }))
+  const host = hostMoi()
+  const { rq } = await dungWorker(host, { baseThu: { groq: M.url }, dichThem: [M.url] })
+  await themGroqChac(rq)
+  const model = 'groq/kin-d3'
+  await rq('model.dat', { dich: model, bat: true })
+  const r = await goiQuaCong(rq, host, model)
+  assert.equal(JSON.parse(r.body).error.code, 'yeu_cau_sai')
+  assert.ok(!r.body.includes('DAU_KIN_D3'))
+  const ds = await rq('key.ds')
+  assert.equal(ds.keys[0].maLoi, 'yeu_cau_sai')
+  assert.ok(!JSON.stringify(ds).includes('DAU_KIN_D3'))
+  status = 402
+  assert.equal((await goiQuaCong(rq, host, model)).status, 402)
+  const k = (await rq('key.ds')).keys[0]
+  assert.equal(k.nghiModel402?.so, 1)
+  assert.ok(k.nghiModel402.den > 0)
+  assert.ok(!/kin-d3|DAU_KIN_D3/.test(JSON.stringify(k)))
+})
+
+test('D3 Thử key 402 vẫn nghỉ cả key', async () => {
+  const M = await mayGia((_q, r) => traJson(r, 402, { error: 'x' }))
+  const { rq } = await dungWorker(hostMoi(), { baseThu: { groq: M.url }, dichThem: [M.url] })
+  const { id } = await themGroqChac(rq)
+  assert.deepEqual(await rq('key.thu', { id }), { ok: false, ma: 'nha_402' })
+  const k = (await rq('key.ds')).keys[0]
+  assert.equal(k.nghiVi, 'nha_402')
+  assert.ok(k.nghiDen > 0)
+  assert.equal(k.nghiModel402, null)
+})
+
+test('D3 cờ mọi model 402 chỉ xét đúng các model đang bật', async () => {
+  const M = await mayGia((_q, r, n) => JSON.parse(n.body).model === 'tot' ? traJson(r, 200, choiceOk()) : traJson(r, 402, { error: 'x' }))
+  const host = hostMoi()
+  const { rq } = await dungWorker(host, { baseThu: { groq: M.url }, dichThem: [M.url] })
+  await themGroqChac(rq)
+  const dat = (model: string, bat: boolean) => rq('model.dat', { dich: 'groq/' + model, bat })
+  const het = async () => (await rq('key.ds')).keys[0].hetMoiModel402
+  for (const m of (await rq('chuoi.ds')).models) {
+    if (m.bat && m.dich.startsWith('groq/')) await rq('model.dat', { dich: m.dich, bat: false })
+  }
+  await dat('mot', true)
+  await dat('hai', true)
+  assert.equal((await goiQuaCong(rq, host, 'groq/mot')).status, 402)
+  assert.equal(await het(), false)
+  assert.equal((await goiQuaCong(rq, host, 'groq/hai')).status, 402)
+  assert.equal(await het(), true)
+  await dat('hai', false)
+  await dat('tot', true)
+  assert.equal(await het(), false)
+  assert.equal((await goiQuaCong(rq, host, 'groq/tot')).status, 200)
+  await dat('mot', false)
+  await dat('tot', false)
+  assert.equal(await het(), false)
+})

@@ -383,7 +383,7 @@ CA: list[tuple] = [
     ('xn-9: một lệnh lỗi làm trống cả bảng (Promise.all)', 'plugin', K + 'panel.tsx', "  if (c.status === 'fulfilled') set(congAtom, c.value)\n", "  if (c.status === 'fulfilled' && k.status === 'fulfilled') set(congAtom, c.value)\n"),
     ('xn-10: không ghi log khi KhoGhi từ chối', 'plugin', K + 'worker-key.ts', '          ra = { ok: false, ma: e.ma } as O\n          log(`[key] ${ten} ${e.ma}`)\n', '          ra = { ok: false, ma: e.ma } as O\n'),
     ('xn-11: ghi log cả lệnh đọc', 'plugin', K + 'worker-key.ts', '        if (!LENH_DOC.has(ten)) log(`[key] ${ten} ${(ra', '        if (true) log(`[key] ${ten} ${(ra'),
-    ('xn-12: cột Lỗi gần nhất hiện mã', 'plugin', K + 'panel.tsx', '{`Lỗi gần nhất: ${chu(d.maLoi)}`}', '{`Lỗi gần nhất: ${d.maLoi}`}'),
+    ('xn-12: cột Lỗi gần nhất hiện mã', 'plugin', K + 'panel.tsx', '{`Lỗi gần nhất: ${loiGanNhat(d.maLoi)}`}', '{`Lỗi gần nhất: ${d.maLoi}`}'),
     ('xn-13: bỏ nút Trang lấy key', 'plugin', K + 'panel.tsx', '              <Button size="sm" icon="open-external" variant="outline" onPress={() => moLink(n.linkKey)}>\n                Mở trang lấy key\n              </Button>\n', ''),
     # Vòng tiếp (nhánh lớn): tin khuyến mại, nhà mới, «Nhà khác…», key chờ xóa đọc lỗi (bàn giao 18/12 ~23:30).
     ('vt-1: nhà tự nhập CHƯA xác nhận vẫn nhận key (baseCua)', 'plugin', K + 'nha-cung-cap.ts', '  if (!n || (n.tuNhap && !n.daXacNhan)) return null\n', '  if (!n) return null\n'),
@@ -477,7 +477,7 @@ CA: list[tuple] = [
     ('b1-14: link bị chặn in mã thô', 'plugin', K + 'panel.tsx', "chu: `Không mở ${kq.host ?? 'link'}: ${chu(kq.lyDo)}.`", "chu: `Không mở ${kq.host ?? 'link'}: ${kq.lyDo}.`"),
     ('b1-15: «Thử key» hiện ở key chờ xóa / mất', 'plugin', K + 'panel.tsx', '{d.choXoa || d.matKhoa ? null : (', '{false ? null : ('),
     ('b1-16: key xanh không nói số lượt hôm nay', 'plugin', K + 'panel.tsx', "chu: 'Dùng được', them: `Hôm nay đã dùng ${d.luot} lượt.` }", "chu: 'Dùng được' }"),
-    ('b1-17: «gần hết lượt» xét trước «chờ thử lại»', 'plugin', K + 'panel.tsx', "if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { nhom: 'vang'", "if (!d.cham90 && (d.maLoi === 'key_hong' || d.maLoi === 'nha_402')) return { nhom: 'vang'"),
+    ('b1-17: «gần hết lượt» xét trước «chờ thử lại»', 'plugin', K + 'panel.tsx', "if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402' || (d.maLoi === 'model_402' && !d.nghiModel402)) return { nhom: 'vang'", "if (!d.cham90 && (d.maLoi === 'key_hong' || d.maLoi === 'nha_402' || (d.maLoi === 'model_402' && !d.nghiModel402))) return { nhom: 'vang'"),
     ('b1-18: «Đã xóa key» báo trong khung «Lưu key mới»', 'plugin', K + 'panel.tsx', "set(thongBao, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })\n                    set(ketQuaLuu, null)", "set(ketQuaLuu, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })"),
     # Phản biện chỉ đọc PR #12.
     ('b1-19: mọi key đang nghỉ mà thiếu token: câu tổng không nhắc', 'plugin', K + 'panel.tsx', "bạn không cần làm gì.'}${xuLy}${thieuToken}${congHong}`", "bạn không cần làm gì.'}${xuLy}${congHong}`"),
@@ -749,8 +749,8 @@ CA: list[tuple] = [
      "{ dich: 'groq/llama-3.3-70b-versatile', viec: ['tieng-viet'], dieuKien: 'Groq: trả lỗi 400 (đã rời gói miễn phí tự phục vụ)', kiemNgay: '2026-12-21', tamTat: true }",
      "{ dich: 'groq/llama-3.3-70b-versatile', viec: ['tieng-viet'], dieuKien: 'Groq: trả lỗi 400 (đã rời gói miễn phí tự phục vụ)', kiemNgay: '2026-12-21' }"),
     ('md-13: bỏ cờ tạm tắt trên 3 model SambaNova 402', 'plugin', K + 'model-de-xuat.ts',
-     "const SAMBANOVA_402 = { dieuKien: 'SambaNova: trả lỗi 402 (yêu cầu thanh toán; gọi nhầm sẽ khóa cả key)', kiemNgay: '2026-12-21', tamTat: true } as const",
-     "const SAMBANOVA_402 = { dieuKien: 'SambaNova: trả lỗi 402 (yêu cầu thanh toán; gọi nhầm sẽ khóa cả key)', kiemNgay: '2026-12-21', tamTat: false } as const"),
+     "const SAMBANOVA_402 = { dieuKien: 'SambaNova: trả lỗi 402 (yêu cầu thanh toán)', kiemNgay: '2026-12-21', tamTat: true } as const",
+     "const SAMBANOVA_402 = { dieuKien: 'SambaNova: trả lỗi 402 (yêu cầu thanh toán)', kiemNgay: '2026-12-21', tamTat: false } as const"),
     ('md-14: bảng không gắn nhãn TẠM TẮT cạnh model tạm tắt', 'plugin', K + 'panel.tsx',
      "  const nhan = m.coTheTinhPhi ? 'CÓ THỂ TÍNH PHÍ, không tự bật: ' : m.tamTat ? 'TẠM TẮT, không tự bật: ' : ''",
      "  const nhan = m.coTheTinhPhi ? 'CÓ THỂ TÍNH PHÍ, không tự bật: ' : ''"),
@@ -767,6 +767,14 @@ CA: list[tuple] = [
      '[KHOA_PB_MODEL] !== PHIEN_BAN_MODEL', '[KHOA_PB_MODEL] === undefined'),
     ('md-19: thêm model tạm tắt mà quên nâng phiên bản', 'plugin', K + 'model-de-xuat.ts',
      "{ dich: 'openrouter/google/gemma-4-31b-it:free', viec:", "{ dich: 'openrouter/google/gemma-4-31b-it:free', tamTat: true, viec:"),
+    ('d3-1: 402 nghỉ cả key', 'plugin', K + 'loi.ts', "if (err.status === 402) return { ma: 'nha_402', phamVi: 'cap', ...loiKey }", "if (err.status === 402) return { ma: 'nha_402', phamVi: 'key', ...loiKey }"),
+    ('d3-2: 402 đang nghỉ trả model_cam', 'plugin', K + 'cong.ts', "if (cap.ma === 'nha_402') return 'model_402'", "if (cap.ma === 'nha_402') return 'model_cam'"),
+    ('d3-3: đếm nhầm 403', 'plugin', K + 'cong.ts', "nghiModel402: dem('nha_402')", "nghiModel402: dem('key_hong')"),
+    ('d3-4: bỏ số 402 trên key.ds', 'plugin', K + 'worker-key.ts', 'nghiModel402: tt?.nghiModel402 ?? null', 'nghiModel402: null'),
+    ('d3-5: bỏ câu đòi tiền', 'plugin', K + 'panel.tsx', 'model đòi nạp tiền với key này', 'model'),
+    ('d3-6: Thử key bỏ nghỉ 402', 'plugin', K + 'worker-key.ts', "if (ma === 'key_hong' || ma === 'nha_402') {", "if (ma === 'key_hong') {"),
+    ('d3-7: đếm cặp của cả key khác', 'plugin', K + 'cong.ts', '        if (!k.startsWith(dau)) continue', "        if (!k.startsWith('p:')) continue"),
+    ('d3-8: bỏ cờ mọi model 402', 'plugin', K + 'worker-key.ts', 'hetMoiModel402: !!tt?.nghiModel402 && !!st.cong?.hetMoiModel402(m.id, m.nha)', 'hetMoiModel402: false'),
     # Phản biện Opus trước khi báo xong (lần 3).
 ]
 

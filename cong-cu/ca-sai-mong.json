@@ -1309,5 +1309,29 @@
  ],
  "md-19: thêm model tạm tắt mà quên nâng phiên bản": [
   "danh sách tamTat phải khớp phiên bản cấu hình model"
+ ],
+ "d3-1: 402 nghỉ cả key": [
+  "D3 gọi 402 chỉ nghỉ cặp và giữ bậc sau lưu nạp"
+ ],
+ "d3-2: 402 đang nghỉ trả model_cam": [
+  "D3 gọi 402 chỉ nghỉ cặp và giữ bậc sau lưu nạp"
+ ],
+ "d3-3: đếm nhầm 403": [
+  "D3 gọi 402 chỉ nghỉ cặp và giữ bậc sau lưu nạp"
+ ],
+ "d3-4: bỏ số 402 trên key.ds": [
+  "D3 key.ds chỉ chuyển số và hạn 402, không lộ model hay thân 404"
+ ],
+ "d3-5: bỏ câu đòi tiền": [
+  "D3 thẻ vàng giải thích 402 riêng với 403 cả khi chưa kiểm"
+ ],
+ "d3-6: Thử key bỏ nghỉ 402": [
+  "D3 Thử key 402 vẫn nghỉ cả key"
+ ],
+ "d3-7: đếm cặp của cả key khác": [
+  "D3 chỉ key A gặp 402, key B không có cặp nghỉ"
+ ],
+ "d3-8: bỏ cờ mọi model 402": [
+  "D3 cờ mọi model 402 chỉ xét đúng các model đang bật"
  ]
 }

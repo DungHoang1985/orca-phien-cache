@@ -1483,3 +1483,39 @@ test('bật quét khuyến mại ở thẻ «Nâng cao», mục «Tin khuyến m
   assert.deepEqual(goi, [{ bat: true }])
   assert.equal(panel.valueOf({ type: 'Switch', label: 'Tải tin khuyến mại' }), true)
 })
+
+test('D3 thẻ vàng giải thích 402 riêng với 403 cả khi chưa kiểm', async () => {
+  const den = NOW + 300_000
+  const k = { id: 'a', nha: 'groq', nhan: 'a', che: '…wxyz', bat: true, them: NOW, luot: 1, maLoi: 'model_402', nghiModel402: { so: 2, den }, thuDuoc: true } as any
+  const cau = `2 model đòi nạp tiền với key này, thử lại lúc ${panelModule.gioDungLai(den)}. Nếu model nào cũng vậy thì key đã hết tiền.`
+  const mau = panelModule.mauKey(k)
+  assert.deepEqual([mau.nhom, mau.chu, mau.them], ['vang', 'Dùng được', cau])
+  for (const daKiem of [true, false]) {
+    const m = panelModule.mauKey({ ...k, daKiem, nghiModel: { so: 1, den } })
+    assert.equal(m.chu, daKiem ? 'Dùng được' : 'Chưa kiểm')
+    assert.ok(m.them?.includes(cau) && m.them.includes('1 model bị cấm'))
+  }
+  panel = await mount(panelModule, { host: host({ 'key.ds': { khoa: null, keys: [{ ...k, maLoi: 'yeu_cau_sai' }] } }) })
+  await panel.toggle({ type: 'Collapsible', label: 'Xem chi tiết — a …wxyz' })
+  const s = JSON.stringify(panel.tree())
+  assert.ok(s.includes('Lỗi gần nhất: Nhà cung cấp không nhận yêu cầu này (model đã ngừng, nội dung quá dài hoặc sai định dạng).'))
+})
+
+test('D3 mọi model 402 báo đỏ, hết nghỉ chờ thử lại, còn model thì dùng được', async () => {
+  const k = { ...keyDo('a'), nghiVi: null, nghiDen: null, maLoi: 'model_402', daKiem: true, nghiModel402: { so: 2, den: NOW + 300_000 }, hetMoiModel402: true } as any
+  const c = { khoa: null, dangNghe: true, coToken: true } as any
+  const ds = { khoa: null, keys: [k] }
+  const mau = () => panelModule.mauKey(k)
+  const tong = () => panelModule.cauTong(ds, c)!.tone
+  const ngay = () => panelModule.kiemNhanh(ds, c)[0].ok
+  assert.deepEqual([mau().nhom, mau().chu, tong(), ngay()], ['do', 'Cần nạp tiền', 'danger', false])
+  panel = await mount(panelModule, { host: host({ 'key.ds': ds }) })
+  assert.ok(JSON.stringify(panel.tree()).includes('Mở trang của nhà cung cấp'))
+  k.hetMoiModel402 = false
+  assert.deepEqual([mau().chu, tong(), ngay()], ['Dùng được', 'success', true])
+  k.cham90 = true
+  assert.equal(mau().chu, 'Gần hết lượt')
+  assert.ok(mau().them?.includes('2 model đòi nạp tiền'))
+  k.nghiModel402 = null
+  assert.deepEqual([mau().chu, tong(), ngay()], ['Chờ thử lại', 'warning', false])
+})
