@@ -313,6 +313,7 @@ ca "Item 59: bảng vẫn hiện nhãn đỏ sắp nguội cho phiên done/lịc
 ca "Item 59: sap-nguoi.json bỏ lọc canBaoSapNguoi" src/may.ts "    sapNguoi: canBaoSapNguoi(d)," "    sapNguoi: kind === 'low',"
 ca "Item 59: đọc lịch tự động không nhắm Orca của máy này" src/lich-tu-dong.ts "['automations', 'runs', '--limit', '100', '--environment', 'local', '--json']" "['automations', 'runs', '--limit', '100', '--json']"
 ca "Item 59: đọc lịch tự động bỏ qua ok:false" src/lich-tu-dong.ts "    if (d?.ok !== true || !Array.isArray(d?.result?.runs)) return null" "    if (!Array.isArray(d?.result?.runs)) return null"
+ca "D2: dùng hạn mức đã đặt lại" src/panel.tsx "c.datLaiLuc !== undefined && c.datLaiLuc <= now" "false"
 ca "D2: lọc bỏ mọi lời nhắc" src/theo-doi.ts "|| (dong.agent === 'claude' && canBaoSapNguoi(dong))" ""
 ca "D2: bỏ số token" src/panel.tsx "d.nguCanh && d.nguCanh > 0 ?" "false ?"
 ca "D2: in cả số 0" src/panel.tsx "d.nguCanh && d.nguCanh > 0 ?" "d.nguCanh !== undefined ?"

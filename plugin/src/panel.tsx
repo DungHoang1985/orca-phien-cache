@@ -23,6 +23,7 @@ import {
   Text,
   type PanelContext
 } from 'orca'
+import { hourMinute } from './core/insights'
 import { k } from './core/dinh-dang'
 import { canBaoSapNguoi, GIA_DOC_CACHE, type CuaSoHanMuc, type HanMucCodex } from './model'
 import './protocol'
@@ -85,17 +86,28 @@ const tenCuaSo = (phut: number | undefined, macDinh: string): string => {
 }
 
 /** Chuỗi tóm tắt hạn mức Codex cục bộ (vd «hạn mức 5h 46% · 7d 42%»). */
-export function nhanHanMucCodex(hm: HanMucCodex | undefined): { chu: string; tone: Tone } | null {
+export function nhanHanMucCodex(hm: HanMucCodex | undefined, now = Date.now()): { chu: string; tone: Tone; cu?: string } | null {
   if (!hm || (!hm.chinh && !hm.phu)) return null
   const phan: string[] = []
+  const cu: string[] = []
+  let maxPct = 0
   const muc = (c: CuaSoHanMuc | undefined, md: string) => {
-    if (c) phan.push(`${tenCuaSo(c.phut, md)} ${c.daDung}%`)
+    if (!c) return
+    const ten = tenCuaSo(c.phut, md)
+    if (c.datLaiLuc !== undefined && c.datLaiLuc <= now) {
+      cu.push(ten)
+      return
+    }
+    phan.push(`${ten} ${c.daDung}%`)
+    maxPct = Math.max(maxPct, c.daDung)
   }
   muc(hm.chinh, '5h')
   muc(hm.phu, '7d')
-  const maxPct = Math.max(hm.chinh?.daDung ?? 0, hm.phu?.daDung ?? 0)
+  const daDatLai = `${cu.join(' · ')} đã đặt lại, chờ số mới`
+  if (!phan.length) return { chu: `hạn mức ${daDatLai}`, tone: 'neutral' }
   const tone: Tone = maxPct >= 95 ? 'danger' : maxPct >= 80 ? 'warning' : 'neutral'
-  return { chu: `hạn mức ${phan.join(' · ')}`, tone }
+  const gio = hm.luc !== undefined ? ` · đo lúc ${hourMinute(hm.luc)}` : ''
+  return { chu: `hạn mức ${phan.join(' · ')}${gio}`, tone, ...(cu.length ? { cu: daDatLai } : {}) }
 }
 
 /** Một câu "nên làm gì" ngắn cho trang tổng (phản biện GĐ3: lời khuyên không được chôn ở trang chi tiết). */
@@ -200,6 +212,7 @@ function DongPhien(props: { d: DongTom }) {
         {d.lichTuDong ? <Badge tone="neutral">lịch tự động</Badge> : null}
         {nc ? <Badge tone={nc.tone}>{nc.chu}</Badge> : null}
         {d.tyLeTrung !== undefined ? <Badge tone="neutral">{`dùng lại cache ${Math.round(d.tyLeTrung * 100)}%`}</Badge> : null}
+        {hm?.cu ? <Text muted size="xs">{hm.cu}</Text> : null}
         {hm ? <Badge tone={hm.tone}>{hm.chu}</Badge> : null}
       </Row>
       {(d.cache?.kind === 'warm' || d.cache?.kind === 'low') && d.cache.hetLuc ? (
@@ -332,6 +345,7 @@ function TrangChiTiet(props: { id: string }) {
     { label: 'Cache', value: nc?.chu ?? '—', tone: nc?.tone },
     { label: 'Ngữ cảnh', value: d.nguCanh === undefined ? '—' : `${k(d.nguCanh)}${d.cuaSo ? ` / ${k(d.cuaSo)} (${Math.round((d.nguCanh / d.cuaSo) * 100)}%)` : ''}`, tone: d.mucNguCanh === 2 ? 'danger' : d.mucNguCanh === 1 ? 'warning' : undefined },
     { label: 'Dùng lại cache', value: d.tyLeTrung === undefined ? '—' : `${Math.round(d.tyLeTrung * 100)}%` },
+    ...(hm?.cu ? [{ label: 'Hạn mức Codex', value: hm.cu }] : []),
     ...(hm ? [{ label: `Hạn mức Codex${d.hanMucCodex?.goi ? ` (${d.hanMucCodex.goi})` : ''}`, value: hm.chu.replace(/^hạn mức /, ''), tone: hm.tone }] : []),
     { label: 'Giá đọc lại cache', value: `${String(GIA_DOC_CACHE[d.agent as keyof typeof GIA_DOC_CACHE] ?? '—').replace('.', ',')} × giá đầu vào` },
     { label: 'Model', value: d.model ?? '—' },

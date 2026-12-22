@@ -4,6 +4,7 @@
 
 - Claude dùng chung ngưỡng 10 phút (2 phút với TTL 5 phút). Trang tổng nêu lượng token cần ghi lại, dùng lời ước lượng cho Codex và Antigravity. Chi tiết Claude chỉ nhắc giữ cache khi cần cảnh báo.
 - Đếm riêng nhóm còn ấm ít phút. Lịch chờ duyệt vẫn cần chú ý. Tách kiểm thử hành vi gửi tin và kho treo, sửa hàng đợi 402 và nhận diện cặp đã gọi được. Ca SSE từng chạm thời hạn socket 5 giây có thời hạn riêng 15 giây, giữ nguyên khẳng định.
+- Hạn mức Codex hết hạn chuyển xám và bỏ số cũ. Cửa sổ còn hiệu lực ghi giờ đo nếu có.
 - Kiểm bằng GitHub Actions trên PR #27. Dữ liệu giả cho ảnh 360 px nằm ở `panel.check.ts`, hai kịch bản `binh-thuong` và `chi-tiet`.
 
 ## Bàn giao D1 ngày 22/12/2026 · Ngừng tự làm ấm
