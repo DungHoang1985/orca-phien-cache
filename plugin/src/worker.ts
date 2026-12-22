@@ -109,9 +109,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const choDatTen = new Map<string, { id: string; luc: number }>()
   const napCho = orca.storage
     .get(KHOA_CHO)
-    .then((v) => {
-      // Bản cũ lưu thẳng id, không có giờ: tính hạn từ lúc nạp.
-      for (const [a, b] of Object.entries((v as Record<string, string | { id: string; luc: number }> | null) ?? {})) choDatTen.set(a, typeof b === 'string' ? { id: b, luc: Date.now() } : b)
+    .then(async (v) => {
+      const muc = Object.entries((v as Record<string, string | { id: string; luc: number }> | null) ?? {})
+      for (const [a, b] of muc) choDatTen.set(a, typeof b === 'string' ? { id: b, luc: Date.now() } : b)
+      // Bản cũ lưu thẳng id, không có giờ: ghi lại ngay, không thì mỗi lần mở Orca hạn 24 giờ tính lại từ đầu.
+      if (muc.some(([, b]) => typeof b === 'string')) await luuCho()
     })
     .catch(() => {})
   const luuCho = () => orca.storage.set(KHOA_CHO, Object.fromEntries([...choDatTen].slice(-200))).catch(() => {})

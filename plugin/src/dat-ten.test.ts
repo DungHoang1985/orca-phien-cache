@@ -133,6 +133,26 @@ test('worker: hàng chờ đặt tên tự dọn mục đã xét (kể cả phi�
   }
 })
 
+test('worker: hàng chờ kiểu cũ (không có giờ) được ghi lại ngay khi nạp, hạn 24 giờ tính từ lần nạp đầu qua các lần mở Orca', async (ctx) => {
+  const { mountWorker, mockHost } = await import('orca/testing')
+  const main = await import('./worker')
+  tepSapNguoiTam(ctx, 'dt-worker-')
+  const t0 = Date.parse('2026-12-23T00:00:00Z')
+  ctx.mock.timers.enable({ apis: ['Date'], now: t0 })
+  let cho: Record<string, unknown> = { 'ban-cu': ID2 }
+  for (const [gio, con] of [[0, true], [12, true], [25, false]] as const) {
+    ctx.mock.timers.setTime(t0 + gio * 3_600_000)
+    const w = await mountWorker(main, { host: mockHost({ storage: { 'datTen.cho': cho as any }, results: { 'workspace.list': { workspaces: [], truncated: false } } }) })
+    try {
+      await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'terminal-1', state: 'working', receivedAt: 1 })
+      cho = ((await w.host.data().storage) as Record<string, any>)['datTen.cho']
+      assert.deepEqual(cho, con ? { 'ban-cu': { id: ID2, luc: t0 } } : {}, `${gio} giờ`)
+    } finally {
+      await w.deactivate()
+    }
+  }
+})
+
 test('worker: phiên chuyển sang pane terminal (resume) thì quên id chat cũ, máy ngoài không nhận id đó', async (ctx) => {
   const { mountWorker, mockHost } = await import('orca/testing')
   const main = await import('./worker')

@@ -223,7 +223,8 @@ function DongPhien(props: { d: DongTom }) {
       ) : null}
       {d.imTu ? (
         <Text size="xs" tone="warning">
-          Đang chạy nhưng không có bước mới, im từ <RelativeTime at={d.imTu} />
+          {d.soBuoc ? 'Đang chạy nhưng không có bước mới, im từ ' : 'Đang chạy, còn chờ bước đầu tiên, im từ '}
+          <RelativeTime at={d.imTu} />
         </Text>
       ) : null}
       {d.cache?.kind === 'cold' ? (

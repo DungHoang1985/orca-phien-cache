@@ -401,6 +401,16 @@ test('Codex (hạn ước lượng) nguội quá 1 giờ cũng ẩn; phiên work
   }
 })
 
+test('phiên working chưa có bước đầu: vẫn ghi đã im từ lúc bắt đầu chạy', async (ctx) => {
+  const goc = await taoGoc(ctx)
+  await fs.writeFile(path.join(goc.home, '.claude', 'projects', 'D--du-an', 'moi-mo.jsonl'), j({ type: 'user', timestamp: new Date(NOW).toISOString(), message: { content: 'x' } }))
+  const td = new TheoDoi(hostGia({ w1: [{ ...ag('claude', 'moi-mo', 'working'), stateStartedAt: NOW - 31 * 60_000 }] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => NOW)
+  await td.lamMoi()
+  const [d] = td.tomHien()
+  assert.deepEqual([d.tinhTrang, d.imTu], ['chua-co-buoc', NOW - 31 * 60_000])
+  assert.ok(thanhTrangThai([d], NOW).tooltip.includes('chưa có số, im 31 phút'))
+})
+
 test('chữ thanh trạng thái không quá 64 ký tự (quá thì Orca từ chối cả lệnh, thanh đứng yên)', () => {
   const kieu: Partial<DongTom>[] = [
     { cache: { kind: 'warm', conLaiMs: 1 } }, { cache: { kind: 'low', conLaiMs: 1 } }, { trangThai: 'waiting', cache: { kind: 'low', conLaiMs: 1 } },

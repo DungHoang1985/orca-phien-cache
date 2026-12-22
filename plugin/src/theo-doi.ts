@@ -377,6 +377,8 @@ export class TheoDoi {
       else if (!m.sessionId || !m.file) d.tinhTrang = 'chua-nhan-ra'
       else if (m.khongCoSo) d.tinhTrang = 'khong-co-du-lieu'
       else if (m.buoc.length === 0) d.tinhTrang = 'chua-co-buoc'
+      const imTu = Math.max(m.buoc.at(-1)?.at ?? 0, m.doiLuc)
+      if ((d.tinhTrang === 'theo-doi' || d.tinhTrang === 'chua-co-buoc') && m.trangThai === 'working' && bay - imTu >= IM_LAU_MS) d.imTu = imTu
       if (d.tinhTrang === 'theo-doi' && laLoai(m.agent)) {
         const v = tuPhien({ agent: m.agent, sessionId: m.sessionId!, hanCache: HAN_CACHE[m.agent], buoc: m.buoc }, bay)
         const c = cacheNow(v)
@@ -405,8 +407,6 @@ export class TheoDoi {
         d.model = v.model || undefined
         d.buocCuoiLuc = m.buoc.at(-1)?.at
         d.buocDauLuc = m.buoc[0]?.at
-        const imTu = Math.max(d.buocCuoiLuc ?? 0, m.doiLuc)
-        if (m.trangThai === 'working' && bay - imTu >= IM_LAU_MS) d.imTu = imTu
         if (m.hanMucCodex) d.hanMucCodex = m.hanMucCodex
       }
       out.push(d)
@@ -463,9 +463,9 @@ export function thanhTrangThai(ds: DongTom[], now = Date.now()): { text: string;
     const ten = d.agent === 'claude' ? d.workspace : `${TEN[d.agent] ?? d.agent} ${d.workspace}`
     if (d.tinhTrang === 'chua-nhan-ra') return `${ten}: chưa nhận ra`
     if (d.tinhTrang === 'khong-theo-doi-duoc') return `${ten}: không theo dõi được`
-    if (d.tinhTrang !== 'theo-doi') return `${ten}: chưa có số`
     const bits: string[] = []
     if (d.imTu !== undefined) bits.push(`im ${phut(now - d.imTu)}`)
+    if (d.tinhTrang !== 'theo-doi') return `${ten}: ${['chưa có số', ...bits].join(', ')}`
     if (d.cache?.kind === 'warm' || d.cache?.kind === 'low') bits.push(`còn ${d.cache.uocLuong ? '~' : ''}${phut(d.cache.conLaiMs)}`)
     else if (d.cache?.kind === 'cold') bits.push('đã nguội')
     if (d.nguCanh !== undefined) bits.push(`${k(d.nguCanh)}${d.mucNguCanh === 2 ? ' mở phiên mới' : d.mucNguCanh === 1 ? ' nên /compact' : ''}`)
