@@ -1,7 +1,8 @@
 // Phân loại lỗi nhà cung cấp: chỉ mã trạng thái và mã có cấu trúc được cho nghỉ cả key; chữ tự do là gợi ý yếu.
 import { afterEach, assert, test } from 'orca/testing'
-import { isPaymentRequiredError, quyetDinhNghi, type LoiNha } from './loi'
-import { dungCong, donDep, goiCong, keyCua, maLoiCua, mayGia, traJson } from './thu-chung'
+import { CAU_HINH_MAC_DINH } from './cong'
+import { isPaymentRequiredError, nuaDemUtcKe, parseStatedRetryMs, quyetDinhNghi, type LoiNha } from './loi'
+import { choiceOk, dungCong, donDep, goiCong, keyCua, maLoiCua, mayGia, traJson } from './thu-chung'
 
 afterEach(donDep)
 
@@ -57,4 +58,97 @@ test('qua cổng thật: 400 nhắc lại chữ «payment required» trả yeu_c
   assert.equal(b.cong.tinhTrangKey(g).nghiDen, null)
   assert.equal(await goi('zai/m'), 'nha_402')
   assert.equal(b.cong.tinhTrangKey(z).nghiVi, 'nha_402')
+})
+
+// Thân lỗi mẫu theo từng nhà. `mong`: mã/phạm vi nghỉ, `+` là thử ứng viên kế; null: không nghỉ, không thử tiếp.
+// Nguồn ghi ở BANG_LOI (loi.ts); dòng «chung» là các hình dạng thân lỗi thường gặp.
+const dai = (o: object) => ({ error: { message: 'x', ...o } })
+const MAU: [nha: string, http: number, than: unknown, mong: string | null][] = [
+  ['alibaba', 400, dai({ code: 'Arrearage', type: 'Arrearage' }), 'nha_402/key+'],
+  ['alibaba', 429, dai({ code: 'insufficient_quota', type: 'insufficient_quota', message: 'You exceeded your current quota, please check your plan and billing details.' }), 'nha_429/capNhom+'],
+  ['alibaba', 429, dai({ code: 'PrepaidBillOverdue' }), 'nha_402/key+'],
+  ['alibaba', 429, dai({ code: 'PostpaidBillOverdue' }), 'nha_402/key+'],
+  ['alibaba', 429, dai({ code: 'BudgetLimitExceeded' }), 'nha_402/key+'],
+  ['alibaba', 403, dai({ code: 'AllocationQuota.FreeTierOnly' }), 'nha_402/cap+'],
+  ['alibaba', 401, dai({ code: 'invalid_api_key' }), 'key_hong/key+'],
+  ['sambanova', 429, dai({ code: 'insufficient_quota', message: 'Rate limit exceeded' }), 'nha_429/capNhom+'],
+  ['zai', 429, dai({ code: '1113', message: 'Insufficient balance or no resource package. Please recharge.' }), 'nha_402/key+'],
+  ['zai', 429, dai({ code: '1302', message: 'Rate limit reached for requests' }), 'nha_429/capNhom+'],
+  ['zai', 429, dai({ code: '1316', message: 'Usage limit reached for the past 5 hours. Insufficient balance for extra usage.' }), 'nha_429/capNhom+'],
+  ['zai', 429, dai({ code: '1317', message: 'Usage limit reached for the past 7 days. Insufficient balance for extra usage.' }), 'nha_429/capNhom+'],
+  ['cloudflare', 429, { errors: [{ code: 3036, message: 'x' }], success: false }, 'nha_429/nhom+'],
+  ['cloudflare', 429, { errors: [{ code: 3040, message: 'Capacity temporarily exceeded, please try again.' }] }, 'nha_429/capNhom+'],
+  ['cloudflare', 403, { errors: [{ code: 5035, message: 'x' }] }, 'nha_402/cap+'],
+  ['cloudflare', 403, { errors: [{ code: 5018, message: 'x' }] }, 'key_hong/cap+'],
+  ['openrouter', 403, dai({ code: 403, metadata: { limit_source: 'openrouter_key_limit' } }), 'nha_402/key+'],
+  ['openrouter', 403, dai({ code: 403, metadata: { limit_source: 'openrouter_workspace_budget' } }), 'nha_402/key+'],
+  ['openrouter', 403, dai({ code: 403, metadata: { limit_source: 'openrouter_guardrail_budget' } }), 'nha_402/key+'],
+  ['openrouter', 403, dai({ code: 403, metadata: { reasons: ['x'], flagged_input: 'insufficient balance, invalid api key' } }), 'key_hong/cap+'],
+  ['openrouter', 429, dai({ code: 429, message: 'Rate limit exceeded: free-models-per-day' }), 'nha_429/nhom+'],
+  ['openrouter', 429, dai({ code: 429, message: 'Provider returned error', metadata: { raw: 'daily limit exceeded, insufficient_quota' } }), 'nha_429/capNhom+'],
+  ['google', 429, [dai({ code: 429, status: 'RESOURCE_EXHAUSTED', details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }] })], 'nha_429/nhom+'],
+  ['google', 429, [dai({ code: 429, status: 'RESOURCE_EXHAUSTED', details: [{ violations: [{ quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier' }] }] })], 'nha_429/capNhom+'],
+  ['google', 400, [dai({ code: 400, status: 'INVALID_ARGUMENT', details: [{ reason: 'API_KEY_INVALID' }] })], 'key_hong/key'],
+  ['groq', 429, dai({ type: 'tokens', code: 'rate_limit_exceeded', message: 'Rate limit reached on tokens per day (TPD): Limit 100000' }), 'nha_429/nhom+'],
+  ['groq', 400, dai({ type: 'invalid_request_error', failed_generation: 'insufficient_quota' }), null],
+  ['cohere', 429, { message: 'You are past the per minute request limit, please wait and try again later.' }, 'nha_429/capNhom+'],
+  ['cohere', 402, { message: 'Please add or update your payment method' }, 'nha_402/cap+'],
+  // Chung: mỗi chỗ đọc mã, mỗi chỗ đọc câu, mỗi mã.
+  ['groq', 403, dai({ type: 'insufficient_quota' }), 'nha_402/key+'],
+  ['groq', 403, dai({ status: 'insufficient_quota' }), 'nha_402/key+'],
+  ['groq', 403, { code: 'insufficient_quota', message: 'x' }, 'nha_402/key+'],
+  ['groq', 403, { error: 'Forbidden', code: 'insufficient_quota' }, 'nha_402/key+'],
+  ['groq', 429, { error: 'insufficient_quota' }, 'nha_402/key+'],
+  ...['insufficient_user_quota', 'insufficient_balance', 'insufficient_credits', 'payment_required', 'billing_hard_limit_reached'].map((code): [string, number, unknown, string] => ['groq', 400, dai({ code }), 'nha_402/key+']),
+  ...['invalid_api_key', 'api_key_expired', 'api_key_invalid'].flatMap((code): [string, number, unknown, string][] => [['groq', 403, dai({ code }), 'key_hong/key+'], ['groq', 400, dai({ code }), 'key_hong/key']]),
+  ['groq', 403, { message: 'Invalid API key' }, 'key_hong/key+'],
+  ['groq', 403, { detail: 'Invalid API key' }, 'key_hong/key+'],
+  ['groq', 500, dai({ code: 'insufficient_quota' }), 'nha_5xx/cap+'],
+  ['groq', 404, dai({ code: 'model_not_found' }), null]
+]
+test('bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế', () => {
+  for (const [nha, http, than, mong] of MAU) {
+    const q = quyetDinhNghi(loi(http, than, nha), 0, nha === 'google')
+    assert.equal(q && `${q.ma}/${q.phamVi}${q.thuTiep ? '+' : ''}`, mong, `${nha} ${http} ${JSON.stringify(than)}`)
+  }
+  // Hết ngày mà nhà không nêu giờ chờ: nghỉ tới nửa đêm UTC.
+  assert.equal(quyetDinhNghi(loi(429, { errors: [{ code: 3036 }] }, 'cloudflare'), 0, false)!.denLuc, nuaDemUtcKe(0))
+})
+
+test('giờ chờ viết trong câu chỉ đọc ở câu lỗi của nhà, không đọc trường nhắc lại nội dung', () => {
+  assert.equal(parseStatedRetryMs(dai({ message: 'Please try again in 1m26s.' })), 86_000)
+  assert.equal(parseStatedRetryMs(dai({ metadata: { raw: 'try again in 5 hours' } })), undefined)
+})
+
+test('hạn im SSE mặc định không ngắn hơn hạn 300 giây sẵn có của fetch (lệnh công cụ dài không bị cắt oan)', () => {
+  assert.ok(CAU_HINH_MAC_DINH.hanImLangMs >= 300_000)
+})
+
+const hoi = (model: string) => ({ body: { model, messages: [{ role: 'user', content: 'x' }] } })
+test('Alibaba qua cổng: nợ tiền (400 Arrearage) thì nghỉ key và sang nhà kế; vượt tốc độ token thì model khác vẫn gọi được', async () => {
+  let than: unknown = dai({ code: 'Arrearage' })
+  let http = 400
+  const A = await mayGia((_q, r, n) => (JSON.parse(n.body).model === 'm2' ? traJson(r, 200, choiceOk()) : traJson(r, http, than)))
+  const G = await mayGia((_q, r) => traJson(r, 200, choiceOk()))
+  const a = keyCua('alibaba', 'a')
+  const dung = () => dungCong({ baseUrl: { alibaba: A.url, groq: G.url }, keys: [a, keyCua('groq', 'g')], models: ['alibaba/m1', 'alibaba/m2', 'groq/m'], chuoi: { c: { dich: ['alibaba/m1', 'groq/m'], nhomDuPhong: ['alibaba', 'groq'] } } })
+  const b = await dung()
+  assert.equal((await goiCong(b, hoi('chuoi:c'))).status, 200)
+  assert.equal(G.nhan.length, 1)
+  assert.equal(b.cong.tinhTrangKey(a).nghiVi, 'nha_402')
+  http = 429
+  than = dai({ code: 'insufficient_quota' })
+  const b2 = await dung()
+  assert.equal(maLoiCua(await goiCong(b2, hoi('alibaba/m1'))), 'nha_429')
+  assert.equal(b2.cong.tinhTrangKey(a).nghiVi, null)
+  assert.equal((await goiCong(b2, hoi('alibaba/m2'))).status, 200)
+})
+
+test('hai model bị đòi tiền bằng 429 (không phải 402) cũng chừa lượt cho nhà dự phòng', async () => {
+  const A = await mayGia((_q, r) => traJson(r, 429, dai({ message: 'Insufficient balance' })))
+  const B = await mayGia((_q, r) => traJson(r, 200, choiceOk()))
+  const dich = [...Array.from({ length: 9 }, (_, i) => `groq/m${i}`), 'nvidia/tot']
+  const b = await dungCong({ baseUrl: { groq: A.url, nvidia: B.url }, keys: [keyCua('groq', 'a'), keyCua('nvidia', 'b')], models: dich, chuoi: { c: { dich, nhomDuPhong: ['groq', 'nvidia'] } } })
+  assert.equal((await goiCong(b, hoi('chuoi:c'))).status, 200)
+  assert.deepEqual([A.nhan.length, B.nhan.length], [2, 1])
 })

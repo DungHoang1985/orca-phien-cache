@@ -13,7 +13,7 @@ import type { AddressInfo } from 'node:net'
 import { BoChe } from './che'
 import { DungLuot, LoiDinhDang } from './dung-lai'
 import { docThan, LoiGoiRa, type GoiRa } from './goi-ra'
-import { cham90, choThuTiep, docHanMuc, parseRetryAfterMs, parseStatedRetryMs, phanTramDung, quyetDinhNghi, retryAfterSeconds, NGHI_LOI_KEY_TRAN_MS, thoiNghiLoiKey, type CuaSo, type MaLoi, type PhamVi } from './loi'
+import { cham90, docHanMuc, parseRetryAfterMs, parseStatedRetryMs, phanTramDung, quyetDinhNghi, retryAfterSeconds, NGHI_LOI_KEY_TRAN_MS, thoiNghiLoiKey, type CuaSo, type MaLoi, type PhamVi } from './loi'
 import { nhaCua, phieuGui, tachDich, xetGui, type GhimKey, type IdNha } from './nha-cung-cap'
 
 /** Key trong bộ nhớ worker (khóa đầy đủ chỉ ở đây, không bao giờ trả ra). */
@@ -49,7 +49,9 @@ export type CauHinhCong = {
 
 export const CAU_HINH_MAC_DINH: Omit<CauHinhCong, 'cong'> = {
   hanGioMs: 45_000,
-  hanImLangMs: 120_000,
+  // Model soạn lệnh công cụ dài thì nhà có thể gom xong mới phát (Z.ai: `tool_stream` mặc định tắt). `fetch` của Node tự cắt ở
+  // 300 giây im; hạn này chủ yếu chặn nhà tự nhập (`https.request`, không có hạn sẵn).
+  hanImLangMs: 600_000,
   toiDaLanGoi: 8,
   dongThoiTong: 4,
   dongThoiKey: 2,
@@ -988,9 +990,8 @@ export class Cong {
       }
     } else this.nghiPhamVi(u.key, u.model, qd.phamVi, qd.denLuc, qd.ma)
     this.log(`[cong] ${u.key.nha} ${qd.ma} ${r.status}`)
-    // Quyền thử tiếp chỉ theo mã HTTP, tách khỏi việc phân loại nội dung lỗi (điểm 11).
     const hienThi = qd.luyThua && qd.phamVi === 'cap' ? (qd.ma === 'nha_402' ? 'model_402' : 'model_cam') : undefined
-    return { ma: qd.ma, status: r.status, retryAfterMs, thuTiep: qd.thuTiep && choThuTiep(r.status), hienThi }
+    return { ma: qd.ma, status: r.status, retryAfterMs, thuTiep: qd.thuTiep, hienThi }
   }
 
   private async traDayDu(r: Response, u: UngVien, modelKhach: string, ctl: AbortController, lyDo: () => string | null, res: http.ServerResponse, hetGio: ReturnType<typeof setTimeout>) {

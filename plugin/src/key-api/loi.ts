@@ -74,13 +74,7 @@ export function parseStatedRetryMs(body: unknown): number | undefined {
     const structured = findStatedDelayMs(body)
     if (structured !== undefined) return structured
   }
-  let text = ''
-  try {
-    text = typeof body === 'string' ? body : (JSON.stringify(body) ?? '')
-  } catch {
-    text = ''
-  }
-  const prose = text ? PROSE_RETRY.exec(text) : null
+  const prose = PROSE_RETRY.exec(docLoi(body).cau)
   if (prose) {
     let total: number | undefined
     for (const [, amount, unitName] of prose[1].matchAll(DURATION_PART)) {
@@ -98,55 +92,85 @@ export const retryAfterSeconds = (ms: number) => Math.max(1, Math.ceil(ms / 1000
 /** Lỗi nhà cung cấp, trong bộ nhớ: mã HTTP + thân lỗi đã hạ chữ thường (không bao giờ lưu). */
 export type LoiNha = { status: number; message: string; retryAfterMs?: number; nha?: string }
 
-/** Mã và câu nằm ở chỗ quy ước (`error.code/type/status`, `details[].reason`, `error.message`). Trường khác có thể nhắc lại
- *  chữ của người dùng hay model (vd `failed_generation`) nên không đọc. */
-function docLoi(err: LoiNha): { ma: string[]; cau: string } {
-  let o: any = err.message
-  try {
-    o = JSON.parse(err.message)
-  } catch {
-    if (/^\s*[[{]/.test(err.message)) return { ma: [], cau: '' } // JSON hỏng hay bị cắt: không đoán
-  }
+/** Mã và câu nằm ở chỗ quy ước của nhà. Trường khác có thể nhắc lại chữ của người dùng, của model hay của nhà bên dưới (vd
+ *  `failed_generation`, `metadata.raw`) nên không đọc. */
+function docLoi(than: unknown): { ma: string[]; cau: string } {
+  let o: any = than
+  if (typeof than === 'string')
+    try {
+      o = JSON.parse(than)
+    } catch {
+      if (/^\s*[[{]/.test(than)) return { ma: [], cau: '' } // JSON hỏng hay bị cắt: không đoán
+    }
   if (Array.isArray(o)) o = o[0] // Google bọc lỗi trong mảng
   const e = o?.error ?? o?.errors?.[0] ?? o
-  const chiTiet = Array.isArray(e?.details) ? e.details.map((d: any) => d?.reason) : []
+  // Google: `reason` của ErrorInfo, `quotaId` của QuotaFailure (thân đã hạ chữ thường nên là `quotaid`).
+  const chiTiet = Array.isArray(e?.details) ? e.details.flatMap((d: any) => [d?.reason, ...(Array.isArray(d?.violations) ? d.violations.map((v: any) => v?.quotaid) : [])]) : []
   return {
-    ma: [e, e?.code, e?.type, e?.status, o?.code, ...chiTiet].filter((x) => typeof x === 'string' || typeof x === 'number').map(String),
+    ma: [e, e?.code, e?.type, e?.status, e?.metadata?.limit_source, o?.code, ...chiTiet].filter((x) => typeof x === 'string' || typeof x === 'number').map(String),
     cau: [e, e?.message, o?.message, o?.detail].find((x) => typeof x === 'string') ?? ''
   }
 }
 
-const MA_KEY_HONG = ['api_key_invalid', 'invalid_api_key', 'api_key_expired']
+/** Một dòng của bảng phân loại. `nha` hay `http` vắng: mọi nhà, mọi mã 4xx. `phamVi`: xem `PhamVi`. `ke`: có thử ứng viên kế
+ *  không; vắng thì theo mã HTTP (`choThuTiep`). */
+type DongLoi = { nha?: string; http?: number; ma: string[]; loi: 'nha_402' | 'key_hong' | 'nha_429'; phamVi: PhamVi; ke?: boolean }
+/**
+ * Bảng DUY NHẤT đổi mã lỗi có cấu trúc của nhà thành cách nghỉ; dòng khớp đầu tiên thắng, dòng riêng của nhà đứng trước dòng
+ * chung. Mã viết chữ thường. Nguồn, tra 22/12/2026:
+ * alibabacloud.com/help/en/model-studio/error-code · docs.sambanova.ai (API error codes) · docs.z.ai/api-reference/api-code ·
+ * developers.cloudflare.com/workers-ai/platform/errors · openrouter.ai/docs/api-reference/errors (Budget errors).
+ */
+export const BANG_LOI: DongLoi[] = [
+  // Alibaba: nợ tiền trả 400, đổi nhà thì gọi được; `insufficient_quota` là vượt token mỗi giây/phút của một model.
+  { nha: 'alibaba', http: 400, ma: ['arrearage'], loi: 'nha_402', phamVi: 'key', ke: true },
+  { nha: 'alibaba', http: 429, ma: ['prepaidbilloverdue', 'postpaidbilloverdue', 'budgetlimitexceeded'], loi: 'nha_402', phamVi: 'key' },
+  { nha: 'alibaba', http: 403, ma: ['allocationquota.freetieronly'], loi: 'nha_402', phamVi: 'cap' },
+  { nha: 'alibaba', http: 429, ma: ['insufficient_quota'], loi: 'nha_429', phamVi: 'capNhom' },
+  { nha: 'sambanova', http: 429, ma: ['insufficient_quota'], loi: 'nha_429', phamVi: 'capNhom' },
+  // Z.ai 1316/1317: chạm hạn 5 giờ/7 ngày, câu có chữ «Insufficient balance» nhưng tự hết.
+  { nha: 'zai', http: 429, ma: ['1113'], loi: 'nha_402', phamVi: 'key' },
+  { nha: 'zai', http: 429, ma: ['1316', '1317'], loi: 'nha_429', phamVi: 'capNhom' },
+  { nha: 'cloudflare', http: 429, ma: ['3036'], loi: 'nha_429', phamVi: 'nhom' },
+  { nha: 'cloudflare', http: 403, ma: ['5035'], loi: 'nha_402', phamVi: 'cap' },
+  { nha: 'openrouter', http: 403, ma: ['openrouter_key_limit', 'openrouter_workspace_budget', 'openrouter_guardrail_budget'], loi: 'nha_402', phamVi: 'key' },
+  // Chung (kiểu OpenAI, one-api, Google `API_KEY_INVALID`).
+  { ma: ['insufficient_quota', 'insufficient_user_quota', 'insufficient_balance', 'insufficient_credits', 'payment_required', 'billing_hard_limit_reached'], loi: 'nha_402', phamVi: 'key', ke: true },
+  { http: 400, ma: ['api_key_invalid', 'invalid_api_key', 'api_key_expired'], loi: 'key_hong', phamVi: 'key' },
+  { http: 403, ma: ['api_key_invalid', 'invalid_api_key', 'api_key_expired'], loi: 'key_hong', phamVi: 'key' }
+]
+/** 5xx là lỗi phía nhà: không tra bảng. */
+function traBang(err: LoiNha): DongLoi | undefined {
+  if (err.status < 400 || err.status >= 500) return undefined
+  const { ma } = docLoi(err.message)
+  return BANG_LOI.find((d) => (d.nha ?? err.nha) === err.nha && (d.http ?? err.status) === err.status && ma.some((m) => d.ma.includes(m)))
+}
+
 export function isKeyAuthError(err: LoiNha): boolean {
   if (err.status === 401) return true
   if (err.status !== 400 && err.status !== 403) return false
-  const { ma, cau } = docLoi(err)
-  if (ma.some((m) => MA_KEY_HONG.includes(m))) return true
+  if (traBang(err)?.loi === 'key_hong') return true
   // 400 thường là lỗi của yêu cầu: chỉ nhận đúng câu mở đầu của Google.
-  return (err.status === 400 ? /^api key (?:not valid|expired)/ : /api key (?:not valid|expired)|(?:invalid|incorrect) api key/).test(cau)
+  return (err.status === 400 ? /^api key (?:not valid|expired)/ : /api key (?:not valid|expired)|(?:invalid|incorrect) api key/).test(docLoi(err.message).cau)
 }
 
 const UPGRADE_UPSELL = /\bupgrade to [^.?!]*?\btoday\b/g
 export function isDailyQuotaExhaustedError(err: LoiNha): boolean {
-  const msg = err.message.toLowerCase().replace(UPGRADE_UPSELL, '')
+  const { ma, cau } = docLoi(err.message)
+  const msg = [...ma, cau].join(' ').replace(UPGRADE_UPSELL, '')
   if (!/daily|per[ -_]?day|\btoday\b/.test(msg)) return false
   return /allocation|quota|limit|exhaust|used up/.test(msg)
 }
 
-const MA_DOI_TIEN = ['insufficient_quota', 'insufficient_user_quota', 'insufficient_balance', 'insufficient_credits', 'payment_required', 'billing_hard_limit_reached']
-/** Mã riêng của từng nhà. Z.ai: 1113 đi với HTTP 429 (docs.z.ai/api-reference/api-code, tra 22/12/2026). */
-const MA_DOI_TIEN_RIENG: Record<string, string[]> = { zai: ['1113'] }
 const CHU_DOI_TIEN = /payment required|insufficient[ _](?:user )?(?:quota|credit|balance)/
-
-/** Chắc là hết tiền: HTTP 402 hoặc mã lỗi có cấu trúc. 5xx là lỗi phía nhà, không tính. Chữ tự do chỉ đủ khi 401 đã từ chối key. */
+/** Chắc là hết tiền: HTTP 402 hoặc mã trong bảng. Chữ tự do chỉ đủ khi 401 đã từ chối key. */
 export function isPaymentRequiredError(err: LoiNha): boolean {
   if (err.status === 402) return true
-  if (err.status < 400 || err.status >= 500) return false
-  const { ma, cau } = docLoi(err)
-  return ma.some((m) => MA_DOI_TIEN.includes(m) || !!MA_DOI_TIEN_RIENG[err.nha ?? '']?.includes(m)) || (err.status === 401 && CHU_DOI_TIEN.test(cau))
+  const d = traBang(err)
+  return (d?.loi === 'nha_402' && d.phamVi === 'key') || (err.status === 401 && CHU_DOI_TIEN.test(docLoi(err.message).cau))
 }
 /** Gợi ý yếu: 403/429 chỉ có chữ đòi tiền, không có mã → nghỉ riêng cặp key-model. */
-const goiYDoiTien = (err: LoiNha) => (err.status === 403 || err.status === 429) && CHU_DOI_TIEN.test(docLoi(err).cau)
+const goiYDoiTien = (err: LoiNha) => (err.status === 403 || err.status === 429) && CHU_DOI_TIEN.test(docLoi(err.message).cau)
 
 /** Giờ nửa đêm Pacific kế tiếp (hạn mức ngày của Gemini), có tính giờ mùa hè. */
 const pacificDate = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: 'numeric', day: 'numeric' })
@@ -197,26 +221,29 @@ export const NGHI_LOI_KEY_GOC_MS = 5 * PHUT
 export const NGHI_LOI_KEY_TRAN_MS = 60 * PHUT
 export const thoiNghiLoiKey = (lan: number) => Math.min(NGHI_LOI_KEY_GOC_MS * 2 ** Math.max(0, lan - 1), NGHI_LOI_KEY_TRAN_MS)
 
-/** Model bị cấm với key này (403 không phải key hỏng). */
 /** Chỉ thử ứng viên khác khi đã nhận mã HTTP 401/402/403/429/5xx (điểm 11): 400/404/413… là lỗi của yêu cầu,
- *  gửi lại lịch sử sang key/nhà khác cũng hỏng như vậy. */
+ *  gửi lại lịch sử sang key/nhà khác cũng hỏng như vậy. Ngoại lệ ghi ở cột `ke` của BANG_LOI. */
 export const choThuTiep = (status: number) => status === 401 || status === 402 || status === 403 || status === 429 || (status >= 500 && status <= 599)
 
+/** Model bị cấm với key này (403 không phải key hỏng). */
 export const isModelForbidden = (err: LoiNha) => err.status === 403 && !isKeyAuthError(err)
 
 /**
  * Quyết định nghỉ theo lỗi có mã HTTP rõ ràng. `thuTiep`: có được thử ứng viên khác trong lượt không.
- * Lỗi 4xx khác (400, 404, 413…) là lỗi của yêu cầu, không thử tiếp, không nghỉ.
+ * Lỗi 4xx khác (400, 404, 413…), không có trong bảng, là lỗi của yêu cầu, không thử tiếp, không nghỉ.
  */
 export function quyetDinhNghi(err: LoiNha, now: number, ngayPacific: boolean): QuyetDinhNghi | null {
-  const loiKey = { denLuc: now + NGHI_LOI_KEY_GOC_MS, thuTiep: true, luyThua: true }
+  const d = traBang(err)
+  const loiKey = { denLuc: now + NGHI_LOI_KEY_GOC_MS, thuTiep: d?.ke ?? choThuTiep(err.status), luyThua: true }
   if (err.status === 402) return { ma: 'nha_402', phamVi: 'cap', ...loiKey }
-  if (isPaymentRequiredError(err)) return { ma: 'nha_402', phamVi: 'key', ...loiKey }
-  if (isKeyAuthError(err)) return { ma: 'key_hong', phamVi: 'key', ...loiKey }
-  if (goiYDoiTien(err)) return { ma: 'nha_402', phamVi: 'cap', ...loiKey }
-  if (isModelForbidden(err)) return { ma: 'key_hong', phamVi: 'cap', ...loiKey }
+  if (d?.loi !== 'nha_429') {
+    if (isPaymentRequiredError(err)) return { ma: 'nha_402', phamVi: 'key', ...loiKey }
+    if (isKeyAuthError(err)) return { ma: 'key_hong', phamVi: 'key', ...loiKey }
+    if (d || goiYDoiTien(err)) return { ma: 'nha_402', phamVi: 'cap', ...loiKey }
+    if (isModelForbidden(err)) return { ma: 'key_hong', phamVi: 'cap', ...loiKey }
+  }
   if (err.status === 429) {
-    if (isDailyQuotaExhaustedError(err)) {
+    if (d?.phamVi === 'nhom' || isDailyQuotaExhaustedError(err)) {
       const den = ngayPacific ? Math.max(nuaDemPacificKe(now), now + (err.retryAfterMs ?? 0)) : now + (err.retryAfterMs ?? nuaDemUtcKe(now) - now)
       return { ma: 'nha_429', phamVi: 'nhom', denLuc: den, thuTiep: true }
     }
