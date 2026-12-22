@@ -1006,3 +1006,14 @@ Head PR trên GitHub vẫn 46a7209b (commit WIP này chỉ ở máy, chưa push)
 - **Hạn im SSE 10 phút** (thay 120 giây). `fetch` của Node tự cắt sớm hơn, sau 300 giây im, nên hạn này chủ yếu chặn nhà tự nhập. Lệnh công cụ mà nhà im hơn 5 phút vẫn bị cắt ở nhà có sẵn; chưa đo với Z.ai thật.
 - **Chữ thanh trạng thái tối đa 64 ký tự**: đọc trong bộ kiểm dữ liệu của Orca 1.4.316 (`text: string().max(64)`, `tooltip: max(256)`); tệp `.d.ts` không ghi con số.
 - **Giữ nguyên**: 400 key sai (Google) nghỉ key nhưng không thử ứng viên kế (điểm 11 cũ); 402 khi gọi model chỉ nghỉ cặp key/model (D3).
+
+## Bàn giao 23/12/2026 01:02 · PR #29 sửa sau kiểm mù Codex (tại bc16124: 0 NẶNG, 4 VỪA, 2 NHẸ)
+
+**Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp** (`gh pr checks 29`, `git log -1`). **Kỹ năng nên gọi:** orchestration (xác nhận hẹp).
+
+- **Khớp `BANG_LOI` rồi thì loại lỗi, phạm vi và thời gian lấy từ dòng đó**; câu chữ chỉ dùng khi không khớp dòng nào. Cloudflare 3036 luôn nghỉ tới nửa đêm UTC (cột `ngayUtc`).
+- **Giờ chờ có cấu trúc** chỉ đọc ở `error`, ở gốc và RetryInfo của Google; giờ bằng 0 hay đã qua thì bỏ.
+- **403 không có mã** chỉ nghỉ cả key khi câu MỞ ĐẦU bằng lời từ chối key; còn lại nghỉ cặp key/model.
+- **Google**: `quotaId` ngày mà mọi mục đều ghi PerModel thì chỉ nghỉ model đó tới nửa đêm Pacific; có một mục không ghi PerModel thì nghỉ cả nhóm.
+- **Hàng chờ đặt tên kiểu cũ** được ghi lại ngay khi nạp. **Phiên `working` chưa có bước đầu** cũng ghi đã im bao lâu.
+- **Giữ nguyên có chủ ý**: 400 chỉ có chữ «Insufficient balance» không nghỉ key; Groq hết ngày vẫn nghỉ cả nhóm; Z.ai 1316/1317 nghỉ một phút khi nhà không gửi giờ chờ có cấu trúc.

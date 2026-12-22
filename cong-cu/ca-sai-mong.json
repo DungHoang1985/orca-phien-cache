@@ -1450,5 +1450,34 @@
  ],
  "kt-26: giờ chờ dò trong cả thân lỗi": [
   "giờ chờ viết trong câu chỉ đọc ở câu lỗi của nhà, không đọc trường nhắc lại nội dung"
+ ],
+ "kt-27: câu «hết ngày» đổi phạm vi của bảng": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế",
+  "hạn mức qua cổng, hai key cùng dự án: dòng trong bảng và PerModel chỉ chặn đúng model; Cloudflare 3036 chặn cả nhóm tới nửa đêm UTC dù Retry-After bằng 0"
+ ],
+ "kt-28: câu chữ đổi loại lỗi của bảng": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-29: giờ chờ của câu đổi thời gian của bảng": [
+  "hạn mức qua cổng, hai key cùng dự án: dòng trong bảng và PerModel chỉ chặn đúng model; Cloudflare 3036 chặn cả nhóm tới nửa đêm UTC dù Retry-After bằng 0"
+ ],
+ "kt-30: RetryInfo nhận mọi mục details": [
+  "giờ chờ có cấu trúc: chỉ đọc ở lỗi, gốc và RetryInfo; bỏ giờ không dương; lỗi có trong bảng thì không đọc câu"
+ ],
+ "kt-31: nhận giờ chờ bằng 0": [
+  "giờ chờ có cấu trúc: chỉ đọc ở lỗi, gốc và RetryInfo; bỏ giờ không dương; lỗi có trong bảng thì không đọc câu"
+ ],
+ "kt-32: 403 nhận câu key sai ở giữa câu": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
+ ],
+ "kt-33: 3036 theo Retry-After, không tới nửa đêm UTC": [
+  "hạn mức qua cổng, hai key cùng dự án: dòng trong bảng và PerModel chỉ chặn đúng model; Cloudflare 3036 chặn cả nhóm tới nửa đêm UTC dù Retry-After bằng 0"
+ ],
+ "kt-34: hạn mức ngày PerModel nghỉ cả nhóm": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế",
+  "hạn mức qua cổng, hai key cùng dự án: dòng trong bảng và PerModel chỉ chặn đúng model; Cloudflare 3036 chặn cả nhóm tới nửa đêm UTC dù Retry-After bằng 0"
+ ],
+ "kt-35: một hạn mức PerModel là đủ, bỏ qua hạn mức chung": [
+  "bảng thân lỗi mẫu của từng nhà: đúng mã, đúng phạm vi nghỉ, đúng quyền thử ứng viên kế"
  ]
 }
