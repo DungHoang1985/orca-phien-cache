@@ -1366,5 +1366,47 @@
   ],
   "n27-9: worker hỏi cờ chờ thử lại sai key": [
     "D3 cờ mọi model 402 chỉ xét đúng các model đang bật"
-  ]
+  ],
+ "kt-1: 5xx có chữ đòi tiền nghỉ cả key": [
+  "chữ vô tình trùng trong thân lỗi 400/5xx không cho nghỉ cả key"
+ ],
+ "kt-2: đọc cả thân lỗi thay vì chỗ quy ước": [
+  "chữ vô tình trùng trong thân lỗi 400/5xx không cho nghỉ cả key"
+ ],
+ "kt-3: 400 nhận câu key sai ở bất kỳ đâu": [
+  "chữ vô tình trùng trong thân lỗi 400/5xx không cho nghỉ cả key"
+ ],
+ "kt-4: bỏ mã lỗi hết tiền có cấu trúc": [
+  "hết tiền thật (mã có cấu trúc) vẫn nghỉ cả key; mã 1113 chỉ của Z.ai"
+ ],
+ "kt-5: cổng không báo nhà nào khi phân loại": [
+  "qua cổng thật: 400 nhắc lại chữ «payment required» trả yeu_cau_sai và key không nghỉ; Z.ai 1113 thì key nghỉ"
+ ],
+ "kt-6: chữ đòi tiền ở 403/429 nghỉ cả key": [
+  "403/429 chỉ có chữ đòi tiền, không có mã: nghỉ riêng model, không nghỉ cả key"
+ ],
+ "kt-7: luồng SSE im không có hạn": [
+  "SSE im giữa luồng quá hạn: cắt, báo khong_ro_ket_qua, nhả chỗ; dòng giữ kết nối thì không bị cắt"
+ ],
+ "kt-8: hạn im lặng không đặt lại sau mỗi đoạn": [
+  "SSE im giữa luồng quá hạn: cắt, báo khong_ro_ket_qua, nhả chỗ; dòng giữ kết nối thì không bị cắt"
+ ],
+ "kt-9: hẹn giờ của model còn nghỉ khi model khác thử được ngay": [
+  "D2 hai model 402 lệch hai phút: hết nghỉ một cặp chưa phải gọi được"
+ ],
+ "kt-10: worker không đưa giờ hẹn 402": [
+  "D3 cờ mọi model 402 chỉ xét đúng các model đang bật"
+ ],
+ "kt-11: bảng hẹn giờ theo cả model đã tắt": [
+  "D3 mọi model 402 báo đỏ, hết nghỉ chờ thử lại, còn model thì dùng được"
+ ],
+ "kt-12: gọi powershell bằng tên trần": [
+  "PowerShell gọi bằng đường dẫn đầy đủ, không gọi tên trần"
+ ],
+ "v1-5: đổi cổng không lưu trước khi nạp lại": [
+  "NẶNG 5: lần ghi cuối khi đổi cổng bị lỗi: cổng mới vẫn giữ lượt đã trừ (ngân sách tổng 1 → het_ngan_sach, máy giả nhận 1)"
+ ],
+ "v1-5: tắt plugin không lưu lần cuối": [
+  "Codex lần 4 ca 6: key abcGioiHanNgayXYZ, gioiHanNgay=1: 200 rồi 429; khởi động lại cùng ngày vẫn 429"
+ ]
 }
