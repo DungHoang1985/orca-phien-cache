@@ -148,7 +148,8 @@ export function keHoach(v: DauVao): KeHoach {
   const truocThat = cacThat.at(-2)
   if (truocThat?.model && cuoiThat.model && truocThat.model !== cuoiThat.model) return khong('vừa đổi model: không làm ấm')
   const { moc, tat } = lich(v.agent)
-  const n = v.daGui.filter((g) => g > that && g <= v.now).length
+  const daGuiSauThat = v.daGui.filter((g) => g > that && g <= v.now)
+  const n = daGuiSauThat.length
   const nghi = v.now - that
   if (n >= moc.length) {
     return nghi >= tat ? { gui: false, tat: true, lyDo: `đã làm ấm đủ ${moc.length} lần (2 giờ nghỉ) mà không có tin thật: tự tắt` } : khong(`đã làm ấm đủ ${moc.length} lần`)
@@ -162,8 +163,10 @@ export function keHoach(v: DauVao): KeHoach {
     const mocGui = v.hetCacheLuc - TRUOC_HAN
     if (v.now < mocGui) return khong('chưa tới giờ trước hạn cache (expires_at)')
     if (v.daGui.some((g) => g >= mocGui - GIAN_CACH_GUI && g < v.hetCacheLuc!)) return khong('đã gửi cho mốc hết hạn này (expires_at)')
-  } else if (nghi < moc[n]) return khong(`chưa tới phút ${moc[n] / PHUT}`)
-  if (v.daGui.some((g) => g <= v.now && v.now - g < GIAN_CACH_GUI)) return khong('vừa gửi làm ấm: chưa đủ giãn cách cho lần kế tiếp')
+  } else {
+    const mocDuPhong = n > 0 ? Math.max(...daGuiSauThat) + moc[0] : that + moc[n]
+    if (v.now < mocDuPhong) return khong(`chưa tới phút ${(mocDuPhong - that) / PHUT}`)
+  }
   if (v.cacheKind !== 'warm' && v.cacheKind !== 'low') return khong('cache đã nguội hoặc chưa rõ: không làm ấm')
   return { gui: true, tat: false, lyDo: `làm ấm lần ${n + 1}` }
 }

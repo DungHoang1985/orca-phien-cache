@@ -398,10 +398,11 @@ ca "Item 50: keHoach gửi làm ấm lặp trong cùng mốc expires_at" src/lam
 " ""
 ca "PR 22: expires_at bỏ dung sai dịch hạn quanh mocGui" src/lam-am.ts "g >= mocGui - GIAN_CACH_GUI && g < v.hetCacheLuc!" "g >= mocGui && g < v.hetCacheLuc!"
 ca "PR 22: expires_at bỏ chặn trên < hetCacheLuc (bản ghi tương lai chặn mốc mới)" src/lam-am.ts "g >= mocGui - GIAN_CACH_GUI && g < v.hetCacheLuc!" "g >= mocGui - GIAN_CACH_GUI"
+ca "PR 22: expires_at biên phải <= hetCacheLuc thay vì <" src/lam-am.ts "g >= mocGui - GIAN_CACH_GUI && g < v.hetCacheLuc!" "g >= mocGui - GIAN_CACH_GUI && g <= v.hetCacheLuc!"
 ca "PR 22: expires_at dùng every thay vì some" src/lam-am.ts "if (v.daGui.some((g) => g >= mocGui - GIAN_CACH_GUI" "if (v.daGui.every((g) => g >= mocGui - GIAN_CACH_GUI"
-ca "PR 22: bỏ chốt giãn cách tối thiểu chung hai nhánh" src/lam-am.ts "  if (v.daGui.some((g) => g <= v.now && v.now - g < GIAN_CACH_GUI)) return khong('vừa gửi làm ấm: chưa đủ giãn cách cho lần kế tiếp')
-" ""
-ca "PR 22: đếm n tính cả bản ghi daGui ở tương lai" src/lam-am.ts "const n = v.daGui.filter((g) => g > that && g <= v.now).length" "const n = v.daGui.filter((g) => g > that).length"
+ca "PR 22: nhánh dự phòng không tính mốc kế tiếp từ lần gửi gần nhất" src/lam-am.ts "const mocDuPhong = n > 0 ? Math.max(...daGuiSauThat) + moc[0] : that + moc[n]" "const mocDuPhong = that + moc[n]"
+ca "PR 22: đếm n tính cả bản ghi daGui ở tương lai" src/lam-am.ts "const daGuiSauThat = v.daGui.filter((g) => g > that && g <= v.now)" "const daGuiSauThat = v.daGui.filter((g) => g > that)"
+ca "PR 22: lanToi đếm n tính cả bản ghi daGui ở tương lai" src/lam-am-chay.ts "const daGuiSauThat = tt.daGui.filter((g) => g > that && g <= this.p.now())" "const daGuiSauThat = tt.daGui.filter((g) => g > that)"
 ca "Item 50: docCodex không đọc hạn mức rate_limits" src/adapters/codex.ts "    if (p.rate_limits) {" "    if (false && p.rate_limits) {"
 ca "Item 50: bảng không hiện huy hiệu hạn mức Codex" src/panel.tsx "        {hm ? <Badge tone={hm.tone}>{hm.chu}</Badge> : null}
 " ""

@@ -18,7 +18,7 @@ import { giongBiMat, KhoKey, type GhiCred } from './kho-key'
 import { KhuyenMai, KM_DICH } from './khuyen-mai'
 import { MAU_TEN_MIEN } from './km-loc'
 import { jsonThuan, KhoGhi, LoiGhi } from './json-thuan'
-import { chuoiViec, dichMacDinh, DS_VIEC, MAC_DINH_CU, MODEL_DE_XUAT, PHIEN_BAN_CHUOI, TEN_CHUOI_VIEC, tuBat } from './model-de-xuat'
+import { chuoiViec, dichMacDinh, DS_VIEC, KHOA_PB_MODEL, MAC_DINH_CU, MODEL_DE_XUAT, PHIEN_BAN_CHUOI, PHIEN_BAN_MODEL, TEN_CHUOI_VIEC, tuBat } from './model-de-xuat'
 import {
   canKiemIp,
   canTaiKhoan,
@@ -295,10 +295,19 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
     m && typeof m === 'object' && !Array.isArray(m) ? (Object.fromEntries(Object.entries(m).filter(([k, v]) => dangDich(k) && typeof v === 'boolean')) as Record<string, boolean>) : null
   /** Model đề xuất (model-de-xuat.ts) theo luật bật sẵn (miễn phí bật; có thể tính phí tắt) — nền cho mọi bản đã lưu. */
   const modelNen = () => Object.fromEntries(MODEL_DE_XUAT.map((x) => [x.dich, tuBat(x)])) as Record<string, boolean>
-  /** Model hiệu lực từ bản đọc được (null: chưa có → bảng mồi mặc định). Không bao giờ lấy bản trong bộ nhớ làm nền. */
+  /** Model hiệu lực từ bản đọc được (null: chưa có → bảng mồi mặc định). Không bao giờ lấy bản trong bộ nhớ làm nền.
+   *  Bản đã lưu từ phiên bản cũ (chưa mang `_pb === PHIEN_BAN_MODEL`): chạy chuyển đổi MỘT LẦN đặt các model `tamTat`
+   *  về `false` (giữ nguyên mọi lựa chọn khác); `model.dat` đóng dấu `_pb` cùng lần ghi để lựa chọn bật lại tay giữ qua
+   *  lần khởi động sau (kiểm mù Duet PR #23, NẶNG). */
   const modelTu = (m: unknown): Record<string, boolean> => {
     const daLuu = docModelLuu(m)
-    if (daLuu) return { ...modelNen(), ...daLuu }
+    if (daLuu) {
+      const kq = { ...modelNen(), ...daLuu }
+      if ((m as Record<string, unknown>)[KHOA_PB_MODEL] !== PHIEN_BAN_MODEL) {
+        for (const x of MODEL_DE_XUAT) if (x.tamTat) kq[x.dich] = false
+      }
+      return kq
+    }
     const batSan = new Set(MODEL_DE_XUAT.filter(tuBat).map((x) => x.dich))
     return Object.fromEntries(DS_NHA.flatMap((n) => MODEL_MOI[n].map((x) => [`${n}/${x}`, batSan.has(`${n}/${x}`)]))) as Record<string, boolean>
   }
@@ -843,7 +852,7 @@ export async function kichHoatKeyApi(orca: OrcaWorkerApi, tc: TuyChonKeyApi = {}
         return { ok: false, ma: 'cau_hinh_doc_loi' }
       }
       const m2 = { ...modelTu(m), [i.dich]: i.bat === true }
-      await w.set(KHOA_MODEL, m2)
+      await w.set(KHOA_MODEL, { ...m2, [KHOA_PB_MODEL]: PHIEN_BAN_MODEL })
       models = m2
       baoDoi()
       return { ok: true }

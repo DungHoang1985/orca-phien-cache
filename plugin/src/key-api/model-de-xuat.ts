@@ -75,6 +75,10 @@ export const dichMacDinh = (): string[] =>
 
 /** Model đề xuất được TỰ BẬT khi mới cài (không tính model có thể tính phí hay đang tạm tắt). */
 export const tuBat = (m: ModelDeXuat) => !m.coTheTinhPhi && !m.tamTat
+/** Phiên bản cấu hình model: áp tắt mặc định các model `tamTat` CHỈ MỘT LẦN cho máy đã lưu `keyApi.models` ở bản cũ
+ *  (chuyển đổi trong bộ nhớ lúc nạp, ghi kèm khóa `_pb` cùng lần ghi `model.dat` — cùng nguyên tắc `PHIEN_BAN_CHUOI`). */
+export const PHIEN_BAN_MODEL = 2
+export const KHOA_PB_MODEL = '_pb'
 /** Phiên bản cấu hình chuỗi: nâng `mac-dinh` cũ CHỈ MỘT LẦN, rồi ghi số này (kiểm mù PR #8, VỪA: trước đây nâng ở
  *  mỗi lần khởi động, ghi đè cả chuỗi anh vừa cắt còn đúng một đích trùng bản cũ). */
 export const PHIEN_BAN_CHUOI = 2

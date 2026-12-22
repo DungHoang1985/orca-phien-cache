@@ -1294,5 +1294,14 @@
  ],
  "md-14: bảng không gắn nhãn TẠM TẮT cạnh model tạm tắt": [
   "VỪA PR #8: bảng hiện điều kiện và ngày kiểm cạnh model có tín dụng có hạn; model không điều kiện thì không thêm chữ"
+ ],
+ "md-15: bỏ chuyển đổi một lần tắt 5 model lỗi khi nạp keyApi.models cũ": [
+  "máy đã cài (NẶNG Duet PR #23): đã lưu 5 model lỗi = true và chuỗi cũ (gồm dự phòng) → chuyển đổi một lần tắt cả 5; bật lại tay giữ qua khởi động lại"
+ ],
+ "md-16: model.dat không ghi số phiên bản _pb": [
+  "máy đã cài (NẶNG Duet PR #23): đã lưu 5 model lỗi = true và chuỗi cũ (gồm dự phòng) → chuyển đổi một lần tắt cả 5; bật lại tay giữ qua khởi động lại"
+ ],
+ "md-17: luôn tắt lại 5 model tamTat ở mọi lần mở (bỏ kiểm _pb)": [
+  "máy đã cài (NẶNG Duet PR #23): đã lưu 5 model lỗi = true và chuỗi cũ (gồm dự phòng) → chuyển đổi một lần tắt cả 5; bật lại tay giữ qua khởi động lại"
  ]
 }

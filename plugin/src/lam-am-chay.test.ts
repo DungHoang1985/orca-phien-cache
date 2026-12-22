@@ -616,6 +616,19 @@ test('expires_at tích hợp (Muse VỪA 3): gửi lỗi vẫn giữ daGui để
   assert.equal(ltMuon.luc, undefined)
   assert.ok(/đã gửi cho mốc hết hạn này/.test(ltMuon.lyDoKhong ?? ''))
 
+  // Duet NHẸ 1: lanToi bỏ qua bản ghi daGui ở tương lai khi đếm n (không coi là đã gửi đủ 2 lần).
+  const het2 = T0 + 82 * PHUT
+  const moc2 = het2 - 2 * PHUT
+  const ltTuongLai = dung({
+    now: () => T0 + 70 * PHUT,
+    dl: { hetCacheLuc: het2, buoc: [{ at: T0 - PHUT, ...lon }, { at: T0, ...lon }, { at: moc1 + 5_000, ...lon, lamAm: true }] }
+  })
+  assert.equal(ltTuongLai.la.lanToi('s1', { bat: true, daGui: [moc1, T0 + 180 * PHUT] }).luc, moc2)
+
+  // Duet NHẸ 2: lanToi ở nhánh dự phòng tính mốc kế tiếp theo chu kỳ từ lần gửi gần nhất (không tính mốc cố định cũ).
+  const ltDuPhong = dung({ now: () => T0 + 113 * PHUT })
+  assert.equal(ltDuPhong.la.lanToi('s1', { bat: true, daGui: [T0 + 112 * PHUT] }).luc, T0 + 167 * PHUT)
+
   // Khởi động lại worker với cùng storage (chỉ re-verify id chat): vẫn nhớ daGui, không gửi lại trong cùng mốc.
   const daGuiSau = dung({ now: () => moc1 + 40_000, dl: { hetCacheLuc: het1 }, kho0: du })
   await daGuiSau.la.xet()

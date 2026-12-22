@@ -227,7 +227,7 @@ CA: list[tuple] = [
     ('xh-9f: che theo toLowerCase (lệch vị trí với İ)', 'plugin', K + 'che.ts', 'export const haThuong = (s: string) => s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32))', 'export const haThuong = (s: string) => s.toLowerCase()'),
     ('xh-9g: không loại mảnh của từ công khai', 'plugin', K + 'che.ts', '    if (!MANH_CONG_KHAI.has(m)) ra.add(m)', '    ra.add(m)'),
     ('xh-9h: token chưa có (null) bị coi là nạp thiếu', 'plugin', K + 'kho-key.ts', '      this.tk = await hanGio(this.secrets.get(BM_TOKEN))\n', "      this.tk = await hanGio(this.secrets.get(BM_TOKEN))\n      if (this.tk === null) du = false\n"),
-    ('xh-9i: model.dat đổi bộ nhớ trước khi ghi', 'plugin', K + 'worker-key.ts', '      await w.set(KHOA_MODEL, m2)\n      models = m2', '      models = m2\n      await w.set(KHOA_MODEL, m2)'),
+    ('xh-9i: model.dat đổi bộ nhớ trước khi ghi', 'plugin', K + 'worker-key.ts', '      await w.set(KHOA_MODEL, { ...m2, [KHOA_PB_MODEL]: PHIEN_BAN_MODEL })\n      models = m2', '      models = m2\n      await w.set(KHOA_MODEL, { ...m2, [KHOA_PB_MODEL]: PHIEN_BAN_MODEL })'),
     ('xh-9j: thêm key không hoàn tác khi ghi danh mục lỗi', 'plugin', K + 'kho-key.ts', "      this.khoa.delete(id)\n      this.ghim.delete(id)\n      this.che.bo(khoa)\n      await hanGio(this.secrets.delete(BM_KEY(id))).catch(() => {})\n", ''),
     ('xh-9k: dọn dữ liệu cũ không bỏ «đã xác minh»', 'plugin', K + 'json-thuan.ts', "        moi = { ...moi, lanTai: { luc: now, ok: false, lyDo: 'du_lieu_cu' } }", '        moi = { ...moi }'),
     ('xh-9l: xóa lỗi ở kho bí mật vẫn quên key (Duet NHẸ 2)', 'plugin', K + 'kho-key.ts', "    } catch {\n      return { ok: false, ma: 'xoa_loi' }\n    }\n", "    } catch {}\n"),
@@ -405,7 +405,7 @@ CA: list[tuple] = [
     ('vt-16: Alibaba (key sk-) bị chặn', 'plugin', K + 'kho-key.ts', "new Set<string>(['alibaba'])", 'new Set<string>([])'),
     # Danh sách model đề xuất (model-de-xuat.ts).
     ('md-1: chuỗi gợi ý ghi đè chuỗi anh đã sửa', 'plugin', K + 'worker-key.ts', '{ ...goiY, ...locChuoi(c as Record<string, Chuoi>) }', '{ ...locChuoi(c as Record<string, Chuoi>), ...goiY }'),
-    ('md-2: bật lại model anh đã tắt', 'plugin', K + 'worker-key.ts', 'if (daLuu) return { ...modelNen(), ...daLuu }', 'if (daLuu) return { ...daLuu, ...modelNen() }'),
+    ('md-2: bật lại model anh đã tắt', 'plugin', K + 'worker-key.ts', 'const kq = { ...modelNen(), ...daLuu }', 'const kq = { ...daLuu, ...modelNen() }'),
     ('md-3: chuỗi gợi ý tự bật gửi sang nhà khác', 'plugin', K + 'worker-key.ts', 'g[TEN_CHUOI_VIEC[v]] = { dich: chuoiViec(v), nhomDuPhong: null }', "g[TEN_CHUOI_VIEC[v]] = { dich: chuoiViec(v), nhomDuPhong: ['groq'] }"),
     ('md-4: tên model sai (Muse) lọt vào đề xuất', 'plugin', K + 'model-de-xuat.ts', "  { dich: 'google/gemini-3.6-flash', viec: ['tieng-viet', 'doc-dai'] },\n", "  { dich: 'google/gemini-3.6-flash', viec: ['tieng-viet', 'doc-dai'] },\n  { dich: 'openrouter/z-ai/glm-4.7-flash:free', viec: ['ma'] },\n"),
     ('md-5: model đề xuất thiếu nhãn việc', 'plugin', K + 'model-de-xuat.ts', "{ dich: 'google/gemini-4-hydrogen', viec: ['tieng-viet'] },", "{ dich: 'google/gemini-4-hydrogen', viec: [] },"),
@@ -754,6 +754,15 @@ CA: list[tuple] = [
     ('md-14: bảng không gắn nhãn TẠM TẮT cạnh model tạm tắt', 'plugin', K + 'panel.tsx',
      "  const nhan = m.coTheTinhPhi ? 'CÓ THỂ TÍNH PHÍ, không tự bật: ' : m.tamTat ? 'TẠM TẮT, không tự bật: ' : ''",
      "  const nhan = m.coTheTinhPhi ? 'CÓ THỂ TÍNH PHÍ, không tự bật: ' : ''"),
+    ('md-15: bỏ chuyển đổi một lần tắt 5 model lỗi khi nạp keyApi.models cũ', 'plugin', K + 'worker-key.ts',
+     '      if ((m as Record<string, unknown>)[KHOA_PB_MODEL] !== PHIEN_BAN_MODEL) {',
+     '      if (false) {'),
+    ('md-16: model.dat không ghi số phiên bản _pb', 'plugin', K + 'worker-key.ts',
+     '      await w.set(KHOA_MODEL, { ...m2, [KHOA_PB_MODEL]: PHIEN_BAN_MODEL })',
+     '      await w.set(KHOA_MODEL, m2)'),
+    ('md-17: luôn tắt lại 5 model tamTat ở mọi lần mở (bỏ kiểm _pb)', 'plugin', K + 'worker-key.ts',
+     '      if ((m as Record<string, unknown>)[KHOA_PB_MODEL] !== PHIEN_BAN_MODEL) {',
+     '      if (true) {'),
     # Phản biện Opus trước khi báo xong (lần 3).
 ]
 

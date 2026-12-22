@@ -1,7 +1,7 @@
 // Danh sách model đề xuất: tên hợp lệ, có nhãn việc, không có tên sai đã biết; làm mặc định khi mới cài; chuỗi anh đã
 // sửa không bị ghi đè; nhóm dự phòng TẮT (không tự gửi hội thoại sang nhà khác).
 import { afterEach, assert, mockHost, mountWorker, test } from 'orca/testing'
-import { chuoiViec, dichMacDinh, DS_VIEC, MODEL_DE_XUAT, TEN_CHUOI_VIEC, TEN_SAI_DA_BIET, tuBat } from './model-de-xuat'
+import { chuoiViec, dichMacDinh, DS_VIEC, KHOA_PB_MODEL, MODEL_DE_XUAT, PHIEN_BAN_MODEL, TEN_CHUOI_VIEC, TEN_SAI_DA_BIET, tuBat } from './model-de-xuat'
 import { datNhaKhac, modelHopLe, MODEL_MOI, NHA, NHA_MAC_DINH, tachDich } from './nha-cung-cap'
 import { NHA_CHUOI_MAC_DINH } from './model-de-xuat'
 import { choiceOk, donDep, goiCong, keyGia, mayGia, traJson } from './thu-chung'
@@ -239,10 +239,11 @@ test('audit-retry-model (xác nhận hẹp PR #8): đọc danh sách nhà lỗi 
 })
 
 test('VỪA PR #8: đã có cấu hình model → giữ lựa chọn cũ; model đề xuất mới có thể tính phí KHÔNG tự bật', async () => {
+  const bat = 'openrouter/z-ai/glm-5.3:free'
   const tat = 'groq/openai/gpt-oss-120b'
-  const { ds } = await dung({ 'keyApi.models': { [NEMO]: true, [tat]: false } })
+  const { ds } = await dung({ 'keyApi.models': { [bat]: true, [tat]: false } })
   const d = await ds()
-  assert.equal(d.models.find((m: any) => m.dich === NEMO).bat, true)
+  assert.equal(d.models.find((m: any) => m.dich === bat).bat, true)
   assert.equal(d.models.find((m: any) => m.dich === tat).bat, false)
   for (const m of MODEL_DE_XUAT.filter((x) => x.coTheTinhPhi)) assert.equal(d.models.find((x: any) => x.dich === m.dich)?.bat, false, m.dich)
 })
@@ -393,4 +394,127 @@ test('cổng Key API không chọn 5 model lỗi (GET /v1/models, gọi trực t
   const rBatLai = await goiCong({ port, token }, { body: { model: 'groq/llama-3.3-70b-versatile', messages: [{ role: 'user', content: 'hi' }] } })
   assert.equal(rBatLai.status, 200)
   assert.equal(daGoi.at(-1), 'llama-3.3-70b-versatile')
+})
+
+test('máy đã cài (NẶNG Duet PR #23): đã lưu 5 model lỗi = true và chuỗi cũ (gồm dự phòng) → chuyển đổi một lần tắt cả 5; bật lại tay giữ qua khởi động lại', async () => {
+  const daGoi: string[] = []
+  const A = await mayGia((_q, r, n) => {
+    try {
+      const b = JSON.parse(n.body)
+      if (typeof b.model === 'string') daGoi.push(b.model)
+    } catch {}
+    traJson(r, 200, choiceOk())
+  })
+  const kOr = 'sk-or-v1-' + keyGia()
+  const kGr = 'gsk_' + keyGia().slice(0, 40)
+  const kSn = keyGia().slice(0, 32)
+  const modelsCu: Record<string, boolean> = {
+    ...Object.fromEntries(NAM_MODEL_LOI.map((d) => [d, true])),
+    'openrouter/z-ai/glm-5.3:free': true,
+    'groq/qwen/qwen3.8-27b': true,
+    'sambanova/gemma-4-31B-it': true,
+    'cohere/command-a-plus-05-2026': false
+  }
+  const chuoiCu = {
+    'mac-dinh': { dich: ['openrouter/nvidia/nemotron-3-ultra-550b-a55b:free', 'openrouter/z-ai/glm-5.3:free'], nhomDuPhong: null, pb: 2 },
+    'sn-cu': { dich: ['sambanova/GLM-5.3', 'sambanova/gpt-oss-120b', 'sambanova/MiniMax-M3.1-Flash', 'sambanova/gemma-4-31B-it'], nhomDuPhong: null },
+    'du-phong-cu': { dich: ['openrouter/nvidia/nemotron-3-ultra-550b-a55b:free', 'groq/llama-3.3-70b-versatile', 'groq/qwen/qwen3.8-27b'], nhomDuPhong: ['groq'] }
+  }
+  const khoBase = (storage: Record<string, unknown>, secrets: Record<string, string>) =>
+    mockHost({
+      capabilities: ['storage:own', 'settings:own', 'secrets:own'],
+      results: { 'secrets.protection': { status: 'os-keyring' } },
+      settings: { taiTinKhuyenMai: false },
+      storage: storage as any,
+      secrets
+    })
+  const khoiChay = async (host: ReturnType<typeof mockHost>) => {
+    let cho: Promise<void> = Promise.resolve()
+    const w = await mountWorker(
+      {
+        default: (orca: any) =>
+          void (cho = kichHoatKeyApi(orca, {
+            cong: 0,
+            ghiCred: async () => true,
+            baseThu: { openrouter: A.url, groq: A.url, sambanova: A.url },
+            dichThem: [A.url]
+          })),
+        deactivate: tatKeyApi
+      } as any,
+      { host }
+    )
+    await cho
+    return w
+  }
+  const secrets0: Record<string, string> = {
+    'key.a1a1a1a1a1a1': kOr,
+    'ghim.a1a1a1a1a1a1': JSON.stringify({ nha: 'openrouter', goc: 'https://openrouter.ai' }),
+    'key.b2b2b2b2b2b2': kGr,
+    'ghim.b2b2b2b2b2b2': JSON.stringify({ nha: 'groq', goc: 'https://api.groq.com' }),
+    'key.c3c3c3c3c3c3': kSn,
+    'ghim.c3c3c3c3c3c3': JSON.stringify({ nha: 'sambanova', goc: 'https://api.sambanova.ai' })
+  }
+  const storage0: Record<string, unknown> = {
+    'keyApi.keys': [
+      { id: 'a1a1a1a1a1a1', nha: 'openrouter', nhan: 'or', duoi: kOr.slice(-4), bat: true, them: 1 },
+      { id: 'b2b2b2b2b2b2', nha: 'groq', nhan: 'gr', duoi: kGr.slice(-4), bat: true, them: 1 },
+      { id: 'c3c3c3c3c3c3', nha: 'sambanova', nhan: 'sn', duoi: kSn.slice(-4), bat: true, them: 1 }
+    ],
+    'keyApi.models': modelsCu,
+    'keyApi.chuoi': chuoiCu
+  }
+
+  const host1 = khoBase(JSON.parse(JSON.stringify(storage0)), { ...secrets0 })
+  const w1 = await khoiChay(host1)
+  await (w1.request as any)('cong.doiToken', undefined, P)
+  const tok1 = { gia: host1.data().secrets['cong.token'] as string }
+  const port1 = congHienTai()!.diaChi!.port
+
+  // 1. Công tắc: 5 model lỗi bị chuyển về false; lựa chọn tắt riêng của anh vẫn giữ.
+  const ds1 = (await (w1.request as any)('chuoi.ds', undefined, P)) as any
+  for (const dich of NAM_MODEL_LOI) assert.equal(ds1.models.find((m: any) => m.dich === dich)?.bat, false, dich)
+  assert.equal(ds1.models.find((m: any) => m.dich === 'cohere/command-a-plus-05-2026')?.bat, false)
+  assert.equal(ds1.models.some((m: any) => m.dich === KHOA_PB_MODEL), false, 'không lộ khóa _pb trong danh sách model')
+
+  // 2. /v1/models không liệt kê 5 model lỗi; gọi trực tiếp cả 5 đều 400 model_khong_ro (0 yêu cầu ra ngoài).
+  const modRes = await goiCong({ port: port1, token: tok1 }, { method: 'GET', path: '/v1/models' })
+  assert.equal(modRes.status, 200)
+  const ids = (JSON.parse(modRes.body).data as { id: string }[]).map((x) => x.id)
+  for (const dich of NAM_MODEL_LOI) assert.equal(ids.includes(dich), false, `/v1/models còn ${dich}`)
+  for (const dich of NAM_MODEL_LOI) {
+    const r = await goiCong({ port: port1, token: tok1 }, { body: { model: dich, messages: [{ role: 'user', content: 'hi' }] } })
+    assert.equal(r.status, 400, dich)
+    assert.equal(JSON.parse(r.body).error?.code, 'model_khong_ro', dich)
+  }
+  assert.equal(daGoi.length, 0)
+
+  // 3. Chuỗi đã lưu và nhóm dự phòng bỏ qua toàn bộ model bị tắt, chọn model sống.
+  for (const [ten, mong] of [
+    ['chuoi:mac-dinh', 'z-ai/glm-5.3:free'],
+    ['chuoi:sn-cu', 'gemma-4-31B-it'],
+    ['chuoi:du-phong-cu', 'qwen/qwen3.8-27b']
+  ] as const) {
+    const r = await goiCong({ port: port1, token: tok1 }, { body: { model: ten, messages: [{ role: 'user', content: 'hi' }] } })
+    assert.equal(r.status, 200, ten)
+    assert.equal(daGoi.at(-1), mong, ten)
+  }
+
+  // 4. Bật lại tay 1 model → ghi kèm _pb = PHIEN_BAN_MODEL; khởi động lại worker vẫn GIỮ lựa chọn bật tay, 4 model kia vẫn tắt.
+  assert.deepEqual(await (w1.request as any)('model.dat', { dich: 'groq/llama-3.3-70b-versatile', bat: true }, P), { ok: true })
+  const luuSau = JSON.parse(JSON.stringify(host1.data().storage))
+  const secSau = { ...host1.data().secrets }
+  assert.equal(luuSau['keyApi.models'][KHOA_PB_MODEL], PHIEN_BAN_MODEL)
+  await tatKeyApi()
+
+  const host2 = khoBase(luuSau, secSau)
+  const w2 = await khoiChay(host2)
+  const tok2 = { gia: host2.data().secrets['cong.token'] as string }
+  const port2 = congHienTai()!.diaChi!.port
+  const rGiu = await goiCong({ port: port2, token: tok2 }, { body: { model: 'groq/llama-3.3-70b-versatile', messages: [{ role: 'user', content: 'hi' }] } })
+  assert.equal(rGiu.status, 200)
+  assert.equal(daGoi.at(-1), 'llama-3.3-70b-versatile')
+  for (const dich of NAM_MODEL_LOI.filter((x) => x !== 'groq/llama-3.3-70b-versatile')) {
+    const r = await goiCong({ port: port2, token: tok2 }, { body: { model: dich, messages: [{ role: 'user', content: 'hi' }] } })
+    assert.equal(r.status, 400, `model ${dich} tự bật lại sau khởi động lại`)
+  }
 })
