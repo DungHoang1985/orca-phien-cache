@@ -184,7 +184,7 @@ export function insights(v: View): Insight[] {
     out.push({
       tone: 'warning',
       title: `Gửi tin trước ${hourMinute(now.end!)} để giữ cache.`,
-      detail: next.recache > 0 ? `Để nguội phải ghi lại khoảng ${k(next.recache)} token.` : undefined,
+      detail: next.recache > 0 ? `Để nguội phải ghi lại khoảng ${k(next.recache).replace(/,0+(?=[KM]$)/, '')} token.` : undefined,
       ma: 'giu-cache',
     })
   }

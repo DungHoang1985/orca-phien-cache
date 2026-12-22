@@ -102,7 +102,7 @@ export function nhanHanMucCodex(hm: HanMucCodex | undefined): { chu: string; ton
 export function nenLamNgan(d: DongTom): string | undefined {
   if (d.tinhTrang !== 'theo-doi') return undefined
   const dongTu = d.cache?.uocLuong ? 'có thể phải nạp lại' : 'phải ghi lại'
-  const so = d.nguCanh && d.nguCanh > 0 ? ` khoảng ${k(d.nguCanh)} token` : ''
+  const so = d.nguCanh && d.nguCanh > 0 ? ` khoảng ${k(d.nguCanh).replace(/,0+(?=[KM]$)/, '')} token` : ''
   if (baoDong(d)) return 'Nhắn tiếp trước khi cache nguội' + (so ? `: để nguội ${dongTu}${so}` : '')
   if (d.cache?.kind === 'cold') return `Cache đã nguội: lần nhắn tới ${dongTu}${so}`
   if (d.mucNguCanh === 2) return 'Nên mở phiên mới'

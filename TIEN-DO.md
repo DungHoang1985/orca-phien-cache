@@ -1,5 +1,11 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
+## Bàn giao D2 ngày 22/12/2026 · Cảnh báo cache
+
+- Claude dùng chung ngưỡng 10 phút (2 phút với TTL 5 phút). Trang tổng nêu lượng token cần ghi lại, dùng lời ước lượng cho Codex và Antigravity. Chi tiết Claude chỉ nhắc giữ cache khi cần cảnh báo.
+- Đếm riêng nhóm còn ấm ít phút. Lịch chờ duyệt vẫn cần chú ý. Tách kiểm thử hành vi gửi tin và kho treo, sửa hàng đợi 402 và nhận diện cặp đã gọi được. Ca SSE từng chạm thời hạn socket 5 giây có thời hạn riêng 15 giây, giữ nguyên khẳng định.
+- Kiểm bằng GitHub Actions trên PR #27. Dữ liệu giả cho ảnh 360 px nằm ở `panel.check.ts`, hai kịch bản `binh-thuong` và `chi-tiet`.
+
 ## Bàn giao D1 ngày 22/12/2026 · Ngừng tự làm ấm
 
 - Đã gỡ luật, lệnh, công tắc, đường gửi tin và bước quét toàn bộ nhật ký tìm lệnh giao việc. Đóng các khoản nợ làm ấm của PR #21, #22 và #24 vì mã liên quan đã gỡ.
@@ -22,11 +28,11 @@ trên diff `49d5c03..0f4a404` (0 phát hiện đạt ngưỡng 8/10) và duyệt
 `0f4a40427a640b612b9e3fa1ed4389166ef53253` (CI xanh 20/20, đột biến 6/10 bị bắt).
 Số dòng tính theo bản `0f4a404`.
 
-1. **[ĐÃ TRẢ — nhánh `sua-no-lam-am-lap`] `plugin/src/lam-am.ts:156–160`** — Đã thêm chốt `if (v.daGui.some((g) => g >= mocGui)) return khong('đã gửi cho mốc hết hạn này (expires_at)')` trong nhánh `hetCacheLuc`, kèm phép thử trong `plugin/src/lam-am.test.ts` (gửi ở hạn−2 phút, 21 giây sau vẫn `done` thì không gửi lặp, sang mốc hết hạn mới thì được gửi tiếp) và ca cố ý sai trong `cong-cu/thu-ca-sai.sh`.
-2. **[NHẸ] `plugin/src/core/tu-phien.ts:44`** — Chỉ có `expires_at` thì `ttl` tự đặt `'1h'`, nên phiên Claude chưa rõ chế độ cache vẫn lọt chốt «chỉ làm ấm chế độ 1 giờ» (`lam-am.ts:132`); đột biến đổi thành `'5m'` không bị bắt. Hướng xử lý: để `undefined` hoặc suy từ `expires_at` trừ giờ bước cuối; thêm phép thử.
-3. **[NHẸ] `plugin/src/lam-am.ts:158`, `plugin/src/adapters/codex.ts:89`, `plugin/src/core/tu-phien.ts:30`** — 3 đột biến sống: bỏ chốt `GIU_TOI_DA` ở nhánh mới, bỏ ưu tiên `limit_id` `'codex'`, bỏ điều kiện hạn ≥ giờ bước cuối. Hướng xử lý: thêm một phép thử cho mỗi chốt.
-4. **[NHẸ] `plugin/src/theo-doi.ts:396`** — `CLAUDE_CODE_AUTO_COMPACT_WINDOW` đọc từ môi trường của Orca, không phải của phiên Claude, có thể khác nhau. Hướng xử lý: ghi rõ giới hạn hoặc chỉ dùng `settings.json`.
-5. **[NHẸ] `plugin/src/adapters/claude.ts:56–61`** — Đọc `prompt_cache.expires_at` và `context_window` theo dạng dữ liệu statusline, chưa có mẫu nhật ký JSONL thật chứng minh log có các trường này; PR còn nháp, chưa có Codex. Hướng xử lý: thêm mẫu nhật ký thật đã ẩn nội dung vào phép thử.
+1. **[Đã đóng]** Mã hẹn gửi lặp đã gỡ ở D1.
+2. **[NHẸ]** Khi chỉ có `expires_at`, `tu-phien.ts` mặc định TTL một giờ. Chức năng làm ấm đã ngừng nên giả định này không còn kích hoạt gửi tin.
+3. **[D2]** Đã gỡ luật cũ. Bổ sung kiểm tra ưu tiên hạn mức Codex và bỏ hạn cache cũ hơn bước cuối.
+4. **Giới hạn đã biết** — `CLAUDE_CODE_AUTO_COMPACT_WINDOW` lấy từ môi trường Orca, có thể khác phiên Claude.
+5. **Giới hạn mẫu** — Hai mẫu Claude thiếu `expires_at`, `context_window`. Mẫu Codex thiếu `rate_limits`. Chưa có bằng chứng từ nhật ký thật. Đóng item 50, chờ mẫu thật đã ẩn dữ liệu trước khi mở rộng bộ đọc.
 6. **[NHẸ] `cong-cu/thu-ca-sai-key-api.py` — ca «hủy theo req close không kiểm req.complete» (nhóm 1/12)** — Ghi nhận ở PR #21 run `50822914227` (21/12/2026) bị `qua_gio` 180 s (chạy lại CI thì xanh). Cần tìm nguyên nhân gốc hoặc ổn định thời gian chờ của ca này khi có dịp.
 
 ### PR #19 · Key API (bật quét tin khuyến mại ngay trong tab Miễn phí và Nâng cao) · 21/12/2026

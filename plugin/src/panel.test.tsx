@@ -133,8 +133,8 @@ test('báo động sắp nguội: dòng sắp nguội mà agent chờ anh thì n
   assert.ok(JSON.stringify(lich).includes('lịch tự động'), 'phiên lịch tự động không hiện nhãn lịch tự động')
   assert.ok(panel.find({ text: /Cache sắp nguội, hết hạn/ }))
   assert.ok(panel.find({ text: 'đã nguội' }))
-  // Chỉ 1 phiên cần chú ý (s-sap), không đếm s-done và s-lich.
-  assert.ok(panel.find({ type: 'Callout', text: /1 phiên cần chú ý/ }) || panel.summary().some((x) => x.includes('1 phiên cần chú ý')))
+  // Phiên s-sap và lịch đang chờ đều cần chú ý.
+  assert.ok(panel.find({ type: 'Callout', text: /2 phiên cần chú ý/ }) || panel.summary().some((x) => x.includes('2 phiên cần chú ý')))
   assert.equal(panelModule.baoDong(d({ trangThai: 'waiting', cache: { kind: 'low', conLaiMs: 1 } })), true)
   assert.equal(panelModule.baoDong(d({ trangThai: 'blocked', cache: { kind: 'low', conLaiMs: 1 } })), true)
   assert.equal(panelModule.baoDong(d({ trangThai: 'working', cache: { kind: 'low', conLaiMs: 1 } })), false)
