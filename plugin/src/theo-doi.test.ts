@@ -312,100 +312,24 @@ test('Claude cache 1 giờ: còn 12 phút vẫn là ấm, còn 10 phút là sắ
   assert.equal(td.tom()[0].cache?.kind, 'low')
 })
 
-test('phiên giao việc từ lâu (ngoài phần đuôi 2 MiB) vẫn được nhận là điều phối nhờ quét cả tệp (Codex review gd5)', async (ctx) => {
-  const goc = await taoGoc(ctx)
-  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
-  const giaoViec = j({
-    type: 'assistant',
-    requestId: 'r0',
-    timestamp: new Date(NOW - 120 * 60_000).toISOString(),
-    message: { model: 'claude-x', content: [{ type: 'tool_use', name: 'Bash', input: { command: 'orca orchestration worker-start --spec x' } }], usage: { input_tokens: 1, output_tokens: 1 } }
-  })
-  const dem = j({ type: 'progress', data: 'x'.repeat(3 * 1024 * 1024) }) // đẩy lệnh ra ngoài phần đuôi
-  await fs.writeFile(path.join(cl, 'claude-dp.jsonl'), giaoViec + dem + claude('r1', 5, 900, 100))
-  await fs.writeFile(path.join(cl, 'claude-tuong.jsonl'), dem + claude('r1', 5, 900, 100))
-  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-dp'), ag('claude', 'claude-tuong'), ag('claude', 'claude-chua-co-tep')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => NOW)
-  await td.lamMoi()
-  assert.equal(td.duLieuLamAm('claude-dp')?.dieuPhoi, true)
-  assert.equal(td.duLieuLamAm('claude-tuong')?.dieuPhoi, false)
-  assert.equal(td.duLieuLamAm('claude-tuong')?.chuaRoDieuPhoi, false)
-})
-
-test('tệp bị ghi lại cùng đường dẫn, lệnh giao việc nằm ngoài phần đuôi: vẫn quét lại và nhận ra (Codex review gd5 lần 2)', async (ctx) => {
-  const goc = await taoGoc(ctx)
-  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
-  const tep = path.join(cl, 'claude-gl.jsonl')
-  const dem = j({ type: 'progress', data: 'x'.repeat(3 * 1024 * 1024) })
-  await fs.writeFile(tep, claude('r1', 10, 900, 100))
-  let bay = NOW
-  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-gl')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => bay)
-  await td.lamMoi()
-  assert.equal(td.duLieuLamAm('claude-gl')?.dieuPhoi, false)
-  // Ghi lại cả tệp: lệnh giao việc ở đầu, đệm 3 MiB, rồi các bước.
-  const giaoViec = j({
-    type: 'assistant',
-    requestId: 'r0',
-    timestamp: new Date(NOW - 60 * 60_000).toISOString(),
-    message: { model: 'claude-x', content: [{ type: 'tool_use', name: 'Bash', input: { command: 'orca orchestration dispatch --task t' } }], usage: { input_tokens: 1, output_tokens: 1 } }
-  })
-  await fs.writeFile(tep, giaoViec + dem + claude('r2', 5, 900, 100))
-  bay += 20_000
-  await td.lamMoi()
-  assert.equal(td.duLieuLamAm('claude-gl')?.dieuPhoi, true)
-})
-
-test('phiên chuyển sang workspace khác: số liệu làm ấm theo workspace mới (cổng hỏi danh bạ đúng chỗ)', async (ctx) => {
+test('phiên chuyển workspace: theo tên mới và xóa khi biến khỏi danh bạ mới', async (ctx) => {
   const goc = await taoGoc(ctx)
   const host = hostGia({ w1: [ag('claude', 'claude-am')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }, { id: 'w2', name: 'du-an-2', hostId: 'local' }])
   const td = new TheoDoi(host, goc, () => NOW)
   await td.lamMoi()
-  assert.equal(td.duLieuLamAm('claude-am')?.workspaceId, 'w1')
+  assert.equal(td.tom()[0]?.workspace, 'du-an')
   host.ds = { w2: [ag('claude', 'claude-am')] }
   await td.lamMoi()
-  assert.equal(td.duLieuLamAm('claude-am')?.workspaceId, 'w2')
-  assert.equal(td.duLieuLamAm('claude-am')?.tenWs, 'du-an-2')
-})
-
-test('quét cả tệp lỗi lần đầu, sau đó tệp không có chữ mới: lần sau vẫn quét lại, hết «chưa rõ điều phối»', async (ctx) => {
-  const goc = await taoGoc(ctx)
-  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
-  await fs.writeFile(path.join(cl, 'claude-ql.jsonl'), claude('r1', 5, 900, 100))
-  let lanQuet = 0
-  const quet = async () => {
-    if (lanQuet++ === 0) throw Object.assign(new Error('khoa'), { code: 'EBUSY' })
-    return false
+  assert.equal(td.tom()[0]?.workspace, 'du-an-2')
+  host.ds = {}
+  const goi = host.call.bind(host)
+  host.call = async (m: string, p?: any) => {
+    if (m === 'agents.list' && p.workspaceId === 'w1') throw new Error('timeout')
+    return goi(m, p)
   }
-  let bay = NOW
-  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-ql')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => bay, () => {}, quet)
   await td.lamMoi()
-  assert.equal(td.duLieuLamAm('claude-ql')?.chuaRoDieuPhoi, true)
-  bay += 20_000
-  await td.lamMoi() // tệp không đổi: không có chữ mới
-  assert.equal(lanQuet, 2)
-  assert.equal(td.duLieuLamAm('claude-ql')?.chuaRoDieuPhoi, false)
+  assert.equal(td.tom().length, 0)
 })
-
-test('quét cả tệp lỗi liên tục: giãn cách quét lại (20 giây, 40 giây, 80 giây…), không quét mỗi chu kỳ', async (ctx) => {
-  const goc = await taoGoc(ctx)
-  const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
-  await fs.writeFile(path.join(cl, 'claude-gc.jsonl'), claude('r1', 5, 900, 100))
-  let lanQuet = 0
-  const quet = async (): Promise<boolean> => {
-    lanQuet++
-    throw Object.assign(new Error('khoa'), { code: 'EBUSY' })
-  }
-  let bay = NOW
-  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-gc')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => bay, () => {}, quet)
-  await td.lamMoi() // lỗi lần 1 lúc 0 giây
-  for (let i = 0; i < 7; i++) {
-    bay += 20_000 // chu kỳ 20 giây, tới 140 giây
-    await td.lamMoi()
-  }
-  // Quét ở 0, 20 (chờ 20), 60 (chờ 40), 140 (chờ 80): 4 lần thay vì 8.
-  assert.equal(lanQuet, 4)
-  assert.equal(td.duLieuLamAm('claude-gc')?.chuaRoDieuPhoi, true)
-})
-
 
 // Anh Dũng 16/12/2026: bảng, thanh trạng thái và lối cho máy không hiện phiên đã nguội quá 1 giờ
 // (tính từ lúc cache hết hạn); phiên có tin mới thì hiện lại như phiên mới.
@@ -428,7 +352,7 @@ test('phiên nguội 59 phút vẫn hiện, 61 phút thì ẩn; có tin mới th
   await td.lamMoi()
   assert.equal(td.tomHien().length, 0, 'nguội 61 phút phải ẩn')
   assert.equal(thanhTrangThai(td.tomHien()).text, 'Không có agent')
-  // Chỉ ẩn, không bỏ: luật làm ấm và trang chi tiết vẫn thấy phiên.
+  // Chỉ ẩn, không bỏ: trang chi tiết vẫn thấy phiên.
   assert.equal(td.tom().length, 1)
   assert.ok(td.chiTiet('claude-an'))
   // Tin mới (bước mới trong nhật ký) thì cache ấm lại và phiên hiện lại.
@@ -468,20 +392,19 @@ test('conHien: biên 60 phút, phiên không có số vẫn hiện', () => {
   assert.equal(conHien({ agent: 'khac', sessionId: null, workspace: 'w', trangThai: 'done', tinhTrang: 'khong-ho-tro', soBuoc: 0 }, NOW), true)
 })
 
-test('worker: bảng, thanh trạng thái, lối cho máy, công tắc làm ấm đều dùng danh sách đã lọc', async (ctx) => {
+test('worker: bảng, thanh trạng thái, lối cho máy đều dùng danh sách đã lọc', async (ctx) => {
   const src = await fs.readFile(path.join(path.dirname(fileURLToPath(import.meta.url)), 'worker.ts'), 'utf8')
   assert.ok(!/td\s*\.\s*tom\(\)/.test(src), 'worker.ts không được dùng td.tom() (chưa lọc phiên nguội lâu)')
   assert.ok(/'phien\.ds'[\s\S]{0,120}td\.tomHien\(\)/.test(src), 'phien.ds phải dùng tomHien')
   assert.ok(/const dsMay[\s\S]{0,300}\.tomHien\(\)/.test(src), 'phien.may phải dùng tomHien')
   // Lối cho máy chỉ đưa id chat còn chứa đúng phiên (phản biện 19/12/2026): lấy qua idGuiDuoc, không đọc thẳng bảng id.
-  assert.ok(/const dsMay[\s\S]{0,500}lamAm\.idGuiDuoc\(d\.sessionId\)/.test(src), 'phien.may phải lấy id chat qua lamAm.idGuiDuoc')
+  assert.ok(/const dsMay[\s\S]{0,500}bangId\.idGuiDuoc\(d\.sessionId\)/.test(src), 'phien.may phải lấy id chat qua bangId.idGuiDuoc')
   assert.ok(!/lamAm\.idOrca|KHOA_ID_ORCA/.test(src), 'worker.ts không được đọc thẳng bảng id chat')
-  assert.ok(/const congTacTatCa[\s\S]{0,200}td\.tomHien\(\)/.test(src), 'lamAm.ds phải dùng tomHien')
   assert.ok(/const ds = td\.tomHien\(\)/.test(src), 'thanh trạng thái phải dùng tomHien')
 })
 
 test('Item 59: nhận diện cuộc chạy lịch tự động (chat và terminal) từ orca automations runs, không báo sắp nguội cho phiên done hoặc lịch tự động', async (ctx) => {
-  const { docDanhSachLichTuDong, thamSoLichTuDong } = await import('./gui-lam-am')
+  const { docDanhSachLichTuDong, thamSoLichTuDong } = await import('./lich-tu-dong')
   assert.ok(thamSoLichTuDong().includes('--environment') && thamSoLichTuDong().includes('local'))
   assert.equal(docDanhSachLichTuDong('{"ok":false,"result":{"runs":[]}}'), null)
   assert.equal(docDanhSachLichTuDong('khong phai json'), null)
@@ -521,7 +444,7 @@ test('Item 59: nhận diện cuộc chạy lịch tự động (chat và termina
     [{ id: 'w1', name: 'du-an', hostId: 'local' }]
   )
   let soLanHoi = 0
-  const td = new TheoDoi(host, goc, () => NOW, () => {}, undefined, async () => {
+  const td = new TheoDoi(host, goc, () => NOW, () => {}, async () => {
     soLanHoi++
     return parsed
   })

@@ -1,5 +1,5 @@
 // Phép kiểm Item 50 (học uppinote20/claude-dashboard, MIT):
-// 1. prompt_cache.expires_at hẹn làm ấm cache đúng giờ (docClaude, tuPhien, expiry, keHoach, lanToi);
+// 1. prompt_cache.expires_at xác định hạn cache.
 // 2. mẫu số % ngữ cảnh theo ngưỡng auto-compact (resolveContextBasis, parseWindowSize, compactWindowFromSettings, TheoDoi);
 // 3. hạn mức Codex đọc cục bộ an toàn từ nhật ký token_count.rate_limits và hiện trên bảng;
 // 4. kiểm tĩnh chống bê `codex exec '1+1='`, token qua curl, và ghi công MIT.
@@ -20,12 +20,11 @@ import {
 } from './claude-dashboard'
 import { expiry } from './core/logic'
 import { tuPhien } from './core/tu-phien'
-import { keHoach, PHUT, TRUOC_HAN } from './lam-am'
-import { LamAm } from './lam-am-chay'
 import * as panelModule from './panel'
 import { TheoDoi, type DongTom, type HostGoi } from './theo-doi'
 import { thuMucTam } from './thu-muc-tam'
 
+const PHUT = 60_000
 let panel: TestPanel | undefined
 afterEach(() => {
   panel?.unmount()
@@ -112,7 +111,7 @@ test('Item 50: TheoDoi đọc ~/.claude/settings.json để tính đúng cuaSo v
   assert.equal(d.mucNguCanh, 1)
 })
 
-// ---------- 2. prompt_cache.expires_at hẹn làm ấm đúng giờ ----------
+// ---------- 2. prompt_cache.expires_at xác định hạn cache ----------
 
 test('Item 50: docHanPromptCache, docClaude, tuPhien và expiry dùng chính xác prompt_cache.expires_at', () => {
   const hetMs = T0 + 42 * PHUT
@@ -141,35 +140,6 @@ test('Item 50: docHanPromptCache, docClaude, tuPhien và expiry dùng chính xá
   assert.equal(v.cache?.expiresAt, hetMs)
   // expiry phải trả đúng expires_at (T0 + 42m), KHÔNG phải đoán T0 + 60m.
   assert.equal(expiry(v), hetMs)
-})
-
-test('Item 50: keHoach và LamAm.lanToi hẹn làm ấm đúng trước hạn prompt_cache.expires_at (2 phút), không gửi sau khi quá hạn', () => {
-  const het = T0 + 42 * PHUT // sớm hơn mốc đoán 55 phút của Claude 1h
-  const buoc = [{ at: T0, moi: 500, doc: 30_000, ghi: 0, model: 'claude-opus-5-5' }]
-  const goc = { bat: true, agent: 'claude', trangThai: 'done' as const, doiLuc: T0, cacheKind: 'warm', ttl: '1h' as const, hetCacheLuc: het, buoc, daGui: [] as number[] }
-  // Còn 5 phút tới hạn (trước mốc het - TRUOC_HAN = T0 + 40m): chưa gửi.
-  const som = keHoach({ ...goc, now: het - 5 * PHUT })
-  assert.equal(som.gui, false)
-  // Đúng mốc het - TRUOC_HAN (T0 + 40m): gửi ngay (dù chưa tới phút 55 đoán mò).
-  const dungGio = keHoach({ ...goc, now: het - TRUOC_HAN })
-  assert.equal(dungGio.gui, true)
-  // Đã quá hạn expires_at: tuyệt đối không gửi.
-  const quaHan = keHoach({ ...goc, now: het })
-  assert.equal(quaHan.gui, false)
-
-  const la = new LamAm({
-    mo: true,
-    now: () => T0 + 10 * PHUT,
-    kho: { get: async () => null, set: async () => {} },
-    duLieu: () => ({ agent: 'claude', trangThai: 'done', doiLuc: T0, workspaceId: 'w1', tenWs: 'ws', buoc, cacheKind: 'warm', ttl: '1h', hetCacheLuc: het }),
-    danhBa: async () => [],
-    xemChat: async () => null,
-    gui: async () => ({ ok: true }),
-    hen: () => {},
-    log: () => {}
-  })
-  const lt = la.lanToi('s1', { bat: true, daGui: [] })
-  assert.equal(lt.luc, het - TRUOC_HAN)
 })
 
 // ---------- 3. Hạn mức Codex cục bộ (an toàn, không gọi mạng/codex exec) ----------

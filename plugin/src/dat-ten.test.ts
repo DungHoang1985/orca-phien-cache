@@ -179,6 +179,11 @@ test('worker: lối cho máy (phien.may) chỉ đưa id chat còn chứa đúng 
   const dong = JSON.stringify({ type: 'assistant', requestId: 'r1', timestamp: new Date(Date.now() - 60_000).toISOString(), message: { model: 'claude-x', usage: { input_tokens: 2, cache_read_input_tokens: 900, cache_creation_input_tokens: 100, cache_creation: { ephemeral_1h_input_tokens: 100 }, output_tokens: 5 } } }) + '\n'
   await fs.writeFile(path.join(thuMuc, 's-may.jsonl'), dong)
   const host = mockHost({
+    storage: {
+      'lamAm.phien': { s1: { bat: true, daGui: [] } },
+      'lamAm.idOrca': { 's-may': ID1 },
+      'lamAm.phienCuaId': { [ID1]: 's-may' }
+    },
     results: {
       'workspace.list': { workspaces: [{ id: 'w1', kind: 'folder', name: 'du-an', path: 'p', branch: null, hostId: 'local' }], truncated: false },
       'agents.list': { agents: [{ terminalId: null, title: 't', agent: 'claude', state: 'done', stateStartedAt: Date.now(), sessionId: 's-may' }] }
@@ -187,6 +192,15 @@ test('worker: lối cho máy (phien.may) chỉ đưa id chat còn chứa đúng 
   const w = await mountWorker(main, { host })
   try {
     const may = async () => ((await w.request('phien.may', {} as any)) as any[]).find((d) => d.sessionId === 's-may')
+    const truoc = await may()
+    assert.equal(truoc.idOrca, null)
+    assert.equal(truoc.lamAm, false)
+    assert.equal(truoc.khoa, true)
+    assert.equal(truoc.khoaLyDo, 'Đã thôi tự làm ấm từ 22/12/2026.')
+    const kho = (await w.host.data().storage) as Record<string, unknown>
+    assert.deepEqual(kho['lamAm.phien'], {})
+    assert.deepEqual(kho['lamAm.idOrca'], { 's-may': ID1 })
+    assert.deepEqual(kho['lamAm.phienCuaId'], { [ID1]: 's-may' })
     const pane = `structured-agent-session-${ID1}:x`
     await w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: pane, state: 'done', receivedAt: Date.now(), sessionId: 's-may' })
     assert.equal((await may())?.idOrca, ID1)

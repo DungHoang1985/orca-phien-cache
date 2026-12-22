@@ -19,17 +19,13 @@ import {
   Row,
   set,
   Spinner,
-  Switch,
-  update,
   Stack,
   Text,
   type PanelContext
 } from 'orca'
 import { k } from './core/dinh-dang'
 import { canBaoSapNguoi, GIA_DOC_CACHE, type CuaSoHanMuc, type HanMucCodex } from './model'
-import { LOAI_DUOC_MO } from './lam-am'
 import './protocol'
-import type { CongTac } from './protocol'
 import type { ChiTiet, DongTom } from './theo-doi'
 
 type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
@@ -39,51 +35,6 @@ export const dsAtom = atom<DongTom[] | null>(null)
 export const chonAtom = atom<string | null>('chon', null, { persist: 'plugin' })
 export const chiTietAtom = atom<ChiTiet | null | 'dang-tai'>(null)
 const loiAtom = atom<string | null>(null)
-type LamAmXem = {
-  khoa: boolean
-  bat: boolean
-  soLanGui: number
-  tatLyDo: string | null
-  lanToi: number | null
-  lyDoKhong: string | null
-  cuoi: { luc: number; ok: boolean; ma?: string } | null
-  cau: string
-  loi?: string
-}
-const lamAmAtom = atom<LamAmXem | null>(null)
-/** Công tắc làm ấm của mọi phiên (bảng tổng), theo sessionId; null là chưa tải được. */
-export const congTacAtom = atom<Record<string, CongTac> | null>(null)
-/** Lý do lần bấm bật vừa rồi không được, theo sessionId. */
-const loiDatAtom = atom<Record<string, string>>({})
-
-async function taiCongTac(): Promise<void> {
-  try {
-    set(congTacAtom, await plugin.request('lamAm.ds'))
-  } catch {
-    set(congTacAtom, null)
-  }
-}
-
-async function taiLamAm(id: string): Promise<void> {
-  try {
-    const x = await plugin.request('lamAm.xem', { sessionId: id })
-    if (read(chonAtom) === id) set(lamAmAtom, x)
-  } catch {
-    if (read(chonAtom) === id) set(lamAmAtom, null)
-  }
-}
-
-export async function datLamAm(id: string, bat: boolean): Promise<void> {
-  const r = await plugin.request('lamAm.dat', { sessionId: id, bat })
-  update(loiDatAtom, (m) => {
-    const { [id]: _bo, ...con } = m
-    return r.ok ? con : { ...con, [id]: r.lyDo ?? 'Không bật được.' }
-  })
-  await taiCongTac()
-  if (read(chonAtom) === id) await taiLamAm(id)
-  if (!r.ok && read(chonAtom) === id) update(lamAmAtom, (x) => (x ? { ...x, loi: r.lyDo } : x))
-}
-
 const TEN: Record<string, string> = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' }
 const ten = (a: string) => TEN[a] ?? a
 
@@ -172,7 +123,6 @@ async function taiDs(): Promise<void> {
   try {
     set(dsAtom, await plugin.request('phien.ds'))
     set(loiAtom, null)
-    await taiCongTac()
   } catch (e) {
     set(loiAtom, String((e as { code?: string }).code ?? 'loi'))
   }
@@ -187,11 +137,9 @@ async function taiChiTiet(id: string): Promise<void> {
   }
   // Trả lời về muộn của phiên cũ không được ghi đè phiên đang chọn, hay trang tổng (Codex review GĐ3).
   if (read(chonAtom) === id) set(chiTietAtom, kq)
-  if (kq && LOAI_DUOC_MO.includes(kq.dong.agent)) await taiLamAm(id)
 }
 
 export function moChiTiet(id: string): void {
-  set(lamAmAtom, null)
   set(chonAtom, id)
   set(chiTietAtom, 'dang-tai')
   void taiChiTiet(id)
@@ -269,34 +217,7 @@ function DongPhien(props: { d: DongTom }) {
           {`→ ${nen}`}
         </Text>
       ) : null}
-      {d.sessionId && LOAI_DUOC_MO.includes(d.agent) ? <CongTacDong id={d.sessionId} /> : null}
     </Box>
-  )
-}
-
-/**
- * Công tắc làm ấm ngay trên dòng của trang tổng (anh Dũng 16/12/2026). Khóa thì hiện lý do ngay
- * cạnh, lấy nguyên văn từ worker (`lyDoKhoa`): cùng luật với lệnh bật, không tự đoán ở bảng.
- * Đang bật thì luôn tắt được.
- */
-export function CongTacDong(props: { id: string }) {
-  const ct = read(congTacAtom)?.[props.id]
-  const loi = read(loiDatAtom)[props.id]
-  if (!ct) return null
-  const khoa = !ct.bat && !!ct.khoaLyDo
-  return (
-    <Stack gap="xs">
-      <Switch key={`la-${props.id}`} label="Làm ấm" checked={ct.bat} disabled={khoa} onChange={(b) => void datLamAm(props.id, b)} />
-      {khoa ? <Text size="xs" tone="warning">{`Khóa: ${ct.khoaLyDo}`}</Text> : null}
-      {ct.bat && ct.lanToi ? (
-        <Text size="xs" muted>
-          Lần gửi tới <RelativeTime at={ct.lanToi} />
-        </Text>
-      ) : null}
-      {ct.bat && ct.lyDoKhong ? <Text size="xs" tone="warning">{`Sẽ không gửi: ${ct.lyDoKhong}`}</Text> : null}
-      {!ct.bat && ct.tatLyDo ? <Text size="xs" tone="warning">{`Đã tự tắt: ${ct.tatLyDo}`}</Text> : null}
-      {loi ? <Text size="xs" tone="danger">{loi}</Text> : null}
-    </Stack>
   )
 }
 
@@ -429,7 +350,6 @@ function TrangChiTiet(props: { id: string }) {
         </Callout>
       ))}
       <KeyValue items={items} />
-      {LOAI_DUOC_MO.includes(d.agent) ? <OLamAm id={props.id} /> : null}
       <Heading level={3}>{`${ct.buoc.length} bước gần nhất`}</Heading>
       <Row gap="sm" wrap>
         <ChuThich tone="success" chu="đọc lại từ cache (rẻ)" />
@@ -445,41 +365,6 @@ function TrangChiTiet(props: { id: string }) {
         Mỗi dòng là một lần gọi model, cũ ở trên, mới ở dưới. Độ dài theo bước lớn nhất ({k(max)} token). Phần đỏ càng dài càng tốn.
       </Text>
     </Stack>
-  )
-}
-
-/** Công tắc làm ấm một phiên Claude. Khóa cho tới khi anh Dũng duyệt kết quả GĐ5a. */
-function OLamAm(props: { id: string }) {
-  const x = read(lamAmAtom)
-  if (!x) return null
-  return (
-    <Box border radius="md" padding="sm" gap="xs">
-      <Switch label="Làm ấm phiên này (thử nghiệm)" checked={x.bat} disabled={x.khoa} onChange={(b) => void datLamAm(props.id, b)} />
-      {x.khoa ? (
-        <Text size="xs" muted>
-          Đang khóa: chờ anh Dũng duyệt kết quả thử nghiệm GĐ5a. Không bật cho phiên điều phối.
-        </Text>
-      ) : (
-        <Text size="xs" muted>
-          Plugin tự gửi một tin vào phiên này ở phút 55 và 110 sau tin thật cuối, chỉ khi agent đã xong lượt; tin thành một lượt trong hội thoại. Tối đa 4 tin mỗi lần bật; tự tắt sau 2 giờ nghỉ hay khi cache trượt. Không bật cho phiên điều phối.
-        </Text>
-      )}
-      <Text size="xs" muted>{`Câu gửi: ${x.cau}`}</Text>
-      {x.bat && x.lanToi ? (
-        <Text size="xs">
-          Lần gửi tới <RelativeTime at={x.lanToi} />
-        </Text>
-      ) : null}
-      {x.bat && x.lyDoKhong ? <Text size="xs" tone="warning">{`Sẽ không gửi: ${x.lyDoKhong}`}</Text> : null}
-      {x.soLanGui > 0 ? <Text size="xs">{`Đã làm ấm ${x.soLanGui} lần.`}</Text> : null}
-      {x.cuoi ? (
-        <Text size="xs" tone={x.cuoi.ok ? undefined : 'danger'}>
-          Lần gần nhất <RelativeTime at={x.cuoi.luc} />: {x.cuoi.ok ? 'gửi được' : `lỗi ${x.cuoi.ma ?? ''}`}
-        </Text>
-      ) : null}
-      {x.tatLyDo ? <Text size="xs" tone="warning">{`Đã tự tắt: ${x.tatLyDo}`}</Text> : null}
-      {x.loi ? <Text size="xs" tone="danger">{x.loi}</Text> : null}
-    </Box>
   )
 }
 

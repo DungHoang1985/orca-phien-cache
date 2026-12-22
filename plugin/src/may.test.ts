@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url'
 import { assert } from 'orca/testing'
 import { dongMay, duongSapNguoi, ghiNguyenTu, noiDungSapNguoi, phutCon, TepSapNguoi } from './may'
 import { loaiCache, nguongSapNguoi } from './model'
-import type { CongTac } from './protocol'
 import { thanhTrangThai, type DongTom } from './theo-doi'
 
 const PHUT = 60_000
@@ -43,10 +42,9 @@ const d = (o: Partial<DongTom>): DongTom & { sessionId: string } => ({
   soBuoc: 3,
   ...o
 }) as DongTom & { sessionId: string }
-const ct = (o: Partial<CongTac>): CongTac => ({ bat: false, khoaLyDo: null, tatLyDo: null, lanToi: null, lyDoKhong: null, ...o })
 
 test('dòng cho máy: đủ trường, đúng phút còn lại, làm ấm, khóa và lý do; phiên done hoặc lịch tự động không báo sapNguoi', () => {
-  const x = dongMay(d({ trangThai: 'waiting', cache: { kind: 'low', conLaiMs: 7 * PHUT, hetLuc: NOW + 7 * PHUT + 20_000 } }), NOW, ct({ bat: true }), 'orca-1')
+  const x = dongMay(d({ trangThai: 'waiting', cache: { kind: 'low', conLaiMs: 7 * PHUT, hetLuc: NOW + 7 * PHUT + 20_000 } }), NOW, 'orca-1')
   assert.deepEqual(x, {
     sessionId: 's1',
     idOrca: 'orca-1',
@@ -61,35 +59,35 @@ test('dòng cho máy: đủ trường, đúng phút còn lại, làm ấm, khóa
     lichTuDong: false,
     sapNguoi: true,
     daNguoi: false,
-    lamAm: true,
-    khoa: false,
-    khoaLyDo: null
+    lamAm: false,
+    khoa: true,
+    khoaLyDo: 'Đã thôi tự làm ấm từ 22/12/2026.'
   })
-  const xong = dongMay(d({ trangThai: 'done', cache: { kind: 'low', conLaiMs: 5 * PHUT, hetLuc: NOW + 5 * PHUT } }), NOW, ct({}), 'o-done')
+  const xong = dongMay(d({ trangThai: 'done', cache: { kind: 'low', conLaiMs: 5 * PHUT, hetLuc: NOW + 5 * PHUT } }), NOW, 'o-done')
   assert.equal(xong.sapNguoi, false, 'phiên done không được báo sapNguoi')
-  const lich = dongMay(d({ trangThai: 'waiting', lichTuDong: true, cache: { kind: 'low', conLaiMs: 5 * PHUT, hetLuc: NOW + 5 * PHUT } }), NOW, ct({}), 'o-lich')
+  const lich = dongMay(d({ trangThai: 'waiting', lichTuDong: true, cache: { kind: 'low', conLaiMs: 5 * PHUT, hetLuc: NOW + 5 * PHUT } }), NOW, 'o-lich')
   assert.equal(lich.lichTuDong, true)
   assert.equal(lich.sapNguoi, false, 'phiên lịch tự động không được báo sapNguoi')
-  const khoa = dongMay(d({ cache: { kind: 'warm', conLaiMs: 40 * PHUT, hetLuc: NOW + 40 * PHUT } }), NOW, ct({ khoaLyDo: 'Đang kiểm lịch sử phiên (có phải phiên điều phối không): thử lại sau ít phút.' }), undefined)
+  const khoa = dongMay(d({ cache: { kind: 'warm', conLaiMs: 40 * PHUT, hetLuc: NOW + 40 * PHUT } }), NOW, undefined)
   assert.equal(khoa.khoa, true)
-  assert.ok(/lịch sử phiên/.test(khoa.khoaLyDo!))
+  assert.equal(khoa.khoaLyDo, x.khoaLyDo)
   assert.equal(khoa.idOrca, null)
-  const nguoi = dongMay(d({ cache: { kind: 'cold', conLaiMs: 0, hetLuc: NOW - PHUT } }), NOW, ct({}), 'o')
+  const nguoi = dongMay(d({ cache: { kind: 'cold', conLaiMs: 0, hetLuc: NOW - PHUT } }), NOW, 'o')
   assert.equal(nguoi.phutCon, 0)
   assert.equal(nguoi.daNguoi, true)
-  const khongSo = dongMay(d({ tinhTrang: 'chua-nhan-ra' }), NOW, undefined, undefined)
+  const khongSo = dongMay(d({ tinhTrang: 'chua-nhan-ra' }), NOW, undefined)
   assert.equal(khongSo.phutCon, null)
   assert.equal(khongSo.khoa, true)
 })
 
 test('tệp sap-nguoi.json: chỉ phiên sắp nguội (bỏ phiên done và lịch tự động), nguội sớm nhất lên đầu, có giờ cập nhật', () => {
   const ds = [
-    dongMay(d({ sessionId: 'a', trangThai: 'waiting', cache: { kind: 'low', conLaiMs: 9 * PHUT, hetLuc: NOW + 9 * PHUT } }), NOW, ct({}), 'oa'),
-    dongMay(d({ sessionId: 'b', trangThai: 'waiting', cache: { kind: 'warm', conLaiMs: 40 * PHUT, hetLuc: NOW + 40 * PHUT } }), NOW, ct({}), 'ob'),
-    dongMay(d({ sessionId: 'c', agent: 'codex', trangThai: 'blocked', cache: { kind: 'low', conLaiMs: 3 * PHUT, hetLuc: NOW + 3 * PHUT, uocLuong: true } }), NOW, ct({}), 'oc'),
-    dongMay(d({ sessionId: 'd-done', trangThai: 'done', cache: { kind: 'low', conLaiMs: 2 * PHUT, hetLuc: NOW + 2 * PHUT } }), NOW, ct({}), 'od'),
-    dongMay(d({ sessionId: 'd-lich', trangThai: 'waiting', lichTuDong: true, cache: { kind: 'low', conLaiMs: 2 * PHUT, hetLuc: NOW + 2 * PHUT } }), NOW, ct({}), 'ol'),
-    dongMay(d({ sessionId: 'e', cache: { kind: 'cold', conLaiMs: 0, hetLuc: NOW - PHUT } }), NOW, ct({}), 'oe')
+    dongMay(d({ sessionId: 'a', trangThai: 'waiting', cache: { kind: 'low', conLaiMs: 9 * PHUT, hetLuc: NOW + 9 * PHUT } }), NOW, 'oa'),
+    dongMay(d({ sessionId: 'b', trangThai: 'waiting', cache: { kind: 'warm', conLaiMs: 40 * PHUT, hetLuc: NOW + 40 * PHUT } }), NOW, 'ob'),
+    dongMay(d({ sessionId: 'c', agent: 'codex', trangThai: 'blocked', cache: { kind: 'low', conLaiMs: 3 * PHUT, hetLuc: NOW + 3 * PHUT, uocLuong: true } }), NOW, 'oc'),
+    dongMay(d({ sessionId: 'd-done', trangThai: 'done', cache: { kind: 'low', conLaiMs: 2 * PHUT, hetLuc: NOW + 2 * PHUT } }), NOW, 'od'),
+    dongMay(d({ sessionId: 'd-lich', trangThai: 'waiting', lichTuDong: true, cache: { kind: 'low', conLaiMs: 2 * PHUT, hetLuc: NOW + 2 * PHUT } }), NOW, 'ol'),
+    dongMay(d({ sessionId: 'e', cache: { kind: 'cold', conLaiMs: 0, hetLuc: NOW - PHUT } }), NOW, 'oe')
   ]
   const nd = noiDungSapNguoi(ds, NOW)
   assert.deepEqual(nd.sapNguoi.map((x) => x.sessionId), ['c', 'a'])
@@ -103,7 +101,7 @@ test('tệp sap-nguoi.json: chỉ phiên sắp nguội (bỏ phiên done và l�
 test('tệp ghi lại mỗi phút và ngay khi danh sách đổi; ghi trọn (tệp tạm rồi đổi tên)', async (ctx) => {
   const ghi: number[] = []
   const t = new TepSapNguoi('x', async (_d, nd: any) => void ghi.push(nd.soSapNguoi))
-  const mot = [dongMay(d({ sessionId: 'a', trangThai: 'waiting', cache: { kind: 'low', conLaiMs: 9 * PHUT, hetLuc: NOW + 9 * PHUT + 30_000 } }), NOW, ct({}), 'oa')]
+  const mot = [dongMay(d({ sessionId: 'a', trangThai: 'waiting', cache: { kind: 'low', conLaiMs: 9 * PHUT, hetLuc: NOW + 9 * PHUT + 30_000 } }), NOW, 'oa')]
   assert.equal(await t.capNhat(mot, NOW), true)
   assert.equal(await t.capNhat(mot, NOW + 20_000), false) // chưa tới 1 phút, không đổi
   assert.equal(await t.capNhat([], NOW + 25_000), true) // danh sách đổi: ghi ngay

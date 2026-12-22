@@ -9,13 +9,12 @@ import { docAntigravity } from './adapters/antigravity'
 import { docClaude } from './adapters/claude'
 import { docCodex, type NhoCodex } from './adapters/codex'
 import { compactWindowFromSettings, cuaSoNguCanh } from './claude-dashboard'
-import { quetDieuPhoi } from './quet-dieu-phoi'
 import { k } from './core/dinh-dang'
 import { cacheNow, ctxLevel, hitNow, insights, type Insight } from './core/insights'
 import { tuPhien } from './core/tu-phien'
 import { docTang, type ViTri } from './doc-tang'
 import { idChat } from './dat-ten'
-import type { LichTuDongIds } from './gui-lam-am'
+import type { LichTuDongIds } from './lich-tu-dong'
 import { canBaoSapNguoi, gopBuoc, HAN_CACHE, HAN_UOC_LUONG, loaiCache, type Buoc, type HanMucCodex, type LoaiAgent } from './model'
 import { timTep, type Goc } from './tim-tep'
 export { canBaoSapNguoi } from './model'
@@ -54,18 +53,6 @@ type Muc = {
   nho: NhoCodex
   buoc: Buoc[]
   khongCoSo: boolean
-  /**
-   * Phiên đã tự giao việc cho worker (gọi `orca orchestration worker-start | dispatch | run-create`):
-   * là phiên điều phối. Đã thấy một lần thì giữ mãi (không xóa khi đọc lại tệp).
-   * Giới hạn: lần đầu chỉ đọc 200 bước cuối, lệnh giao việc cũ hơn thế thì không thấy.
-   */
-  dieuPhoi?: boolean
-  /** Tệp đã quét cả tệp tìm lệnh giao việc (quetDieuPhoi); khác tệp hiện tại là chưa quét. */
-  quetTep?: string
-  /** Số lần quét cả tệp lỗi liên tiếp và giờ lần lỗi cuối (giãn cách quét lại). */
-  quetLoi?: { n: number; luc: number }
-  /** Lượt cuối bị dừng giữa việc (xem KetQuaDoc.dungGiua). */
-  dungGiua?: boolean
   /** Hạn mức Codex đọc cục bộ từ nhật ký (nếu có). */
   hanMucCodex?: HanMucCodex
   loiDoc?: string
@@ -77,9 +64,6 @@ type Muc = {
 
 /** Chưa thấy tệp thì bấy lâu mới quét thư mục lại. */
 export const TIM_LAI_MS = 2 * 60_000
-/** Quét cả tệp lỗi: chờ 20 giây × 2^(lần lỗi − 1) rồi mới quét lại, tối đa 10 phút. */
-export const QUET_LOI_CHO_MS = 20_000
-export const QUET_LOI_TOI_DA_MS = 10 * 60_000
 /** Phiên mới thấy trong khoảng này thì tìm tệp ở mọi chu kỳ. */
 export const MOI_THAY_MS = 3 * 60_000
 /** Khoảng cách giữa hai lần hỏi danh sách cuộc chạy lịch tự động của Orca. */
@@ -148,8 +132,6 @@ export class TheoDoi {
     private goc: Goc,
     private now: () => number = Date.now,
     private log: (s: string) => void = () => {},
-    /** Quét cả tệp tìm lệnh giao việc (tiêm được để thử ca quét lỗi). */
-    private quet: typeof quetDieuPhoi = quetDieuPhoi,
     /** Đọc danh sách id các cuộc chạy lịch tự động của Orca (tiêm được trong phép thử). */
     private docLich?: () => Promise<LichTuDongIds | null>
   ) {}
@@ -224,7 +206,7 @@ export class TheoDoi {
         thay.add(khoa)
         const cu = this.muc.get(khoa)
         if (cu) {
-          // Phiên chuyển workspace (vd. mở lại ở worktree khác): cổng gửi hỏi danh bạ theo workspace này.
+          // Phiên có thể chuyển sang workspace khác.
           cu.workspaceId = w.id
           cu.xa = xa
           cu.duAn = w.project || w.name
@@ -319,36 +301,13 @@ export class TheoDoi {
       if (r.docLai) {
         m.buoc = []
         m.nho = {}
-        // Tệp bị ghi lại (cùng đường dẫn): phải quét cả tệp lại tìm lệnh giao việc (Codex review gd5 lần 2).
-        m.quetTep = undefined
-        m.quetLoi = undefined
       }
       m.viTri = r.viTri
-      // Không có chữ mới vẫn đi tiếp xuống phần quét cả tệp: lần quét trước lỗi thì phải quét lại,
-      // không thì phiên im lặng mắc kẹt ở «đang kiểm lịch sử phiên» mãi.
       if (r.text) {
         const kq = m.agent === 'claude' ? docClaude(r.text) : m.agent === 'codex' ? docCodex(r.text, m.nho) : docAntigravity(r.text)
         m.buoc = gopBuoc(m.buoc, kq.buoc)
         m.khongCoSo = m.buoc.length === 0 && (kq.khongCoSo || m.khongCoSo)
-        if (kq.dieuPhoi) m.dieuPhoi = true
-        if (kq.dungGiua !== undefined) m.dungGiua = kq.dungGiua
         if (kq.hanMucCodex) m.hanMucCodex = kq.hanMucCodex
-      }
-      // Phần đuôi không thấy lệnh giao việc: quét cả tệp một lần (Codex review gd5). Lỗi thì để
-      // lần sau quét lại; trong lúc chưa quét xong, luật làm ấm không gửi (chuaRoDieuPhoi).
-      const cho = m.quetLoi ? Math.min(QUET_LOI_CHO_MS * 2 ** (m.quetLoi.n - 1), QUET_LOI_TOI_DA_MS) : 0
-      if (!m.dieuPhoi && m.quetTep !== m.file && (!m.quetLoi || this.now() - m.quetLoi.luc >= cho)) {
-        const tep = m.file!
-        const loai = m.agent
-        const co = (d: string) => !!(loai === 'claude' ? docClaude(d) : loai === 'codex' ? docCodex(d, {}) : docAntigravity(d)).dieuPhoi
-        try {
-          if (await this.quet(tep, co)) m.dieuPhoi = true
-          m.quetTep = tep
-          m.quetLoi = undefined
-        } catch {
-          /* tệp đang bị khóa…: lần sau quét lại (giãn cách); chưa quét xong thì luật làm ấm không gửi */
-          m.quetLoi = { n: (m.quetLoi?.n ?? 0) + 1, luc: this.now() }
-        }
       }
       m.loiDoc = undefined
     } catch (e) {
@@ -361,7 +320,6 @@ export class TheoDoi {
       m.viTri = undefined
       m.buoc = []
       m.nho = {}
-      m.quetLoi = undefined // tệp tìm lại là tệp mới: quét ngay, không mang giãn cách của tệp cũ
     }
   }
 
@@ -370,29 +328,6 @@ export class TheoDoi {
     const m = this.muc.get(`s:${sessionId}`)
     if (!m || m.xa) return null
     return { tep: m.file ?? null, duAn: m.duAn ?? m.tenWs }
-  }
-
-  /** Số liệu cho luật làm ấm của một phiên (không có nội dung hội thoại). */
-  duLieuLamAm(sessionId: string): import('./lam-am-chay').DuLieuPhien | null {
-    const m = this.muc.get(`s:${sessionId}`)
-    if (!m || m.xa || !laLoai(m.agent) || m.buoc.length === 0) return null
-    const v = tuPhien({ agent: m.agent, sessionId, hanCache: HAN_CACHE[m.agent], buoc: m.buoc }, this.now())
-    // Claude: hạn biết chắc (cacheNow); Codex/Antigravity: hạn ước lượng như trên bảng.
-    const c = { kind: this.tom().find((d) => d.sessionId === sessionId)?.cache?.kind ?? cacheNow(v).kind }
-    return {
-      agent: m.agent,
-      trangThai: m.trangThai,
-      doiLuc: m.doiLuc,
-      workspaceId: m.workspaceId,
-      tenWs: m.tenWs,
-      buoc: m.buoc.map((b) => ({ at: b.at, lamAm: b.lamAm, moi: b.moi, doc: b.doc, ghi: b.ghi, model: b.model })),
-      cacheKind: c.kind,
-      ttl: v.cache?.ttl,
-      ...(v.cache?.expiresAt !== undefined ? { hetCacheLuc: v.cache.expiresAt } : {}),
-      dieuPhoi: m.dieuPhoi === true,
-      chuaRoDieuPhoi: m.dieuPhoi !== true && (!m.file || m.quetTep !== m.file),
-      dungGiua: m.dungGiua === true
-    }
   }
 
   /** Chi tiết một phiên cho bảng: dòng tóm tắt, "Nên làm gì", các bước gần nhất. */
@@ -419,7 +354,7 @@ export class TheoDoi {
     return this.tom().filter((d) => conHien(d, bay))
   }
 
-  /** Mọi phiên đang theo dõi, kể cả phiên ẩn (luật làm ấm và trang chi tiết dùng). */
+  /** Mọi phiên đang theo dõi, kể cả phiên ẩn (trang chi tiết dùng). */
   tom(): DongTom[] {
     const bay = this.now()
     const out: DongTom[] = []
