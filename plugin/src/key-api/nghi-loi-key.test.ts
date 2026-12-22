@@ -1557,3 +1557,33 @@ test('D3 chỉ key A gặp 402, key B không có cặp nghỉ', async () => {
   assert.equal(tt(b, key).nghiModel402?.so, 1)
   assert.equal(tt(b, khac).nghiModel402, null)
 })
+
+test('D2 một key: thử tiếp model tốt sau hai model 402 ngay lượt đầu', async () => {
+  const dich = ['groq/a', 'groq/b', 'groq/tot']
+  const A = await mayGia((_q, r, n) => JSON.parse(n.body).model === 'tot'
+    ? traJson(r, 200, choiceOk()) : traJson(r, 402, { error: 'x' }))
+  const b = await dungCong({ baseUrl: { groq: A.url }, keys: [keyCua('groq', 'a')], models: dich,
+    chuoi: { c: { dich, nhomDuPhong: ['groq'] } } })
+  assert.equal((await goiCong(b, { body: chat('chuoi:c') })).status, 200)
+  assert.equal(A.nhan.length, 3)
+})
+
+test('D2 thành công song song sau 402: còn hạn nghỉ nhưng không báo đỏ', async () => {
+  const { b, key, tra } = await dung()
+  tra.status = 402
+  assert.equal((await goiCong(b, { body: chat() })).status, 402)
+  assert.equal(b.cong.hetMoiModel402(key.id, 'groq'), true)
+  ;(b.cong as unknown as { quenLoi(id: string, m: string): void }).quenLoi(key.id, 'm')
+  assert.equal(b.cong.hetMoiModel402(key.id, 'groq'), false)
+})
+
+test('D2 hai model 402 lệch hai phút: hết nghỉ một cặp chưa phải gọi được', async () => {
+  const { b, key, tra, dh } = await dung([M, 'groq/n'])
+  tra.status = 402
+  assert.equal((await goiCong(b, { body: chat() })).status, 402)
+  dh.t += 2 * PHUT
+  assert.equal((await goiCong(b, { body: chat('groq/n') })).status, 402)
+  dh.t += 4 * PHUT
+  assert.equal(tt(b, key).nghiModel402?.so, 1)
+  assert.equal(b.cong.hetMoiModel402(key.id, 'groq'), true)
+})
