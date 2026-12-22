@@ -1130,7 +1130,8 @@ test('D3 cờ mọi model 402 chỉ xét đúng các model đang bật', async (
   const cu = Cong.prototype.choModel402
   try {
     for (const gia of [true, false]) {
-      Cong.prototype.choModel402 = () => gia
+      const idDung = (await rq('key.ds')).keys[0].id
+      Cong.prototype.choModel402 = (id, nha) => id === idDung && nha === 'groq' && gia
       assert.equal((await rq('key.ds')).keys[0].choModel402, gia)
     }
   } finally {

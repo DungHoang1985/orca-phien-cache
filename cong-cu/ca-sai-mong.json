@@ -1349,5 +1349,22 @@
   ],
   "n27-4: worker không đưa cờ chờ thử lại": [
     "D3 cờ mọi model 402 chỉ xét đúng các model đang bật"
+  ],
+  "n27-5: tự hết che key đã bị từ chối": [
+    "lỗi tự hết: 429 rồi 401 cùng key: báo key hỏng",
+    "lỗi tự hết: 429, 401 cùng key rồi 402 key khác: báo 402, không báo 429 của key đã hỏng"
+  ],
+  "n27-6: lượt tự hết không mang theo nhà và ứng viên": [
+    "lỗi tự hết 429 của nhà dự phòng không bị 402 của model bị hoãn che",
+    "lỗi tự hết 503 của nhà dự phòng không bị 402 của model bị hoãn che"
+  ],
+  "n27-7: đã đỏ vẫn gắn cờ chờ thử lại": [
+    "D2 thành công song song sau 402: còn hạn nghỉ nhưng không báo đỏ"
+  ],
+  "n27-8: bảng để cờ chờ thử lại hạ câu tổng đỏ": [
+    "D3 mọi model 402 báo đỏ, hết nghỉ chờ thử lại, còn model thì dùng được"
+  ],
+  "n27-9: worker hỏi cờ chờ thử lại sai key": [
+    "D3 cờ mọi model 402 chỉ xét đúng các model đang bật"
   ]
 }

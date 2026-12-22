@@ -350,7 +350,8 @@ for (const treo of [true, false]) {
   })
 }
 
-test('qua giờ đặt lại hạn mức Codex: bảng được báo vẽ lại dù số liệu không đổi (đồng hồ giả)', async (ctx) => {
+for (const coGioPhu of [true, false])
+test(`qua giờ đặt lại hạn mức Codex, cửa sổ phụ ${coGioPhu ? 'có' : 'thiếu'} giờ đặt lại: bảng vẽ lại đúng một lần mỗi mốc (đồng hồ giả)`, async (ctx) => {
   await orcaGia(ctx)
   const { mountWorker, mockHost } = await import('orca/testing')
   const main = await import('./worker')
@@ -367,7 +368,7 @@ test('qua giờ đặt lại hạn mức Codex: bảng được báo vẽ lại 
   await fs.mkdir(thuMuc, { recursive: true })
   const dong = JSON.stringify({ type: 'event_msg', timestamp: new Date(t0 - 60_000).toISOString(), payload: { type: 'token_count',
     info: { total_token_usage: { total_tokens: 1000 }, last_token_usage: { input_tokens: 800, cached_input_tokens: 600, output_tokens: 200 }, model_context_window: 258_400 },
-    rate_limits: { limit_id: 'codex', primary: { used_percent: 97, window_minutes: 300, resets_at: Math.floor(t0 / 1000) + 60 } } } }) + '\n'
+    rate_limits: { limit_id: 'codex', primary: { used_percent: 97, window_minutes: 300, resets_at: Math.floor(t0 / 1000) + 60 }, secondary: { used_percent: 46, window_minutes: 10080, ...(coGioPhu ? { resets_at: Math.floor(t0 / 1000) + 120 } : {}) } } } }) + '\n'
   await fs.writeFile(path.join(thuMuc, 'rollout-2026-12-22-s-cx.jsonl'), dong)
   const host = mockHost({
     results: {
@@ -377,19 +378,26 @@ test('qua giờ đặt lại hạn mức Codex: bảng được báo vẽ lại 
   })
   ctx.mock.timers.enable({ apis: ['Date'], now: t0 })
   let bao = 0
-  const w = await mountWorker({ ...main, default: (api: any) => main.default({ ...api, panels: { ...api.panels, handle: api.panels.handle.bind(api.panels), post: () => void bao++ } }) }, { host })
+  const w = await mountWorker({ ...main, default: (api: any) => main.default({ ...api, panels: { ...api.panels, handle: api.panels.handle.bind(api.panels), post: (ten: string) => void (ten === 'phien.doi' && bao++) } }) }, { host })
   try {
     const luot = () => w.emit('agent.status.changed', { workspaceId: 'w1', paneKey: 'terminal-1', state: 'waiting', receivedAt: Date.now(), sessionId: 's-cx' })
     await luot()
     await luot()
     const ds = (await w.request('phien.ds', {} as any)) as any[]
     assert.equal(ds[0]?.hanMucCodex?.chinh?.daDung, 97, 'phép thử suông: không đọc được hạn mức')
-    const truoc = bao
-    ctx.mock.timers.setTime(t0 + 61_000)
-    await luot()
-    assert.equal(bao, truoc + 1)
-    await luot()
-    assert.equal(bao, truoc + 1, 'qua rồi thì không báo lặp')
+    // Đồng hồ trôi từng chu kỳ: chỉ lượt đầu tiên sau mỗi mốc đặt lại mới báo.
+    const sau = async (ms: number) => {
+      const truoc = bao
+      ctx.mock.timers.setTime(t0 + ms)
+      await luot()
+      return bao - truoc
+    }
+    const { CHU_KY_MS } = main
+    assert.equal(await sau(CHU_KY_MS), 0)
+    assert.equal(await sau(61_000), 1, 'qua mốc cửa sổ chính')
+    assert.equal(await sau(61_000 + CHU_KY_MS), 0, 'qua rồi thì không báo lặp')
+    assert.equal(await sau(121_000), coGioPhu ? 1 : 0, 'qua mốc cửa sổ phụ')
+    assert.equal(await sau(121_000 + CHU_KY_MS), 0)
   } finally {
     await w.deactivate()
   }

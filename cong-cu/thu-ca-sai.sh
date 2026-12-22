@@ -328,6 +328,8 @@ ca "Nợ PR27: gửi bằng spawn" src/lich-tu-dong.ts "    childProcess.execFil
     childProcess.execFile(duongOrca(), thamSoLichTuDong(),"
 ca "Nợ PR27: gửi qua host API từ bộ hẹn giờ" src/worker.ts "  hen = setInterval(() => void capNhat(), CHU_KY_MS)" "  hen = setInterval(() => { void orca.host.call('agents.' + 'send' as any, {} as any).catch(() => {}); void capNhat() }, CHU_KY_MS)"
 ca "Nợ PR27: qua giờ đặt lại không báo bảng" src/worker.ts "quaDatLai: [daQua(d.hanMucCodex?.chinh), daQua(d.hanMucCodex?.phu)]" "quaDatLai: []"
+ca "Nợ PR27: bỏ cờ cửa sổ phụ" src/worker.ts ", daQua(d.hanMucCodex?.phu)]" "]"
+ca "Nợ PR27: báo bảng lặp theo đồng hồ" src/worker.ts "quaDatLai: [daQua(d.hanMucCodex?.chinh), " "quaDatLai: [daQua(d.hanMucCodex?.chinh) && now, "
 ca "Nợ PR27: trang tổng bỏ dòng đã đặt lại" src/panel.tsx "{hm?.cu ? <Text muted size=\"xs\">{hm.cu}</Text> : null}" ""
 ca "Nợ PR27: trang chi tiết bỏ dòng đã đặt lại" src/panel.tsx "...(hm?.cu ? [{ label: 'Hạn mức Codex', value: hm.cu }] : [])," ""
 ca "D1: đưa lại lệnh gửi qua biến" src/lich-tu-dong.ts "    childProcess.execFile(duongOrca(), thamSoLichTuDong()," "    const lenh = 'send'

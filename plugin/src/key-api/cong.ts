@@ -815,7 +815,7 @@ export class Cong {
     let biNganSach = false
     let biDongThoi = false
     // Lỗi tự hết (429, 5xx) của lượt đã gọi: lượt sau đó bị từ chối (vd 402 của model bị hoãn) không được che nó.
-    let tuHetCuoi: { ma: MaLoi; nha: IdNha; goi: UngVien; thuLai: number | undefined } | null = null
+    const luotTuHet: { ma: MaLoi; nha: IdNha; goi: UngVien; thuLai: number | undefined }[] = []
     // Mọi ứng viên đều nghỉ thì mã, nhà và giờ thử lại lấy từ MỘT ứng viên: ứng viên tự hết nghỉ (hạn mức, lỗi nhà,
     // `vua_duoc`) trước ứng viên bị từ chối (cần người sửa), rồi hạn sớm nhất, rồi thứ tự trong chuỗi.
     let nghiChon: { ma: LyDoKey | 'model_cam' | 'model_402' | 'vua_duoc' | 'nha_429' | 'nha_5xx'; nha: IdNha; den: number; tuHet: boolean } | null = null
@@ -873,7 +873,7 @@ export class Cong {
       thuLaiCuoi = kq.status === 429 ? kq.retryAfterMs : undefined
       // Cấm một model (403) không phải key hỏng: khách và bảng cùng nhận mã riêng.
       maCuoi = kq.hienThi ?? kq.ma
-      if (kq.ma === 'nha_429' || kq.ma === 'nha_5xx') tuHetCuoi = { ma: kq.ma, nha: u.key.nha, goi: u, thuLai: thuLaiCuoi }
+      if (kq.ma === 'nha_429' || kq.ma === 'nha_5xx') luotTuHet.push({ ma: kq.ma, nha: u.key.nha, goi: u, thuLai: thuLaiCuoi })
       if (kq.status === 402) {
         const models = doiTien.get(u.key.id) ?? new Set<string>()
         models.add(u.model)
@@ -891,8 +891,12 @@ export class Cong {
     }
     // Đã gọi ít nhất một lần: mã, nhà, Retry-After và giờ đặt lại đều của CHÍNH ứng viên gọi cuối (một nguồn). Ứng viên
     // khác (gọi trước, hay bỏ qua vì đang nghỉ) có thể hết nghỉ sớm hơn: lượt sau của khách vẫn thử lại cả chuỗi. Ngoại lệ: lượt cuối bị từ chối mà trước đó có lỗi tự hết (429, 5xx) thì lấy trọn từ lượt tự hết.
-    if (tuHetCuoi && (maCuoi === 'key_hong' || maCuoi === 'nha_402' || maCuoi === 'model_402' || maCuoi === 'model_cam'))
-      ({ ma: maCuoi, nha: nhaCuoi, goi: goiCuoi, thuLai: thuLaiCuoi } = tuHetCuoi)
+    // Chỉ lấy lượt tự hết khi key (và cặp key-model) của CHÍNH nó chưa bị từ chối, kể cả ở lượt gọi sau trong cùng yêu cầu.
+    if (maCuoi === 'key_hong' || maCuoi === 'nha_402' || maCuoi === 'model_402' || maCuoi === 'model_cam') {
+      const chuaBiTuChoi = (k: string) => (this.phanLoaiTuChoi(k)?.ma ?? 'vua_duoc') === 'vua_duoc'
+      const con = [...luotTuHet].reverse().find(({ goi }) => chuaBiTuChoi(`k:${goi.key.id}`) && chuaBiTuChoi(`p:${goi.key.id}|${goi.model}`))
+      if (con) ({ ma: maCuoi, nha: nhaCuoi, goi: goiCuoi, thuLai: thuLaiCuoi } = con)
+    }
     const datLai = maCuoi === 'nha_429' && goiCuoi ? this.hetNghiLuc(goiCuoi) : 0
     throw new LoiLuot(maCuoi ?? 'nha_5xx', nhaCuoi, thuLaiCuoi !== undefined ? retryAfterSeconds(thuLaiCuoi) : null, datLai || null)
   }

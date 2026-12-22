@@ -1515,6 +1515,18 @@ test('D3 mọi model 402 báo đỏ, hết nghỉ chờ thử lại, còn model 
   assert.deepEqual([mau().chu, tong(), ngay()], ['Dùng được', 'success', true])
   k.choModel402 = true
   assert.deepEqual([mau().nhom, mau().chu, tong(), ngay()], ['vang', 'Chờ thử lại', 'warning', false])
+  const cau = () => panelModule.cauTong(ds, c)!.phu!
+  assert.ok(cau().includes('hết giờ nghỉ thì lượt sau sẽ thử lại'))
+  assert.ok(cau().includes('Sớm nhất lúc '))
+  assert.ok(mau().them!.includes('sớm nhất lúc '))
+  const den = k.nghiModel402
+  k.nghiModel402 = null
+  assert.ok(!cau().includes('Sớm nhất lúc '))
+  k.nghiModel402 = den
+  // Đã đỏ thì cờ «chờ thử lại» lọt vào cũng không hạ câu tổng xuống vàng.
+  k.hetMoiModel402 = true
+  assert.deepEqual([mau().nhom, tong()], ['do', 'danger'])
+  k.hetMoiModel402 = false
   k.choModel402 = false
   k.cham90 = true
   assert.equal(mau().chu, 'Gần hết lượt')
