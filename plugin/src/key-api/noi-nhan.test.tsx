@@ -1101,3 +1101,28 @@ test('D3 Thử key 402 vẫn nghỉ cả key', async () => {
   assert.ok(k.nghiDen > 0)
   assert.equal(k.nghiModel402, null)
 })
+
+test('D3 cờ mọi model 402 chỉ xét đúng các model đang bật', async () => {
+  const M = await mayGia((_q, r, n) => JSON.parse(n.body).model === 'tot' ? traJson(r, 200, choiceOk()) : traJson(r, 402, { error: 'x' }))
+  const host = hostMoi()
+  const { rq } = await dungWorker(host, { baseThu: { groq: M.url }, dichThem: [M.url] })
+  await themGroqChac(rq)
+  const dat = (model: string, bat: boolean) => rq('model.dat', { dich: 'groq/' + model, bat })
+  const het = async () => (await rq('key.ds')).keys[0].hetMoiModel402
+  for (const m of (await rq('chuoi.ds')).models) {
+    if (m.bat && m.dich.startsWith('groq/')) await rq('model.dat', { dich: m.dich, bat: false })
+  }
+  await dat('mot', true)
+  await dat('hai', true)
+  assert.equal((await goiQuaCong(rq, host, 'groq/mot')).status, 402)
+  assert.equal(await het(), false)
+  assert.equal((await goiQuaCong(rq, host, 'groq/hai')).status, 402)
+  assert.equal(await het(), true)
+  await dat('hai', false)
+  await dat('tot', true)
+  assert.equal(await het(), false)
+  assert.equal((await goiQuaCong(rq, host, 'groq/tot')).status, 200)
+  await dat('mot', false)
+  await dat('tot', false)
+  assert.equal(await het(), false)
+})

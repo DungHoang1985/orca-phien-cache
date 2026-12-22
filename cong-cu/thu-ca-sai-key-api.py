@@ -477,7 +477,7 @@ CA: list[tuple] = [
     ('b1-14: link bị chặn in mã thô', 'plugin', K + 'panel.tsx', "chu: `Không mở ${kq.host ?? 'link'}: ${chu(kq.lyDo)}.`", "chu: `Không mở ${kq.host ?? 'link'}: ${kq.lyDo}.`"),
     ('b1-15: «Thử key» hiện ở key chờ xóa / mất', 'plugin', K + 'panel.tsx', '{d.choXoa || d.matKhoa ? null : (', '{false ? null : ('),
     ('b1-16: key xanh không nói số lượt hôm nay', 'plugin', K + 'panel.tsx', "chu: 'Dùng được', them: `Hôm nay đã dùng ${d.luot} lượt.` }", "chu: 'Dùng được' }"),
-    ('b1-17: «gần hết lượt» xét trước «chờ thử lại»', 'plugin', K + 'panel.tsx', "if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402') return { nhom: 'vang'", "if (!d.cham90 && (d.maLoi === 'key_hong' || d.maLoi === 'nha_402')) return { nhom: 'vang'"),
+    ('b1-17: «gần hết lượt» xét trước «chờ thử lại»', 'plugin', K + 'panel.tsx', "if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402' || (d.maLoi === 'model_402' && !d.nghiModel402)) return { nhom: 'vang'", "if (!d.cham90 && (d.maLoi === 'key_hong' || d.maLoi === 'nha_402' || (d.maLoi === 'model_402' && !d.nghiModel402))) return { nhom: 'vang'"),
     ('b1-18: «Đã xóa key» báo trong khung «Lưu key mới»', 'plugin', K + 'panel.tsx', "set(thongBao, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })\n                    set(ketQuaLuu, null)", "set(ketQuaLuu, { tone: 'success', chu: `Đã xóa key ${d.nhan}.` })"),
     # Phản biện chỉ đọc PR #12.
     ('b1-19: mọi key đang nghỉ mà thiếu token: câu tổng không nhắc', 'plugin', K + 'panel.tsx', "bạn không cần làm gì.'}${xuLy}${thieuToken}${congHong}`", "bạn không cần làm gì.'}${xuLy}${congHong}`"),
@@ -774,6 +774,7 @@ CA: list[tuple] = [
     ('d3-5: bỏ câu đòi tiền', 'plugin', K + 'panel.tsx', 'model đòi nạp tiền với key này', 'model'),
     ('d3-6: Thử key bỏ nghỉ 402', 'plugin', K + 'worker-key.ts', "if (ma === 'key_hong' || ma === 'nha_402') {", "if (ma === 'key_hong') {"),
     ('d3-7: đếm cặp của cả key khác', 'plugin', K + 'cong.ts', '        if (!k.startsWith(dau)) continue', "        if (!k.startsWith('p:')) continue"),
+    ('d3-8: bỏ cờ mọi model 402', 'plugin', K + 'worker-key.ts', 'hetMoiModel402: !!tt?.nghiModel402 && !!st.cong?.hetMoiModel402(m.id, m.nha)', 'hetMoiModel402: false'),
     # Phản biện Opus trước khi báo xong (lần 3).
 ]
 

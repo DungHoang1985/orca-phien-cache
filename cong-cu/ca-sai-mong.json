@@ -1330,5 +1330,8 @@
  ],
  "d3-7: đếm cặp của cả key khác": [
   "D3 chỉ key A gặp 402, key B không có cặp nghỉ"
+ ],
+ "d3-8: bỏ cờ mọi model 402": [
+  "D3 cờ mọi model 402 chỉ xét đúng các model đang bật"
  ]
 }

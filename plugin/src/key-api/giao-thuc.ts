@@ -29,6 +29,7 @@ export type DongKey = {
   /** Model riêng đang nghỉ vì bị cấm với key này: số lượng và giờ dùng lại sớm nhất. */
   nghiModel: { so: number; den: number } | null
   nghiModel402?: { so: number; den: number } | null
+  hetMoiModel402?: boolean
   /** Nhà đã xác thực key này ít nhất một lần («Thử key» đạt hay một lượt gọi thành công). Không có trường (dữ liệu cũ, bảng
    *  thử): coi như đã kiểm. */
   daKiem?: boolean

@@ -1115,6 +1115,18 @@ export class Cong {
 
   // ---------- cho bảng ----------
 
+  /** So đúng từng model đang bật vì cặp đã tắt vẫn có thể còn hạn nghỉ. */
+  hetMoiModel402(id: string, nha: IdNha): boolean {
+    let coModel = false
+    for (const dich of this.nguon.models()) {
+      const d = tachDich(dich)
+      if (d?.nha !== nha) continue
+      coModel = true
+      if (!this.nghiLoi(`p:${id}|${d.model}`, 'nha_402')) return false
+    }
+    return coModel
+  }
+
   /** Tình trạng một key cho bảng (chỉ số và mã). */
   tinhTrangKey(key: KeyCong): {
     phanTram: number | null

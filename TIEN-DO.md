@@ -965,4 +965,6 @@ Head PR trên GitHub vẫn 46a7209b (commit WIP này chỉ ở máy, chưa push)
 - HTTP 402 cho nghỉ riêng cặp key/model theo bậc 5, 10, 20, 40, 60 phút. Khách nhận `model_402` nếu không có ứng viên thay thế. Cùng key có thể gọi model khác ngay trong lượt. 403 cấm model vẫn là `model_cam`.
 - «Thử key» trả 402, mã khác báo hết tiền và hạn cũ ở cấp key vẫn áp dụng cho cả key. Không chuyển đổi dữ liệu đã lưu. Không thay điều kiện thử tiếp.
 - Thẻ key nhận số lượng và giờ thử lại sớm nhất riêng cho 402 và 403. Bảng cũ thiếu trường mới vẫn dùng được. Dòng lỗi yêu cầu dùng lời giải thích chung. SambaNova vẫn tạm tắt.
-- Thêm 5 phép thử, giữ 21.323 chuỗi đối chiếu và thêm 6 ca cố ý sai Key API (549 lên 555). GitHub Actions kiểm toàn bộ. Chờ kiểm mù Gemini trước khi gộp.
+- Sau kiểm mù Duet, nếu mọi model đang bật của nhà đều đòi tiền với key này, thẻ báo đỏ. Hết nghỉ mà lỗi gần nhất vẫn là `model_402` thì chờ thử lại. Cảnh báo 90% vẫn kèm thông tin 402.
+- Trong một lượt, sau khi hai model khác nhau của cùng key trả 402, cổng bỏ qua các ứng viên còn lại của key đó để chừa lượt cho key khác. Lượt mới vẫn có thể gọi model khác của key đó.
+- Tổng cộng thêm 9 phép thử, giữ 21.323 chuỗi đối chiếu và thêm 8 ca cố ý sai Key API (549 lên 557). GitHub Actions kiểm toàn bộ. Chờ Duet xác nhận hẹp trước khi gộp.
