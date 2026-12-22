@@ -273,6 +273,9 @@ const yeuCau: typeof plugin.request = ((ten: string, input?: unknown) => plugin.
 
 export const chu = (ma: string | null | undefined) => (ma ? (MA_CHU[ma] ?? `Mã: ${ma}`) : '')
 
+const loiGanNhat = (ma: string) =>
+  ma === 'yeu_cau_sai' ? 'Nhà cung cấp không nhận yêu cầu này (model đã ngừng, nội dung quá dài hoặc sai định dạng).' : chu(ma)
+
 /** Số lượt tải: lượt gửi SAU đã vẽ thì kết quả của lượt gửi trước về muộn bị bỏ (kiểm mù Duet: hai lượt chồng nhau, danh sách
  *  cũ đè mới — key vừa xóa hiện lại). */
 let demTai = 0
@@ -1319,7 +1322,7 @@ function TabKey() {
               <Stack gap="xs">
                 {m.chiTiet ? <Text size="sm">{m.chiTiet}</Text> : null}
                 <Text size="sm" muted>{`Đã dùng hạn mức: ${d.phanTram === null ? 'nhà này không cho biết' : `${d.phanTram}%`}. Số lần hết lượt tạm thời hôm nay (mã 429): ${d.so429}.`}</Text>
-                {d.maLoi && !d.nghiVi ? <Text size="sm" muted>{`Lỗi gần nhất: ${d.maLoi === 'yeu_cau_sai' ? 'Nhà cung cấp không nhận yêu cầu này (model đã ngừng, nội dung quá dài hoặc sai định dạng).' : chu(d.maLoi)}`}</Text> : null}
+                  {d.maLoi && !d.nghiVi ? <Text size="sm" muted>{`Lỗi gần nhất: ${loiGanNhat(d.maLoi)}`}</Text> : null}
                 {d.choXoa || m.nhom === 'xam' ? null : (
                   <Row gap="xs">
                     <Button size="sm" variant="outline" onPress={() => lenhDong(d.id, yeuCau('key.bat', { id: d.id, bat: !d.bat }), d.bat ? 'Đã tạm tắt.' : 'Đã bật.')}>

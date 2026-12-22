@@ -383,7 +383,7 @@ CA: list[tuple] = [
     ('xn-9: một lệnh lỗi làm trống cả bảng (Promise.all)', 'plugin', K + 'panel.tsx', "  if (c.status === 'fulfilled') set(congAtom, c.value)\n", "  if (c.status === 'fulfilled' && k.status === 'fulfilled') set(congAtom, c.value)\n"),
     ('xn-10: không ghi log khi KhoGhi từ chối', 'plugin', K + 'worker-key.ts', '          ra = { ok: false, ma: e.ma } as O\n          log(`[key] ${ten} ${e.ma}`)\n', '          ra = { ok: false, ma: e.ma } as O\n'),
     ('xn-11: ghi log cả lệnh đọc', 'plugin', K + 'worker-key.ts', '        if (!LENH_DOC.has(ten)) log(`[key] ${ten} ${(ra', '        if (true) log(`[key] ${ten} ${(ra'),
-    ('xn-12: cột Lỗi gần nhất hiện mã', 'plugin', K + 'panel.tsx', '{`Lỗi gần nhất: ${chu(d.maLoi)}`}', '{`Lỗi gần nhất: ${d.maLoi}`}'),
+    ('xn-12: cột Lỗi gần nhất hiện mã', 'plugin', K + 'panel.tsx', '{`Lỗi gần nhất: ${loiGanNhat(d.maLoi)}`}', '{`Lỗi gần nhất: ${d.maLoi}`}'),
     ('xn-13: bỏ nút Trang lấy key', 'plugin', K + 'panel.tsx', '              <Button size="sm" icon="open-external" variant="outline" onPress={() => moLink(n.linkKey)}>\n                Mở trang lấy key\n              </Button>\n', ''),
     # Vòng tiếp (nhánh lớn): tin khuyến mại, nhà mới, «Nhà khác…», key chờ xóa đọc lỗi (bàn giao 18/12 ~23:30).
     ('vt-1: nhà tự nhập CHƯA xác nhận vẫn nhận key (baseCua)', 'plugin', K + 'nha-cung-cap.ts', '  if (!n || (n.tuNhap && !n.daXacNhan)) return null\n', '  if (!n) return null\n'),
