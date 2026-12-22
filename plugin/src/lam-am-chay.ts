@@ -7,7 +7,7 @@
 // Lịch sử gửi và cờ bật/tắt lưu trong storage (worker khởi động lại không mất). Nhật ký chỉ ghi
 // giờ, tên workspace và mã; không ghi nội dung.
 // Khóa tổng: `mo` (= LAM_AM_MO) false thì KHÔNG BAO GIỜ gửi, chỉ ghi "đến lượt nhưng đang khóa".
-import { keHoach, lich, LOAI_DUOC_MO, TIN_LAM_AM, TRUOC_HAN, type BuocLamAm, type TrangThai } from './lam-am'
+import { henDuPhong, keHoach, lich, LOAI_DUOC_MO, TIN_LAM_AM, TRUOC_HAN, type BuocLamAm, type TrangThai } from './lam-am'
 import type { CongTac } from './protocol'
 
 export const KHOA_LAM_AM = 'lamAm.phien'
@@ -478,9 +478,7 @@ export class LamAm {
     const luc =
       dl.hetCacheLuc !== undefined && Number.isFinite(dl.hetCacheLuc) && dl.hetCacheLuc > cuoi
         ? Math.max(dl.hetCacheLuc - TRUOC_HAN, cuoi)
-        : n > 0
-          ? Math.max(...daGuiSauThat) + moc[0]
-          : that + moc[n]
+        : henDuPhong(that, tt.daGui, moc[0])
     // Thử luật ở đúng giờ đó, giả như agent đã xong lượt và cache còn: lý do tĩnh thì báo trước.
     const k = keHoach({ bat: true, agent: dl.agent, trangThai: 'done', doiLuc: 0, now: luc, cacheKind: 'low', ttl: dl.ttl, hetCacheLuc: dl.hetCacheLuc, buoc: dl.buoc, daGui: tt.daGui, batLuc: tt.batLuc, dieuPhoi: dl.dieuPhoi, chuaRoDieuPhoi: dl.chuaRoDieuPhoi, dungGiua: dl.dungGiua })
     return k.gui ? { luc } : { lyDoKhong: k.lyDo }

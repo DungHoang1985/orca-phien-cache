@@ -657,3 +657,10 @@ test('expires_at tích hợp (Muse VỪA 3): gửi lỗi vẫn giữ daGui để
   assert.deepEqual(hai.daGui, [C2])
 })
 
+test('lanToi khi đồng hồ lùi 3 phút: hẹn từ bản ghi tương lai nếu thiếu expires_at', () => {
+  for (const [agent, phut] of [['codex', 28], ['claude', 55]] as const) {
+    const guiLuc = T0 + (phut + 3) * PHUT
+    const { la } = dung({ now: () => guiLuc - 3 * PHUT, dl: { agent } })
+    assert.equal(la.lanToi('s1', { bat: true, daGui: [guiLuc] }).luc, guiLuc + phut * PHUT, agent)
+  }
+})
