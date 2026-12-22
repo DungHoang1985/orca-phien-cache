@@ -339,11 +339,7 @@ export class TheoDoi {
     if (dong.tinhTrang === 'theo-doi' && laLoai(m.agent)) {
       const v = tuPhien({ agent: m.agent, sessionId, hanCache: HAN_CACHE[m.agent], buoc: m.buoc }, this.now())
       if (dong.cuaSo !== undefined) v.ctxWindow = dong.cuaSo
-      // Lời khuyên làm ấm (action 'warm') bỏ: làm ấm chưa có trong Orca (GĐ5). Codex/Antigravity
-      // không có hạn cache biết chắc nên bỏ các lời khuyên về đồng hồ cache. Phiên done hoặc
-      // chạy lịch tự động không báo «sắp nguội» (Item 59).
-      const boSapNguoi = dong.trangThai === 'done' || dong.lichTuDong === true
-      nenLam = insights(v).filter((x) => x.action !== 'warm' && !(boSapNguoi && x.title.startsWith('Gửi tin trước ')))
+      nenLam = insights(v).filter((x) => x.ma !== 'giu-cache' || (dong.agent === 'claude' && canBaoSapNguoi(dong)))
     }
     return { dong, nenLam, buoc: m.buoc.slice(-SO_BUOC_CHI_TIET).map(({ khoa: _k, ...b }) => b) }
   }
@@ -378,7 +374,7 @@ export class TheoDoi {
         const v = tuPhien({ agent: m.agent, sessionId: m.sessionId!, hanCache: HAN_CACHE[m.agent], buoc: m.buoc }, bay)
         const c = cacheNow(v)
         // Claude: ấm / sắp nguội theo ngưỡng chung 10 phút (loaiCache), không theo 25% hạn của lõi cũ.
-        if (c.kind === 'warm' || c.kind === 'low') d.cache = { kind: loaiCache(c.left, c.life), conLaiMs: Math.max(0, c.left), hetLuc: c.end }
+        if (c.kind === 'warm' || c.kind === 'low') d.cache = { kind: c.kind, conLaiMs: Math.max(0, c.left), hetLuc: c.end }
         else if (c.kind !== 'none') d.cache = { kind: c.kind, conLaiMs: Math.max(0, c.left), hetLuc: c.end }
         else {
           // Codex, Antigravity: hạn ước lượng tính từ bước cuối (không biết chắc, ghi rõ trên bảng).
@@ -423,6 +419,7 @@ const phut = (ms: number) => `${Math.max(1, Math.round(ms / 60_000))} phút`
 /** Chữ, màu và lời nhắc khi rê chuột của thanh trạng thái. Hàm thuần. */
 export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' | 'danger'; icon: 'gauge' | 'warning'; tooltip: string } {
   if (ds.length === 0) return { text: 'Không có agent', tone: 'neutral', icon: 'gauge', tooltip: 'Phiên & cache: không có agent nào đang chạy.' }
+  let amIt = 0
   let am = 0
   let sapNguoi = 0
   let nguoi = 0
@@ -435,7 +432,7 @@ export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' |
     else if (d.tinhTrang !== 'theo-doi') chuaCoSo++
     else if (d.cache?.kind === 'warm') am++
     else if (d.cache?.kind === 'low') {
-      if (d.trangThai === 'done' || d.lichTuDong) am++
+      if (d.trangThai === 'done' || d.lichTuDong) amIt++
       else {
         sapNguoi++
         if (d.trangThai !== 'working') canhBao = true // đang chạy thì cache sẽ tự được làm mới
@@ -445,6 +442,7 @@ export function thanhTrangThai(ds: DongTom[]): { text: string; tone: 'neutral' |
   }
   const phan: string[] = []
   if (am) phan.push(`${am} ấm`)
+  if (amIt) phan.push(`${amIt} còn ấm ít phút`)
   if (sapNguoi) phan.push(`${sapNguoi} sắp nguội`)
   if (nguoi) phan.push(`${nguoi} nguội`)
   if (khac) phan.push(`${khac} khác`)

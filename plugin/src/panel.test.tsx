@@ -141,7 +141,27 @@ test('báo động sắp nguội: dòng sắp nguội mà agent chờ anh thì n
   assert.equal(panelModule.baoDong(d({ trangThai: 'done', cache: { kind: 'low', conLaiMs: 1 } })), false)
   assert.equal(panelModule.baoDong(d({ trangThai: 'waiting', lichTuDong: true, cache: { kind: 'low', conLaiMs: 1 } })), false)
   assert.equal(panelModule.canChuY(d({ trangThai: 'done', cache: { kind: 'low', conLaiMs: 1 } })), false)
-  assert.equal(panelModule.canChuY(d({ trangThai: 'waiting', lichTuDong: true, cache: { kind: 'low', conLaiMs: 1 } })), false)
+  assert.equal(panelModule.canChuY(d({ trangThai: 'waiting', lichTuDong: true, cache: { kind: 'low', conLaiMs: 1 } })), true)
   assert.equal(panelModule.nenLamNgan(d({ trangThai: 'done', cache: { kind: 'low', conLaiMs: 1 } })), undefined)
   assert.equal(panelModule.nenLamNgan(d({ trangThai: 'waiting', lichTuDong: true, cache: { kind: 'low', conLaiMs: 1 } })), undefined)
+})
+
+test('D2 lời nhắc ghi rõ số token và mức chắc chắn', () => {
+  const sap = { ...ds[0], nguCanh: 231_000 }
+  const nguoi = { ...sap, cache: { kind: 'cold' as const, conLaiMs: 0 } }
+  assert.equal(panelModule.nenLamNgan(sap), 'Nhắn tiếp trước khi cache nguội: để nguội phải ghi lại khoảng 231K token')
+  assert.equal(panelModule.nenLamNgan(nguoi), 'Cache đã nguội: lần nhắn tới phải ghi lại khoảng 231K token')
+  for (const nguCanh of [undefined, 0]) {
+    assert.equal(panelModule.nenLamNgan({ ...sap, nguCanh }), 'Nhắn tiếp trước khi cache nguội')
+    assert.equal(panelModule.nenLamNgan({ ...nguoi, nguCanh }), 'Cache đã nguội: lần nhắn tới phải ghi lại')
+  }
+  for (const agent of ['codex', 'antigravity'] as const) {
+    assert.equal(panelModule.nenLamNgan({ ...sap, agent, cache: { ...sap.cache!, uocLuong: true } }), 'Nhắn tiếp trước khi cache nguội: để nguội có thể phải nạp lại khoảng 231K token')
+    assert.equal(panelModule.nenLamNgan({ ...nguoi, agent, cache: { ...nguoi.cache, uocLuong: true } }), 'Cache đã nguội: lần nhắn tới có thể phải nạp lại khoảng 231K token')
+  }
+  for (const trangThai of ['done', 'waiting', 'blocked'] as const) {
+    const row = { ...sap, trangThai, lichTuDong: trangThai !== 'done', cache: { kind: 'low' as const, conLaiMs: 300_000 } }
+    assert.deepEqual(panelModule.nhanCache(row), { chu: 'còn ấm ít phút', tone: 'neutral' })
+    assert.equal(panelModule.canChuY(row), trangThai !== 'done')
+  }
 })

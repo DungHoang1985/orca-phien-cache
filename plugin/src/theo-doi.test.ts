@@ -305,11 +305,20 @@ test('Claude cache 1 giờ: còn 12 phút vẫn là ấm, còn 10 phút là sắ
   const cl = path.join(goc.home, '.claude', 'projects', 'D--du-an')
   await fs.writeFile(path.join(cl, 'claude-12.jsonl'), claude('r1', 48, 900, 100))
   let bay = NOW
-  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-12')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => bay)
+  const td = new TheoDoi(hostGia({ w1: [ag('claude', 'claude-12', 'waiting')] }, [{ id: 'w1', name: 'du-an', hostId: 'local' }]), goc, () => bay)
   await td.lamMoi()
   assert.equal(td.tom()[0].cache?.kind, 'warm')
+  const nhac = () => td.chiTiet('claude-12')!.nenLam.find((x) => x.ma === 'giu-cache')
+  assert.equal(nhac(), undefined)
   bay = NOW + 2 * 60_000
   assert.equal(td.tom()[0].cache?.kind, 'low')
+  bay = NOW + 4 * 60_000
+  assert.ok(/^Gửi tin trước \d\d:\d\d để giữ cache\.$/.test(nhac()?.title ?? ''))
+  assert.ok(nhac()?.detail?.includes('token'))
+  for (const state of ['working', 'done'] as const) {
+    td.suKien({ sessionId: 'claude-12', state, receivedAt: bay })
+    assert.equal(nhac(), undefined)
+  }
 })
 
 test('phiên chuyển workspace: theo tên mới và xóa khi biến khỏi danh bạ mới', async (ctx) => {
@@ -461,14 +470,14 @@ test('Item 59: nhận diện cuộc chạy lịch tự động (chat và termina
   assert.equal(ds[0].sessionId, 'thuong-cho')
   const t = thanhTrangThai(ds)
   assert.equal(t.tone, 'danger')
-  assert.equal(t.text, '⚠ 3 ấm · 1 sắp nguội')
+  assert.equal(t.text, '⚠ 3 còn ấm ít phút · 1 sắp nguội')
   // Nếu chỉ có phiên done và phiên lịch tự động (dù cache kind === 'low') thì thanh trạng thái KHÔNG báo sắp nguội.
   const khongBao = thanhTrangThai(ds.filter((x) => x.sessionId !== 'thuong-cho'))
   assert.equal(khongBao.tone, 'neutral')
-  assert.equal(khongBao.text, '3 ấm')
+  assert.equal(khongBao.text, '3 còn ấm ít phút')
   // Chi tiết của phiên done và phiên lịch tự động không khuyên «Gửi tin trước … để giữ cache».
   assert.equal(td.chiTiet('thuong-done')!.nenLam.some((x) => x.title.startsWith('Gửi tin trước ')), false)
   assert.equal(td.chiTiet('auto-chat')!.nenLam.some((x) => x.title.startsWith('Gửi tin trước ')), false)
-  // Đối chứng: phiên chờ anh thường vẫn có lời khuyên giữ cache (nếu không phải action warm).
+  assert.ok(td.chiTiet('thuong-cho')!.nenLam.some((x) => x.ma === 'giu-cache'))
   assert.ok(!JSON.stringify(ds).includes('TIEU-DE-BI-MAT'))
 })

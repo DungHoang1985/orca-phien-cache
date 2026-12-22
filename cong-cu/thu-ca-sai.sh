@@ -163,7 +163,7 @@ ca "Quét lại thư mục mỗi chu kỳ" src/theo-doi.ts "if (m.file === null 
 ca "Cảnh báo cả khi agent đang chạy" src/theo-doi.ts "if (d.trangThai !== 'working') canhBao = true" "canhBao = true"
 # GĐ3: bảng
 ca "Bảng đếm cả phiên đang chạy là cần chú ý" src/panel.tsx "export const canChuY = (d: DongTom) =>
-  baoDong(d) || ((d.trangThai === 'waiting' || d.trangThai === 'blocked') && d.lichTuDong !== true)" "export const canChuY = (d: DongTom) =>
+  baoDong(d) || d.trangThai === 'waiting' || d.trangThai === 'blocked'" "export const canChuY = (d: DongTom) =>
   d.cache?.kind === 'low' || d.trangThai === 'waiting' || d.trangThai === 'blocked'"
 ca "Bảng ghi Codex là chưa rõ hạn" src/panel.tsx "{ chu: 'hạn cache không rõ', tone: 'neutral' }" "{ chu: 'chưa rõ hạn', tone: 'neutral' }"
 ca "Bảng cho mở chi tiết phiên không đọc được" src/panel.tsx "        {coChiTiet ? (
@@ -176,7 +176,7 @@ ca "Bảng bỏ mất tình trạng không theo dõi được" src/panel.tsx "'k
 ca "Trả lời chi tiết muộn ghi đè phiên đang chọn" src/panel.tsx "if (read(chonAtom) === id) set(chiTietAtom, kq)" "set(chiTietAtom, kq)"
 ca "Chia phần cột làm tròn riêng, tổng vượt" src/panel.tsx "  while (du > 0) {" "  while (false) {"
 ca "Đoạn nhỏ của cột thành 0" src/panel.tsx "(x > 0 ? Math.max(2, Math.floor((x / tong) * cot)) : 0)" "Math.floor((x / tong) * cot)"
-ca "Không có câu nên làm gì ở trang tổng" src/panel.tsx "if (baoDong(d)) return 'Nhắn tiếp trước khi cache nguội'" ""
+ca "Không có câu nên làm gì ở trang tổng" src/panel.tsx "if (baoDong(d)) return 'Nhắn tiếp trước khi cache nguội' + (so ? \`: để nguội \${dongTu}\${so}\` : '')" ""
 # Đặt tên phiên (3A)
 ca "Đổi tên cả phiên cũ" src/dat-ten.ts "if (dau === undefined || dau < moc) {" "if (dau === undefined) {"
 ca "Đổi tên một phiên nhiều lần" src/dat-ten.ts "      if (da.includes(idOrca)) return null" ""
@@ -214,7 +214,7 @@ ca "Codex không nhớ lượt dở qua lần đọc" src/adapters/codex.ts "let
 # Báo sắp nguội 10 phút, lối cho máy (anh Dũng 16/12/2026)
 ca "Ngưỡng sắp nguội về lại 25% hạn (15 phút)" src/model.ts "Math.min(SAP_NGUOI_MS, Math.round(han * 0.4))" "Math.round(han * 0.25)"
 ca "Hạn 5 phút mà vẫn báo ở 10 phút" src/model.ts "Math.min(SAP_NGUOI_MS, Math.round(han * 0.4))" "SAP_NGUOI_MS"
-ca "Claude bỏ ngưỡng chung, dùng loại của lõi cũ" src/theo-doi.ts "d.cache = { kind: loaiCache(c.left, c.life)," "d.cache = { kind: c.kind,"
+ca "Claude bỏ ngưỡng chung, dùng loại của lõi cũ" src/core/insights.ts "loaiCache(left, life)" "left / life <= 0.25 ? 'low' : 'warm'"
 ca "Phút còn lại làm tròn lên" src/may.ts "Math.max(0, Math.floor((hetLuc - now) / 60_000))" "Math.max(0, Math.ceil((hetLuc - now) / 60_000))"
 ca "Phút còn lại âm khi đã quá hạn" src/may.ts "Math.max(0, Math.floor((hetLuc - now) / 60_000))" "Math.floor((hetLuc - now) / 60_000)"
 ca "Tệp sắp nguội liệt kê cả phiên ấm" src/may.ts "const sap = ds.filter((x) => x.sapNguoi)" "const sap = ds.filter((x) => !x.daNguoi)"
@@ -305,14 +305,20 @@ ca "Item 59: báo sắp nguội cả phiên done (canBaoSapNguoi)" src/model.ts 
 ca "Item 59: báo sắp nguội cả phiên lịch tự động (canBaoSapNguoi)" src/model.ts "    d.lichTuDong !== true
 " "    true
 "
-ca "Item 59: thanh trạng thái báo sắp nguội phiên done/lịch tự động" src/theo-doi.ts "      if (d.trangThai === 'done' || d.lichTuDong) am++
+ca "Item 59: thanh trạng thái báo sắp nguội phiên done/lịch tự động" src/theo-doi.ts "      if (d.trangThai === 'done' || d.lichTuDong) amIt++
       else {" "      if (false) am++
       else {"
-ca "Item 59: bảng vẫn hiện nhãn đỏ sắp nguội cho phiên done/lịch tự động" src/panel.tsx "      if (d.trangThai === 'done' || d.lichTuDong) return { chu: d.cache.uocLuong ? 'ấm (ước lượng)' : 'cache ấm', tone: 'success' }
+ca "Item 59: bảng vẫn hiện nhãn đỏ sắp nguội cho phiên done/lịch tự động" src/panel.tsx "      if (d.trangThai === 'done' || d.lichTuDong) return { chu: 'còn ấm ít phút', tone: 'neutral' }
 " ""
 ca "Item 59: sap-nguoi.json bỏ lọc canBaoSapNguoi" src/may.ts "    sapNguoi: canBaoSapNguoi(d)," "    sapNguoi: kind === 'low',"
 ca "Item 59: đọc lịch tự động không nhắm Orca của máy này" src/lich-tu-dong.ts "['automations', 'runs', '--limit', '100', '--environment', 'local', '--json']" "['automations', 'runs', '--limit', '100', '--json']"
 ca "Item 59: đọc lịch tự động bỏ qua ok:false" src/lich-tu-dong.ts "    if (d?.ok !== true || !Array.isArray(d?.result?.runs)) return null" "    if (!Array.isArray(d?.result?.runs)) return null"
+ca "D2: lọc bỏ mọi lời nhắc" src/theo-doi.ts "|| (dong.agent === 'claude' && canBaoSapNguoi(dong))" ""
+ca "D2: bỏ số token" src/panel.tsx "d.nguCanh && d.nguCanh > 0 ?" "false ?"
+ca "D2: in cả số 0" src/panel.tsx "d.nguCanh && d.nguCanh > 0 ?" "d.nguCanh !== undefined ?"
+ca "D2: nhãn done vẫn xanh" src/panel.tsx "chu: 'còn ấm ít phút', tone: 'neutral'" "chu: 'cache ấm', tone: 'success'"
+ca "D2: đếm gộp phiên done" src/theo-doi.ts "|| d.lichTuDong) amIt++" "|| d.lichTuDong) am++"
+ca "D2: bỏ lịch đang chờ" src/panel.tsx "baoDong(d) || d.trangThai === 'waiting' || d.trangThai === 'blocked'" "baoDong(d) || (!d.lichTuDong && (d.trangThai === 'waiting' || d.trangThai === 'blocked'))"
 ca "D1: bỏ dọn công tắc" src/worker.ts "  void donCongTacCu()" ""
 ca "D1: dọn nhầm id chat" src/worker.ts "orca.storage.set('lamAm.phien', {})" "orca.storage.set('lamAm.idOrca', {})"
 ca "D1: đưa lại lệnh gửi qua biến" src/lich-tu-dong.ts "    childProcess.execFile(duongOrca(), thamSoLichTuDong()," "    const lenh = 'send'

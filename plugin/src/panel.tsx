@@ -54,13 +54,13 @@ const TINH_TRANG: Record<Exclude<DongTom['tinhTrang'], 'theo-doi'>, string> = {
 }
 
 /** Nhãn cache: chữ và màu. Codex/Antigravity không có hạn cache biết chắc. */
-function nhanCache(d: DongTom): { chu: string; tone: Tone } | null {
+export function nhanCache(d: DongTom): { chu: string; tone: Tone } | null {
   if (d.tinhTrang !== 'theo-doi') return null
   switch (d.cache?.kind) {
     case 'warm':
       return { chu: d.cache.uocLuong ? 'ấm (ước lượng)' : 'cache ấm', tone: 'success' }
     case 'low':
-      if (d.trangThai === 'done' || d.lichTuDong) return { chu: d.cache.uocLuong ? 'ấm (ước lượng)' : 'cache ấm', tone: 'success' }
+      if (d.trangThai === 'done' || d.lichTuDong) return { chu: 'còn ấm ít phút', tone: 'neutral' }
       return { chu: d.cache.uocLuong ? 'sắp nguội (ước lượng)' : 'sắp nguội', tone: 'danger' }
     case 'cold':
       return { chu: d.cache.uocLuong ? 'đã nguội (ước lượng)' : 'đã nguội', tone: 'neutral' }
@@ -101,10 +101,12 @@ export function nhanHanMucCodex(hm: HanMucCodex | undefined): { chu: string; ton
 /** Một câu "nên làm gì" ngắn cho trang tổng (phản biện GĐ3: lời khuyên không được chôn ở trang chi tiết). */
 export function nenLamNgan(d: DongTom): string | undefined {
   if (d.tinhTrang !== 'theo-doi') return undefined
-  if (baoDong(d)) return 'Nhắn tiếp trước khi cache nguội'
+  const dongTu = d.cache?.uocLuong ? 'có thể phải nạp lại' : 'phải ghi lại'
+  const so = d.nguCanh && d.nguCanh > 0 ? ` khoảng ${k(d.nguCanh)} token` : ''
+  if (baoDong(d)) return 'Nhắn tiếp trước khi cache nguội' + (so ? `: để nguội ${dongTu}${so}` : '')
+  if (d.cache?.kind === 'cold') return `Cache đã nguội: lần nhắn tới ${dongTu}${so}`
   if (d.mucNguCanh === 2) return 'Nên mở phiên mới'
   if (d.mucNguCanh === 1) return 'Xong việc thì /compact'
-  if (d.cache?.kind === 'cold') return 'Cache đã nguội: lần nhắn tới phải ghi lại'
   return undefined
 }
 
@@ -115,9 +117,9 @@ export function nenLamNgan(d: DongTom): string | undefined {
  */
 export const baoDong = (d: DongTom) => canBaoSapNguoi(d)
 
-/** Phiên cần chú ý: báo động sắp nguội, hoặc đang chờ anh / chờ duyệt (không phải lịch tự động). */
+/** Lịch tự động vẫn có thể cần người duyệt. */
 export const canChuY = (d: DongTom) =>
-  baoDong(d) || ((d.trangThai === 'waiting' || d.trangThai === 'blocked') && d.lichTuDong !== true)
+  baoDong(d) || d.trangThai === 'waiting' || d.trangThai === 'blocked'
 
 async function taiDs(): Promise<void> {
   try {
@@ -250,7 +252,7 @@ function TrangTong() {
         ))}
       </Stack>
       <Text size="xs" muted>
-        Chỉ Claude cho biết chắc cache còn bao lâu. Codex và Antigravity: hạn 30 phút là ước lượng (đo ngày 15/12/2026), không bảo đảm. Chi phí ($) chưa tính ở bản này: cần bảng giá theo model.
+        Chỉ Claude cho biết chắc cache còn bao lâu. Codex và Antigravity: hạn 30 phút là ước lượng (đo ngày 15/12/2026), không bảo đảm.
       </Text>
     </Stack>
   )
@@ -332,7 +334,6 @@ function TrangChiTiet(props: { id: string }) {
     { label: 'Dùng lại cache', value: d.tyLeTrung === undefined ? '—' : `${Math.round(d.tyLeTrung * 100)}%` },
     ...(hm ? [{ label: `Hạn mức Codex${d.hanMucCodex?.goi ? ` (${d.hanMucCodex.goi})` : ''}`, value: hm.chu.replace(/^hạn mức /, ''), tone: hm.tone }] : []),
     { label: 'Giá đọc lại cache', value: `${String(GIA_DOC_CACHE[d.agent as keyof typeof GIA_DOC_CACHE] ?? '—').replace('.', ',')} × giá đầu vào` },
-    { label: 'Chi phí', value: 'chưa tính ở bản này' },
     { label: 'Model', value: d.model ?? '—' },
     { label: 'Số bước đang giữ', value: d.soBuoc }
   ]
