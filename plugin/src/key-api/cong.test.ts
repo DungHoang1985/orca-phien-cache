@@ -493,13 +493,8 @@ test('chuỗi ứng viên trùng dài 12: số lần gọi ≤ 8, không lặp c
     assert.ok(A.nhan.length <= 8, String(A.nhan.length))
     const cap = A.nhan.map((n) => `${n.headers.authorization}|${JSON.parse(n.body).model}`)
     assert.equal(new Set(cap).size, cap.length)
-    // Cùng một key lặp 12 lần trong chuỗi, nhà trả 429 «Retry-After: 0» (nghỉ hết ngay, không che việc bỏ trùng): chỉ 1 lần gọi.
-    const B = await mayGia((_q, r) => traJson(r, 429, { error: 'rate limit' }, { 'Retry-After': '0' }))
-    const b2 = await dungCong({ baseUrl: { groq: B.url }, keys: [keyCua('groq', 'x')], models: ['groq/m'], chuoi: { lap: { dich: Array(12).fill('groq/m'), nhomDuPhong: null } } })
-    await goiCong(b2, { body: chat('chuoi:lap') })
-    assert.equal(B.nhan.length, 1)
-    await b2.dong()
-    await B.dong()
+    // Key vừa lỗi thì đang nghỉ, che mất việc lặp: kiểm thẳng danh sách ứng viên.
+    assert.equal(b.cong.ungVien('chuoi:lap')!.ds.length, keys.length)
   } finally {
     await b.dong()
     await A.dong()
