@@ -1327,5 +1327,8 @@
  ],
  "d3-6: Thử key bỏ nghỉ 402": [
   "D3 Thử key 402 vẫn nghỉ cả key"
+ ],
+ "d3-7: đếm cặp của cả key khác": [
+  "D3 chỉ key A gặp 402, key B không có cặp nghỉ"
  ]
 }

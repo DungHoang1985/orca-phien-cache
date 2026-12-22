@@ -817,8 +817,11 @@ export class Cong {
     // Mọi ứng viên đều nghỉ thì mã, nhà và giờ thử lại lấy từ MỘT ứng viên: ứng viên tự hết nghỉ (hạn mức, lỗi nhà,
     // `vua_duoc`) trước ứng viên bị từ chối (cần người sửa), rồi hạn sớm nhất, rồi thứ tự trong chuỗi.
     let nghiChon: { ma: LyDoKey | 'model_cam' | 'model_402' | 'vua_duoc' | 'nha_429' | 'nha_5xx'; nha: IdNha; den: number; tuHet: boolean } | null = null
+    // Chừa lượt cho key khác sau hai model đòi tiền. Không khóa key ở lượt kế tiếp.
+    const doiTien = new Map<string, Set<string>>()
     for (const u of ds) {
       if (dem >= this.cfg.toiDaLanGoi) break
+      if ((doiTien.get(u.key.id)?.size ?? 0) >= 2) continue
       if (ctl.signal.aborted) throw new LoiLuot(lyDo() === 'khach_ngat' ? 'khach_ngat' : 'het_gio', nhaCuoi)
       // Đang nghỉ (gồm ngưỡng 90%): bỏ qua, không gọi.
       const den = this.hetNghiLuc(u)
@@ -860,6 +863,11 @@ export class Cong {
       thuLaiCuoi = kq.status === 429 ? kq.retryAfterMs : undefined
       // Cấm một model (403) không phải key hỏng: khách và bảng cùng nhận mã riêng.
       maCuoi = kq.hienThi ?? kq.ma
+      if (kq.status === 402) {
+        const models = doiTien.get(u.key.id) ?? new Set<string>()
+        models.add(u.model)
+        doiTien.set(u.key.id, models)
+      }
       if (this.conDung(u)) t.maLoi = maCuoi
       if (!kq.thuTiep) break
     }

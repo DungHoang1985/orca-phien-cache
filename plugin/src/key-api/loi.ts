@@ -195,7 +195,7 @@ export type MaLoi =
 
 /**
  * Phạm vi nghỉ (§6.6; tách lại theo Codex vòng 1, điểm 10):
- * - 'cap': cặp key+model (5xx, model bị cấm);
+ * - 'cap': cặp key+model (5xx, model bị cấm, HTTP 402 khi gọi model);
  * - 'key': riêng key đó (lỗi xác thực, hết tiền theo nội dung lỗi ngoài HTTP 402) — KHÔNG lan sang key cùng dự án;
  * - 'nhom': hạn mức chung theo dự án (hết ngày); key không gắn dự án thì như 'key';
  * - 'capNhom': 429 theo phút, tính chung cho các key cùng dự án trên cùng model; không dự án thì như 'cap'.

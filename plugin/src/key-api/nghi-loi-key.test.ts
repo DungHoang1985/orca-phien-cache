@@ -1529,3 +1529,31 @@ test('D3 chuỗi chuyển sang model khác cùng key ngay trong lượt 402', as
   assert.equal((await goiCong(b, { body: chat('chuoi:mac-dinh') })).status, 200)
   assert.deepEqual(A.nhan.map((n) => JSON.parse(n.body).model), ['m', 'tot'])
 })
+
+test('D3 hai model 402 chừa lượt cho nhà dự phòng và không khóa lượt sau', async () => {
+  const A = await mayGia((_q, r) => traJson(r, 402, { error: 'x' }))
+  const B = await mayGia((_q, r) => traJson(r, 200, choiceOk()))
+  const dich = [...Array.from({ length: 9 }, (_, i) => `groq/m${i}`), 'nvidia/tot']
+  const b = await dungCong({
+    baseUrl: { groq: A.url, nvidia: B.url },
+    keys: [keyCua('groq', 'a'), keyCua('nvidia', 'b')],
+    models: dich,
+    chuoi: { c: { dich, nhomDuPhong: ['groq', 'nvidia'] } }
+  })
+  assert.equal((await goiCong(b, { body: chat('chuoi:c') })).status, 200)
+  assert.deepEqual([A.nhan.length, B.nhan.length], [2, 1])
+  assert.equal((await goiCong(b, { body: chat('groq/m2') })).status, 402)
+  assert.equal(A.nhan.length, 3)
+})
+
+test('D3 chỉ key A gặp 402, key B không có cặp nghỉ', async () => {
+  const { b, tra, key } = await dung()
+  tra.status = 402
+  assert.equal((await goiCong(b, { body: chat() })).status, 402)
+  const khac = keyCua('groq', 'k2')
+  b.keys.push(khac)
+  tra.status = 200
+  assert.equal((await goiCong(b, { body: chat() })).status, 200)
+  assert.equal(tt(b, key).nghiModel402?.so, 1)
+  assert.equal(tt(b, khac).nghiModel402, null)
+})

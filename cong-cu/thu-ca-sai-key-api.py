@@ -773,6 +773,7 @@ CA: list[tuple] = [
     ('d3-4: bỏ số 402 trên key.ds', 'plugin', K + 'worker-key.ts', 'nghiModel402: tt?.nghiModel402 ?? null', 'nghiModel402: null'),
     ('d3-5: bỏ câu đòi tiền', 'plugin', K + 'panel.tsx', 'model đòi nạp tiền với key này', 'model'),
     ('d3-6: Thử key bỏ nghỉ 402', 'plugin', K + 'worker-key.ts', "if (ma === 'key_hong' || ma === 'nha_402') {", "if (ma === 'key_hong') {"),
+    ('d3-7: đếm cặp của cả key khác', 'plugin', K + 'cong.ts', '        if (!k.startsWith(dau)) continue', "        if (!k.startsWith('p:')) continue"),
     # Phản biện Opus trước khi báo xong (lần 3).
 ]
 
