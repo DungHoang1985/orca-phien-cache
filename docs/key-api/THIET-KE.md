@@ -204,7 +204,7 @@ Kẽ hở còn lại phải ghi rõ: tiến trình **cùng tài khoản** vốn 
 
 Nguyên tắc: **dữ liệu trả lại cho khách do cổng tự dựng.** Không chuyển nguyên văn thân lỗi, header hay luồng của nhà cung cấp.
 - **Lỗi:** khách chỉ nhận `{"error":{"code":"<mã tự định nghĩa>","nha":"groq","thu_lai_sau":<giây|null>}}`. Thân lỗi của nhà cung cấp chỉ dùng trong bộ nhớ để phân loại và đọc số giây chờ, rồi bỏ đi.
-  - Mã: `nha_429`, `nha_402`, `key_hong`, `nha_5xx`, `het_gio`, `chuyen_huong`, `khong_ro_ket_qua`, `het_ngan_sach`, `cong_ban`, `model_khong_ro`, `model_cam` (502: model bị cấm với key này), `vua_duoc` (503: key đang nghỉ nốt sau một lượt bị từ chối nhưng lượt khác vừa gọi được; tự hết, khách thử lại sau `dat_lai_luc`).
+  - Mã: `nha_429`, `nha_402`, `key_hong`, `nha_5xx`, `het_gio`, `chuyen_huong`, `khong_ro_ket_qua`, `het_ngan_sach`, `cong_ban`, `model_khong_ro`, `model_402` (402 khi gọi model, kể cả khi cặp đang nghỉ), `model_cam` (502: model bị cấm với key này), `vua_duoc` (503: key đang nghỉ nốt sau một lượt bị từ chối nhưng lượt khác vừa gọi được; tự hết, khách thử lại sau `dat_lai_luc`).
   - Mọi handler bọc `try/catch` rồi trả mã. Không bao giờ dùng `String(e)` hay `e.message`.
 - **Header trả lời:** không chép header nào của nhà cung cấp. Header hạn mức chỉ đọc thành **số nguyên không âm** (`/^\d{1,12}$/`) để lưu; giá trị khác bỏ qua.
 - **Phản hồi thành công, cả không stream lẫn SSE** (sửa theo xác nhận hẹp NẶNG 2): đi qua **cùng một hàm** `dungLai(obj, cheDo)`. Hàm này dựng **đối tượng mới** theo danh sách trắng, kiểm kiểu từng trường con. Trường lạ ở mọi tầng bị bỏ.
@@ -301,7 +301,8 @@ Toàn cổng:
   |---|---|
   | 429 theo phút | cặp key+model |
   | hết ngày | cả key; với Gemini tính tới nửa đêm Pacific |
-  | 402 | cả key |
+  | HTTP 402 khi gọi model | cặp key/model |
+  | «Thử key» trả 402 hoặc mã khác báo hết tiền (ví dụ 429 insufficient_quota) | cả key |
   | hạn mức tính theo dự án (Gemini: các key cùng project chung hạn mức) | cả nhóm key mà anh gắn chung «dự án» trên bảng |
 
 - **Tất cả key đang nghỉ:** trả lỗi ngay, gọi nhà cung cấp 0 lần.
@@ -534,7 +535,8 @@ Luật mới thêm vào thiết kế (mỗi luật có phép thử trong `vong1.
 - **OpenCode:** tạo và kiểm Job Object trước; sinh tiến trình con ở trạng thái **tạm dừng**; gán vào Job; chỉ cho chạy khi gán thành công; lỗi thì hủy con và đóng handle. Trạm theo dõi socket khách song song, khách ngắt thì cắt ngay kết nối lên cổng (cả khi đang chờ header lẫn giữa hai sự kiện SSE).
 - **Ngân sách:** đánh dấu cần lưu ngay khi trừ lượt; tắt plugin hay đổi cổng thì dừng nhận, hủy lượt đang chạy, ghi trạng thái lần cuối rồi mới bỏ đối tượng cổng; lưu lỗi thì giữ cờ để ghi lại.
 - **Xóa key:** tắt và đánh dấu chờ xóa trước; chỉ bỏ metadata sau khi kho bí mật xóa thành công; lỗi thì trả `xoa_loi`, key chờ xóa không được dùng. Key mà kho bí mật **đọc** lỗi cũng theo luật này: `secrets.delete` lỗi thì key không bị «quên» (còn trong danh sách, còn trong bộ che), vì quên thì key nằm lại trong kho bí mật mà bảng hết đường xóa (Duet NHẸ 2).
-- **Phạm vi nghỉ** (thay bảng ở §6.6): `cap` (5xx, model bị cấm) · `key` (lỗi xác thực, 402: chỉ riêng key đó) · `nhom` (hết ngày: chung dự án) · `capNhom` (429 theo phút: chung dự án trên cùng model). Hạn mức đo được qua header của key gắn dự án lưu và tra **theo dự án**.
+- **Phạm vi nghỉ** (thay bảng ở §6.6): `cap` (5xx, model bị cấm, HTTP 402 khi gọi model) · `key` (lỗi xác thực, «Thử key» trả 402 hoặc mã khác báo hết tiền) · `nhom` (hết ngày: chung dự án) · `capNhom` (429 theo phút: chung dự án trên cùng model). Hạn mức đo được qua header của key gắn dự án lưu và tra **theo dự án**.
+- Hạn 402 đã lưu trên cả key vẫn chạy đến hết hạn. Bảng đếm riêng cặp nghỉ do 403 và 402, chỉ hiện số lượng và giờ thử lại sớm nhất của từng loại. Thiếu `nghiModel402` được hiểu như `null`.
 - **Thử tiếp** chỉ khi nhận HTTP 401/402/403/429/5xx; 400, 404, 413… không gửi lịch sử sang key hay nhà khác, kể cả khi thân lỗi nói «api key not valid».
 - **Bảng:** sửa đích và thứ tự của chuỗi, chọn nhà được nhận khi bật dự phòng, ô ngân sách ngày, giới hạn lượt/ngày cho từng key (lệnh mới `key.gioiHan`), ô gỡ chặn tên miền.
 - **Vòng đời:** một tín hiệu hủy theo vòng đời worker; `key.thu` và tải tin gắn vào đó, tắt plugin thì hủy ngay và không tải nguồn kế. Phép kiểm tĩnh: mọi lệnh gọi `goiRa` trong `worker-key.ts` và `khuyen-mai.ts` có `signal` nối với vòng đời.

@@ -18,7 +18,7 @@ export const TEN_VIEC: Record<Viec, string> = { ma: 'viết mã', 'tieng-viet': 
 export type ModelDeXuat = { dich: string; viec: readonly Viec[]; dieuKien?: string; kiemNgay?: string; coTheTinhPhi?: boolean; tamTat?: boolean }
 const CEREBRAS = { dieuKien: 'Cerebras: tín dụng dùng thử $5 một lần, hết sau 30 ngày; phải thêm phương thức thanh toán', kiemNgay: '2026-12-18', coTheTinhPhi: true } as const
 const SAMBANOVA = { dieuKien: 'SambaNova: Free Tier khi chưa gắn thẻ, hạn mức thấp', kiemNgay: '2026-12-18' } as const
-const SAMBANOVA_402 = { dieuKien: 'SambaNova: trả lỗi 402 (yêu cầu thanh toán; gọi nhầm sẽ khóa cả key)', kiemNgay: '2026-12-21', tamTat: true } as const
+const SAMBANOVA_402 = { dieuKien: 'SambaNova: trả lỗi 402 (yêu cầu thanh toán)', kiemNgay: '2026-12-21', tamTat: true } as const
 const COHERE = { dieuKien: 'Cohere: key dùng thử 1.000 lượt/tháng', kiemNgay: '2026-12-18' } as const
 
 export const MODEL_DE_XUAT: readonly ModelDeXuat[] = [

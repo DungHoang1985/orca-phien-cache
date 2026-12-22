@@ -960,3 +960,9 @@ Head PR trên GitHub vẫn 46a7209b (commit WIP này chỉ ở máy, chưa push)
 **Ca cố ý sai:** thêm 9 ca mới (cộng 4 ca đã cập nhật đoạn mã), tổng 190. Cả 13 ca này đã chạy trên máy và trượt đúng. Ca «kiểm lại bỏ qua khóa tổng» không đưa vào vì `mo` là hằng.
 
 **Còn lại:** chờ CI xanh đúng SHA, rồi Neon xác nhận hẹp. Phép thử Key API phụ thuộc ngày (`panel-that.test.tsx:372,392`, ngoài PR này) nay đã qua 00:00 UTC, có thể làm job Plugin đỏ.
+## Bàn giao D3 · 22/12/2026 · HTTP 402 khi gọi model
+
+- HTTP 402 cho nghỉ riêng cặp key/model theo bậc 5, 10, 20, 40, 60 phút. Khách nhận `model_402` nếu không có ứng viên thay thế. Cùng key có thể gọi model khác ngay trong lượt. 403 cấm model vẫn là `model_cam`.
+- «Thử key» trả 402, mã khác báo hết tiền và hạn cũ ở cấp key vẫn áp dụng cho cả key. Không chuyển đổi dữ liệu đã lưu. Không thay điều kiện thử tiếp.
+- Thẻ key nhận số lượng và giờ thử lại sớm nhất riêng cho 402 và 403. Bảng cũ thiếu trường mới vẫn dùng được. Dòng lỗi yêu cầu dùng lời giải thích chung. SambaNova vẫn tạm tắt.
+- Thêm 5 phép thử, giữ 21.323 chuỗi đối chiếu và thêm 6 ca cố ý sai Key API (549 lên 555). GitHub Actions kiểm toàn bộ. Chờ kiểm mù Gemini trước khi gộp.

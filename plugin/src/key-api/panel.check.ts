@@ -36,13 +36,14 @@ const key = (id: string, them: Partial<DongKey>): DongKey => ({
   cham90: false,
   nghiVi: null,
   nghiModel: null,
+  nghiModel402: null,
   thuDuoc: true,
   khoaGui: null,
   ...them
 })
 
 const keys: DongKey[] = [
-  key('a', { phanTram: 12 }),
+  key('a', { phanTram: 12, nghiModel402: { so: 2, den: now + 300_000 } }),
   key('b', { nha: 'groq', nhan: 'groq 1', che: '…Qz81', maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: now + 5 * 60_000 }),
   key('c', { nha: 'mistral', nhan: 'mistral 1', che: '…m2Kd', maLoi: 'nha_402', nghiVi: 'nha_402', nghiDen: now + 20 * 60_000 }),
   key('d', { nha: 'nvidia', nhan: 'nvidia 1', che: '…p4Lw', maLoi: 'key_hong', nghiVi: 'key_hong', nghiDen: now + 5 * 60_000, thuDuoc: false })

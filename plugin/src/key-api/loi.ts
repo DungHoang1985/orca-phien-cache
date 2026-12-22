@@ -196,7 +196,7 @@ export type MaLoi =
 /**
  * Phạm vi nghỉ (§6.6; tách lại theo Codex vòng 1, điểm 10):
  * - 'cap': cặp key+model (5xx, model bị cấm);
- * - 'key': riêng key đó (lỗi xác thực, 402) — KHÔNG lan sang key cùng dự án;
+ * - 'key': riêng key đó (lỗi xác thực, hết tiền theo nội dung lỗi ngoài HTTP 402) — KHÔNG lan sang key cùng dự án;
  * - 'nhom': hạn mức chung theo dự án (hết ngày); key không gắn dự án thì như 'key';
  * - 'capNhom': 429 theo phút, tính chung cho các key cùng dự án trên cùng model; không dự án thì như 'cap'.
  */
@@ -223,6 +223,7 @@ export const isModelForbidden = (err: LoiNha) => err.status === 403 && !isKeyAut
  */
 export function quyetDinhNghi(err: LoiNha, now: number, ngayPacific: boolean): QuyetDinhNghi | null {
   const loiKey = { denLuc: now + NGHI_LOI_KEY_GOC_MS, thuTiep: true, luyThua: true }
+  if (err.status === 402) return { ma: 'nha_402', phamVi: 'cap', ...loiKey }
   if (isPaymentRequiredError(err)) return { ma: 'nha_402', phamVi: 'key', ...loiKey }
   if (isKeyAuthError(err)) return { ma: 'key_hong', phamVi: 'key', ...loiKey }
   if (isModelForbidden(err)) return { ma: 'key_hong', phamVi: 'cap', ...loiKey }
