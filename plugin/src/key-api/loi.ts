@@ -1,8 +1,7 @@
 // Nhận diện lỗi nhà cung cấp, thời gian nghỉ, Retry-After, ngưỡng 90% (THIET-KE.md §3, §6.6).
 // Chép/chỉnh từ FreeLLMAPI (MIT, © 2026 Tashfeen Ahmed):
 //   server/src/providers/base.ts@294c23f (parseRetryAfterMs 33–49, findStatedDelayMs/parseStatedRetryMs 51–145),
-//   server/src/lib/retry-hint.ts@294c23f (RetryHintTracker),
-//   server/src/lib/error-classify.ts@294c23f (isRateLimitSignal 285, isKeyAuthError 402, isDailyQuotaExhaustedError 435, isPaymentRequiredError 658),
+//   server/src/lib/error-classify.ts@294c23f (isKeyAuthError 402, isDailyQuotaExhaustedError 435, isPaymentRequiredError 658; viết lại phần dò chữ),
 //   server/src/lib/fallback-loop.ts@294c23f (cooldownDecisionForError 436–471, viết lại, bỏ nhánh Cloudflare/APINex),
 //   server/src/services/ratelimit.ts@294c23f (pacificMidnight 53–61).
 // Thân lỗi chỉ dùng trong bộ nhớ để phân loại và đọc số mili giây chờ, rồi bỏ; không lưu, không trả khách.
@@ -94,46 +93,37 @@ export function parseStatedRetryMs(body: unknown): number | undefined {
   return undefined
 }
 
-/** Gộp lời hẹn chờ của một lượt: chỉ hứa khi MỌI lần đều 429 và đều nêu thời gian chờ. */
-export class RetryHintTracker {
-  private minMs: number | undefined
-  private unknown = false
-  private attempts = 0
-  record(status: number, retryAfterMs: number | undefined): void {
-    this.attempts++
-    if (status !== 429 || retryAfterMs === undefined) {
-      this.unknown = true
-      return
-    }
-    this.minMs = this.minMs === undefined ? retryAfterMs : Math.min(this.minMs, retryAfterMs)
-  }
-  retryAfterMs(): number | undefined {
-    if (this.attempts === 0 || this.unknown) return undefined
-    return this.minMs
-  }
-}
-
 export const retryAfterSeconds = (ms: number) => Math.max(1, Math.ceil(ms / 1000))
 
-/** Lỗi nhà cung cấp, trong bộ nhớ: mã HTTP + thông điệp đã hạ chữ thường (không bao giờ lưu). */
-export type LoiNha = { status: number; message: string; retryAfterMs?: number }
+/** Lỗi nhà cung cấp, trong bộ nhớ: mã HTTP + thân lỗi đã hạ chữ thường (không bao giờ lưu). */
+export type LoiNha = { status: number; message: string; retryAfterMs?: number; nha?: string }
 
-export function isRateLimitSignal(err: LoiNha): boolean {
-  if (err.status !== 0) return err.status === 429
-  const msg = err.message.toLowerCase()
-  return msg.includes('429') || msg.includes('rate limit') || msg.includes('too many requests') || msg.includes('quota') || msg.includes('resource_exhausted')
+/** Mã và câu nằm ở chỗ quy ước (`error.code/type/status`, `details[].reason`, `error.message`). Trường khác có thể nhắc lại
+ *  chữ của người dùng hay model (vd `failed_generation`) nên không đọc. */
+function docLoi(err: LoiNha): { ma: string[]; cau: string } {
+  let o: any = err.message
+  try {
+    o = JSON.parse(err.message)
+  } catch {
+    if (/^\s*[[{]/.test(err.message)) return { ma: [], cau: '' } // JSON hỏng hay bị cắt: không đoán
+  }
+  if (Array.isArray(o)) o = o[0] // Google bọc lỗi trong mảng
+  const e = o?.error ?? o?.errors?.[0] ?? o
+  const chiTiet = Array.isArray(e?.details) ? e.details.map((d: any) => d?.reason) : []
+  return {
+    ma: [e, e?.code, e?.type, e?.status, o?.code, ...chiTiet].filter((x) => typeof x === 'string' || typeof x === 'number').map(String),
+    cau: [e, e?.message, o?.message, o?.detail].find((x) => typeof x === 'string') ?? ''
+  }
 }
 
+const MA_KEY_HONG = ['api_key_invalid', 'invalid_api_key', 'api_key_expired']
 export function isKeyAuthError(err: LoiNha): boolean {
-  const status = err.status
-  if (status === 401) return true
-  const msg = err.message.toLowerCase()
-  const keySpecific = msg.includes('api key not valid') || msg.includes('api key expired') || msg.includes('api_key_invalid')
-  if (status === 400) return keySpecific
-  const keyInvalid = keySpecific || msg.includes('invalid api key') || msg.includes('invalid_api_key') || msg.includes('incorrect api key')
-  if (status === 403) return keyInvalid
-  if (status !== 0) return false
-  return keyInvalid || msg.includes('401') || msg.includes('unauthorized') || msg.includes('authentication failed')
+  if (err.status === 401) return true
+  if (err.status !== 400 && err.status !== 403) return false
+  const { ma, cau } = docLoi(err)
+  if (ma.some((m) => MA_KEY_HONG.includes(m))) return true
+  // 400 thường là lỗi của yêu cầu: chỉ nhận đúng câu mở đầu của Google.
+  return (err.status === 400 ? /^api key (?:not valid|expired)/ : /api key (?:not valid|expired)|(?:invalid|incorrect) api key/).test(cau)
 }
 
 const UPGRADE_UPSELL = /\bupgrade to [^.?!]*?\btoday\b/g
@@ -143,23 +133,20 @@ export function isDailyQuotaExhaustedError(err: LoiNha): boolean {
   return /allocation|quota|limit|exhaust|used up/.test(msg)
 }
 
-const STATED_STATUS = /\bapi error (\d{3})\b|\(http (\d{3})\)/
-const STANDALONE_402 = /(?<![\w.])402(?![\w.])/
+const MA_DOI_TIEN = ['insufficient_quota', 'insufficient_user_quota', 'insufficient_balance', 'insufficient_credits', 'payment_required', 'billing_hard_limit_reached']
+/** Mã riêng của từng nhà. Z.ai: 1113 đi với HTTP 429 (docs.z.ai/api-reference/api-code, tra 22/12/2026). */
+const MA_DOI_TIEN_RIENG: Record<string, string[]> = { zai: ['1113'] }
+const CHU_DOI_TIEN = /payment required|insufficient[ _](?:user )?(?:quota|credit|balance)/
+
+/** Chắc là hết tiền: HTTP 402 hoặc mã lỗi có cấu trúc. 5xx là lỗi phía nhà, không tính. Chữ tự do chỉ đủ khi 401 đã từ chối key. */
 export function isPaymentRequiredError(err: LoiNha): boolean {
-  const msg = err.message.toLowerCase()
-  if (
-    msg.includes('payment required') ||
-    msg.includes('insufficient_quota') ||
-    msg.includes('insufficient credit') ||
-    msg.includes('insufficient balance') ||
-    msg.includes('insufficient user quota')
-  )
-    return true
-  const stated = msg.match(STATED_STATUS)
-  const status = err.status || Number(stated?.[1] ?? stated?.[2])
-  if (Number.isFinite(status) && status) return status === 402
-  return STANDALONE_402.test(msg)
+  if (err.status === 402) return true
+  if (err.status < 400 || err.status >= 500) return false
+  const { ma, cau } = docLoi(err)
+  return ma.some((m) => MA_DOI_TIEN.includes(m) || !!MA_DOI_TIEN_RIENG[err.nha ?? '']?.includes(m)) || (err.status === 401 && CHU_DOI_TIEN.test(cau))
 }
+/** Gợi ý yếu: 403/429 chỉ có chữ đòi tiền, không có mã → nghỉ riêng cặp key-model. */
+const goiYDoiTien = (err: LoiNha) => (err.status === 403 || err.status === 429) && CHU_DOI_TIEN.test(docLoi(err).cau)
 
 /** Giờ nửa đêm Pacific kế tiếp (hạn mức ngày của Gemini), có tính giờ mùa hè. */
 const pacificDate = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: 'numeric', day: 'numeric' })
@@ -196,7 +183,7 @@ export type MaLoi =
 /**
  * Phạm vi nghỉ (§6.6; tách lại theo Codex vòng 1, điểm 10):
  * - 'cap': cặp key+model (5xx, model bị cấm, HTTP 402 khi gọi model);
- * - 'key': riêng key đó (lỗi xác thực, hết tiền theo nội dung lỗi ngoài HTTP 402) — KHÔNG lan sang key cùng dự án;
+ * - 'key': riêng key đó (lỗi xác thực, hết tiền theo mã lỗi có cấu trúc ngoài HTTP 402) — KHÔNG lan sang key cùng dự án;
  * - 'nhom': hạn mức chung theo dự án (hết ngày); key không gắn dự án thì như 'key';
  * - 'capNhom': 429 theo phút, tính chung cho các key cùng dự án trên cùng model; không dự án thì như 'cap'.
  */
@@ -226,8 +213,9 @@ export function quyetDinhNghi(err: LoiNha, now: number, ngayPacific: boolean): Q
   if (err.status === 402) return { ma: 'nha_402', phamVi: 'cap', ...loiKey }
   if (isPaymentRequiredError(err)) return { ma: 'nha_402', phamVi: 'key', ...loiKey }
   if (isKeyAuthError(err)) return { ma: 'key_hong', phamVi: 'key', ...loiKey }
+  if (goiYDoiTien(err)) return { ma: 'nha_402', phamVi: 'cap', ...loiKey }
   if (isModelForbidden(err)) return { ma: 'key_hong', phamVi: 'cap', ...loiKey }
-  if (err.status === 429 || (err.status === 0 && isRateLimitSignal(err))) {
+  if (err.status === 429) {
     if (isDailyQuotaExhaustedError(err)) {
       const den = ngayPacific ? Math.max(nuaDemPacificKe(now), now + (err.retryAfterMs ?? 0)) : now + (err.retryAfterMs ?? nuaDemUtcKe(now) - now)
       return { ma: 'nha_429', phamVi: 'nhom', denLuc: den, thuTiep: true }

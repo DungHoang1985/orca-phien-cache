@@ -1116,8 +1116,11 @@ test('D3 cờ mọi model 402 chỉ xét đúng các model đang bật', async (
   await dat('hai', true)
   assert.equal((await goiQuaCong(rq, host, 'groq/mot')).status, 402)
   assert.equal(await het(), false)
+  assert.equal((await rq('key.ds')).keys[0].den402, null, '«hai» còn gọi được ngay: không hẹn giờ')
   assert.equal((await goiQuaCong(rq, host, 'groq/hai')).status, 402)
   assert.equal(await het(), true)
+  const d402 = (await rq('key.ds')).keys[0]
+  assert.ok(d402.den402 > 0 && d402.den402 === d402.nghiModel402.den)
   await dat('hai', false)
   await dat('tot', true)
   assert.equal(await het(), false)

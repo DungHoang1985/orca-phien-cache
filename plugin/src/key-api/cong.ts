@@ -39,6 +39,8 @@ export interface NguonCong {
 export type CauHinhCong = {
   cong: number
   hanGioMs: number
+  /** Luồng SSE đã chạy mà nhà im quá bấy lâu (không byte nào, kể cả dòng giữ kết nối) thì cắt. */
+  hanImLangMs: number
   toiDaLanGoi: number
   dongThoiTong: number
   dongThoiKey: number
@@ -47,6 +49,7 @@ export type CauHinhCong = {
 
 export const CAU_HINH_MAC_DINH: Omit<CauHinhCong, 'cong'> = {
   hanGioMs: 45_000,
+  hanImLangMs: 120_000,
   toiDaLanGoi: 8,
   dongThoiTong: 4,
   dongThoiKey: 2,
@@ -874,7 +877,7 @@ export class Cong {
       // Cấm một model (403) không phải key hỏng: khách và bảng cùng nhận mã riêng.
       maCuoi = kq.hienThi ?? kq.ma
       if (kq.ma === 'nha_429' || kq.ma === 'nha_5xx') luotTuHet.push({ ma: kq.ma, nha: u.key.nha, goi: u, thuLai: thuLaiCuoi })
-      if (kq.status === 402) {
+      if (kq.hienThi === 'model_402') {
         const models = doiTien.get(u.key.id) ?? new Set<string>()
         models.add(u.model)
         doiTien.set(u.key.id, models)
@@ -972,7 +975,7 @@ export class Cong {
     const retryAfterMs = parseRetryAfterMs(r.headers.get('retry-after'), this.now()) ?? parseStatedRetryMs(parsed)
     const message = thanLoi.toLowerCase()
     thanLoi = ''
-    const qd = quyetDinhNghi({ status: r.status, message, retryAfterMs }, this.now(), !!nha.ngayPacific)
+    const qd = quyetDinhNghi({ status: r.status, message, retryAfterMs, nha: u.key.nha }, this.now(), !!nha.ngayPacific)
     if (r.status === 429) this.tk(u.key.id).so429++
     if (!qd) return { ma: r.status >= 400 && r.status < 500 ? 'yeu_cau_sai' : 'nha_5xx', status: r.status, retryAfterMs, thuTiep: false }
     // `luyThua` chỉ đi với hai lý do xác thực (loi.ts `quyetDinhNghi`).
@@ -1069,11 +1072,14 @@ export class Cong {
     try {
       for (;;) {
         let doc: ReadableStreamReadResult<Uint8Array>
+        const hetIm = this.henGio(() => ctl.abort('im_lang'), this.cfg.hanImLangMs)
         try {
           doc = await reader.read()
         } catch {
           if (ctl.signal.aborted && lyDo() === 'khach_ngat') return
           return guiLoi('khong_ro_ket_qua')
+        } finally {
+          this.huyHen(hetIm)
         }
         if (doc.done) break
         dem = Buffer.concat([dem, Buffer.from(doc.value.buffer, doc.value.byteOffset, doc.value.byteLength)])
@@ -1146,12 +1152,19 @@ export class Cong {
     return !this.hetMoiModel402(id, nha) && ds.length > 0 && ds.every((m) => m.doiTien || m.nghi)
   }
 
-  private tt402(id: string, nha: IdNha): { doiTien: boolean; nghi: boolean }[] {
+  /** Giờ sớm nhất có model đang bật gọi lại được; null: có model đã hết nghỉ, thử được ngay (hay không model nào bật). */
+  den402(id: string, nha: IdNha): number | null {
+    const ds = this.tt402(id, nha)
+    return ds.length > 0 && ds.every((m) => m.nghi) ? Math.min(...ds.map((m) => m.nghi)) : null
+  }
+
+  /** `nghi`: giờ hết nghỉ vì 402, 0 là không nghỉ. */
+  private tt402(id: string, nha: IdNha): { doiTien: boolean; nghi: number }[] {
     return [...this.nguon.models()].flatMap((dich) => {
       const d = tachDich(dich)
       if (d?.nha !== nha) return []
       const k = `p:${id}|${d.model}`
-      return [{ doiTien: (this.dot.get(k)?.nha_402?.lan ?? 0) > 0, nghi: this.nghiLoi(k, 'nha_402') > 0 }]
+      return [{ doiTien: (this.dot.get(k)?.nha_402?.lan ?? 0) > 0, nghi: this.nghiLoi(k, 'nha_402') }]
     })
   }
 

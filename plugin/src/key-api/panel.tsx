@@ -503,7 +503,7 @@ export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; th
   if (d.nghiDen && d.nghiVi === 'nha_402')
     return { nhom: 'do', tone: 'danger', chu: 'Cần nạp tiền', them: `Nhà cung cấp báo cần thanh toán. Tạm nghỉ, thử lại lúc ${gioDungLai(d.nghiDen)}. Chờ không tự khỏi: hãy nạp tiền ở trang của họ hoặc dùng key khác.`, chiTiet: LAU_HON }
   if (d.hetMoiModel402 && d.nghiModel402 && !d.nghiVi)
-    return { nhom: 'do', tone: 'danger', chu: 'Cần nạp tiền', them: `Mọi model đang bật đều đòi nạp tiền với key này. Thử lại lúc ${gioDungLai(d.nghiModel402.den)} hoặc dùng key khác.` }
+    return { nhom: 'do', tone: 'danger', chu: 'Cần nạp tiền', them: `Mọi model đang bật đều đòi nạp tiền với key này. Thử lại lúc ${gioDungLai(d.den402 ?? d.nghiModel402.den)} hoặc dùng key khác.` }
   if (d.nghiDen && d.nghiVi === 'vua_duoc')
     return { nhom: 'vang', tone: 'warning', chu: 'Đang nghỉ', them: `Có lượt bị từ chối, nhưng lượt khác dùng key này vừa gọi được: tự dùng lại lúc ${gioDungLai(d.nghiDen)}, bạn không cần làm gì.` }
   if (d.nghiDen && d.nghiVi) {
@@ -523,7 +523,7 @@ export function mauKey(d: DongKey): { nhom: NhomKey; tone: Tone; chu: string; th
   }
   if (d.nghiDen)
     return { nhom: 'vang', tone: 'warning', chu: 'Đang nghỉ', them: `${d.cham90 ? 'Gần hết hạn mức' : 'Hết lượt tạm thời'}: tự dùng lại lúc ${gioDungLai(d.nghiDen)}, bạn không cần làm gì. Trong lúc chờ, plugin dùng key khác.` }
-  if (d.choModel402) return { nhom: 'vang', tone: 'warning', chu: 'Chờ thử lại', them: `Chưa chắc model nào gọi được vì nhà cung cấp từng đòi thanh toán: hết giờ nghỉ thì lượt gọi kế tiếp sẽ thử lại${d.nghiModel402 ? ` (sớm nhất lúc ${gioDungLai(d.nghiModel402.den)})` : ''}.` }
+  if (d.choModel402) return { nhom: 'vang', tone: 'warning', chu: 'Chờ thử lại', them: `Chưa chắc model nào gọi được vì nhà cung cấp từng đòi thanh toán: ${d.den402 ? `hết giờ nghỉ thì lượt gọi kế tiếp sẽ thử lại (sớm nhất lúc ${gioDungLai(d.den402)})` : 'có model thử lại được ngay ở lượt gọi kế tiếp'}.` }
   // Vừa hết giờ nghỉ vì bị từ chối / đòi thanh toán: xét TRƯỚC «gần hết lượt» và «model bị cấm» để khung key và câu tổng
   // nói cùng một điều (kiểm mù PR #12, NHẸ).
   if (d.maLoi === 'key_hong' || d.maLoi === 'nha_402' || (d.maLoi === 'model_402' && !d.nghiModel402)) return { nhom: 'vang', tone: 'warning', chu: 'Chờ thử lại', them: 'Đã hết thời gian nghỉ: lượt gọi kế tiếp sẽ thử lại key này.' }
@@ -571,8 +571,8 @@ export function cauTong(
   const dsThuLai = ds.filter(dangThuLai)
   const thuLai = dsThuLai.length
   // Chỉ nêu giờ khi mọi key đang chờ đều còn biết giờ nghỉ: có key thử được ngay thì không hẹn giờ.
-  const gioCho = dsThuLai.map((d) => d.nghiModel402?.den)
-  const somNhat = gioCho.every((x) => x !== undefined) && thuLai ? ` Sớm nhất lúc ${gioDungLai(Math.min(...(gioCho as number[])), now)}.` : ''
+  const gioCho = dsThuLai.map((d) => d.den402)
+  const somNhat = gioCho.every((x) => x) && thuLai ? ` Sớm nhất lúc ${gioDungLai(Math.min(...(gioCho as number[])), now)}.` : ''
   const n = ds.length
   const xuLy = canXuLy ? ` ${canXuLy} key cần bạn xử lý (key có nhãn đỏ ở thẻ «Key»).` : ''
   // Cổng nghe mà chưa có token: nhắc cả khi mọi key đang nghỉ, không chỉ hứa «bạn không cần làm gì» (phản biện PR #12).
