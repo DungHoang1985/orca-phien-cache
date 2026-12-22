@@ -393,6 +393,24 @@ test('Codex (hạn ước lượng) nguội quá 1 giờ cũng ẩn; phiên work
   assert.equal(td.tomHien()[0].imTu, undefined)
   bay += 60_000
   assert.equal(td.tomHien()[0].imTu, bay - 30 * 60_000)
+  // Chỉ phiên đang chạy mới ghi «im»: phiên chờ anh trả lời thì im là bình thường.
+  for (const st of ['waiting', 'blocked', 'done']) {
+    host.ds.w1 = [{ ...ag('codex', 'codex-1', st), stateStartedAt: bay - 60 * 60_000 }]
+    await td.lamMoi()
+    assert.equal(td.tom()[0].imTu, undefined, st)
+  }
+})
+
+test('chữ thanh trạng thái không quá 64 ký tự (quá thì Orca từ chối cả lệnh, thanh đứng yên)', () => {
+  const kieu: Partial<DongTom>[] = [
+    { cache: { kind: 'warm', conLaiMs: 1 } }, { cache: { kind: 'low', conLaiMs: 1 } }, { trangThai: 'waiting', cache: { kind: 'low', conLaiMs: 1 } },
+    { cache: { kind: 'cold', conLaiMs: 0 } }, {}, { tinhTrang: 'chua-co-buoc' }, { tinhTrang: 'chua-nhan-ra' }
+  ]
+  const ds = kieu.map((o): DongTom => ({ agent: 'claude', sessionId: 's', workspace: 'w', trangThai: 'done', tinhTrang: 'theo-doi', soBuoc: 1, ...o }))
+  const t = thanhTrangThai(ds)
+  assert.equal(t.text, '⚠ 1 ấm · 1 còn ấm ít phút · 1 sắp nguội · 1 nguội · 1 khác · 1 …')
+  assert.equal(t.text.length, 64)
+  assert.equal(thanhTrangThai(ds.slice(0, 2)).text, '1 ấm · 1 còn ấm ít phút')
 })
 
 test('conHien: biên 60 phút, phiên không có số vẫn hiện', () => {

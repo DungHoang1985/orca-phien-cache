@@ -3,7 +3,7 @@
 // Có `statusBarItems` nên Orca giữ worker chạy suốt khi plugin bật (host API, statusBar.update).
 import type { OrcaWorkerApi } from 'orca/worker'
 import './protocol'
-import { TheoDoi, thanhTrangThai, TOOLTIP_TOI_DA, type DongTom } from './theo-doi'
+import { TheoDoi, thanhTrangThai, type DongTom } from './theo-doi'
 import { gocMacDinh } from './tim-tep'
 import { DatTen, doiTenThat, idChat } from './dat-ten'
 import { docLichTuDongOrca } from './lich-tu-dong'
@@ -15,10 +15,8 @@ export const ID_THANH = 'phien-cache'
 export const CHU_KY_MS = 20_000
 /** Phiên chờ đặt tên quá bấy lâu thì thôi (đã đóng, hay không có tệp nhật ký). */
 export const CHO_DAT_TEN_MS = 24 * 3_600_000
-// Giới hạn lời nhắc (256 ký tự, đo 15/12/2026) đặt ở theo-doi.ts. Lỗi vượt giới hạn làm thanh đứng yên
-// từ khoảng 13:06 tới 15:46 cùng ngày.
-
-export const catChu = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1) + '…')
+// Giới hạn chữ (64) và lời nhắc (256) áp ở theo-doi.ts thanhTrangThai. Lỗi vượt giới hạn làm thanh đứng yên
+// từ khoảng 13:06 tới 15:46 ngày 15/12/2026.
 
 let hen: ReturnType<typeof setInterval> | undefined
 
@@ -82,11 +80,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       if (chu !== chuCu) {
         const doiChu = !chuCu || JSON.parse(chuCu).text !== t.text
         try {
-          await orca.host.call('statusBar.update', { id: ID_THANH, text: catChu(t.text, 80), tone: t.tone, icon: t.icon, tooltip: catChu(t.tooltip, TOOLTIP_TOI_DA) })
+          await orca.host.call('statusBar.update', { id: ID_THANH, text: t.text, tone: t.tone, icon: t.icon, tooltip: t.tooltip })
         } catch (e) {
           // Orca từ chối (vd lời nhắc quá dài): cập nhật chữ và màu, bỏ lời nhắc.
           orca.log(`[loi] statusBar.update ${ma(e)}`)
-          await orca.host.call('statusBar.update', { id: ID_THANH, text: catChu(t.text, 80), tone: t.tone, icon: t.icon })
+          await orca.host.call('statusBar.update', { id: ID_THANH, text: t.text, tone: t.tone, icon: t.icon })
         }
         chuCu = chu // chỉ nhớ sau khi cập nhật được, để lần sau thử lại nếu lỗi
         if (doiChu) orca.log(`[thanh] ${t.text}`) // chỉ ghi khi chữ đổi, không ghi mỗi lần lời nhắc đếm phút

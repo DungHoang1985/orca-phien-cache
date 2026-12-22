@@ -28,6 +28,9 @@ export const BO_SAU_DONE = 2 * 3_600_000
 
 /** Orca từ chối lời nhắc thanh trạng thái dài hơn 256 ký tự (đo 15/12/2026). */
 export const TOOLTIP_TOI_DA = 256
+/** Chữ trên thanh: quá 64 ký tự thì Orca từ chối cả lệnh (bộ kiểm của Orca 1.4.316, `text: string().max(64)`; .d.ts không ghi số). */
+export const CHU_THANH_TOI_DA = 64
+const catChu = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1) + '…')
 
 export type HostGoi = { call(method: string, params?: unknown): Promise<any> }
 
@@ -483,7 +486,7 @@ export function thanhTrangThai(ds: DongTom[], now = Date.now()): { text: string;
   // Báo động (anh Dũng 16/12/2026): có phiên sắp nguội mà agent không đang chạy thì đổi màu đỏ và
   // biểu tượng cảnh báo. Orca không có kiểu nhấp nháy cho thanh trạng thái.
   return {
-    text: canhBao ? `⚠ ${phan.join(' · ')}` : phan.join(' · '),
+    text: catChu(`${canhBao ? '⚠ ' : ''}${phan.join(' · ')}`, CHU_THANH_TOI_DA),
     tone: canhBao ? 'danger' : 'neutral',
     icon: canhBao ? 'warning' : 'gauge',
     tooltip: chon.join('\n').slice(0, TOOLTIP_TOI_DA)
