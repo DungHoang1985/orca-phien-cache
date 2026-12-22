@@ -1303,5 +1303,11 @@
  ],
  "md-17: luôn tắt lại 5 model tamTat ở mọi lần mở (bỏ kiểm _pb)": [
   "máy đã cài (NẶNG Duet PR #23): đã lưu 5 model lỗi = true và chuỗi cũ (gồm dự phòng) → chuyển đổi một lần tắt cả 5; bật lại tay giữ qua khởi động lại"
+ ],
+ "md-18: bỏ chuyển đổi khi đã có số phiên bản cũ": [
+  "bản ghi _pb 1 vẫn chuyển đổi các model tạm tắt"
+ ],
+ "md-19: thêm model tạm tắt mà quên nâng phiên bản": [
+  "danh sách tamTat phải khớp phiên bản cấu hình model"
  ]
 }

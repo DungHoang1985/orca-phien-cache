@@ -120,6 +120,12 @@ export function tinThatCuoi(buoc: { at: number; lamAm?: boolean }[]): number | u
   return undefined
 }
 
+// Đồng hồ có thể lùi sau khi gửi. Bản ghi tương lai vẫn chặn gửi lặp dù chưa tính vào số lượt.
+export function henDuPhong(that: number, daGui: number[], chuKy: number): number {
+  const sauThat = daGui.filter((g) => g > that)
+  return (sauThat.length ? Math.max(...sauThat) : that) + chuKy
+}
+
 export function keHoach(v: DauVao): KeHoach {
   const khong = (lyDo: string): KeHoach => ({ gui: false, tat: false, lyDo })
   if (!v.bat) return khong('chưa bật')
@@ -164,7 +170,7 @@ export function keHoach(v: DauVao): KeHoach {
     if (v.now < mocGui) return khong('chưa tới giờ trước hạn cache (expires_at)')
     if (v.daGui.some((g) => g >= mocGui - GIAN_CACH_GUI && g < v.hetCacheLuc!)) return khong('đã gửi cho mốc hết hạn này (expires_at)')
   } else {
-    const mocDuPhong = n > 0 ? Math.max(...daGuiSauThat) + moc[0] : that + moc[n]
+    const mocDuPhong = henDuPhong(that, v.daGui, moc[0])
     if (v.now < mocDuPhong) return khong(`chưa tới phút ${(mocDuPhong - that) / PHUT}`)
   }
   if (v.cacheKind !== 'warm' && v.cacheKind !== 'low') return khong('cache đã nguội hoặc chưa rõ: không làm ấm')

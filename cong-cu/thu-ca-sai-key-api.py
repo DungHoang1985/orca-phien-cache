@@ -763,6 +763,10 @@ CA: list[tuple] = [
     ('md-17: luôn tắt lại 5 model tamTat ở mọi lần mở (bỏ kiểm _pb)', 'plugin', K + 'worker-key.ts',
      '      if ((m as Record<string, unknown>)[KHOA_PB_MODEL] !== PHIEN_BAN_MODEL) {',
      '      if (true) {'),
+    ('md-18: bỏ chuyển đổi khi đã có số phiên bản cũ', 'plugin', K + 'worker-key.ts',
+     '[KHOA_PB_MODEL] !== PHIEN_BAN_MODEL', '[KHOA_PB_MODEL] === undefined'),
+    ('md-19: thêm model tạm tắt mà quên nâng phiên bản', 'plugin', K + 'model-de-xuat.ts',
+     "{ dich: 'openrouter/google/gemma-4-31b-it:free', viec:", "{ dich: 'openrouter/google/gemma-4-31b-it:free', tamTat: true, viec:"),
     # Phản biện Opus trước khi báo xong (lần 3).
 ]
 

@@ -520,3 +520,17 @@ test('máy đã cài (NẶNG Duet PR #23): đã lưu 5 model lỗi = true và ch
     assert.equal(r.status, 400, `model ${dich} tự bật lại sau khởi động lại`)
   }
 })
+
+test('bản ghi _pb 1 vẫn chuyển đổi các model tạm tắt', async () => {
+  const cu = Object.fromEntries(NAM_MODEL_LOI.map((dich) => [dich, true]))
+  const { ds } = await dung({ 'keyApi.models': { ...cu, _pb: 1 } })
+  const { models } = await ds()
+  for (const dich of NAM_MODEL_LOI) assert.equal(models.find((m: any) => m.dich === dich)?.bat, false, dich)
+})
+
+test('danh sách tamTat phải khớp phiên bản cấu hình model', () => {
+  // Giữ mốc cũ và thêm mốc mới khi nâng PHIEN_BAN_MODEL.
+  const theoBan: Record<number, readonly string[]> = { 2: NAM_MODEL_LOI }
+  const tamTat = MODEL_DE_XUAT.filter((m) => m.tamTat).map((m) => m.dich).sort()
+  assert.deepEqual(tamTat, theoBan[PHIEN_BAN_MODEL]?.slice().sort(), 'Đổi tamTat phải nâng PHIEN_BAN_MODEL và ghi danh sách mới')
+})

@@ -176,3 +176,21 @@ test('expires_at (Muse VỪA 4 + Duet NHẸ 2): sau khi gửi mà expires_at m�
   // Đối chứng: đúng một chu kỳ (55 phút) sau lần gửi gần nhất thì lịch dự phòng gửi tiếp.
   assert.equal(keHoach(v({ hetCacheLuc: undefined, now: moc1 + 55 * PHUT, doiLuc: T0 + 110 * PHUT, daGui: [moc1] })).gui, true)
 })
+
+test('đồng hồ lùi 3 phút sau khi gửi: thiếu expires_at vẫn chờ trọn chu kỳ', () => {
+  for (const [agent, phut] of [['codex', 28], ['claude', 55]] as const) {
+    const guiLuc = T0 + (phut + 3) * PHUT
+    const toi = guiLuc + phut * PHUT
+    const thu = (now: number) => keHoach(v({ agent, now, daGui: [guiLuc] })).gui
+    assert.equal(thu(guiLuc - 3 * PHUT), false, agent)
+    assert.equal(thu(toi - 1), false, agent)
+    assert.equal(thu(toi), true, agent)
+  }
+})
+
+test('Codex đã gửi hai lần: tính 28 phút từ lần mới nhất dù lưu đảo thứ tự', () => {
+  const daGui = [T0 + 60 * PHUT, T0 + 29 * PHUT]
+  const thu = (now: number) => keHoach(v({ agent: 'codex', now, daGui })).gui
+  assert.equal(thu(T0 + 88 * PHUT - 1), false)
+  assert.equal(thu(T0 + 88 * PHUT), true)
+})
