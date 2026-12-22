@@ -1120,7 +1120,8 @@ test('D3 cờ mọi model 402 chỉ xét đúng các model đang bật', async (
   assert.equal((await goiQuaCong(rq, host, 'groq/hai')).status, 402)
   assert.equal(await het(), true)
   const d402 = (await rq('key.ds')).keys[0]
-  assert.ok(d402.den402 > 0 && d402.den402 === d402.nghiModel402.den)
+  // Hai giờ tính ở hai lần đọc đồng hồ nên có thể lệch vài mili giây.
+  assert.ok(d402.den402 > 0 && Math.abs(d402.den402 - d402.nghiModel402.den) < 1000, JSON.stringify(d402))
   await dat('hai', false)
   await dat('tot', true)
   assert.equal(await het(), false)
