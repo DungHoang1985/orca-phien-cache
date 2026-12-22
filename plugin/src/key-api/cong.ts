@@ -13,7 +13,7 @@ import type { AddressInfo } from 'node:net'
 import { BoChe } from './che'
 import { DungLuot, LoiDinhDang } from './dung-lai'
 import { docThan, LoiGoiRa, type GoiRa } from './goi-ra'
-import { cham90, docHanMuc, parseRetryAfterMs, parseStatedRetryMs, phanTramDung, quyetDinhNghi, retryAfterSeconds, NGHI_LOI_KEY_TRAN_MS, thoiNghiLoiKey, type CuaSo, type MaLoi, type PhamVi } from './loi'
+import { cham90, docHanMuc, parseRetryAfterMs, parseStatedRetryMs, phanTramDung, quyetDinhNghi, retryAfterSeconds, NGHI_LOI_KEY_TRAN_MS, thoiNghiLoiKey, traBang, type CuaSo, type MaLoi, type PhamVi } from './loi'
 import { nhaCua, phieuGui, tachDich, xetGui, type GhimKey, type IdNha } from './nha-cung-cap'
 
 /** Key trong bộ nhớ worker (khóa đầy đủ chỉ ở đây, không bao giờ trả ra). */
@@ -974,10 +974,10 @@ export class Cong {
     try {
       parsed = JSON.parse(thanLoi)
     } catch {}
-    const retryAfterMs = parseRetryAfterMs(r.headers.get('retry-after'), this.now()) ?? parseStatedRetryMs(parsed)
-    const message = thanLoi.toLowerCase()
+    const loi = { status: r.status, message: thanLoi.toLowerCase(), nha: u.key.nha }
     thanLoi = ''
-    const qd = quyetDinhNghi({ status: r.status, message, retryAfterMs, nha: u.key.nha }, this.now(), !!nha.ngayPacific)
+    const retryAfterMs = parseRetryAfterMs(r.headers.get('retry-after'), this.now()) ?? parseStatedRetryMs(parsed, !traBang(loi))
+    const qd = quyetDinhNghi({ ...loi, retryAfterMs }, this.now(), !!nha.ngayPacific)
     if (r.status === 429) this.tk(u.key.id).so429++
     if (!qd) return { ma: r.status >= 400 && r.status < 500 ? 'yeu_cau_sai' : 'nha_5xx', status: r.status, retryAfterMs, thuTiep: false }
     // `luyThua` chỉ đi với hai lý do xác thực (loi.ts `quyetDinhNghi`).

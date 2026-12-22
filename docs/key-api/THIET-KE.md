@@ -300,7 +300,7 @@ Toàn cổng:
   | Lỗi | Nghỉ ở phạm vi |
   |---|---|
   | 429 theo phút | cặp key+model |
-  | hết ngày | cả key; với Gemini tính tới nửa đêm Pacific |
+  | hết ngày | cả key (hay nhóm dự án); Gemini tính tới nửa đêm Pacific, hạn mức ghi PerModel thì chỉ model đó |
   | HTTP 402 khi gọi model | cặp key/model |
   | «Thử key» trả 402, hoặc mã lỗi có cấu trúc báo hết tiền (bảng `BANG_LOI` trong `loi.ts`, tra theo nhà + mã HTTP + mã lỗi) | cả key |
   | 403/429 chỉ có chữ đòi tiền, không có mã | cặp key/model |

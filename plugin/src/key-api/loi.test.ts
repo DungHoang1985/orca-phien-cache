@@ -1,7 +1,7 @@
 // Phân loại lỗi nhà cung cấp: chỉ mã trạng thái và mã có cấu trúc được cho nghỉ cả key; chữ tự do là gợi ý yếu.
 import { afterEach, assert, test } from 'orca/testing'
 import { CAU_HINH_MAC_DINH } from './cong'
-import { isPaymentRequiredError, nuaDemUtcKe, parseStatedRetryMs, quyetDinhNghi, type LoiNha } from './loi'
+import { isPaymentRequiredError, nuaDemPacificKe, nuaDemUtcKe, parseRetryAfterMs, parseStatedRetryMs, quyetDinhNghi, type LoiNha } from './loi'
 import { choiceOk, dungCong, donDep, goiCong, keyCua, maLoiCua, mayGia, traJson } from './thu-chung'
 
 afterEach(donDep)
@@ -86,13 +86,19 @@ const MAU: [nha: string, http: number, than: unknown, mong: string | null][] = [
   ['openrouter', 403, dai({ code: 403, metadata: { reasons: ['x'], flagged_input: 'insufficient balance, invalid api key' } }), 'key_hong/cap+'],
   ['openrouter', 429, dai({ code: 429, message: 'Rate limit exceeded: free-models-per-day' }), 'nha_429/nhom+'],
   ['openrouter', 429, dai({ code: 429, message: 'Provider returned error', metadata: { raw: 'daily limit exceeded, insufficient_quota' } }), 'nha_429/capNhom+'],
-  ['google', 429, [dai({ code: 429, status: 'RESOURCE_EXHAUSTED', details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }] })], 'nha_429/nhom+'],
+  ['google', 429, [dai({ code: 429, status: 'RESOURCE_EXHAUSTED', details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }] })], 'nha_429/capNhom+'],
+  ['google', 429, [dai({ code: 429, details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }, { quotaId: 'GenerateTokensPerDayPerProject' }] }] })], 'nha_429/nhom+'],
   ['google', 429, [dai({ code: 429, status: 'RESOURCE_EXHAUSTED', details: [{ violations: [{ quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier' }] }] })], 'nha_429/capNhom+'],
   ['google', 400, [dai({ code: 400, status: 'INVALID_ARGUMENT', details: [{ reason: 'API_KEY_INVALID' }] })], 'key_hong/key'],
   ['groq', 429, dai({ type: 'tokens', code: 'rate_limit_exceeded', message: 'Rate limit reached on tokens per day (TPD): Limit 100000' }), 'nha_429/nhom+'],
   ['groq', 400, dai({ type: 'invalid_request_error', failed_generation: 'insufficient_quota' }), null],
   ['cohere', 429, { message: 'You are past the per minute request limit, please wait and try again later.' }, 'nha_429/capNhom+'],
   ['cohere', 402, { message: 'Please add or update your payment method' }, 'nha_402/cap+'],
+  // Đã khớp bảng: câu chữ không đổi được phạm vi hay loại lỗi.
+  ['alibaba', 429, dai({ code: 'insufficient_quota', message: 'Daily limit exceeded' }), 'nha_429/capNhom+'],
+  ['alibaba', 403, dai({ code: 'AllocationQuota.FreeTierOnly', message: 'Invalid API key' }), 'nha_402/cap+'],
+  // 403 mơ hồ (chữ trích dẫn giữa câu) chỉ nghỉ cặp.
+  ['openrouter', 403, dai({ message: 'Content flagged: invalid API key' }), 'key_hong/cap+'],
   // Chung: mỗi chỗ đọc mã, mỗi chỗ đọc câu, mỗi mã.
   ['groq', 403, dai({ type: 'insufficient_quota' }), 'nha_402/key+'],
   ['groq', 403, dai({ status: 'insufficient_quota' }), 'nha_402/key+'],
@@ -120,11 +126,46 @@ test('giờ chờ viết trong câu chỉ đọc ở câu lỗi của nhà, khô
   assert.equal(parseStatedRetryMs(dai({ metadata: { raw: 'try again in 5 hours' } })), undefined)
 })
 
-test('hạn im SSE mặc định không ngắn hơn hạn 300 giây sẵn có của fetch (lệnh công cụ dài không bị cắt oan)', () => {
-  assert.ok(CAU_HINH_MAC_DINH.hanImLangMs >= 300_000)
+const hoi = (model: string) => ({ body: { model, messages: [{ role: 'user', content: 'x' }] } })
+
+test('giờ chờ có cấu trúc: chỉ đọc ở lỗi, gốc và RetryInfo; bỏ giờ không dương; lỗi có trong bảng thì không đọc câu', () => {
+  const phanChieu = { failed_generation: { retryAfter: 86_400 }, metadata: { x: { retry_after: 86_400 } } }
+  assert.equal(parseStatedRetryMs(dai(phanChieu)), undefined)
+  assert.equal(parseStatedRetryMs(dai({ ...phanChieu, retry_after: 7 })), 7_000)
+  assert.equal(parseStatedRetryMs({ ...dai(phanChieu), retryAfterSeconds: '8' }), 8_000)
+  const google = (retryDelay: string) => [dai({ details: [{ '@type': 'type.googleapis.com/google.rpc.Help', retryDelay: '900s' }, { '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay }] })]
+  assert.equal(parseStatedRetryMs(google('17s')), 17_000)
+  assert.equal(parseStatedRetryMs(google('0s')), undefined)
+  assert.equal(parseStatedRetryMs(dai({ message: 'try again in 5 hours' }), false), undefined)
+  for (const v of ['0', 'Mon, 01 Jan 2024 00:00:00 GMT', 'x']) assert.equal(parseRetryAfterMs(v, Date.parse('2026-12-23T00:00:00Z')), undefined, v)
+  assert.equal(parseRetryAfterMs('20'), 20_000)
 })
 
-const hoi = (model: string) => ({ body: { model, messages: [{ role: 'user', content: 'x' }] } })
+test('hạn mức qua cổng, hai key cùng dự án: dòng trong bảng và PerModel chỉ chặn đúng model; Cloudflare 3036 chặn cả nhóm tới nửa đêm UTC dù Retry-After bằng 0', async () => {
+  const T0 = Date.parse('2026-12-23T10:00:00Z')
+  const permodel = [dai({ code: 429, details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }] })]
+  for (const [nha, than, conGoiDuoc, den] of [
+    ['alibaba', dai({ code: 'insufficient_quota', message: 'Daily limit exceeded, try again in 5 hours' }), true, T0 + 60_000],
+    ['google', permodel, true, nuaDemPacificKe(T0)],
+    ['cloudflare', { errors: [{ code: 3036, message: 'x', retryAfter: 0 }] }, false, nuaDemUtcKe(T0)]
+  ] as const) {
+    const A = await mayGia((_q, r, n) => (JSON.parse(n.body).model === 'm2' ? traJson(r, 200, choiceOk()) : traJson(r, 429, than, { 'Retry-After': '0' })))
+    const them = { duAn: 'p', ...(nha === 'cloudflare' ? { taiKhoan: 'a'.repeat(32) } : {}) }
+    const k1 = keyCua(nha, 'k1', them)
+    const b = await dungCong({ baseUrl: { [nha]: A.url }, keys: [k1, keyCua(nha, 'k2', them)], models: [`${nha}/m1`, `${nha}/m2`], now: () => T0 })
+    assert.equal(maLoiCua(await goiCong(b, hoi(`${nha}/m1`))), 'nha_429', nha)
+    assert.equal(A.nhan.length, 1, `${nha}: key cùng dự án không được gọi lại model đã hết hạn mức`)
+    const lai = JSON.parse((await goiCong(b, hoi(`${nha}/m1`))).body).error
+    assert.equal(A.nhan.length, 1, `${nha}: yêu cầu kế tiếp vẫn gọi nhà`)
+    assert.equal(lai.dat_lai_luc, den, nha)
+    assert.equal((await goiCong(b, hoi(`${nha}/m2`))).status, conGoiDuoc ? 200 : 429, nha)
+  }
+})
+
+test('hạn im SSE mặc định không ngắn hơn hạn 300 giây sẵn có của fetch (lệnh công cụ dài không bị cắt oan)', () => {
+  assert.equal(CAU_HINH_MAC_DINH.hanImLangMs, 600_000)
+})
+
 test('Alibaba qua cổng: nợ tiền (400 Arrearage) thì nghỉ key và sang nhà kế; vượt tốc độ token thì model khác vẫn gọi được', async () => {
   let than: unknown = dai({ code: 'Arrearage' })
   let http = 400
