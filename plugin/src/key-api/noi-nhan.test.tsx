@@ -1125,4 +1125,15 @@ test('D3 cờ mọi model 402 chỉ xét đúng các model đang bật', async (
   await dat('mot', false)
   await dat('tot', false)
   assert.equal(await het(), false)
+  // Bảng nhận đúng cờ «chờ thử lại» của cổng.
+  const { Cong } = await import('./cong')
+  const cu = Cong.prototype.choModel402
+  try {
+    for (const gia of [true, false]) {
+      Cong.prototype.choModel402 = () => gia
+      assert.equal((await rq('key.ds')).keys[0].choModel402, gia)
+    }
+  } finally {
+    Cong.prototype.choModel402 = cu
+  }
 })

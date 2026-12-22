@@ -7,6 +7,7 @@
 #   python -I gd5a.py gia-han <orcaA> <orcaB> <tệp kết quả>        phép thử 5 + 6
 #   python -I gd5a.py lap <orcaC> <số lần> <tệp kết quả>             phép thử 2
 #   python -I gd5a.py gui <orcaId>                                    gửi một tin làm ấm (thử tay)
+raise SystemExit('Đã ngừng 22/12/2026: công cụ này gửi tin thật vào phiên agent, không chạy nữa.')
 import glob
 import json
 import os

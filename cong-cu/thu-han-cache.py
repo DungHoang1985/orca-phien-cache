@@ -1,9 +1,11 @@
+# Đã ngừng 22/12/2026. Chỉ lưu để đối chiếu, không chạy.
 # Thử hạn cache của Codex / Antigravity (anh Dũng chọn 2A, 15/12/2026), trên phiên thử riêng.
 # Sau mỗi khoảng nghỉ, gửi một câu ngắn bằng `orca agent send`, chờ xong lượt, rồi đọc số token của
 # lượt đó trong nhật ký: phần dùng lại cache lớn là cache còn, gần 0 là đã hết hạn.
 # Chỉ ghi số và giờ; không ghi nội dung hội thoại.
 #
 # Dùng: python -I thu-han-cache.py <codex|antigravity> <orcaSessionId> <idGoc> <tệp kết quả .jsonl> [phút nghỉ ...]
+raise SystemExit('Đã ngừng 22/12/2026: công cụ này gửi tin thật vào phiên agent, không chạy nữa.')
 import glob
 import json
 import os
