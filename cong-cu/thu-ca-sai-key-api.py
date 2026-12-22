@@ -181,6 +181,10 @@ CA: list[tuple] = [
     ('v1-3: thu hồi không khóa ngay', 'plugin', K + 'kho-key.ts', '    this.theHe++\n    this.tk = null\n    return this.xepHang(', '    return this.xepHang('),
     ('py v1-4: gán Job lỗi vẫn cho chạy', 'py', 'goi_cong.py', '    if not _gan_vao_job(job, h) or not _chay_tiep(h):', '    _gan_vao_job(job, h)\n    _chay_tiep(h)\n    if False:'),
     ('py v1-4: sinh tiến trình con không tạm dừng', 'py', 'goi_cong.py', 'creationflags=CREATE_SUSPENDED)', 'creationflags=0)'),
+    ('n27-1: lượt bị từ chối sau cùng che lỗi tự hết', 'plugin', K + 'cong.ts', '      ({ ma: maCuoi, nha: nhaCuoi, goi: goiCuoi, thuLai: thuLaiCuoi } = tuHetCuoi)', '      void tuHetCuoi'),
+    ('n27-2: model đã hết nghỉ vẫn báo đỏ', 'plugin', K + 'cong.ts', 'ds.every((m) => m.doiTien && m.nghi)', 'ds.every((m) => m.doiTien)'),
+    ('n27-3: bảng bỏ cờ chờ thử lại', 'plugin', K + 'panel.tsx', '  if (d.choModel402) return {', '  if (false) return {'),
+    ('n27-4: worker không đưa cờ chờ thử lại', 'plugin', K + 'worker-key.ts', 'choModel402: !!st.cong?.choModel402(m.id, m.nha),', 'choModel402: false,'),
     ('v1-5: tắt plugin không lưu lần cuối', 'plugin', K + 'worker-key.ts', '  await st.dongVaLuu()\n  st.cong = null\n}', '  await st.cong?.dong()\n  st.cong = null\n}'),
     ('v1-5: đổi cổng không lưu trước khi nạp lại', 'plugin', K + 'worker-key.ts', '      await dongVaLuu()\n      if (st.dangChay) await taoCong()', '      await st.cong?.dong()\n      st.cong = null\n      if (st.dangChay) await taoCong()'),
     # v1-6 «xóa lỗi vẫn bỏ metadata» đã bỏ 18/12/2026: đoạn cần đổi không còn từ lần sửa Duet NHẸ 2; `xh-9l` phủ đúng ý đó.

@@ -890,7 +890,7 @@ export class Cong {
       throw new LoiLuot('key_hong', nhaCuoi) // không có key nào bật cho đích này
     }
     // Đã gọi ít nhất một lần: mã, nhà, Retry-After và giờ đặt lại đều của CHÍNH ứng viên gọi cuối (một nguồn). Ứng viên
-    // khác (gọi trước, hay bỏ qua vì đang nghỉ) có thể hết nghỉ sớm hơn: lượt sau của khách vẫn thử lại cả chuỗi.
+    // khác (gọi trước, hay bỏ qua vì đang nghỉ) có thể hết nghỉ sớm hơn: lượt sau của khách vẫn thử lại cả chuỗi. Ngoại lệ: lượt cuối bị từ chối mà trước đó có lỗi tự hết (429, 5xx) thì lấy trọn từ lượt tự hết.
     if (tuHetCuoi && (maCuoi === 'key_hong' || maCuoi === 'nha_402' || maCuoi === 'model_402' || maCuoi === 'model_cam'))
       ({ ma: maCuoi, nha: nhaCuoi, goi: goiCuoi, thuLai: thuLaiCuoi } = tuHetCuoi)
     const datLai = maCuoi === 'nha_429' && goiCuoi ? this.hetNghiLuc(goiCuoi) : 0

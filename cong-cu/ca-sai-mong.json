@@ -1336,5 +1336,18 @@
  ],
  "d3-8: bỏ cờ mọi model 402": [
   "D3 cờ mọi model 402 chỉ xét đúng các model đang bật"
- ]
+ ],
+  "n27-1: lượt bị từ chối sau cùng che lỗi tự hết": [
+    "lỗi tự hết 429 của nhà dự phòng không bị 402 của model bị hoãn che",
+    "lỗi tự hết 503 của nhà dự phòng không bị 402 của model bị hoãn che"
+  ],
+  "n27-2: model đã hết nghỉ vẫn báo đỏ": [
+    "D2 hai model 402 lệch hai phút: hết nghỉ một cặp chưa phải gọi được"
+  ],
+  "n27-3: bảng bỏ cờ chờ thử lại": [
+    "D3 mọi model 402 báo đỏ, hết nghỉ chờ thử lại, còn model thì dùng được"
+  ],
+  "n27-4: worker không đưa cờ chờ thử lại": [
+    "D3 cờ mọi model 402 chỉ xét đúng các model đang bật"
+  ]
 }

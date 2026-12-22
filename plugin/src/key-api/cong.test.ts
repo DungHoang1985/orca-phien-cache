@@ -290,7 +290,8 @@ test('key/token nhét vào thân lỗi JSON, lỗi RPC, header x-debug: khách, 
     const t = await goiCong(b, { body: chat() })
     const toanBo = JSON.stringify(t) + JSON.stringify(b.cong.xuat()) + b.logs.join('\n') + JSON.stringify(b.cong.tinhTrangKey(k1))
     for (const bm of [k1.khoa, k2.khoa, tk]) assert.equal(toanBo.includes(bm), false)
-    assert.deepEqual(Object.keys(JSON.parse(t.body).error).sort(), ['code', 'nha', 'thu_lai_sau'])
+    // 429 tự hết được ưu tiên hơn 401 của key sau, nên có thêm giờ đặt lại.
+    assert.deepEqual(Object.keys(JSON.parse(t.body).error).sort(), ['code', 'dat_lai_luc', 'nha', 'thu_lai_sau'])
     assert.equal(t.headers['x-debug'], undefined)
     assert.equal(A.nhan.length, 2)
     // Header hạn mức không phải số nguyên: không lưu.
