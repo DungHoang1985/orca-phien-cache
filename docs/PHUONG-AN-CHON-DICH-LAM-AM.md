@@ -1,3 +1,5 @@
+Đã ngừng 22/12/2026
+
 # Phương án gốc: một cổng duy nhất quyết định «được gửi tin làm ấm vào chat X cho phiên S không»
 
 Viết 20/12/2026, sau kiểm mù Neon PR #10 tại 7bfa98b (3 NẶNG cùng loại «gửi nhầm/sai phiên»). Đây là lần thứ hai

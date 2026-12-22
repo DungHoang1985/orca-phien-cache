@@ -1,5 +1,12 @@
 # Tiến độ plugin "Phiên & cache" cho Orca
 
+## Bàn giao D1 ngày 22/12/2026 · Ngừng tự làm ấm
+
+- Đã gỡ luật, lệnh, công tắc, đường gửi tin và bước quét toàn bộ nhật ký tìm lệnh giao việc. Đóng các khoản nợ làm ấm của PR #21, #22 và #24 vì mã liên quan đã gỡ.
+- Khi khởi động, worker dọn bảng công tắc cũ nếu còn dữ liệu. Hai bảng id giữ khóa cũ. Chỉ trả id chat sau khi có sự kiện xác minh trong lần chạy hiện tại và hai chiều còn khớp.
+- Giữ cảnh báo, thanh trạng thái, nhận diện lịch, tệp `sap-nguoi.json` và giao thức máy phiên bản 1. Máy luôn nhận `lamAm=false`, `khoa=true` và lý do đã ngừng.
+- Bộ ca cố ý sai lõi chuyển từ 216 xuống 137, giữ ca bảng id và lịch. Kiểm tra trên GitHub Actions theo SHA của PR nháp. D2 xử lý lời khuyên `warm` và các cờ còn lại trong bộ đọc.
+
 Cập nhật: 19/12/2026 13:41 (PR #8 đã gộp và nạp). Trước đó: 18/12/2026 ~23:40 (PR #7 đã gộp và nạp).
 Phiên sau: kiểm lại trạng thái thật trước khi làm tiếp (`git status`, `orca plugin list --json`, `orca plugin test plugin`).
 
